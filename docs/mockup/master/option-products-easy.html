@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>옵션 상품 관리 · UI 보완 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+    <link rel="stylesheet" href="../assets/products-easy.css" />
+    <style>
+      /* 이 화면 전용 — UI 보완안. 목업이라 DESIGN.md 를 적용하지 않는다 */
+      .ez-panel-body { display: flex; flex-direction: column; gap: var(--s-4); }
+      .ez-unit { display: inline-flex; align-items: center; gap: 6px; }
+      .ez-unit .input { text-align: right; }
+      .modal .err { display: flex; align-items: center; gap: 4px; margin-top: 6px; color: #ef6363; font-size: 13px; }
+      .ez-dup { margin-top: 6px; font-size: 13px; color: #c2410c; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .ez-favcheck { display: inline-flex; align-items: center; gap: 6px; height: 34px; font-size: 13px; color: #555; white-space: nowrap; }
+      /* 별 */
+      .ez-star { width: 30px; height: 30px; border: 0; background: none; border-radius: 6px; cursor: pointer; display: inline-grid; place-items: center; color: #c4c9d0; padding: 0; }
+      .ez-star:hover { background: #f0f1f3; color: #8f9eaf; }
+      .ez-star[aria-pressed="true"] { color: #f2b01e; }
+      .ez-star[aria-disabled="true"] { opacity: 0.35; cursor: not-allowed; }
+      .ez-star svg { width: 18px; height: 18px; }
+      .ez-star[aria-pressed="true"] svg path { fill: currentColor; }
+      /* 표 */
+      .tbl td.ez-c { text-align: center; }
+      .ez-name { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+      .ez-stat-cell { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
+      .ez-used { border: 1px solid var(--hairline-strong); background: #fff; border-radius: 100px; height: 26px; padding: 0 10px; font: inherit; font-size: 13px; cursor: pointer; color: #3c4046; }
+      .ez-used:hover { border-color: #6b7988; }
+      .ez-used--zero { color: #999; border-style: dashed; }
+      tr.ez-row[aria-current="true"] > td { background: #f0f1f3; }
+      tr.ez-row[aria-current="true"] > td:first-child { box-shadow: inset 3px 0 0 #6b7988; }
+      tr.ez-row--off .ez-pname { color: #999; }
+      .ez-new { font-size: 11.5px; font-weight: 600; color: #5e8ce9; background: #f4f9ff; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
+      /* 오른쪽 · 즐겨찾기 */
+      .ez-lead { margin: 0; color: #666; font-size: 13px; line-height: 1.6; }
+      .ez-favs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+      .ez-fav { display: grid; grid-template-columns: 18px 22px minmax(0, 1fr) auto; cursor: grab; align-items: center; gap: 8px; border: 1px solid var(--hairline-strong); border-radius: 6px; padding: 6px 8px; background: #fff; font-size: 13.5px; }
+      .ez-fav[data-drag] { opacity: 0.4; }
+      .ez-fav[data-over] { border-color: #6b7988; box-shadow: inset 0 2px 0 #6b7988; }
+      .ez-fav__grip { cursor: grab; color: #aab1ba; display: grid; place-items: center; }
+      .ez-fav__no { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #eef1f4; font-size: 12px; font-weight: 600; }
+      .ez-fav__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ez-fav__btns { display: inline-flex; gap: 2px; }
+      .ez-fav__btns button { width: 24px; height: 24px; border: 0; background: none; border-radius: 4px; cursor: pointer; color: #777; display: grid; place-items: center; padding: 0; }
+      .ez-fav__btns button:hover:not(:disabled) { background: #f0f1f3; color: #3c4046; }
+      .ez-fav__btns button:disabled { opacity: 0.3; cursor: default; }
+      .ez-favempty { border: 1px dashed var(--hairline-strong); border-radius: 8px; padding: 18px; text-align: center; color: #888; font-size: 13px; line-height: 1.6; }
+      .ez-meter { font-weight: 400; font-size: 12.5px; color: #888; margin-left: auto; }
+      /* 상품 등록 미리보기 */
+      .ez-pvbox { border: 1px solid var(--hairline); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: #fff; }
+      .ez-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      .ez-chip { border: 1px dashed var(--hairline-strong); background: #fff; border-radius: 100px; height: 28px; padding: 0 12px; font-size: 12.5px; color: #555; display: inline-flex; align-items: center; gap: 4px; }
+      .ez-q { font-size: 12.5px; color: #777; display: inline-flex; align-items: center; gap: 4px; }
+      .ez-q svg { width: 13px; height: 13px; color: #f2b01e; }
+      .ez-q svg path { fill: currentColor; }
+      .ez-note { display: flex; gap: 8px; font-size: 13px; color: #555; line-height: 1.6; background: #f8f9fb; border-radius: 6px; padding: 10px 12px; }
+      .ez-note--risk { color: #ef6363; background: #fff1f1; border: 1px solid #ef6363; }
+      /* 팝업 안 */
+      .modal__head .ez-star { margin-left: auto; }
+      .ez-mhead-star { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 13px; color: #777; }
+      .ez-row-sw { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+      .ez-info { border: 1px solid #c9d1de; border-radius: 8px; padding: 10px 14px; display: grid; grid-template-columns: auto 1fr auto 1fr auto 1fr; gap: 6px 10px; font-size: 13.5px; margin: 0; }
+      .ez-info dt { color: #888; font-size: 13px; }
+      .ez-info dd { margin: 0; font-weight: 500; white-space: nowrap; }
+      .ez-delwhy { margin: 0 auto 0 8px; font-size: 12.5px; color: #888; align-self: center; }
+    </style>
+  </head>
+  <body data-root="../" data-page="master" data-sub="master/option-products-easy.html">
+    <!-- 옵션 상품 관리 · UI 보완안 · 1팀 · 2차 (2026-11-30 사용자 지정)
+         기능은 옵션 상품 관리(option-products.html, B안)와 같다 — 옵션 상품명 · 옵션 코드(OP000001, 자동) · 추가 가격 · 상태 · 쓰는 단위 상품 · 수정 · 삭제(쓰는 단위 상품이 없을 때만).
+         정책 근거도 같다(PL-44 ~ 47). 바꾼 것은 보는 방식과 즐겨찾기다.
+         ① 숫자 카드(전체 · 활성 · 비활성 · 안 쓰는 옵션)를 누르면 그 조건으로 거른다. 검색은 이름 · 코드 한 칸에서 치는 대로 걸러지고 [조회]가 없다.
+         ② 등록 · 수정은 기존 화면처럼 레이어 팝업이다(2026-11-30 사용자 지정 — 바로 등록 줄 · 오른쪽 수정 패널 안을 걷었다).
+            등록 팝업은 이미 있는 이름을 치는 자리에서 알려 주고 [열기 ›]로 그 옵션의 수정 팝업을 연다. 수정 팝업은 삭제를 막는 이유를 툴팁이 아니라 글로 보인다.
+         ③ 상태는 목록 줄 안 스위치로도 바꾼다.
+         ④ 즐겨찾기(새 기능) — 줄 앞 ☆ 를 누르면 「즐겨찾기 옵션」에 들어간다(등록 팝업의 「즐겨찾기에도 넣기」 · 수정 팝업 머리의 ☆ 도 같다).
+            상품 등록 · 수정 옵션 칸의 칩(products-new-easy.html 「즐겨찾기 옵션」)이 모든 옵션이 아니라 이 목록을 이 순서대로 보인다.
+            오른쪽 칸에서 끌어서 순서를 바꾸고 × 로 뺀다(↑ ↓ 버튼은 끌기와 겹쳐 걷었다, 2026-11-30 사용자 지정). 10개까지. 비활성 옵션은 넣을 수 없고, 비활성으로 바꾸면 즐겨찾기에서 빠진다.
+            즐겨찾기를 BP 공통(이 BP 의 모든 관리자가 같은 목록)으로 둘지 · 계정마다 둘지는 1팀 확인 필요(Q1). 목업은 BP 공통으로 그리고 브라우저 저장소(whale-mockup-opt-fav)에 둬 상품 등록 보완안과 이어진다.
+         1팀 확인 필요. 화면 동작은 모두 목업 전용 스크립트다. -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div class="titlebar">
+          <h1 class="t-h1">옵션 상품 관리 · UI 보완</h1>
+          <span class="badge badge--preview">보완안</span>
+          <span class="badge badge--warn">1팀 작업</span>
+          <div class="titlebar__end">
+            <span class="filters__count mono">2차 · /option-products</span>
+            <a class="btn btn--secondary btn--sm" href="option-products.html">기존 화면</a>
+            <button class="btn btn--primary btn--sm" type="button" data-add-open>등록</button>
+          </div>
+        </div>
+
+        <div class="content">
+          <div class="demo">
+            <b>목업 상태</b>
+            <div class="seg">
+              <button type="button" data-ez-demo="base" aria-pressed="true">기본</button>
+              <button type="button" data-ez-demo="zero" aria-pressed="false">등록 없음</button>
+              <button type="button" data-ez-demo="reset" aria-pressed="false">즐겨찾기 처음으로</button>
+            </div>
+          </div>
+
+          <div class="ez-cols" style="margin-top: var(--s-4)">
+            <div class="ez-cols__main">
+              <div class="ez-stats" role="group" aria-label="빠른 거르기">
+                <button type="button" class="ez-stat" data-stat="all" aria-pressed="true"><span>전체</span><b data-n="all">0</b></button>
+                <button type="button" class="ez-stat" data-stat="on" aria-pressed="false"><span>활성</span><b data-n="on">0</b></button>
+                <button type="button" class="ez-stat" data-stat="off" aria-pressed="false"><span>비활성</span><b data-n="off">0</b></button>
+                <button type="button" class="ez-stat ez-stat--warn" data-stat="unused" aria-pressed="false"><span>어느 상품에도 안 쓰는 옵션</span><b data-n="unused">0</b></button>
+              </div>
+
+              <section class="panel">
+                <div class="panel__head"><h2 class="t-h2">옵션 상품</h2><span class="subtle" style="font-size: 13px">단위 상품 목록 · 상품 리스트 · 카테고리에는 나오지 않고, 단위 상품의 옵션 SET 에만 넣습니다.</span></div>
+                <div class="panel__body ez-panel-body">
+                  <div class="ez-bar">
+                    <div class="inputwrap"><span data-icon="search" data-icon-size="15"></span><input class="input" placeholder="옵션 상품명 · 코드로 찾기" autocomplete="off" aria-label="옵션 상품명 · 코드로 찾기" data-q /></div>
+                    <div class="ez-seg" role="group" aria-label="상태">
+                      <button type="button" data-st="all" aria-pressed="true">전체</button>
+                      <button type="button" data-st="on" aria-pressed="false">활성</button>
+                      <button type="button" data-st="off" aria-pressed="false">비활성</button>
+                    </div>
+                    <label class="ez-favcheck"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="즐겨찾기만 보기" data-onlyfav><svg width="11" height="11" aria-hidden="true"><use href="#i-check" /></svg></span>즐겨찾기만</label>
+                    <button class="tlink" type="button" data-clear hidden style="background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 13px">조건 지우기</button>
+                    <span class="ez-count" data-count></span>
+                  </div>
+
+                  <div class="tblwrap" data-tbl>
+                    <table class="tbl">
+                      <thead><tr>
+                        <th scope="col" style="width: 52px"><span aria-label="즐겨찾기">★</span></th>
+                        <th scope="col">옵션 상품명</th>
+                        <th scope="col" class="num" style="width: 100px">추가 가격</th>
+                        <th scope="col" style="width: 112px">상태</th>
+                        <th scope="col" style="width: 120px">쓰는 단위 상품</th>
+                        <th scope="col" style="width: 104px">최종수정</th>
+                      </tr></thead>
+                      <tbody data-rows></tbody>
+                    </table>
+                  </div>
+                  <div class="empty" data-empty hidden>
+                    <span class="empty__ic" data-icon="tag" data-icon-size="22"></span>
+                    <p data-empty-t>등록된 옵션 상품이 없습니다.</p>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <aside class="ez-cols__aside" aria-label="즐겨찾기 옵션">
+              <section class="panel" style="flex: 1 1 auto; min-height: 260px">
+                <div class="panel__head">
+                  <h2 class="t-h2" style="display: inline-flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="color: #f2b01e"><path d="M12 2.8l2.84 5.76 6.36.92-4.6 4.49 1.09 6.33L12 17.31l-5.69 2.99 1.09-6.33-4.6-4.49 6.36-.92z" fill="currentColor" /></svg>즐겨찾기 옵션</h2>
+                  <span class="ez-meter" data-meter>0 / 10</span>
+                </div>
+                <div class="panel__body" style="display: flex; flex-direction: column; gap: 12px; min-height: 0">
+                  <p class="ez-lead">상품 등록 옵션 칸에 <b>이 순서대로</b> 칩으로 나옵니다. 끌어서 순서를 바꿉니다.</p>
+                  <ol class="ez-favs" data-favs></ol>
+                  <div class="ez-favempty" data-favempty hidden>즐겨찾기 옵션이 없습니다.<br />목록에서 옵션 앞 ☆ 를 누르면 여기에 담깁니다.</div>
+                </div>
+              </section>
+
+              <section class="panel">
+                <div class="panel__head"><h2 class="t-h2">상품 등록에서 이렇게 보입니다</h2></div>
+                <div class="panel__body" style="display: flex; flex-direction: column; gap: 10px">
+                  <div class="ez-pvbox" aria-hidden="true"><div class="ez-chips" data-pv></div></div>
+                  <a class="tlink" href="products-new-easy.html" style="font-size: 13px; align-self: flex-end">상품 등록 · UI 보완에서 확인 ›</a>
+                  <div class="ez-note"><span data-icon="info" data-icon-size="15"></span><span>즐겨찾기는 이 BP 의 모든 관리자가 같은 목록을 씁니다. <span class="badge badge--warn">Q1</span> 계정마다 둘지 1팀 확인 필요</span></div>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- 옵션 상품 등록 — 기존 화면과 같은 레이어 팝업. 옵션 코드는 등록하면 자동으로 붙는다.
+         이미 있는 이름이면 칸 아래에 알리고 [열기 ›]로 그 옵션의 수정 팝업을 연다. 「즐겨찾기에도 넣기」는 활성일 때만 -->
+    <div class="modal" id="pop-op-add" hidden role="dialog" aria-modal="true" aria-labelledby="pop-op-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="pop-op-t">옵션 상품 등록</h2>
+          <button class="iconbtn" type="button" data-m-close aria-label="닫기" data-icon="x" data-icon-size="16" style="margin-left: auto"></button>
+        </div>
+        <div class="modal__body" style="display: flex; flex-direction: column; gap: var(--s-4)">
+          <div class="field">
+            <label for="op-name">옵션 상품명 <span class="req">*</span></label>
+            <input class="input" id="op-name" maxlength="30" placeholder="예: 오트 우유 변경" autocomplete="off" data-a-name />
+            <span class="err" data-a-err hidden><span data-icon="alert" data-icon-size="13"></span>옵션 상품명을 입력해 주세요.</span>
+            <div class="ez-dup" data-a-dup hidden></div>
+          </div>
+          <div class="field">
+            <label for="op-price">추가 가격 <span class="req">*</span></label>
+            <span class="ez-unit">+<input class="input mono" id="op-price" inputmode="numeric" maxlength="9" placeholder="0" data-a-price style="width: 140px" />원</span>
+            <span class="help">0원이면 가격 변동이 없는 옵션입니다. 단위 상품에 넣을 때 기본값으로 불러오고, 단위 상품마다 바꿀 수 있습니다. 옵션 코드는 등록하면 자동으로 붙습니다.</span>
+          </div>
+          <div class="field">
+            <label>상태</label>
+            <div class="ez-row-sw"><span class="toggle" role="switch" aria-pressed="true" tabindex="0" aria-label="상태" data-a-use></span><span data-a-use-t>활성</span></div>
+          </div>
+          <div class="field">
+            <label>즐겨찾기</label>
+            <label class="ez-favcheck"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="즐겨찾기에도 넣기" data-a-fav><svg width="11" height="11" aria-hidden="true"><use href="#i-check" /></svg></span>즐겨찾기에도 넣기 <span class="subtle" data-a-fav-h></span></label>
+            <span class="help">넣으면 상품 등록 옵션 칸의 「즐겨찾기 옵션」 칩 맨 뒤에 나옵니다.</span>
+          </div>
+        </div>
+        <div class="modal__foot">
+          <button class="btn btn--ghost" type="button" data-m-close>취소</button>
+          <button class="btn btn--primary" type="button" data-a-save>등록</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 옵션 상품 수정 — 기존 화면과 같은 레이어 팝업(넓은 상자). 목록에서 줄 · 옵션 상품명 · 쓰는 단위 상품을 누르면 연다. 옵션 코드는 바꿀 수 없다.
+         이름 · 상태를 바꾸면 이 옵션을 넣은 모든 단위 상품의 SET 에 바로 반영되고, 추가 가격은 단위 상품에서 따로 바꾸지 않은 SET 줄에만 반영된다(PL-45).
+         삭제는 쓰는 단위 상품이 없을 때만 — 막히면 [삭제] 옆에 이유를 글로 둔다. 머리 ☆ 로 즐겨찾기를 넣고 뺀다(바로 반영) -->
+    <div class="modal" id="pop-op-edit" hidden role="dialog" aria-modal="true" aria-labelledby="pop-ope-t">
+      <div class="modal__box modal__box--wide">
+        <div class="modal__head">
+          <h2 class="t-h2" id="pop-ope-t">옵션 상품 수정</h2>
+          <span class="ez-mhead-star"><span data-e-star-box></span><span data-e-star-t>즐겨찾기</span></span>
+          <button class="iconbtn" type="button" data-m-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body" style="display: flex; flex-direction: column; gap: var(--s-4)">
+          <dl class="ez-info"><dt>옵션 코드</dt><dd class="mono" data-e-code></dd><dt>등록</dt><dd class="mono" data-e-reg></dd><dt>최종수정</dt><dd class="mono" data-e-mod></dd></dl>
+          <div class="grid grid--2" style="align-items: start">
+            <div class="field">
+              <label for="ope-name">옵션 상품명 <span class="req">*</span></label>
+              <input class="input" id="ope-name" maxlength="30" autocomplete="off" data-e-name />
+              <span class="err" data-e-err hidden><span data-icon="alert" data-icon-size="13"></span><span data-e-err-t></span></span>
+            </div>
+            <div class="field">
+              <label for="ope-price">추가 가격 <span class="req">*</span></label>
+              <span class="ez-unit">+<input class="input mono" id="ope-price" inputmode="numeric" maxlength="9" data-e-price style="width: 140px" />원</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>상태</label>
+            <div class="ez-row-sw"><span class="toggle" role="switch" aria-pressed="true" tabindex="0" aria-label="상태" data-e-use></span><span data-e-use-t>활성</span></div>
+            <span class="help">비활성으로 바꾸면 옵션 SET 에서 새로 고를 수 없고, 이미 넣은 SET 에서는 부가서비스에 보이지 않습니다. 즐겨찾기에서도 빠집니다.</span>
+          </div>
+          <div class="field">
+            <label>이 옵션 상품을 쓰는 단위 상품 <span class="subtle" data-e-n></span></label>
+            <div class="tblwrap"><table class="tbl">
+              <thead><tr><th scope="col">단위 상품</th><th scope="col">SET</th></tr></thead>
+              <tbody data-e-uses></tbody>
+            </table></div>
+          </div>
+          <div class="ez-note" data-e-impact></div>
+        </div>
+        <div class="modal__foot">
+          <button class="btn btn--secondary" type="button" data-e-del>삭제</button>
+          <span class="ez-delwhy" data-e-delwhy></span>
+          <button class="btn btn--ghost" type="button" data-m-close>취소</button>
+          <button class="btn btn--primary" type="button" data-e-save>저장</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        /* 목업 전용 — 옵션 상품 · 즐겨찾기. 옵션 데이터는 화면 안에만 있고, 즐겨찾기만 브라우저 저장소에 둬 상품 등록 보완안이 읽는다 */
+        var FAV_KEY = "whale-mockup-opt-fav", FAV_MAX = 10;
+        /* [이름, 코드, 추가 가격, 활성, 최종수정, 쓰는 단위 상품 [[상품, SET]]] — option-products.html 과 같은 예시 */
+        var SEED = [
+          ["샷 추가", "OP000001", 500, true, "2026-11-10", [["아메리카노", "추가"], ["카페라떼", "추가"], ["바닐라라떼", "추가"], ["아메리카노 2잔 + 치즈케익 세트", "아메리카노 1 · 추가"]]],
+          ["바닐라 시럽", "OP000002", 500, true, "2026-11-18", [["아메리카노", "추가"], ["카페라떼", "추가"], ["아메리카노 2잔 + 치즈케익 세트", "아메리카노 2 · 추가"]]],
+          ["헤이즐넛 시럽", "OP000003", 500, true, "2026-11-18", []],
+          ["휘핑 추가", "OP000004", 500, true, "2026-11-20", []],
+          ["디카페인 원두", "OP000005", 500, true, "2026-11-20", [["아메리카노", "원두 선택"], ["아메리카노 2잔 + 치즈케익 세트", "아메리카노 1 · 원두 선택"]]],
+          ["라지 사이즈", "OP000006", 700, true, "2026-11-24", []],
+          ["얼음 많이", "OP000007", 0, false, "2026-11-24", [["콜드브루", "얼음 양"]]],
+          ["포장 봉투", "OP000008", 100, true, "2026-11-25", [["크루아상", "포장"]]]
+        ];
+        var DEFAULT_FAV = ["OP000001", "OP000002", "OP000005", "OP000006", "OP000004"];
+        var TODAY = "2026-11-30";
+        var opts, fav, f = { q: "", st: "all", stat: "all", onlyFav: false }, cur = null, seq = 8, fresh = {}, opener = null;
+
+        var $ = function (s, r) { return (r || document).querySelector(s); };
+        var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
+        var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+        var norm = function (s) { return String(s).replace(/\s+/g, "").toLowerCase(); };
+        var num = function (s) { return +(String(s || "").replace(/\D/g, "") || 0); };
+        var won = function (n) { return n.toLocaleString() + "원"; };
+        var ic = function (n, s) { return '<svg width="' + (s || 14) + '" height="' + (s || 14) + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
+        var pressed = function (el) { return el.getAttribute("aria-pressed") === "true"; };
+        var checked = function (el) { return el.getAttribute("aria-checked") === "true"; };
+        var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.84 5.76 6.36.92-4.6 4.49 1.09 6.33L12 17.31l-5.69 2.99 1.09-6.33-4.6-4.49 6.36-.92z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+        var GRIP = '<svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.3"/><circle cx="9" cy="3" r="1.3"/><circle cx="3" cy="7" r="1.3"/><circle cx="9" cy="7" r="1.3"/><circle cx="3" cy="11" r="1.3"/><circle cx="9" cy="11" r="1.3"/></g></svg>';
+        function toast(t) { var d = document.createElement("div"); d.className = "scopetoast"; d.setAttribute("role", "status"); d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2600); }
+
+        function load(empty) {
+          opts = empty ? [] : SEED.map(function (o) { return { name: o[0], code: o[1], price: o[2], on: o[3], mod: o[4], reg: o[4], uses: o[5].slice() }; });
+          seq = empty ? 0 : 8;
+          try { var s = JSON.parse(localStorage.getItem(FAV_KEY) || "null"); fav = s ? s.map(function (x) { return x[1]; }) : DEFAULT_FAV.slice(); } catch (e) { fav = DEFAULT_FAV.slice(); }
+          if (empty) fav = [];
+          /* 저장소에만 있는 옵션(이 목업 목록에 없는 것)은 뺀다 */
+          fav = fav.filter(function (c) { var o = byCode(c); return o && o.on; });
+        }
+        function byCode(c) { return opts.filter(function (o) { return o.code === c; })[0]; }
+        function byName(n, except) { return opts.filter(function (o) { return o !== except && norm(o.name) === norm(n); })[0]; }
+        function saveFav() { try { localStorage.setItem(FAV_KEY, JSON.stringify(fav.map(function (c) { var o = byCode(c); return [o.name, o.code, o.price]; }))); } catch (e) {} }
+        function isFav(o) { return fav.indexOf(o.code) > -1; }
+        function dropFav(o) { if (isFav(o)) fav.splice(fav.indexOf(o.code), 1); }
+
+        /* 즐겨찾기 넣기 · 빼기 — 막히면 이유를 토스트로 */
+        function setFav(o, want) {
+          if (want === isFav(o)) return true;
+          if (want) {
+            if (!o.on) { toast("비활성 옵션 상품은 즐겨찾기에 넣을 수 없습니다."); return false; }
+            if (fav.length >= FAV_MAX) { toast("즐겨찾기는 " + FAV_MAX + "개까지 둘 수 있습니다. 오른쪽에서 하나를 빼 주세요."); return false; }
+            fav.push(o.code);
+            toast("「" + o.name + "」을 즐겨찾기 " + fav.length + "번째에 넣었습니다.");
+          } else {
+            dropFav(o);
+            toast("「" + o.name + "」을 즐겨찾기에서 뺐습니다.");
+          }
+          saveFav();
+          return true;
+        }
+        function starBtn(o, attr) {
+          var dis = !o.on && !isFav(o);
+          return '<button class="ez-star" type="button" ' + attr + ' aria-pressed="' + isFav(o) + '"' + (dis ? ' aria-disabled="true" title="비활성 옵션 상품은 즐겨찾기에 넣을 수 없습니다."' : ' title="' + (isFav(o) ? "즐겨찾기에서 빼기" : "즐겨찾기에 넣기") + '"') +
+            ' aria-label="' + esc(o.name) + ' 즐겨찾기">' + STAR + "</button>";
+        }
+
+        function match(o) {
+          if (f.q && norm(o.name).indexOf(norm(f.q)) < 0 && o.code.toLowerCase().indexOf(f.q.trim().toLowerCase()) < 0) return false;
+          if ((f.st === "on" || f.stat === "on") && !o.on) return false;
+          if ((f.st === "off" || f.stat === "off") && o.on) return false;
+          if (f.stat === "unused" && o.uses.length) return false;
+          if (f.onlyFav && !isFav(o)) return false;
+          return true;
+        }
+        function hasCond() { return !!(f.q || f.st !== "all" || f.stat !== "all" || f.onlyFav); }
+        function resetFilter() { f = { q: "", st: "all", stat: "all", onlyFav: false }; $("[data-q]").value = ""; }
+
+        function draw() {
+          var rows = opts.slice().sort(function (a, b) { return b.code < a.code ? -1 : 1; }).filter(match);
+          $("[data-rows]").innerHTML = rows.map(function (o) {
+            return '<tr class="ez-row' + (o.on ? "" : " ez-row--off") + '" data-code="' + o.code + '"' + (cur === o ? ' aria-current="true"' : "") + ">" +
+              '<td class="ez-c">' + starBtn(o, 'data-star="' + o.code + '"') + "</td>" +
+              '<td><div class="ez-name"><span><button class="tlink ez-pname" type="button" data-edit="' + o.code + '" style="background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-weight: 600">' + esc(o.name) + "</button>" + (fresh[o.code] ? '<span class="ez-new">방금 등록</span>' : "") + '</span><span class="ez-code">' + o.code + "</span></div></td>" +
+              '<td class="num mono">' + won(o.price) + "</td>" +
+              '<td><span class="ez-stat-cell"><span class="toggle" role="switch" aria-pressed="' + o.on + '" tabindex="0" aria-label="' + esc(o.name) + ' 상태" data-rowuse="' + o.code + '"></span>' + (o.on ? "활성" : '<span class="subtle">비활성</span>') + "</span></td>" +
+              '<td><button type="button" class="ez-used' + (o.uses.length ? "" : " ez-used--zero") + '" data-edit="' + o.code + '">' + (o.uses.length ? o.uses.length + "개 상품" : "안 씀") + "</button></td>" +
+              '<td class="mono" style="white-space: nowrap">' + o.mod + "</td></tr>";
+          }).join("");
+          var none = !rows.length;
+          $("[data-tbl]").hidden = none;
+          $("[data-empty]").hidden = !none;
+          $("[data-empty-t]").textContent = opts.length ? "조건에 맞는 옵션 상품이 없습니다." : "등록된 옵션 상품이 없습니다. 오른쪽 위 [등록]으로 첫 옵션을 만들어 보세요.";
+          $("[data-count]").textContent = (hasCond() ? rows.length + "건 / " : "") + "전체 " + opts.length + "건";
+          $("[data-clear]").hidden = !hasCond();
+          var n = { all: opts.length, on: 0, off: 0, unused: 0 };
+          opts.forEach(function (o) { n[o.on ? "on" : "off"]++; if (!o.uses.length) n.unused++; });
+          Object.keys(n).forEach(function (k) { $('[data-n="' + k + '"]').textContent = n[k]; });
+          $$("[data-stat]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.stat === f.stat)); });
+          $$("[data-st]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.st === f.st)); });
+          $("[data-onlyfav]").setAttribute("aria-checked", String(f.onlyFav));
+          drawFav();
+        }
+
+        function drawFav() {
+          var list = fav.map(byCode);
+          $("[data-meter]").textContent = list.length + " / " + FAV_MAX;
+          $("[data-favempty]").hidden = !!list.length;
+          $("[data-favs]").hidden = !list.length;
+          $("[data-favs]").innerHTML = list.map(function (o, i) {
+            return '<li class="ez-fav" draggable="true" data-fav="' + o.code + '">' +
+              '<span class="ez-fav__grip" title="끌어서 순서 바꾸기">' + GRIP + "</span>" +
+              '<span class="ez-fav__no">' + (i + 1) + "</span>" +
+              '<span class="ez-fav__name">' + esc(o.name) + ' <span class="mono subtle" style="font-size: 12px">+' + o.price.toLocaleString() + "</span></span>" +
+              '<span class="ez-fav__btns"><button type="button" data-unfav="' + o.code + '" aria-label="' + esc(o.name) + ' 즐겨찾기에서 빼기" title="빼기">' + ic("x", 13) + "</button></span></li>";
+          }).join("");
+          var Q = '<span class="ez-q"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.84 5.76 6.36.92-4.6 4.49 1.09 6.33L12 17.31l-5.69 2.99 1.09-6.33-4.6-4.49 6.36-.92z"/></svg>즐겨찾기 옵션</span>';
+          $("[data-pv]").innerHTML = list.length
+            ? Q + list.map(function (o) { return '<span class="ez-chip">+ ' + esc(o.name) + ' <span class="mono subtle">' + o.price.toLocaleString() + "</span></span>"; }).join("")
+            : '<span class="ez-q" style="color: #999">즐겨찾기 옵션이 없으면 칩 대신 「옵션 상품 관리에서 ☆ 로 추가」 안내가 보입니다.</span>';
+        }
+
+        /* ---------- 팝업 여닫기 ---------- */
+        function openModal(id) {
+          $$(".modal:not([hidden])").forEach(function (m) { m.hidden = true; });
+          if (!opener || !document.body.contains(opener) || opener.closest(".modal")) opener = document.activeElement;
+          $(id).hidden = false;
+        }
+        function closeModal() {
+          $$(".modal").forEach(function (m) { m.hidden = true; });
+          cur = null; draw();
+          if (opener && document.body.contains(opener) && !opener.closest(".modal")) opener.focus();
+          opener = null;
+        }
+
+        /* ---------- 등록 팝업 ---------- */
+        function openAdd() {
+          opener = document.activeElement;
+          $("[data-a-name]").value = ""; $("[data-a-price]").value = "";
+          $("[data-a-use]").setAttribute("aria-pressed", "true");
+          $("[data-a-fav]").setAttribute("aria-checked", "false");
+          $("[data-a-err]").hidden = true; $("[data-a-dup]").hidden = true;
+          addSync();
+          openModal("#pop-op-add");
+          setTimeout(function () { $("[data-a-name]").focus(); }, 30);
+        }
+        function addSync() {
+          var on = pressed($("[data-a-use]")), full = fav.length >= FAV_MAX, fv = $("[data-a-fav]");
+          $("[data-a-use-t]").textContent = on ? "활성" : "비활성";
+          var block = !on || full;
+          if (block) fv.setAttribute("aria-checked", "false");
+          if (block) fv.setAttribute("disabled", ""); else fv.removeAttribute("disabled");
+          $("[data-a-fav-h]").textContent = !on ? "(비활성은 넣을 수 없습니다)" : full ? "(즐겨찾기 " + FAV_MAX + "개가 다 찼습니다)" : "";
+        }
+        function checkDup() {
+          var v = $("[data-a-name]").value.trim(), d = byName(v), box = $("[data-a-dup]");
+          box.hidden = !(v && d);
+          if (v && d) box.innerHTML = ic("alert", 13) + "이미 있는 옵션 상품입니다 — <b>" + esc(d.name) + '</b> <span class="mono subtle">' + d.code + "</span>" + (d.on ? "" : " (비활성)") + ' <button type="button" class="tlink" data-edit="' + d.code + '" style="background: none; border: 0; padding: 0; cursor: pointer; font: inherit">열기 ›</button>';
+          if (v) $("[data-a-err]").hidden = true;
+          return !!d;
+        }
+        function saveAdd() {
+          var nameEl = $("[data-a-name]"), v = nameEl.value.trim();
+          if (!v) { $("[data-a-err]").hidden = false; nameEl.focus(); return; }
+          if (checkDup()) { nameEl.focus(); return; }
+          var o = { name: v, code: "OP" + String(++seq).padStart(6, "0"), price: num($("[data-a-price]").value), on: pressed($("[data-a-use]")), mod: TODAY, reg: TODAY, uses: [] };
+          opts.push(o);
+          fresh[o.code] = 1;
+          var wantFav = checked($("[data-a-fav]"));
+          resetFilter();
+          closeModal();
+          if (wantFav) setFav(o, true); else toast("「" + o.name + "」 " + o.code + " 을 등록했습니다.");
+          draw();
+        }
+
+        /* ---------- 수정 팝업 ---------- */
+        function openEdit(o) {
+          cur = o;
+          $("[data-e-code]").textContent = o.code;
+          $("[data-e-reg]").textContent = o.reg;
+          $("[data-e-mod]").textContent = o.mod;
+          $("[data-e-name]").value = o.name;
+          $("[data-e-price]").value = o.price.toLocaleString();
+          $("[data-e-use]").setAttribute("aria-pressed", String(o.on));
+          $("[data-e-err]").hidden = true;
+          $("[data-e-n]").textContent = o.uses.length + "개";
+          $("[data-e-uses]").innerHTML = o.uses.length
+            ? o.uses.map(function (u) { return '<tr><td><a class="tlink" href="products-detail-easy.html' + (/세트/.test(u[0]) ? "?state=set" : "") + '">' + esc(u[0]) + "</a></td><td>" + esc(u[1]) + "</td></tr>"; }).join("")
+            : '<tr><td colspan="2" class="subtle" style="text-align: center">아직 이 옵션을 넣은 단위 상품이 없습니다.</td></tr>';
+          $("[data-e-del]").disabled = !!o.uses.length;
+          $("[data-e-delwhy]").textContent = o.uses.length ? "쓰는 단위 상품이 있어 삭제할 수 없습니다. 비활성으로 바꿔 주세요." : "";
+          editSync();
+          openModal("#pop-op-edit");
+          draw();
+          setTimeout(function () { $("[data-e-name]").focus(); }, 30);
+        }
+        function editSync() {
+          var o = cur, on = pressed($("[data-e-use]"));
+          $("[data-e-use-t]").textContent = on ? "활성" : "비활성";
+          $("[data-e-star-box]").innerHTML = starBtn({ name: o.name, code: o.code, on: on }, "data-e-star");
+          $("[data-e-star-t]").textContent = isFav(o) ? "즐겨찾기 " + (fav.indexOf(o.code) + 1) + "번째" : "즐겨찾기";
+          var imp = $("[data-e-impact]");
+          if (o.uses.length && !on && o.on) { imp.className = "ez-note ez-note--risk"; imp.innerHTML = ic("warn", 15) + "<span>저장하면 단위 상품 " + o.uses.length + "개의 부가서비스에서 이 옵션이 보이지 않습니다." + (isFav(o) ? " 즐겨찾기에서도 빠집니다." : "") + "</span>"; }
+          else if (o.uses.length) { imp.className = "ez-note"; imp.innerHTML = ic("info", 15) + '<span>옵션 상품명 · 상태를 바꾸면 위 단위 상품 ' + o.uses.length + '개의 옵션 SET 에 바로 반영됩니다. 추가 가격은 단위 상품에서 따로 바꾸지 않은 곳에만 반영됩니다. <span class="badge badge--warn">Q3</span></span>'; }
+          else { imp.className = "ez-note"; imp.innerHTML = ic("info", 15) + "<span>쓰는 단위 상품이 없어 삭제할 수 있습니다." + (!on && isFav(o) ? " 비활성으로 저장하면 즐겨찾기에서 빠집니다." : "") + "</span>"; }
+        }
+        function saveEdit() {
+          var o = cur, v = $("[data-e-name]").value.trim(), err = $("[data-e-err]");
+          if (!v) { err.hidden = false; $("[data-e-err-t]").textContent = "옵션 상품명을 입력해 주세요."; $("[data-e-name]").focus(); return; }
+          var d = byName(v, o);
+          if (d) { err.hidden = false; $("[data-e-err-t]").textContent = "이미 있는 옵션 상품명입니다(" + d.code + ")."; $("[data-e-name]").focus(); return; }
+          var on = pressed($("[data-e-use]"));
+          o.name = v; o.price = num($("[data-e-price]").value);
+          if (!on) dropFav(o);
+          o.on = on; o.mod = TODAY;
+          saveFav();
+          toast("「" + o.name + "」을 저장했습니다.");
+          closeModal();
+        }
+        function delEdit() {
+          var o = cur;
+          if (o.uses.length) return;
+          if (!confirm("「" + o.name + "」 옵션 상품을 삭제할까요?")) return;
+          dropFav(o);
+          opts.splice(opts.indexOf(o), 1);
+          saveFav();
+          toast("「" + o.name + "」을 삭제했습니다.");
+          closeModal();
+        }
+
+        /* ---------- 끌어서 순서 바꾸기 ---------- */
+        var dragCode = null, favList = $("[data-favs]");
+        favList.addEventListener("dragstart", function (e) { var li = e.target.closest("[data-fav]"); if (!li) return; dragCode = li.dataset.fav; li.setAttribute("data-drag", ""); e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", dragCode); } catch (x) {} });
+        favList.addEventListener("dragover", function (e) { var li = e.target.closest("[data-fav]"); if (!li || !dragCode) return; e.preventDefault(); $$("[data-over]", favList).forEach(function (x) { x.removeAttribute("data-over"); }); if (li.dataset.fav !== dragCode) li.setAttribute("data-over", ""); });
+        favList.addEventListener("drop", function (e) {
+          var li = e.target.closest("[data-fav]"); if (!li || !dragCode) return; e.preventDefault();
+          var from = fav.indexOf(dragCode), to = fav.indexOf(li.dataset.fav);
+          if (from > -1 && to > -1 && from !== to) { fav.splice(from, 1); fav.splice(to, 0, dragCode); saveFav(); }
+          dragCode = null; drawFav();
+        });
+        favList.addEventListener("dragend", function () { dragCode = null; drawFav(); });
+
+        /* ---------- 클릭 — 이 스크립트가 app.js 보다 먼저 듣는다. 스위치 · 체크는 app.js 가 뒤에 뒤집으므로 그 뒤에 읽는다 ---------- */
+        document.addEventListener("click", function (e) {
+          var t = e.target, x;
+          if ((x = t.closest("[data-ez-demo]"))) {
+            var k = x.dataset.ezDemo;
+            if (k === "reset") { try { localStorage.removeItem(FAV_KEY); } catch (er) {} load(false); toast("즐겨찾기를 처음 예시로 되돌렸습니다."); }
+            else load(k === "zero");
+            fresh = {}; resetFilter(); draw(); return;
+          }
+          if (t.closest("[data-add-open]")) { openAdd(); return; }
+          if (t.closest("[data-a-save]")) { saveAdd(); return; }
+          if (t.closest("[data-a-use]")) { setTimeout(addSync, 0); return; }
+          if (t.closest("[data-e-save]")) { saveEdit(); return; }
+          if (t.closest("[data-e-del]")) { delEdit(); return; }
+          if (t.closest("[data-e-use]")) { setTimeout(editSync, 0); return; }
+          if (t.closest("[data-m-close]")) { closeModal(); return; }
+          if (t.matches(".modal")) { closeModal(); return; }
+          if ((x = t.closest("[data-e-star]"))) {
+            if (!pressed($("[data-e-use]")) && !isFav(cur)) { toast("비활성 옵션 상품은 즐겨찾기에 넣을 수 없습니다."); return; }
+            setFav(cur, !isFav(cur)); editSync(); draw(); return;
+          }
+          if ((x = t.closest("[data-star]"))) { setFav(byCode(x.dataset.star), !pressed(x)); draw(); return; }
+          if ((x = t.closest("[data-rowuse]"))) {
+            var o = byCode(x.dataset.rowuse); o.on = !o.on; o.mod = TODAY;
+            if (!o.on && isFav(o)) { dropFav(o); saveFav(); }
+            toast(o.on ? "「" + o.name + "」을 활성으로 바꿨습니다." : "「" + o.name + "」을 비활성으로 바꿨습니다." + (o.uses.length ? " 단위 상품 " + o.uses.length + "개의 부가서비스에서 보이지 않습니다." : ""));
+            draw(); return;
+          }
+          if ((x = t.closest("[data-edit]"))) { openEdit(byCode(x.dataset.edit)); return; }
+          if ((x = t.closest("tr.ez-row")) && !t.closest("button, .toggle, a")) { openEdit(byCode(x.dataset.code)); return; }
+          if ((x = t.closest("[data-stat]"))) { f.stat = x.dataset.stat; if (f.stat !== "all") f.st = "all"; draw(); return; }
+          if ((x = t.closest("[data-st]"))) { f.st = x.dataset.st; f.stat = "all"; draw(); return; }
+          if ((x = t.closest("[data-onlyfav]"))) { setTimeout(function () { f.onlyFav = checked(x); draw(); }, 0); return; }
+          if (t.closest("[data-clear]")) { resetFilter(); draw(); return; }
+          if ((x = t.closest("[data-unfav]"))) { setFav(byCode(x.dataset.unfav), false); draw(); return; }
+        });
+        document.addEventListener("input", function (e) {
+          if (e.target.matches("[data-q]")) { f.q = e.target.value; draw(); }
+          if (e.target.matches("[data-a-name]")) checkDup();
+          if (e.target.matches("[data-a-price], [data-e-price]")) { var n = num(e.target.value); e.target.value = e.target.value ? n.toLocaleString() : ""; }
+        });
+        document.addEventListener("keydown", function (e) {
+          var t = e.target, open = $(".modal:not([hidden])");
+          if (e.key === "Escape" && open) { closeModal(); return; }
+          if (e.key === "Enter" && open && t.matches("input")) { e.preventDefault(); if (open.id === "pop-op-add") saveAdd(); else saveEdit(); return; }
+          if ((e.key === "Enter" || e.key === " ") && t.matches("[data-a-fav], [data-onlyfav], .toggle")) { e.preventDefault(); t.click(); }
+        });
+
+        load(false);
+        draw();
+      })();
+    </script>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>

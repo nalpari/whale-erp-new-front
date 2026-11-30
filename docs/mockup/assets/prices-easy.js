@@ -1,0 +1,190 @@
+/* 목업 전용 — 가격 정보 관리 · UI 보완안(2026-11-27) 공용 가격 표. prices-new-easy · prices-detail-easy 가 쓴다.
+   기능은 원래 가격 표와 같다(PL-31 ~ 35): 상품마다 기본 가격 + 부가서비스 다섯 칸(POS · KIOSK · 테이블오더 · 픽업오더 · QR오더).
+   빈 칸 규칙 — 부가서비스 칸을 비우면 기본 가격, 기본 가격을 비우면 일반은 표준가격 · 프로모션은 일반 가격(없으면 표준가격). 0 은 무료.
+   일괄 적용 — 체크한 상품 × 고른 칸에 정액(표준가격 − 값) · 정률(표준가격 × (1 − 값%)) · 지정가, 원 미만은 버린다.
+   바꾼 것: 부가서비스 칸은 접어 두고(따로 정한 칸은 칩으로) 펼쳐서 고친다 · 「적용 가격」 열에 실제 가격과 표준가 대비 비율 · 체크하면 나타나는 일괄 적용 줄(적용 전 미리보기) ·
+   바꾼 칸은 「이전 값」 표시 · 상품 찾기 · 바뀐 칸만 보기. */
+(function () {
+  var SVC = ["POS", "KIOSK", "테이블오더", "픽업오더", "QR오더"];
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var won = function (n) { return Number(n).toLocaleString("ko-KR"); };
+  var num = function (v) { var d = String(v == null ? "" : v).replace(/\D/g, ""); return d === "" ? null : +d; };
+  var ic = function (n, s) { return '<svg width="' + (s || 13) + '" height="' + (s || 13) + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
+
+  var CSS = '.pg-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 20px;border-bottom:1px solid var(--hairline)}' +
+    '.pg-tools .inputwrap{width:240px}.pg-tools label{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}.pg-count{margin-left:auto;font-size:13px;color:#777}' +
+    '.pg-sel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 20px;background:#eef1f4;border-bottom:1px solid var(--hairline);font-size:13.5px}' +
+    '.pg-sel b{font-weight:600}.pg-sel .select{width:auto;height:32px}.pg-sel .input{width:96px;height:32px;text-align:right}.pg-prev{color:#555;font-size:12.5px}' +
+    '.pg-in{width:124px;text-align:right}.pg-in.pg-svc{width:92px}.pg-in.chg{border-color:#7aa2ee!important;background:#f4f8ff}' +
+    '.pg-was{display:block;font-size:11.5px;color:#5e8ce9;margin-top:2px;text-align:right}.pg-eff b{font-weight:600}.pg-eff small{display:block;font-size:11.5px;color:#888}' +
+    '.pg-eff .down{color:#c2410c}.pg-eff .up{color:#5e8ce9}.pg-chips{display:flex;flex-wrap:wrap;gap:4px}.pg-chip{font-size:12px;border:1px solid var(--hairline-strong);border-radius:100px;padding:1px 8px;white-space:nowrap}' +
+    '.pg-bar{position:sticky;bottom:0;z-index:4;display:flex;align-items:center;gap:8px;padding:10px 20px;background:#fff;border-top:1px solid var(--hairline-strong);box-shadow:0 -2px 6px rgba(40,47,55,.06)}' +
+    '.pg-bar b{font-weight:600}.pg-bar .pg-end{margin-left:auto;display:flex;gap:6px}.pg-x{color:#999}.pg-empty{padding:28px;text-align:center;color:#999;font-size:13.5px}' +
+    'tr.pg-row.is-chg > td:first-child{box-shadow:inset 3px 0 0 #7aa2ee}';
+
+  function mount(el, opt) {
+    /* 다시 그릴 때(유형 · 상품 리스트를 바꿀 때) 앞서 붙인 이벤트가 겹치지 않게 빈 칸으로 갈아 끼운다 */
+    if (el._pg) { var fresh = el.cloneNode(false); el.parentNode.replaceChild(fresh, el); el = fresh; }
+    el._pg = true;
+    if (!document.getElementById("pg-css")) { var st = document.createElement("style"); st.id = "pg-css"; st.textContent = CSS; document.head.appendChild(st); }
+    var promo = !!opt.promo, ro = !!opt.readonly;
+    var rows = opt.items.map(function (it) {
+      var svc = {}; SVC.forEach(function (s) { svc[s] = it.svc && it.svc[s] != null ? it.svc[s] : null; });
+      return { code: it.code, name: it.name, std: it.std, upd: it.upd || "", base: it.base == null ? null : it.base, svc: svc, o: { base: it.base == null ? null : it.base, svc: Object.assign({}, svc) }, on: false };
+    });
+    var ui = { q: "", onlyChg: false, open: !!opt.open };
+
+    el.innerHTML =
+      '<div class="pg-tools">' +
+      '<div class="inputwrap"><span data-icon="search" data-icon-done="1">' + ic("search", 15) + '</span><input class="input" data-pg-q placeholder="상품명 · 상품 코드" autocomplete="off" aria-label="상품 찾기" /></div>' +
+      (opt.isNew ? "" : '<label><span class="check" role="checkbox" aria-checked="false" tabindex="0" data-pg-only>' + ic("check", 11) + "</span>바뀐 칸만 보기</label>") +
+      '<button class="btn btn--secondary btn--sm" type="button" data-pg-open></button>' +
+      '<span class="pg-count" data-pg-count></span></div>' +
+      '<div class="pg-sel" data-pg-sel hidden></div>' +
+      '<div class="tblwrap"><table class="tbl" data-pg-table><thead data-pg-head></thead><tbody data-pg-body></tbody></table></div>' +
+      '<div class="pg-empty" data-pg-empty hidden>조건에 맞는 상품이 없습니다.</div>' +
+      (opt.bar === false ? "" : '<div class="pg-bar" data-pg-bar></div>');
+    var $ = function (s) { return el.querySelector(s); };
+    var $$ = function (s) { return [].slice.call(el.querySelectorAll(s)); };
+
+    function changed(r) { var c = []; if (r.base !== r.o.base) c.push("base"); SVC.forEach(function (s) { if (r.svc[s] !== r.o.svc[s]) c.push(s); }); return c; }
+    function count() { return rows.reduce(function (n, r) { return n + changed(r).length; }, 0); }
+    function eff(r) {
+      if (r.base == null) return promo ? '<span class="subtle">일반 가격 적용</span>' : '<b>' + won(r.std) + '원</b><small>표준가 적용</small>';
+      if (r.base === 0) return '<b>0원</b> <span class="tag">무료</span>';
+      var d = Math.round((r.base - r.std) / r.std * 100);
+      return "<b>" + won(r.base) + "원</b><small" + (d < 0 ? ' class="down"' : d > 0 ? ' class="up"' : "") + ">표준가 대비 " + (d > 0 ? "+" : "") + d + "%</small>";
+    }
+    function input(r, key) {
+      var v = key === "base" ? r.base : r.svc[key], o = key === "base" ? r.o.base : r.o.svc[key], chg = !opt.isNew && v !== o;
+      var ph = key === "base" ? (promo ? "일반가 적용" : "표준가 적용") : "기본";
+      return '<input class="input mono pg-in' + (key === "base" ? "" : " pg-svc") + (chg ? " chg" : "") + '" data-k="' + key + '" inputmode="numeric" placeholder="' + ph + '" aria-label="' + esc(r.name) + " " + (key === "base" ? "기본 가격" : key) + '" value="' + (v == null ? "" : won(v)) + '"' + (ro ? " disabled" : "") + " />" +
+        (chg ? '<span class="pg-was">이전 ' + (o == null ? "빈 칸" : won(o)) + "</span>" : "");
+    }
+    function head() {
+      $("[data-pg-head]").innerHTML = "<tr>" + (ro ? "" : '<th scope="col" style="width: 40px"><span class="check" role="checkbox" tabindex="0" aria-label="보이는 상품 모두 선택" data-pg-all>' + ic("check", 11) + "</span></th>") +
+        '<th scope="col">상품</th><th scope="col" class="num">표준가격</th><th scope="col" class="num">기본 가격</th><th scope="col">적용 가격</th>' +
+        (ui.open ? SVC.map(function (s) { return '<th scope="col" class="num">' + s + "</th>"; }).join("") : '<th scope="col">부가서비스별 가격</th>') +
+        (opt.showUpd ? '<th scope="col">최종수정</th>' : "") + "</tr>";
+    }
+    function visible() {
+      var q = ui.q.trim().toLowerCase();
+      return rows.filter(function (r) { return (!q || r.name.toLowerCase().indexOf(q) > -1 || r.code.toLowerCase().indexOf(q) > -1) && (!ui.onlyChg || changed(r).length); });
+    }
+    function body() {
+      var vs = visible();
+      $("[data-pg-body]").innerHTML = vs.map(function (r) {
+        var c = changed(r).length;
+        var set = SVC.filter(function (s) { return r.svc[s] != null; });
+        return '<tr class="pg-row' + (c && !opt.isNew ? " is-chg" : "") + '" data-code="' + r.code + '">' +
+          (ro ? "" : '<td><span class="check" role="checkbox" aria-checked="' + r.on + '" tabindex="0" aria-label="' + esc(r.name) + ' 선택" data-pg-pick>' + ic("check", 11) + "</span></td>") +
+          '<td class="k"><a class="tlink" href="' + (opt.productHref || "#") + '">' + esc(r.name) + '</a><div class="subtle mono" style="font-size: 11.5px">' + r.code + "</div></td>" +
+          '<td class="num mono subtle">' + won(r.std) + "원</td>" +
+          '<td class="num">' + input(r, "base") + "</td>" +
+          '<td class="pg-eff" data-eff>' + eff(r) + "</td>" +
+          (ui.open ? SVC.map(function (s) { return '<td class="num">' + input(r, s) + "</td>"; }).join("")
+            : '<td>' + (set.length ? '<div class="pg-chips">' + set.map(function (s) { return '<span class="pg-chip">' + s + " " + (r.svc[s] === 0 ? "무료" : won(r.svc[s])) + "</span>"; }).join("") + "</div>" : '<span class="pg-x">기본 가격과 같음</span>') + "</td>") +
+          (opt.showUpd ? '<td class="mono subtle" style="font-size: 12.5px">' + (r.upd || "-") + "</td>" : "") + "</tr>";
+      }).join("");
+      $("[data-pg-empty]").hidden = vs.length > 0;
+      $("[data-pg-table]").closest(".tblwrap").hidden = vs.length === 0;
+      $("[data-pg-table]").style.minWidth = ui.open ? "1100px" : "";
+      var all = $("[data-pg-all]");
+      if (all) { var on = vs.filter(function (r) { return r.on; }).length; all.setAttribute("aria-checked", on === 0 ? "false" : on === vs.length ? "true" : "mixed"); }
+    }
+    function tools() {
+      var set = rows.filter(function (r) { return SVC.some(function (s) { return r.svc[s] != null; }); }).length;
+      $("[data-pg-open]").innerHTML = (ui.open ? "부가서비스별 가격 접기" : "부가서비스별 가격 펼치기") + (set && !ui.open ? " · " + set + "개 상품" : "");
+      $("[data-pg-count]").textContent = "상품 " + rows.length + "개" + (ui.q || ui.onlyChg ? " 중 " + visible().length + "개" : "");
+      var oc = $("[data-pg-only]"); if (oc) oc.setAttribute("aria-checked", String(ui.onlyChg));
+    }
+    /* 일괄 적용 줄 — 체크한 상품이 있을 때만. 적용 전에 첫 상품으로 결과를 미리 보인다 */
+    var bk = { col: "base", how: "amt", val: "" };
+    function calc(std, how, v) { return how === "amt" ? Math.max(0, std - v) : how === "pct" ? Math.max(0, Math.floor(std * (1 - v / 100))) : v; }
+    function sel() {
+      var picked = rows.filter(function (r) { return r.on; }), box = $("[data-pg-sel]");
+      box.hidden = ro || !picked.length;
+      if (box.hidden) return;
+      var v = num(bk.val), first = picked[0];
+      var prev = v == null ? "" : "예) " + esc(first.name) + " 표준가 " + won(first.std) + " → <b>" + won(calc(first.std, bk.how, v)) + "원</b>";
+      box.innerHTML = "<b>" + picked.length + "개 상품 선택</b>" +
+        '<select class="select" data-bk="col" aria-label="적용할 칸"><option value="base"' + (bk.col === "base" ? " selected" : "") + ">기본 가격</option>" + SVC.map(function (s) { return '<option value="' + s + '"' + (bk.col === s ? " selected" : "") + ">" + s + "</option>"; }).join("") + '<option value="allsvc"' + (bk.col === "allsvc" ? " selected" : "") + ">부가서비스 모두</option></select>에" +
+        '<select class="select" data-bk="how" aria-label="적용 방식"><option value="amt"' + (bk.how === "amt" ? " selected" : "") + '>정액 할인</option><option value="pct"' + (bk.how === "pct" ? " selected" : "") + '>정률 할인</option><option value="fix"' + (bk.how === "fix" ? " selected" : "") + ">지정가</option></select>" +
+        '<input class="input mono" data-bk="val" inputmode="numeric" placeholder="' + (bk.how === "pct" ? "%" : "원") + '" aria-label="값" value="' + esc(bk.val) + '" />' +
+        '<button class="btn btn--primary btn--sm" type="button" data-bk-go' + (v == null ? " disabled" : "") + ">적용</button>" +
+        '<span class="pg-prev" data-bk-prev>' + prev + "</span>" +
+        '<button class="tbtn" type="button" data-bk-clear style="margin-left: auto">선택 해제</button>';
+    }
+    function bar() {
+      var b = $("[data-pg-bar]"); if (!b) return;
+      if (opt.barHtml) { b.innerHTML = opt.barHtml(count()); return; }
+      var n = count();
+      b.innerHTML = ro ? '<span class="subtle">' + (opt.roText || "고칠 수 없는 가격 리스트입니다.") + "</span>"
+        : (n ? "바뀐 가격 <b>" + n + "칸</b>" : '<span class="subtle">바뀐 가격 없음</span>') +
+          '<span class="pg-end"><button class="btn btn--ghost btn--sm" type="button" data-pg-revert' + (n ? "" : " disabled") + '>되돌리기</button><button class="btn btn--primary btn--sm" type="button" data-pg-save' + (n ? "" : ' disabled title="바뀐 가격이 없습니다."') + ">저장</button></span>";
+    }
+    function all() { head(); body(); tools(); sel(); bar(); if (opt.onChange) opt.onChange(count()); }
+    function rowOf(t) { var tr = t.closest("tr.pg-row"); return tr && rows.filter(function (r) { return r.code === tr.dataset.code; })[0]; }
+
+    el.addEventListener("input", function (e) {
+      var t = e.target;
+      if (t.matches("[data-pg-q]")) { ui.q = t.value; body(); tools(); return; }
+      if (t.matches('[data-bk="val"]')) { bk.val = t.value.replace(/\D/g, ""); t.value = bk.val; var go = $("[data-bk-go]"); go.disabled = bk.val === ""; var first = rows.filter(function (r) { return r.on; })[0]; $("[data-bk-prev]").innerHTML = bk.val === "" ? "" : "예) " + esc(first.name) + " 표준가 " + won(first.std) + " → <b>" + won(calc(first.std, bk.how, +bk.val)) + "원</b>"; return; }
+      if (t.matches(".pg-in")) {
+        var r = rowOf(t), v = num(t.value), k = t.dataset.k;
+        t.value = v == null ? "" : won(v);
+        if (k === "base") r.base = v; else r.svc[k] = v;
+        var o = k === "base" ? r.o.base : r.o.svc[k], chg = !opt.isNew && v !== o;
+        t.classList.toggle("chg", chg);
+        var was = t.parentNode.querySelector(".pg-was");
+        if (chg && !was) t.insertAdjacentHTML("afterend", '<span class="pg-was">이전 ' + (o == null ? "빈 칸" : won(o)) + "</span>");
+        if (!chg && was) was.remove();
+        t.closest("tr").classList.toggle("is-chg", !opt.isNew && changed(r).length > 0);
+        t.closest("tr").querySelector("[data-eff]").innerHTML = eff(r);
+        tools(); bar(); if (opt.onChange) opt.onChange(count());
+      }
+    });
+    el.addEventListener("change", function (e) { var t = e.target; if (t.matches('[data-bk="col"], [data-bk="how"]')) { bk[t.dataset.bk] = t.value; sel(); } });
+    el.addEventListener("click", function (e) {
+      var t = e.target, x;
+      /* 체크 상자는 app.js 가 이 처리 뒤에 바꾼다 — 그래서 지금 값의 반대로 셈한다 */
+      if ((x = t.closest("[data-pg-pick]"))) { var r = rowOf(x); r.on = x.getAttribute("aria-checked") !== "true"; setTimeout(function () { body(); sel(); }, 0); return; }
+      if ((x = t.closest("[data-pg-all]"))) { var vs = visible(), on = !vs.every(function (r) { return r.on; }); vs.forEach(function (r) { r.on = on; }); setTimeout(function () { body(); sel(); }, 0); return; }
+      if ((x = t.closest("[data-pg-only]"))) { ui.onlyChg = x.getAttribute("aria-checked") !== "true"; setTimeout(function () { body(); tools(); }, 0); return; }
+      if ((x = t.closest("[data-pg-open]"))) { ui.open = !ui.open; head(); body(); tools(); return; }
+      if ((x = t.closest("[data-bk-clear]"))) { rows.forEach(function (r) { r.on = false; }); body(); sel(); return; }
+      if ((x = t.closest("[data-bk-go]"))) {
+        var v = num(bk.val), picked = rows.filter(function (r) { return r.on; }), cols = bk.col === "allsvc" ? SVC : [bk.col], n = 0;
+        picked.forEach(function (r) { var p = calc(r.std, bk.how, v); cols.forEach(function (c) { if (c === "base") r.base = p; else r.svc[c] = p; n++; }); });
+        if (bk.col !== "base" && !ui.open) ui.open = true;
+        all();
+        if (opt.toast) opt.toast(picked.length + "개 상품 " + n + "칸에 적용했습니다. 원 미만은 버렸습니다. 저장해야 반영됩니다.");
+        return;
+      }
+      if ((x = t.closest("[data-pg-revert]"))) { rows.forEach(function (r) { r.base = r.o.base; r.svc = Object.assign({}, r.o.svc); }); all(); if (opt.toast) opt.toast("바꾼 가격을 모두 되돌렸습니다."); return; }
+      if ((x = t.closest("[data-pg-save]"))) { if (opt.onSave) opt.onSave(count()); return; }
+    });
+    all();
+    return {
+      count: count,
+      commit: function (stamp) { rows.forEach(function (r) { if (changed(r).length) r.upd = stamp || r.upd; r.o = { base: r.base, svc: Object.assign({}, r.svc) }; }); all(); },
+      filled: function () { return rows.filter(function (r) { return r.base != null; }).length; },
+      size: function () { return rows.length; },
+      redraw: all,
+      /* 목업 상태용 — 값을 넣거나(바뀐 칸으로 보인다) · 상품을 골라 일괄 적용 줄을 연 채로 둔다 */
+      codes: function () { return rows.map(function (r) { return r.code; }); },
+      base: function (code) { var r = rows.filter(function (x) { return x.code === code; })[0]; return r && { base: r.base, std: r.std }; },
+      set: function (code, key, v) { var r = rows.filter(function (x) { return x.code === code; })[0]; if (!r) return; if (key === "base") r.base = v; else r.svc[key] = v; all(); },
+      bulk: function (codes, col, how, v, apply) {
+        rows.forEach(function (r) { r.on = codes.indexOf(r.code) > -1; });
+        bk = { col: col, how: how, val: String(v) };
+        if (apply) {
+          var cols = col === "allsvc" ? SVC : [col];
+          rows.filter(function (r) { return r.on; }).forEach(function (r) { var p = calc(r.std, how, v); cols.forEach(function (c) { if (c === "base") r.base = p; else r.svc[c] = p; }); });
+        }
+        all();
+      }
+    };
+  }
+  window.PriceGrid = { mount: mount, SVC: SVC };
+})();

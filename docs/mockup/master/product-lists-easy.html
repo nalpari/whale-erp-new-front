@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>상품 리스트 상세 · UI 보완 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+    <link rel="stylesheet" href="../assets/products-easy.css" />
+  </head>
+  <body data-root="../" data-page="master" data-sub="master/products-easy.html">
+    <!-- 상품 정보 관리 · UI 보완안 · 상품 리스트 상세 · /product-lists/:productListId · 1팀 · 2차 (2026-11-27 사용자 지정)
+         기능은 상품 리스트 상세(product-lists-detail.html)와 같다 — 상태 전환, 삭제(점포에 매핑된 리스트는 막힘, PL-19 · 쟁점 8 추천안), 담은 상품(넣기 · 빼기, PL-16 ~ 18),
+         카테고리 리스트(1:1, PL-25), 가격 리스트(이 상품 리스트에 묶인 것 · 등록), 적용 점포(매핑, 폐점은 조회만, PL-3 · PL-17).
+         바꾼 것: ① 이름 줄 아래 요약 띠(담은 상품 · 카테고리 미배정 · 카테고리 리스트 · 가격 리스트 · 적용 점포). ② 상품 넣기는 팝업 대신 표 위 찾기 칸에서 바로 고른다.
+         ③ 「미배정만」으로 카테고리에 배정되지 않은 상품만 본다. ④ 카테고리 리스트 · 가격 리스트를 나란히 둔다.
+         목업 상태는 ?state=base|nocat. 화면 내용은 목업 전용 스크립트가 그린다. -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div class="titlebar">
+          <h1 class="t-h1">상품 정보 관리 · UI 보완</h1>
+          <span class="badge badge--warn">1팀 작업</span>
+          <span class="badge badge--preview">보완안</span>
+          <div class="titlebar__end"><span class="filters__count mono">2차 · /product-lists/:productListId</span></div>
+        </div>
+
+        <div class="content" style="display: flex; flex-direction: column; gap: var(--s-4)">
+          <div class="demo">
+            <b>목업 상태</b>
+            <div class="seg"><button type="button" data-go="base">여름 메뉴 (기본)</button><button type="button" data-go="nocat">가을 메뉴 · 연결 없음</button></div>
+          </div>
+
+          <section class="ez-head">
+            <div style="min-width: 0">
+              <h2 data-name></h2>
+              <div class="ez-head__meta">
+                <span class="inline" style="gap: 6px"><span class="toggle" role="switch" tabindex="0" aria-label="상품 리스트 상태" data-status-sw></span><span data-status-badge></span></span>
+                <span>최종수정 <span data-updated></span></span>
+              </div>
+            </div>
+            <div class="ez-head__end">
+              <span data-del-wrap></span>
+              <a class="btn btn--primary btn--sm" href="products-easy.html#lists">목록</a>
+            </div>
+          </section>
+
+          <div class="band band--info" data-off-band hidden>
+            <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+            <div class="band__body"><div class="band__title">비활성 상품 리스트의 상품은 부가서비스에 보이지 않습니다.</div></div>
+          </div>
+
+          <nav class="ez-strip" aria-label="요약" data-strip></nav>
+
+          <!-- 담은 상품 -->
+          <section class="panel ez-open" id="l-items">
+            <div class="panel__head">
+              <h2 class="t-h2">담은 상품</h2><span class="badge badge--quiet" data-items-n></span>
+              <div class="panel__end"><span class="ez-seg" data-only><button type="button" aria-pressed="true" data-v="">전체</button><button type="button" aria-pressed="false" data-v="none">미배정만</button></span></div>
+            </div>
+            <div class="panel__body" style="display: flex; flex-direction: column; gap: var(--s-3)">
+              <div class="addr__q" data-add-ac style="max-width: 480px">
+                <span data-icon="plus" data-icon-size="15"></span>
+                <input class="input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="상품 넣기" placeholder="상품명 또는 상품 코드로 넣기" autocomplete="off" />
+                <div class="addr__list spick__list" role="listbox" aria-label="넣을 수 있는 단위 상품" hidden></div>
+              </div>
+              <div class="tblwrap">
+                <table class="tbl">
+                  <thead><tr><th scope="col">상품</th><th scope="col">카테고리 배정</th><th scope="col" class="num">표준가격</th><th scope="col">상태</th><th scope="col" style="width: 80px; text-align: center"></th></tr></thead>
+                  <tbody data-items></tbody>
+                </table>
+              </div>
+              <p class="subtle" data-items-empty hidden style="margin: 0; text-align: center; padding: 18px 0">조건에 맞는 상품이 없습니다.</p>
+            </div>
+          </section>
+
+          <div class="ez-two">
+            <section class="panel" id="l-cat">
+              <div class="panel__head"><h2 class="t-h2">카테고리 리스트</h2><div class="panel__end"><a class="btn btn--secondary btn--sm" data-cat-new href="categories-easy.html#lists" hidden>카테고리 리스트 등록</a></div></div>
+              <div class="panel__body" data-cat></div>
+            </section>
+            <section class="panel" id="l-price">
+              <div class="panel__head"><h2 class="t-h2">가격 리스트</h2><span class="badge badge--quiet" data-price-n></span><div class="panel__end"><a class="btn btn--secondary btn--sm" data-price-new href="prices-new-easy.html">가격 리스트 등록</a></div></div>
+              <div data-price></div>
+            </section>
+          </div>
+
+          <!-- 적용 점포 -->
+          <section class="panel ez-open" id="l-stores">
+            <div class="panel__head"><h2 class="t-h2">적용 점포</h2><span class="badge badge--quiet" data-stores-n></span><div class="panel__end"><button class="btn btn--primary btn--sm" type="button" data-store-save>저장</button></div></div>
+            <div class="panel__body" style="display: flex; flex-direction: column; gap: var(--s-3)">
+              <div class="spick" data-spick data-pool="ST000001|모리커피 서초점|직영점포|단위 상품 방식;ST000002|모리커피 성수점|직영점포;ST000005|모리커피 을지로점|가맹점포;ST000006|모리커피 연남점|가맹점포;ST000007|모리커피 청담점|가맹점포;ST000012|모리커피 합정점|가맹점포|폐점 — 이미 적용된 것만 남음" data-picked="">
+                <div class="spick__find">
+                  <div class="spick__head"><b>점포 찾기</b></div>
+                  <div class="spick__row">
+                    <div class="addr__q spick__q">
+                      <span data-icon="search" data-icon-size="15"></span>
+                      <input class="input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="적용할 점포 찾기" placeholder="점포명 또는 점포코드" autocomplete="off" data-spick-q />
+                      <div class="addr__list spick__list" role="listbox" aria-label="선택할 수 있는 점포" hidden></div>
+                    </div>
+                    <button class="btn btn--secondary" type="button" data-spick-bulk>일괄 검색</button>
+                  </div>
+                </div>
+                <div class="spick__box">
+                  <div class="spick__head"><b>선택한 점포</b><span class="badge badge--quiet" data-spick-count>0개점</span><button class="btn btn--secondary btn--sm" type="button" data-spick-clear>전체 제거</button></div>
+                  <ul class="spick__picked" data-spick-list aria-label="선택한 점포"></ul>
+                  <p class="spick__empty" data-spick-empty hidden>아직 고른 점포가 없습니다. 위에서 찾아 더하세요.</p>
+                </div>
+              </div>
+              <dl class="kv" data-closed style="margin: 0; font-size: 13.5px" hidden><dt>폐점 · 조회만</dt><dd class="subtle">모리커피 합정점 <span class="badge badge--risk">폐점</span></dd></dl>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <div class="modal" id="pop-remove" hidden role="dialog" aria-modal="true" aria-labelledby="pr-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="pr-t"><span data-rm-name></span>을(를) 리스트에서 빼시겠습니까?</h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body"><p style="margin: 0">이 리스트의 가격 리스트와 카테고리 배정에서도 빠집니다.</p></div>
+        <div class="modal__foot">
+          <button class="btn btn--ghost" type="button" data-close>취소</button>
+          <button class="btn btn--primary" type="button" data-close data-rm-yes>빼기</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal" id="pop-pl-delete" hidden role="dialog" aria-modal="true" aria-labelledby="ppd-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="ppd-t"><span data-del-name></span>를 삭제하시겠습니까?</h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body"><div class="band band--risk"><div class="band__body"><p class="band__desc" style="margin: 0">삭제하면 복구할 수 없습니다. 담은 상품은 지워지지 않습니다.</p></div></div></div>
+        <div class="modal__foot">
+          <button class="btn btn--ghost" type="button" data-close>취소</button>
+          <a class="btn btn--primary" href="products-easy.html#lists">삭제</a>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      /* 목업 전용 — 상품 리스트 데이터. 적용 점포 칸(auth.js)이 읽기 전에 고른 점포를 넣어 둔다 */
+      var ST = new URLSearchParams(location.search).get("state") === "nocat" ? "nocat" : "base";
+      var L = {
+        base: { name: "여름 메뉴", on: true, updated: "2026-11-12 16:08 · 정하윤", catList: "여름 카테고리", listKey: "summer",
+          items: [["PD000001", "아메리카노", 3000, "on", "아이스 커피 › 아메리카노"], ["PD000002", "카페라떼", 3500, "on", "라떼 › 카페라떼"], ["PD000004", "콜드브루", 4200, "on", "아이스 커피 › 콜드브루"], ["PD000005", "흑당라떼", 4500, "on", ""], ["PD000003", "바닐라라떼", 4000, "on", ""]],
+          prices: [["일반", "역세권가", "", "사용", 5, "을지로점 · 연남점 · 합정점"], ["일반", "상권 일반가", "", "사용", 5, ""], ["프로모션", "8월 할인", "2026-08-01 ~ 08-31", "종료", 5, ""]],
+          picked: "ST000005 ST000006 ST000007 ST000012", stores: 4, closed: true, del: false },
+        nocat: { name: "가을 메뉴(준비)", on: false, updated: "2026-11-17 16:20 · 정하윤", catList: "", listKey: "fall",
+          items: [["PD000001", "아메리카노", 3000, "on", ""], ["PD000002", "카페라떼", 3500, "on", ""], ["PD000010", "시즌 밤라떼", 5000, "off", ""]],
+          prices: [], picked: "", stores: 0, closed: false, del: true }
+      };
+      var LS = L[ST];
+      document.querySelector("#l-stores [data-spick]").setAttribute("data-picked", LS.picked);
+    </script>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+    <script>
+      (function () {
+        var ALL = [["PD000001", "아메리카노", 3000, "on"], ["PD000002", "카페라떼", 3500, "on"], ["PD000003", "바닐라라떼", 4000, "on"], ["PD000004", "콜드브루", 4200, "on"], ["PD000005", "흑당라떼", 4500, "on"], ["PD000006", "크루아상", 3200, "on"], ["PD000009", "딸기라떼", 5500, "off"], ["PD000010", "시즌 밤라떼", 5000, "off"], ["PD000011", "치즈케익", 4800, "on"], ["PD000012", "아메리카노 2잔 + 치즈케익 세트", 9500, "off"]];
+        var $ = function (s, r) { return (r || document).querySelector(s); };
+        var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
+        var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+        var nil = '<span class="nil">-</span>';
+        function toast(t) { var d = document.createElement("div"); d.className = "scopetoast"; d.setAttribute("role", "status"); d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2400); }
+        var only = new URLSearchParams(location.search).get("only") === "none" ? "none" : "";   /* 카테고리 화면 「모두 보기」가 ?only=none 으로 연다 */
+
+        $$("[data-go]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.go === ST); });
+
+        /* 이름 줄 */
+        $("[data-name]").textContent = LS.name;
+        $("[data-updated]").textContent = LS.updated;
+        var sw = $("[data-status-sw]");
+        function drawStatus() {
+          var on = sw.getAttribute("aria-pressed") === "true";
+          $("[data-status-badge]").innerHTML = on ? '<span class="badge badge--ok">활성</span>' : '<span class="badge badge--quiet">비활성</span>';
+          $("[data-off-band]").hidden = on;
+        }
+        sw.setAttribute("aria-pressed", String(LS.on)); drawStatus();
+        $("[data-del-wrap]").innerHTML = LS.del
+          ? '<button class="btn btn--secondary btn--sm" type="button" data-open="pop-pl-delete">삭제</button>'
+          : '<button class="btn btn--secondary btn--sm" type="button" disabled title="' + LS.stores + '개 점포가 쓰는 리스트입니다. 적용 점포를 먼저 빼 주세요.">삭제</button>';
+        $("[data-del-name]").textContent = "「" + LS.name + "」";
+
+        /* 요약 띠 · 담은 상품 */
+        function drawStrip() {
+          var miss = LS.catList ? LS.items.filter(function (i) { return !i[4]; }).length : 0;
+          var s = [
+            ["#l-items", "담은 상품", LS.items.length + "개"],
+            ["#l-items", "카테고리 미배정", LS.catList ? (miss ? '<span class="warn">' + miss + "개</span>" : "없음") : "-"],
+            ["#l-cat", "카테고리 리스트", LS.catList ? esc(LS.catList) : '<span class="warn">연결 없음</span>'],
+            ["#l-price", "가격 리스트", LS.prices.length + "개"],
+            ["#l-stores", "적용 점포", LS.stores + "개점"]
+          ];
+          $("[data-strip]").innerHTML = s.map(function (x) { return '<a href="' + x[0] + '"><span>' + x[1] + "</span><b>" + x[2] + "</b></a>"; }).join("");
+        }
+        function drawItems() {
+          var rows = LS.items.filter(function (i) { return only !== "none" || (LS.catList && !i[4]); });
+          $("[data-items-n]").textContent = LS.items.length;
+          $("[data-items]").innerHTML = rows.map(function (i) {
+            return '<tr><td><a class="tlink ez-pname" href="products-detail-easy.html?state=' + (i[0] === "PD000010" ? "was" : "act") + '">' + esc(i[1]) + '</a><div class="ez-code">' + i[0] + "</div></td>" +
+              "<td>" + (LS.catList ? (i[4] ? esc(i[4]) : '<span class="badge badge--warn">미배정</span>') : nil) + '</td><td class="num mono">' + i[2].toLocaleString() + "원</td>" +
+              "<td>" + (i[3] === "on" ? '<span class="badge badge--ok">활성</span>' : '<span class="badge badge--quiet">비활성</span>') + '</td><td style="text-align: center"><button class="tbtn" type="button" data-rm="' + i[0] + '">빼기</button></td></tr>';
+          }).join("");
+          $("[data-items-empty]").hidden = rows.length > 0;
+          $("[data-items]").closest(".tblwrap").hidden = rows.length === 0;
+          $("[data-only]").hidden = !LS.catList;
+          drawStrip();
+        }
+
+        /* 카테고리 리스트 · 가격 리스트 */
+        $("[data-cat]").innerHTML = LS.catList
+          ? '<dl class="kv" style="margin: 0"><dt>카테고리 리스트</dt><dd><a class="tlink" href="categories-easy.html#lists">' + esc(LS.catList) + " ›</a></dd></dl>"
+          : '<p class="subtle" style="margin: 0">연결된 카테고리 리스트가 없습니다.</p>';
+        /* 카테고리 리스트는 상품 리스트와 1:1(PL-25) — 연결이 없을 때만 등록 버튼을 가격 리스트 등록과 같은 자리(칸 머리 오른쪽)에 둔다 */
+        $("[data-cat-new]").hidden = !!LS.catList;
+        $("[data-price-new]").href = "prices-new-easy.html?list=" + LS.listKey;
+        $("[data-price-n]").textContent = LS.prices.length;
+        $("[data-price]").innerHTML = LS.prices.length
+          ? '<div class="tblwrap"><table class="tbl"><thead><tr><th scope="col">가격 리스트</th><th scope="col">기간 · 상태</th><th scope="col">고른 점포</th></tr></thead><tbody>' +
+            LS.prices.map(function (p) {
+              return "<tr" + (p[3] === "종료" ? ' style="opacity: 0.5"' : "") + '><td><span class="tag">' + p[0] + '</span> <a class="tlink" href="' + "prices-detail-easy.html?id=" + ({ "역세권가": "yeok", "상권 일반가": "sangkwon", "8월 할인": "aug" }[p[1]] || "yeok") + '">' + p[1] + "</a></td>" +
+                "<td>" + (p[2] ? '<span class="mono">' + p[2] + "</span> " : "") + (p[3] === "사용" ? '<span class="badge badge--ok">사용</span>' : '<span class="tag">' + p[3] + "</span>") + "</td><td>" + (p[5] ? esc(p[5]) : '<span class="subtle">없음</span>') + "</td></tr>";
+            }).join("") + "</tbody></table></div>"
+          : '<div class="panel__body"><p class="subtle" style="margin: 0">묶인 가격 리스트가 없습니다. 점포에는 표준가격이 적용됩니다.</p></div>';
+        $("[data-stores-n]").textContent = LS.stores;
+        $("[data-closed]").hidden = !LS.closed;
+
+        /* 상품 넣기 — 찾기 칸에서 바로 고른다. 이미 담은 상품은 흐리게 보이고 고를 수 없다 */
+        var box = $("[data-add-ac]"), inp = $("input", box), list = $(".addr__list", box);
+        function acOpen() {
+          var q = inp.value.trim().toLowerCase(), have = LS.items.map(function (i) { return i[0]; });
+          box._its = ALL.filter(function (p) { return !q || p[1].toLowerCase().indexOf(q) > -1 || p[0].toLowerCase().indexOf(q) > -1; });
+          box._at = box._its.findIndex(function (p) { return have.indexOf(p[0]) < 0; });
+          list.id = list.id || "addac";
+          list.innerHTML = box._its.length ? box._its.map(function (p, i) {
+            var on = have.indexOf(p[0]) > -1;
+            return '<div class="spick__opt" role="option" id="addac-' + i + '" data-i="' + i + '" aria-selected="' + (i === box._at) + '"' + (on ? ' aria-disabled="true" style="opacity: 0.45; cursor: default"' : "") + '><span style="flex: 1">' + esc(p[1]) + '</span><span class="mono subtle">' + p[0] + '</span><span class="subtle">' + (on ? "담음" : p[2].toLocaleString() + "원") + "</span></div>";
+          }).join("") : '<div class="addr__count">맞는 단위 상품이 없습니다.</div>';
+          list.hidden = false; inp.setAttribute("aria-expanded", "true");
+        }
+        function acClose() { list.hidden = true; inp.setAttribute("aria-expanded", "false"); }
+        function add(p) {
+          if (!p || LS.items.some(function (i) { return i[0] === p[0]; })) return;
+          LS.items.unshift([p[0], p[1], p[2], p[3], ""]);
+          inp.value = ""; acClose(); drawItems();
+          toast("「" + p[1] + "」을(를) 넣었습니다. 가격 리스트에는 빈 칸으로 보이고, 가격을 적기 전까지 표준가격이 적용됩니다.");
+        }
+        inp.addEventListener("input", acOpen);
+        inp.addEventListener("focus", acOpen);
+        inp.addEventListener("keydown", function (e) {
+          if (list.hidden) return;
+          if (e.key === "Escape") { acClose(); return; }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            var n = box._its.length; if (!n) return;
+            box._at = (box._at + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+            $$(".spick__opt", list).forEach(function (o, k) { o.setAttribute("aria-selected", k === box._at); });
+            inp.setAttribute("aria-activedescendant", "addac-" + box._at);
+          } else if (e.key === "Enter") { e.preventDefault(); add(box._its[box._at]); }
+        });
+        document.addEventListener("mousedown", function (e) {
+          var o = e.target.closest("[data-add-ac] .spick__opt");
+          if (o) { e.preventDefault(); if (o.getAttribute("aria-disabled") !== "true") add(box._its[+o.dataset.i]); return; }
+          if (!box.contains(e.target)) acClose();
+        });
+
+        /* 빼기 · 미배정만 · 목업 상태 · 저장 */
+        var rmCode = null;
+        document.addEventListener("click", function (e) {
+          var g = e.target.closest("[data-go]"); if (g) { location.search = g.dataset.go === "base" ? "" : "?state=" + g.dataset.go; return; }
+          var r = e.target.closest("[data-rm]");
+          if (r) { rmCode = r.dataset.rm; $("[data-rm-name]").textContent = "「" + LS.items.filter(function (i) { return i[0] === rmCode; })[0][1] + "」"; $("#pop-remove").hidden = false; return; }
+          if (e.target.closest("[data-rm-yes]") && rmCode) { var nm = LS.items.filter(function (i) { return i[0] === rmCode; })[0][1]; LS.items = LS.items.filter(function (i) { return i[0] !== rmCode; }); rmCode = null; drawItems(); toast("「" + nm + "」을(를) 뺐습니다."); return; }
+          var o = e.target.closest("[data-only] button");
+          if (o) { $$("button", o.parentNode).forEach(function (x) { x.setAttribute("aria-pressed", x === o); }); only = o.dataset.v; drawItems(); return; }
+          if (e.target.closest("[data-store-save]")) { toast("적용 점포를 저장했습니다."); return; }
+          if (e.target.closest("[data-status-sw]")) setTimeout(drawStatus, 0);
+        });
+        $$("[data-only] button").forEach(function (x) { x.setAttribute("aria-pressed", x.dataset.v === only); });
+        drawItems();
+      })();
+    </script>
+  </body>
+</html>
