@@ -1,16 +1,16 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useRef } from "react";
 import { useToast } from "./toast";
 
 // 값 바로 뒤의 복사 아이콘 — 누르면 값을 복사하고 「계좌번호가 복사되었습니다.」 토스트를 띄운다(2026-11-30 사용자 지정, 급여 계좌가 처음 쓴다).
 // 마우스를 올리거나 키보드로 닿으면 「계좌번호 복사」 툴팁이 아이콘 아래에 뜬다 — 툴팁은 한 모양(HeaderTip · HelpTip 과 같은 흰 바탕 · 회청 테두리 ·
 // 6px · 먹색 14px 500 · 그림자 · 꼬리 없음)이고, 위가 아니라 아래다(사용자 지정). 상세 표의 값 칸(dd)은 overflow 를 숨겨 칸 안에 두면 잘리므로
 // HelpTip floating 처럼 popover 로 최상위 레이어에 띄운다. popover 를 모르는 브라우저에서는 툴팁만 뜨지 않고 복사는 된다.
+// 이름은 버튼의 aria-label 이 갖고 툴팁은 보이기만 한다(aria-hidden, HeaderTip 과 같다) — 같은 글자를 두 번 읽지 않게.
 // value 는 붙여 넣을 값 그대로다 — 계좌번호는 부르는 쪽이 숫자만 넘긴다(은행 이체 칸이 하이픈을 받지 않는 곳이 많다).
 export function CopyButton({ value, label }: { value: string; label: string }) {
   const toast = useToast();
-  const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
 
@@ -47,7 +47,6 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
         ref={button}
         type="button"
         aria-label={`${label} 복사`}
-        aria-describedby={id}
         onClick={copy}
         onPointerEnter={show}
         onPointerLeave={hide}
@@ -64,8 +63,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       <span
         ref={tip}
         popover="manual"
-        role="tooltip"
-        id={id}
+        aria-hidden
         className="pointer-events-none fixed inset-auto m-0 w-max -translate-x-1/2 rounded-[6px] border border-erp-brand bg-white px-[12px] py-[8px] text-[14px] leading-[1.6] font-medium whitespace-nowrap text-erp-ink transition-opacity duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 motion-reduce:transition-none"
       >
         {label} 복사

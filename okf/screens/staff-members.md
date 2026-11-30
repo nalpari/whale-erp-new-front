@@ -69,7 +69,7 @@ sources:
   - id: contract-box
     resource: ../../src/app/staff-members/[id]/contract-box.tsx
     title: 상세 근로계약 칸 — 근로계약 영역 요약(api #183)을 받고 실패 · 권한 없음이면 이 칸만 안내, 계약이 없으면 작성으로(WHALEERP-184). 「계약 상태」 다음 줄에 「급여 계좌」(요약 응답 payrollAccount, 하이픈 · 가림 없음; 계약이 없는 직원에게는 계좌 줄을 보이지 않음 — 노영주 결정 2026-10-29; 요약 응답 canViewPayrollAccount 가 true 일 때만 줄을 넣고 false 면 줄 자체를 숨김 — 재영 정책 2026-10-29: 가맹 직원 급여 계좌는 본사 역할에게 안 보임). 줄 라벨 칸은 DetailTable 과 같은 폭(110px)을 옮겨 쓴다. api 가 신고 정보를 풀지 못하면(payrollAccountUnavailable) 그 줄만 회색 「신고 정보를 지금 볼 수 없습니다.」(WHALEERP-758). 계좌가 보이면 뒤에 복사 아이콘(공통 `CopyButton`, 숫자만 복사 · 툴팁 「계좌번호 복사」는 아래 · 누르면 토스트 「계좌번호가 복사되었습니다.」, 2026-11-30 사용자 지정) — 줄 값은 `PayrollAccountValue`(근로계약 상세 「직원 정보」 · 급여명세서 상세 「급여 산정 기준」과 같이 씀).
-    last_modified: 2026-11-20T01:58:47Z
+    last_modified: 2026-11-30T05:00:00Z
   - id: contract-summary
     resource: ../../src/app/staff-members/[id]/contract-summary.ts
     title: 근로계약 칸 줄 글자(유형 · 기간 · 최근 발송일 · 갱신 예정일 · 급여 계좌 — 「은행이름 계좌번호」, 신고 정보 없으면 -; payrollAccountRows — canViewPayrollAccount 가 true 일 때만 줄, false · 칸 없는 옛 응답은 숨김; payrollAccountUnavailable 이면 TAX_PROFILE_UNAVAILABLE — 근로계약 상세와 같은 글자를 여기 두고 detail-format 이 다시 내보냄, WHALEERP-758)
