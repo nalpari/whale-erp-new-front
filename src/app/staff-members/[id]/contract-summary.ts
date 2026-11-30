@@ -42,7 +42,9 @@ export function payrollAccountText(account: { bankName: string; accountNumber: s
  */
 export function payrollAccountDigits(account: { bankName: string | null; accountNumber: string | null } | null | undefined): string | null {
   if (!account?.bankName || !account.accountNumber) return null;
-  return account.accountNumber.replace(/\D/g, "") || null;
+  // 하이픈 · 공백만 뺀다. 그 밖의 글자(가림표 * 등)가 섞이면 null — 숫자만 골라 붙이면 다른 계좌번호가 복사된다(pr-agent 제안)
+  const digits = account.accountNumber.replace(/[\s-]/g, "");
+  return /^[0-9]+$/.test(digits) ? digits : null;
 }
 
 /**

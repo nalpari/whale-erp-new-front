@@ -99,4 +99,7 @@ test("급여 계좌 복사 값: 줄이 「-」인 경우(계좌 없음 · 은행
   assert.equal(payrollAccountDigits({ bankName: "", accountNumber: "123" }), null);
   assert.equal(payrollAccountDigits({ bankName: "KB국민은행", accountNumber: "" }), null);
   assert.equal(payrollAccountDigits({ bankName: "KB국민은행", accountNumber: "---" }), null);
+  // 가림표 · 다른 글자가 섞이면 숫자만 골라 붙이지 않는다 — 다른 계좌번호가 복사된다
+  assert.equal(payrollAccountDigits({ bankName: "KB국민은행", accountNumber: "1234****9012" }), null);
+  assert.equal(payrollAccountDigits({ bankName: "KB국민은행", accountNumber: "110.123.456" }), null);
 });

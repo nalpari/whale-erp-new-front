@@ -14,7 +14,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
   const button = useRef<HTMLButtonElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
 
-  const show = () => {
+  const handleShowTip = () => {
     const box = tip.current;
     const at = button.current?.getBoundingClientRect();
     if (!box || !at || !("showPopover" in box) || box.matches(":popover-open")) return;
@@ -22,16 +22,16 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
     box.style.left = `${at.left + at.width / 2}px`;
     box.showPopover();
     // 자리는 열 때 한 번 잡는다 — 화면을 밀거나 창 크기가 바뀌면 아이콘에서 떨어지지 않게 닫는다(HelpTip 과 같다)
-    window.addEventListener("scroll", hide, { capture: true, once: true });
-    window.addEventListener("resize", hide, { once: true });
+    window.addEventListener("scroll", handleHideTip, { capture: true, once: true });
+    window.addEventListener("resize", handleHideTip, { once: true });
   };
-  // popover 를 모르는 브라우저는 :popover-open 을 matches 에 넘기면 예외를 던진다 — show 와 같이 먼저 가린다
-  function hide() {
+  // popover 를 모르는 브라우저는 :popover-open 을 matches 에 넘기면 예외를 던진다 — handleShowTip 과 같이 먼저 가린다
+  function handleHideTip() {
     const box = tip.current;
     if (box && "hidePopover" in box && box.matches(":popover-open")) box.hidePopover();
   }
 
-  const copy = async () => {
+  const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(value);
       toast(`${label}${subjectParticle(label)} 복사되었습니다.`);
@@ -47,11 +47,11 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
         ref={button}
         type="button"
         aria-label={`${label} 복사`}
-        onClick={copy}
-        onPointerEnter={show}
-        onPointerLeave={hide}
-        onFocus={show}
-        onBlur={hide}
+        onClick={handleCopy}
+        onPointerEnter={handleShowTip}
+        onPointerLeave={handleHideTip}
+        onFocus={handleShowTip}
+        onBlur={handleHideTip}
         className="grid size-[26px] place-items-center rounded-[2px] text-erp-brand-soft transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-erp-subtle hover:text-erp-brand focus-visible:bg-erp-subtle focus-visible:text-erp-brand motion-reduce:transition-none"
       >
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
@@ -59,7 +59,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
           <path d="M10.8 3.2V3a1.5 1.5 0 0 0-1.5-1.5H3A1.5 1.5 0 0 0 1.5 3v6.3A1.5 1.5 0 0 0 3 10.8h.2" />
         </svg>
       </button>
-      {/* popover 의 기본 자리(가운데 · 바깥 여백)를 풀고 show 가 잡은 자리(아이콘 아래 가운데)에 선다. 열 때 투명도를 200ms 로 올린다 */}
+      {/* popover 의 기본 자리(가운데 · 바깥 여백)를 풀고 handleShowTip 이 잡은 자리(아이콘 아래 가운데)에 선다. 열 때 투명도를 200ms 로 올린다 */}
       <span
         ref={tip}
         popover="manual"
