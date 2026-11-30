@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>가격 리스트 상세 · UI 보완 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+    <link rel="stylesheet" href="../assets/products-easy.css" />
+    <style>
+      .ez-period { display: inline-flex; align-items: center; gap: 6px; }
+      .ez-period .input { width: 150px; height: 32px; }
+      #grid.panel { overflow: visible; }
+      [data-period-err] { color: #ef6363; font-size: 13px; }
+    </style>
+  </head>
+  <body data-root="../" data-page="master" data-sub="master/prices-easy.html">
+    <!-- 가격 정보 관리 · UI 보완안 · 가격 리스트 상세 · /price-lists/:priceListId · 1팀 · 2차 (2026-11-27 사용자 지정)
+         일반 가격 리스트 상세(prices-detail.html) · 프로모션 가격 리스트 상세(prices-promotion-detail.html)를 한 화면으로 합쳤다. 기능은 같다 — PL-30 ~ 37.
+         · 상품마다 기본 가격 + 부가서비스 다섯 칸. 빈 칸 규칙 · 일괄 적용(정액 · 정률 · 지정가, 원 미만 버림) · 저장하면 이 리스트를 고른 점포에 바로 적용 · 바뀐 가격은 가격 변경 이력에 남는다.
+         · 프로모션은 기간(시작 · 종료 필수, 종료일은 시작일 이후)과 상태(기간으로 셈: 대기 · 진행 중 · 종료). 종료된 프로모션은 가격 · 기간을 고칠 수 없다.
+         · 삭제하면 고른 점포의 선택이 풀리고 다음 순위 가격이 적용된다(PL-37).
+         바꾼 것: ① 이름 줄 아래 요약 띠(상품 · 가격 적은 상품 · 고른 점포 · 기간 · 최종수정). ② 프로모션 기간은 이름 줄 아래에서 바로 고친다.
+         ③ 가격 표는 공용 assets/prices-easy.js — 부가서비스 칸 접기 · 적용 가격 열 · 체크하면 나타나는 일괄 적용 줄(미리보기) · 이전 값 · 바뀐 칸만 보기 · 늘 보이는 저장 줄.
+         목업 상태는 ?id=yeok|gibon|sangkwon(일반) · nov|win|aug(프로모션) · &state=edited|bulk|confirm|delete(위 「목업 리스트」 · 「목업 상태」 두 줄로 고른다). 화면 내용은 목업 전용 스크립트가 그린다. -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div class="titlebar">
+          <h1 class="t-h1">가격 정보 관리 · UI 보완</h1>
+          <span class="badge badge--warn">1팀 작업</span>
+          <span class="badge badge--preview">보완안</span>
+          <div class="titlebar__end"><span class="filters__count mono">2차 · /price-lists/:priceListId</span></div>
+        </div>
+
+        <div class="content" style="display: flex; flex-direction: column; gap: var(--s-4)">
+          <div class="demo">
+            <b>목업 리스트</b>
+            <div class="seg" data-states>
+              <button type="button" data-go="yeok">일반 · 역세권가</button>
+              <button type="button" data-go="nov">프로모션 · 진행 중</button>
+              <button type="button" data-go="win">프로모션 · 대기</button>
+              <button type="button" data-go="aug">프로모션 · 종료</button>
+            </div>
+          </div>
+          <!-- 수정 상태 — 원래 상세 목업과 같은 상태(기본 · 고침 · 일괄 적용 · 저장 확인 · 삭제 확인). 종료된 프로모션은 고칠 수 없어 고침 · 일괄 적용 · 저장 확인이 막힌다 -->
+          <div class="demo">
+            <b>목업 상태</b>
+            <div class="seg" data-edit-states>
+              <button type="button" data-st="base">기본</button>
+              <button type="button" data-st="edited">고침(2칸 바뀜)</button>
+              <button type="button" data-st="bulk">일괄 적용</button>
+              <button type="button" data-st="confirm">저장 확인</button>
+              <button type="button" data-st="delete">삭제 확인</button>
+            </div>
+          </div>
+
+          <section class="ez-head">
+            <div style="min-width: 0">
+              <h2 data-name></h2>
+              <div class="ez-head__meta" data-meta></div>
+            </div>
+            <div class="ez-head__end">
+              <button class="btn btn--secondary btn--sm" type="button" data-open="pop-delete">삭제</button>
+              <a class="btn btn--primary btn--sm" data-back href="prices-easy.html">목록</a>
+            </div>
+          </section>
+
+          <div class="band band--info" data-end-band hidden>
+            <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+            <div class="band__body"><div class="band__title">기간이 끝나 어느 점포에도 적용되지 않습니다. 기간이 끝난 프로모션은 가격을 고칠 수 없습니다.</div></div>
+          </div>
+
+          <nav class="ez-strip" aria-label="요약" data-strip></nav>
+
+          <section class="panel" data-period-panel hidden>
+            <div class="panel__head"><h2 class="t-h2">기간</h2><span data-status></span></div>
+            <div class="panel__body" style="display: flex; flex-direction: column; gap: 8px">
+              <div class="inline" style="gap: 10px; flex-wrap: wrap">
+                <span class="ez-period"><input class="input mono" type="date" data-from aria-label="시작일" /><span class="subtle">~</span><input class="input mono" type="date" data-to aria-label="종료일" /></span>
+                <button class="btn btn--secondary btn--sm" type="button" data-period-save>기간 저장</button>
+                <span class="subtle" data-days style="font-size: 13px"></span>
+              </div>
+              <span class="err" data-period-err hidden></span>
+            </div>
+          </section>
+
+          <section class="panel" id="grid">
+            <div class="panel__head"><h2 class="t-h2">가격</h2><span class="badge badge--warn" title="일반 가격 리스트에도 부가서비스별 칸을 둘지는 쟁점 2(문의 Q7) 답변을 기다린다. 추천안 B 로 그렸다.">쟁점 2 · Q7</span></div>
+            <div data-grid></div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <div class="modal" id="pop-save" hidden role="dialog" aria-modal="true" aria-labelledby="ps-t">
+      <div class="modal__box">
+        <div class="modal__head"><h2 class="t-h2" id="ps-t">가격을 저장하시겠습니까?</h2><button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button></div>
+        <div class="modal__body"><p style="margin: 0" data-save-msg></p></div>
+        <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>취소</button><button class="btn btn--primary" type="button" data-close data-save-yes>저장</button></div>
+      </div>
+    </div>
+    <div class="modal" id="pop-delete" hidden role="dialog" aria-modal="true" aria-labelledby="pd-t">
+      <div class="modal__box">
+        <div class="modal__head"><h2 class="t-h2" id="pd-t" data-del-title></h2><button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button></div>
+        <div class="modal__body"><p style="margin: 0" data-del-msg></p></div>
+        <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>취소</button><a class="btn btn--primary" data-del-go href="prices-easy.html">삭제</a></div>
+      </div>
+    </div>
+
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+    <script src="../assets/prices-easy.js"></script>
+    <script>
+      /* 목업 전용 — 가격 리스트 데이터(원래 가격 상세 목업과 같은 예시) */
+      (function () {
+        var STD = { PD000001: ["아메리카노", 3000], PD000002: ["카페라떼", 3500], PD000003: ["바닐라라떼", 4000], PD000004: ["콜드브루", 4200], PD000005: ["흑당라떼", 4500], PD000006: ["크루아상", 3200], PD000010: ["시즌 밤라떼", 5000] };
+        var LISTS = { basic: ["기본 메뉴", ["PD000001", "PD000002", "PD000003", "PD000004", "PD000006"], ""], summer: ["여름 메뉴", ["PD000001", "PD000002", "PD000004", "PD000005", "PD000003"], ""] };
+        var D = {
+          yeok: { name: "역세권가", promo: false, list: "summer", stores: ["을지로점", "연남점", "합정점"], closed: "합정점", updated: "2026-11-25 10:10 · 정하윤",
+            p: { PD000001: [3300, { KIOSK: 3500 }, "2026-11-17 14:20 · 정하윤"], PD000002: [3800, {}, "2026-10-20 16:05 · 이도윤"], PD000004: [4500, {}, "2026-10-20 16:05 · 이도윤"], PD000005: [null, {}, "2026-11-25 10:10 · 정하윤"] } },
+          gibon: { name: "기본가", promo: false, list: "basic", stores: ["서초점", "성수점"], updated: "2026-11-10 14:02 · 정하윤", p: { PD000001: [3000, {}, "2026-11-10 14:02 · 정하윤"] } },
+          sangkwon: { name: "상권 일반가", promo: false, list: "summer", stores: [], updated: "2026-11-05 09:30 · 이도윤", p: {} },
+          nov: { name: "11월 감사제", promo: true, list: "basic", from: "2026-11-10", to: "2026-11-30", stores: ["성수점"], updated: "2026-11-09 18:00 · 정하윤", p: { PD000001: [2500, {}, ""], PD000002: [null, { KIOSK: 3000 }, ""] } },
+          win: { name: "겨울 시즌 할인", promo: true, list: "basic", from: "2026-12-01", to: "2026-12-31", stores: [], updated: "2026-11-20 11:00 · 정하윤", p: {} },
+          aug: { name: "8월 할인", promo: true, list: "summer", from: "2026-08-01", to: "2026-08-31", stores: [], updated: "2026-07-28 15:00 · 이도윤", p: { PD000001: [2800, {}, ""] } }
+        };
+        var TODAY = "2026-11-27";
+        var qs = new URLSearchParams(location.search), ID = D[qs.get("id")] ? qs.get("id") : "yeok", L = D[ID], ST = qs.get("state") || "base", DEL = ST === "delete";
+        var $ = function (s) { return document.querySelector(s); }, $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+        var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+        function toast(t) { var d = document.createElement("div"); d.className = "scopetoast"; d.setAttribute("role", "status"); d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2600); }
+        function status(from, to) { return TODAY < from ? ["wait", "대기", '<span class="badge badge--quiet">대기</span>'] : TODAY > to ? ["end", "종료", '<span class="tag">종료</span>'] : ["run", "진행 중", '<span class="badge badge--info">진행 중</span>']; }
+        var st = L.promo ? status(L.from, L.to) : null, ended = st && st[0] === "end";
+        var list = LISTS[L.list];
+
+        /* 목업 상태 줄 */
+        $$("[data-go]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.go === ID); });
+        document.addEventListener("click", function (e) {
+          var g = e.target.closest("[data-go]"); if (g) { location.search = "?id=" + g.dataset.go; return; }
+          var s = e.target.closest("[data-edit-states] [data-st]"); if (s && !s.disabled) location.search = "?id=" + ID + (s.dataset.st === "base" ? "" : "&state=" + s.dataset.st);
+        });
+
+        /* 이름 줄 · 요약 */
+        $("[data-name]").textContent = L.name;
+        $("[data-back]").href = "prices-easy.html#" + (L.promo ? "promotion" : "general");
+        var storeTxt = L.stores.length ? L.stores.map(function (s) { return esc(s) + (s === L.closed ? ' <span class="badge badge--risk">폐점</span>' : ""); }).join(" · ") : '<span class="subtle">없음</span>';
+        function meta() {
+          $("[data-meta]").innerHTML = '<span class="tag">' + (L.promo ? "프로모션" : "일반") + "</span>" + (st ? st[2] + ' <span class="mono">' + L.from + " ~ " + L.to + "</span>" : "") +
+            '<span>상품 리스트 <a class="tlink" href="product-lists-easy.html">' + esc(list[0]) + "</a></span><span>고른 점포 " + storeTxt + "</span>";
+        }
+        function strip() {
+          var filled = grid ? grid.filled() : 0, n = list[1].length;
+          var s = [["상품", n + "개"], ["가격 적은 상품", filled + " / " + n + (filled < n ? ' <span class="subtle" style="font-size: 12.5px; font-weight: 400">나머지 ' + (L.promo ? "일반 가격" : "표준가") + " 적용</span>" : "")], ["고른 점포", L.stores.length + "곳"]];
+          if (L.promo) s.push(["기간", L.from.slice(5) + " ~ " + L.to.slice(5)]);
+          s.push(["최종수정", L.updated.split(" · ")[0]]);
+          $("[data-strip]").innerHTML = s.map(function (x) { return "<div><span>" + x[0] + "</span><b>" + x[1] + "</b></div>"; }).join("");
+        }
+        meta();
+
+        /* 기간(프로모션) */
+        if (L.promo) {
+          $("[data-period-panel]").hidden = false;
+          $("[data-from]").value = L.from; $("[data-to]").value = L.to;
+          $("[data-status]").innerHTML = st[2];
+          [$("[data-from]"), $("[data-to]"), $("[data-period-save]")].forEach(function (x) { x.disabled = ended; });
+          if (ended) $("[data-period-save]").title = "기간이 끝난 프로모션은 고칠 수 없습니다.";
+          var days = function () { var a = new Date($("[data-from]").value), b = new Date($("[data-to]").value); return isNaN(a) || isNaN(b) ? "" : Math.round((b - a) / 864e5) + 1; };
+          var showDays = function () { var d = days(); $("[data-days]").textContent = d > 0 ? d + "일 동안" : ""; };
+          showDays();
+          document.addEventListener("input", function (e) { if (e.target.matches("[data-from], [data-to]")) { $("[data-period-err]").hidden = true; showDays(); } });
+          document.addEventListener("click", function (e) {
+            if (!e.target.closest("[data-period-save]")) return;
+            var f = $("[data-from]").value, t = $("[data-to]").value, er = $("[data-period-err]");
+            if (!f || !t) { er.textContent = "시작일과 종료일을 모두 입력해 주세요."; er.hidden = false; return; }
+            if (t < f) { er.textContent = "종료일은 시작일 이후로 선택해 주세요."; er.hidden = false; return; }
+            L.from = f; L.to = t; st = status(f, t); $("[data-status]").innerHTML = st[2]; meta(); strip();
+            toast("기간을 저장했습니다. 지금 상태: " + st[1]);
+          });
+        }
+        $("[data-end-band]").hidden = !ended;
+
+        /* 가격 표 */
+        var grid = PriceGrid.mount($("[data-grid]"), {
+          promo: L.promo, readonly: ended, showUpd: !L.promo, productHref: "products-detail-easy.html?state=act", toast: toast,
+          roText: "기간이 끝난 프로모션은 가격을 고칠 수 없습니다.",
+          items: list[1].map(function (c) { var p = L.p[c] || [null, {}, ""]; return { code: c, name: STD[c][0], std: STD[c][1], base: p[0], svc: p[1], upd: p[2] }; }),
+          onChange: function () { if (grid) strip(); },
+          onSave: function (n) {
+            $("[data-save-msg]").innerHTML = "가격 <b>" + n + "칸</b>을 바꿉니다." + (L.stores.length ? " 이 리스트를 고른 점포 " + L.stores.length + "곳에 바로 적용됩니다." : " 이 리스트를 고른 점포가 없어 점포에는 아직 적용되지 않습니다.");
+            $("#pop-save").hidden = false;
+          }
+        });
+        strip();
+        document.addEventListener("click", function (e) {
+          if (!e.target.closest("[data-save-yes]")) return;
+          var n = grid.count(); grid.commit(TODAY + " 10:00 · 정하윤"); L.updated = TODAY + " 10:00 · 정하윤"; strip();
+          toast("가격 " + n + "칸을 저장했습니다. 가격 변경 이력에 남았습니다.");
+        });
+
+        /* 삭제 */
+        $("[data-del-title]").textContent = L.name + "을(를) 삭제하시겠습니까?";
+        $("[data-del-msg]").textContent = L.stores.length ? "이 리스트를 고른 점포 " + L.stores.length + "곳은 선택이 풀리고 " + (L.promo ? "일반 가격" : "표준가격") + "이 적용됩니다." : "이 리스트를 고른 점포가 없습니다. 삭제하면 목록에서 사라집니다.";
+        $("[data-del-go]").href = "prices-easy.html#" + (L.promo ? "promotion" : "general");
+        if (DEL) $("#pop-delete").hidden = false;
+
+        /* 목업 상태 — 고침: 앞 두 상품의 기본 가격을 100원 올린다 · 일괄 적용: 앞 세 상품을 골라 표준가 10% 할인을 적용한 채 줄을 열어 둔다 · 저장 확인: 고친 뒤 저장 확인창 */
+        $$("[data-edit-states] [data-st]").forEach(function (b) {
+          b.setAttribute("aria-pressed", b.dataset.st === ST);
+          if (ended && /edited|bulk|confirm/.test(b.dataset.st)) { b.disabled = true; b.title = "기간이 끝난 프로모션은 고칠 수 없습니다."; }
+        });
+        if (!ended && (ST === "edited" || ST === "confirm")) {
+          grid.codes().slice(0, 2).forEach(function (c) { var v = grid.base(c); grid.set(c, "base", (v.base == null ? v.std : v.base) + 100); });
+          strip();
+          if (ST === "confirm") $("[data-grid] [data-pg-save]").click();
+        }
+        if (!ended && ST === "bulk") { grid.bulk(grid.codes().slice(0, 3), "base", "pct", 10, true); strip(); }
+      })();
+    </script>
+  </body>
+</html>

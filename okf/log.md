@@ -1,6 +1,10 @@
 # Bundle history
 
+## 2026-11-30
+* **Update**: 목업 `docs/mockup/master/store-products-easy.html` 「점포 상품 관리 · UI 보완」을 더했다(사용자 지정) — 기능은 점포 상품 관리와 같다. 점포 적용 · 카테고리 분류의 상품 리스트 구성은 기존 화면 그대로 두고(기간 상품 리스트 표는 줄이 많아지면 표 영역 안에서 스크롤), 점포 찾기 선택칸 · 판매 채널 칩 · 일괄 품절/판매 · 카테고리 분류 트리를 더했다. 메뉴 `assets/app.js` 에 한 줄. [기초정보관리](/master.md) 본문은 바뀌지 않았다.
+
 ## 2026-11-27
+* **Update**: [기초정보관리](/master.md) — 옵션 「수량입력」을 정의했다(사용자 지정): 숫자 칸 하나(스위치 없음, 숫자만 · 0 불가)이고 값이 있으면 수량 옵션 · 그 값이 최대 수량, 비우면 수량 선택 없음. 주문 화면은 [−] 수량 [+]로 고르고 최대 수량을 넘길 수 없다. 추가 가격은 수량과 상관없이 한 번. 상한 99 · 단일선택 SET 의 한 옵션은 잠정. 식별자 `max_quantity`. 목업 `products-new.html` · `assets/product-form.js`(주문 화면 미리보기)에 반영.
 * **Update**: [Whale ERP Front](/whale-erp-front.md) — 날짜 · 시간 입력칸에 Safari 가 띄우던 연락처 자동 채우기 단추(사람 · 화살표)를 감춤(`autoComplete="off"` + globals.css `.no-autofill-button`).
 * **Update**: [Whale ERP Front](/whale-erp-front.md) — PR #341 재영 리뷰 반영: `TimeField` 는 칸을 벗어날 때 다 친 모양(H:MM · HH:MM · 네 자리)만 시각으로 맞추고 덜 친 1~3자리는 그대로 넘겨 저장 검사가 막는다(블로커). 시가 빈 채 분을 고르면 09시로 채우지 않고 시를 기다리며, 달력 연 · 월 상자를 바꿔도 포커스가 날짜 칸으로 넘어가지 않는다.
 * **Update**: [Whale ERP Front](/whale-erp-front.md) — PR #341 재리뷰 반영: `TimeField` 는 숫자가 아닌 글자가 섞인 값(1:30 PM)을 지워 다른 시각으로 통과시키지 않고, 시 · 분 목록의 Tab 정지점은 방향키로 옮겨 간 칸을 따른다.
