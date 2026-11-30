@@ -1,7 +1,7 @@
 // pnpm test 로 함께 돈다. 이 파일만: node --test "src/**/contract-summary.test.ts" — 경로의 [id] 를 node 가 glob 으로 읽어 그대로 적으면 찾지 못한다
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { contractSummaryTexts, labelsOrNull, payrollAccountRows, payrollAccountText, TAX_PROFILE_UNAVAILABLE } from "./contract-summary.ts";
+import { contractSummaryTexts, labelsOrNull, payrollAccountDigits, payrollAccountRows, payrollAccountText, TAX_PROFILE_UNAVAILABLE } from "./contract-summary.ts";
 
 const contract = (startDate: string | null, endDate: string | null, more: { lastSentAt?: string | null; renewalDate?: string | null } = {}) => ({
   startDate,
@@ -85,4 +85,18 @@ test("급여 계좌 줄: 볼 수 없으면 payrollAccountUnavailable 이 와도 
 test("급여 계좌 줄: 칸이 없는 옛 응답(undefined)은 안전하게 숨긴다", () => {
   // 타입은 필수 boolean — 칸이 빠진 옛 응답을 흉내 내려고 테스트에서만 캐스트한다
   assert.deepEqual(payrollAccountRows({ payrollAccount: account } as Parameters<typeof payrollAccountRows>[0]), []);
+});
+
+test("급여 계좌 복사 값: 숫자만 — 하이픈 · 빈칸은 뺀다", () => {
+  assert.equal(payrollAccountDigits(account), "123456789012");
+  assert.equal(payrollAccountDigits({ bankName: "신한은행", accountNumber: "110-123-456789" }), "110123456789");
+  assert.equal(payrollAccountDigits({ bankName: "신한은행", accountNumber: " 110 123 " }), "110123");
+});
+
+test("급여 계좌 복사 값: 줄이 「-」인 경우(계좌 없음 · 은행이나 번호가 빔 · 숫자가 없음)는 null — 아이콘을 두지 않는다", () => {
+  assert.equal(payrollAccountDigits(null), null);
+  assert.equal(payrollAccountDigits(undefined), null);
+  assert.equal(payrollAccountDigits({ bankName: "", accountNumber: "123" }), null);
+  assert.equal(payrollAccountDigits({ bankName: "KB국민은행", accountNumber: "" }), null);
+  assert.equal(payrollAccountDigits({ bankName: "KB국민은행", accountNumber: "---" }), null);
 });
