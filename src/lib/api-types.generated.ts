@@ -7884,8 +7884,9 @@ export interface components {
             /** @description 발송 이력, 보낸 순서 */
             dispatches: components["schemas"]["PayslipDispatchDto"][];
             /**
-             * @description 이 관리자가 이 직원의 급여 계좌를 볼 수 있는가 — 직원 상세 근로계약 요약(canViewPayrollAccount)과 같은 판정이다. 본사 역할이 가맹
-             *     점포 직원을 보면 false(운영 정책 TAX-07 · TAX-08, 재영 2026-10-29). false 이면 화면은 「급여 계좌」 줄 자체를 숨긴다(2026-11-30)
+             * @description 이 관리자가 이 직원의 급여 계좌를 볼 수 있는가 — 직원 상세 근로계약 요약과 같은 기준이다: 근로계약 관리(`/contracts`) 조회 권한이
+             *     있고(급여명세서 권한만으로는 보지 않는다 — 계좌를 보는 사람 범위를 넓히지 않게, 2026-11-30 사용자 결정), 본사 역할이 가맹 점포 직원을
+             *     보는 것이 아니어야 한다(운영 정책 TAX-07 · TAX-08, 재영 2026-10-29). false 이면 화면은 「급여 계좌」 줄 자체를 숨긴다(2026-11-30)
              */
             canViewPayrollAccount: boolean;
             /** @description 신고 정보는 있지만 지금 풀 수 없다(암호화 키 없음 · 복호화 실패, WHALEERP-758). canViewPayrollAccount 가 false 이거나 신고 정보가 없으면 false */
