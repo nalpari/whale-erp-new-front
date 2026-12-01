@@ -11,6 +11,8 @@ import { kstToday } from "@/lib/staff-members";
 import { payslipListHref } from "../payslip-list-query";
 import { attendanceHref, deductionAnchor, detailReviewReasons, retirementCell, reviewBand, reviewDetailText } from "../payslip-row";
 import { CellView } from "../../staff-members/staff-table";
+import { payrollAccountDigits, payrollAccountRows } from "../../staff-members/[id]/contract-summary";
+import { PayrollAccountValue } from "../../staff-members/[id]/payroll-account-value";
 import { confirmBlockedUntil } from "./payslip-edit";
 import { PayslipReview } from "./payslip-review";
 
@@ -112,6 +114,9 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
                 </span>
               ),
             },
+            // 급여 계좌 — 급여를 보내는 화면에서 바로 복사하게(2026-11-30 사용자 지정). 직원 상세 근로계약 칸과 같은 규칙 · 모양이다 — 볼 수 없으면
+            // (본사 역할의 가맹 직원, canViewPayrollAccount) 줄이 없고, 풀 수 없으면 회색 안내, 계좌가 보이면 뒤에 복사 아이콘(숫자만)
+            ...payrollAccountRows(payslip).map((r) => ({ ...r, value: <PayrollAccountValue text={r.value} digits={payrollAccountDigits(payslip.payrollAccount)} /> })),
             // 집계 근로시간 · 근무스케줄 기준 시간은 api 에 칸이 없어 두지 않는다
           ]}
         />

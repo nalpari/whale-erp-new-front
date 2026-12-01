@@ -5,9 +5,10 @@ import { labelOf } from "@/lib/enums";
 import { getStaffMemberContractSummary } from "@/lib/staff-members-api";
 import { StatusBadge } from "../../contracts/columns";
 import { ContractMenuPermission } from "../../contracts/contract-permission";
-import { contractSummaryTexts, payrollAccountRows, TAX_PROFILE_UNAVAILABLE } from "./contract-summary";
+import { contractSummaryTexts, payrollAccountDigits, payrollAccountRows } from "./contract-summary";
 import { AreaFailure, BoxMessage } from "./detail-box";
 import { MenuTextLink } from "./manage-link";
+import { PayrollAccountValue } from "./payroll-account-value";
 import { loadArea, loadLabels } from "./summary-load";
 
 /**
@@ -40,16 +41,15 @@ export async function ContractBox({ staffMemberId, detailSearch, manageHref }: {
     );
 
   const texts = contractSummaryTexts(c, c.employmentType && employmentTypes ? labelOf(employmentTypes, c.employmentType) : null);
+  // 급여 계좌 뒤 복사 아이콘(2026-11-30 사용자 지정) — 계좌가 보일 때만. 줄을 숨기는 경우(canViewPayrollAccount)는 payrollAccountRows 가 가른다
+  const accountCopy = payrollAccountDigits(result.data.payrollAccount);
   const statusCell = c.status && statuses ? <StatusBadge status={c.status} label={labelOf(statuses, c.status)} /> : "-";
   const rows = [
     { label: "계약 유형", value: texts.type },
     { label: "계약 기간", value: texts.period },
     { label: "계약 상태", value: statusCell },
-    // 신고 정보를 풀지 못하면 그 줄만 회색 안내 — 근로계약 상세와 같은 모양(WHALEERP-758)
-    ...payrollAccountRows(result.data).map((r) => ({
-      ...r,
-      value: r.value === TAX_PROFILE_UNAVAILABLE ? <span className="text-erp-label">{r.value}</span> : r.value,
-    })),
+    // 신고 정보를 풀지 못하면 그 줄만 회색 안내 — 근로계약 상세와 같은 모양(WHALEERP-758), 계좌가 보이면 복사 아이콘
+    ...payrollAccountRows(result.data).map((r) => ({ ...r, value: <PayrollAccountValue text={r.value} digits={accountCopy} /> })),
     { label: "최근 발송일", value: texts.lastSent },
     { label: "갱신 예정일", value: texts.renewal },
   ];

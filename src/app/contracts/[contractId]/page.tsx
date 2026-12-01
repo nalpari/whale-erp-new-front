@@ -12,7 +12,8 @@ import { documentRowsOf } from "./document-rows";
 import { EndContractButton } from "./end-button";
 import { SendContractButton } from "./send-button";
 import { canShowResend, sendNoticeOf } from "./send-model";
-import { insuranceText, kstDateTime, PAY_SUMMARY_KEYS, partTimeRows, payDayText, probationText, processRows, TAX_PROFILE_UNAVAILABLE, taxProfileTexts, weeklyHoursOf, type PartTimeRow } from "./detail-format";
+import { insuranceText, kstDateTime, PAY_SUMMARY_KEYS, partTimeRows, payDayText, probationText, processRows, TAX_PROFILE_UNAVAILABLE, taxProfileAccountDigits, taxProfileTexts, weeklyHoursOf, type PartTimeRow } from "./detail-format";
+import { PayrollAccountValue } from "../../staff-members/[id]/payroll-account-value";
 import { StoreNameWithType } from "@/components/site/store-type-tag";
 import { WithIcon } from "../../platform-admins/admin-table";
 
@@ -230,7 +231,8 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
         // 신고 정보를 풀지 못하면(UNAVAILABLE) 안내 문구는 「(근무 장소 동일)」과 같은 회색 — 값이 아니라 안내라서(2026-11-19 사용자 지정)
         { label: "주민등록번호", value: taxValue(taxProfileTexts(c.taxProfile).rrn) },
         // 급여 계좌는 직원이 신고한 정보라 직원 정보에(2026-11-19 사용자 지정)
-        { label: "급여 계좌", value: taxValue(taxProfileTexts(c.taxProfile).account) },
+        // 계좌가 보이면 뒤에 복사 아이콘 — 직원 상세 근로계약 칸과 같다(2026-11-30 사용자 지정)
+        { label: "급여 계좌", value: <PayrollAccountValue text={taxProfileTexts(c.taxProfile).account} digits={taxProfileAccountDigits(c.taxProfile)} /> },
       ]
     : [];
   const sameWorkLocation = !!c && (!c.workLocation || c.workLocation.trim() === (c.storeName ?? "").trim());

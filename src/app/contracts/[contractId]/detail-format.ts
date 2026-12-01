@@ -1,6 +1,6 @@
 // 근로계약 상세의 칸 표기. 테스트: node --test "src/app/contracts/[contractId]/detail-format.test.ts"
 import { WEEKDAYS, WEEKS_PER_MONTH, type ContractDetail } from "../new/contract-form-model.ts";
-import { payrollAccountText, TAX_PROFILE_UNAVAILABLE } from "../../staff-members/[id]/contract-summary.ts";
+import { payrollAccountDigits, payrollAccountText, TAX_PROFILE_UNAVAILABLE } from "../../staff-members/[id]/contract-summary.ts";
 import { wasUpdated } from "../../../lib/format.ts";
 
 const minutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
@@ -65,6 +65,11 @@ export function taxProfileTexts(t: ContractDetail["taxProfile"] | undefined): { 
     rrn: t.rrnMasked || "-",
     account: payrollAccountText(t.bankName && t.accountNumber ? { bankName: t.bankName, accountNumber: t.accountNumber } : null),
   };
+}
+
+/** 「급여 계좌」 복사 값 — 직원 상세와 같은 숫자만. 계좌를 보일 때(OK · 은행 · 번호가 다 있음)만 값, 그 밖은 null(2026-11-30 사용자 지정) */
+export function taxProfileAccountDigits(t: ContractDetail["taxProfile"] | undefined): string | null {
+  return t?.status === "OK" ? payrollAccountDigits(t) : null;
 }
 
 /** 이력 시각. 한국 시간 YYYY-MM-DD HH:mm (서버가 UTC 로 그려도 같게) */
