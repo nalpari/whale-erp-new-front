@@ -42,7 +42,7 @@ class LTable:
         self.desc = []
 
 
-SECTION_SLUG = {"인증·계정": "auth", "점포관리": "store", "BP 마스터 계정 관리": "bp",
+SECTION_SLUG = {"인증·계정": "auth", "점포관리": "store", "점포 운영정보": "store_operation", "BP 마스터 계정 관리": "bp",
                 "환경설정 & 시스템관리": "system", "시설물·장비 관리": "facility", "3팀 참조 엔티티": "ref"}
 
 
@@ -123,6 +123,8 @@ ENUMS = {
     ("menus", "status"): ("use_status", ["ACTIVE", "INACTIVE"], "사용 · 사용중지"),
     ("bp_holidays", "repeat_end_type"): ("repeat_end_type", ["NONE", "UNTIL_DATE", "COUNT"], "없음 · 날짜 · 횟수"),
     ("store_image_files", "file_type"): ("store_image_file_type", ["JPG", "PNG"], "JPG · PNG"),
+    # 서브 이미지(2026-11-27, S-STRINF 제안 · api 마이그레이션 전)
+    ("store_image_files", "image_kind"): ("store_image_kind", ["MAIN", "SUB"], "대표 · 서브"),
     ("public_holidays", "source"): ("public_holiday_source", ["RULE", "PUBLIC_API"], "규칙 계산 · 공식 API"),
     ("excel_download_logs", "delivery_method"): ("excel_delivery_method", ["DIRECT", "SCHEDULED"],
                                                  "바로 받기 · 예약 생성"),
@@ -137,7 +139,9 @@ ENUMS = {
 EXTERNAL_ENUMS = {"attachment_file_type"}
 
 # 아직 api DDL 이 없어 논리 ERD 에만 두는 테이블 — 물리 모델 · 스키마에 넣지 않는다(물리 보기에선 논리 칸으로 그린다)
-LOGICAL_ONLY = {"facility_repairs", "facility_repair_parts"}
+LOGICAL_ONLY = {"facility_repairs", "facility_repair_parts",
+                # 점포 운영정보(2026-11-27 · 11-30, spec-store S-STRINF 제안 · 1팀 확인 필요)
+                "store_business_hours", "store_amenities", "store_subscriptions"}
 
 # 타입·기본값 개별 지정
 PHYS = {
@@ -146,6 +150,7 @@ PHYS = {
     ("store_floors", "floor_area_pyeong"): {"type": "numeric(8,1)"},
     ("store_floors", "floor_area_sqm"): {"type": "numeric(10,2)"},
     ("stores", "is_location_applied"): {"default": "true"},
+    ("store_image_files", "image_kind"): {"default": "'MAIN'"},
     ("bp_codes", "account_status_code"): {"default": None},
     ("admin_accounts", "failed_login_count"): {"default": "0"},
     ("code_groups", "status"): {"default": "'ACTIVE'"},
@@ -193,7 +198,7 @@ REQUIRED = {
     "mail_send_logs": ["mail_type_code", "from_email", "to_email", "subject", "body", "result", "sent_at"],
     "stores": ["store_code", "bp_code_id", "store_type_code", "name", "store_status_code"],
     "store_floors": ["store_id"],
-    "store_image_files": ["store_id", "file_name", "file_type", "size_bytes", "storage_key"],
+    "store_image_files": ["store_id", "image_kind", "file_name", "file_type", "size_bytes", "storage_key"],
     "store_business_profiles": ["store_id"],
     "store_change_histories": ["store_id", "field", "changed_at", "retain_end_date"],
     "admin_store_mappings": ["admin_account_id", "store_id"],
@@ -230,7 +235,9 @@ UNIQUES = [
      "사용·미사용 계정 간 고유 — 탈퇴 코드 값이 정해지면 조건을 맞춘다"),
     ("terms_versions", ["terms_type_code", "version"], None, "약관 유형별 버전 고유"),
     ("stores", ["store_code"], None, "점포코드 고유"),
-    ("store_image_files", ["store_id"], '"is_deleted" = false', "삭제되지 않은 대표 이미지는 점포당 하나"),
+    ("store_image_files", ["store_id"], '"is_deleted" = false AND "image_kind" = \'MAIN\'', "삭제되지 않은 대표 이미지는 점포당 하나(서브는 9장까지 앱 검사)"),
+    ("store_image_files", ["store_id", "display_order"], '"is_deleted" = false AND "image_kind" = \'SUB\'',
+     "삭제되지 않은 서브 이미지는 점포 안에서 표시 순서가 겹치지 않는다"),
     ("role_groups", ["role_code"], None, "권한 코드 고유"),
     ("menus", ["menu_code"], None, "메뉴 코드 고유"),
     ("public_holidays", ["holiday_date"], None, "한 날짜에 한 건"),
@@ -274,6 +281,10 @@ CHECKS = [
     ("store_floors", "floor_area_pyeong_nonnegative", "\"floor_area_pyeong\" >= 0"),
     ("store_floors", "floor_area_sqm_nonnegative", "\"floor_area_sqm\" >= 0"),
     ("store_image_files", "size_bytes_range", "\"size_bytes\" BETWEEN 1 AND 5242880"),
+    # 서브 이미지만 표시 순서 1~9, 대표는 비운다(2026-11-27, S-STRINF 제안)
+    ("store_image_files", "display_order_by_kind",
+     "(\"image_kind\" = 'MAIN' AND \"display_order\" IS NULL) OR (\"image_kind\" = 'SUB' AND \"display_order\" BETWEEN 1 AND 9)"),
+    ("stores", "introduction_length", "char_length(\"introduction\") <= 500"),
     ("store_business_profiles", "biz_ceo_phone_format", "\"biz_ceo_phone\" ~ '^[0-9]{10,11}$'"),
     ("store_business_profiles", "biz_category_length", "char_length(\"biz_category\") <= 50"),
     ("store_business_profiles", "biz_item_length", "char_length(\"biz_item\") <= 50"),
@@ -523,6 +534,8 @@ LAYOUT = {
                         "public_holiday", "holiday", "holiday_store", "holiday_except", "sync_hist", "excel_hist"}},
     "facility": {"cols": {"store_ref": 0, "staff_ref": 0, "facility": 1, "facility_doc": 2, "repair": 2, "repair_part": 3},
                  "full": {"facility", "facility_doc", "repair", "repair_part"}},
+    "store_operation": {"cols": {"store_ref": 0, "subscription": 0, "hours": 1, "amenity": 1},
+                        "full": {"hours", "amenity", "subscription"}},
 }
 
 # 관계 연결점·꺾는 위치 지정 (영역, 관계 순번) → dict. 자동 배치로 선이 박스를 지나갈 때만 쓴다.
@@ -534,6 +547,7 @@ REL_FIX = {
     ("store", 4): {"mid": (1, 52)},            # 점포 → 대표 이미지 / 관리자 점포 매핑: 세로선이 겹치지 않게
     ("store", 5): {"mid": (1, 76)},
     ("system", 4): {"mid": (2, GAP_X - 32)},   # BP 휴일 → 휴일 예외 점포: 두 박스 왼쪽 바깥으로 돈다
+    ("store_operation", 1): {"mid": (0, 48)},  # 점포 → 점포 편의시설: 점포 열 오른쪽 틈에서 꺾는다
 }
 
 COMPACT_KEEP = {"bp_code", "store_code", "role_code", "menu_code", "login_id", "name", "trade_name",

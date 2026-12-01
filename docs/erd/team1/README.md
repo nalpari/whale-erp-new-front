@@ -284,7 +284,7 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 
 ## 점포관리
 
-직영점포와 가맹점포를 같은 구조로 다룬다. 상태는 미운영 -> 운영 -> 폐점 한 방향이고, 운영 전환은 사업자정보 인증 완료 · 필수 항목 입력 · 좌표(위도·경도) 입력 · 소속 BP 사용 상태가 조건이다. 사업자정보는 `store_business_profiles`, 층별정보(매장평수·좌석수·층수 등)는 `store_floors`, 대표 이미지는 `store_image_files` 테이블로 분리하여 관리한다.
+직영점포와 가맹점포를 같은 구조로 다룬다. 상태는 미운영 -> 운영 -> 폐점 한 방향이고, 운영 전환은 사업자정보 인증 완료 · 필수 항목 입력 · 좌표(위도·경도) 입력 · 소속 BP 사용 상태가 조건이다. 사업자정보는 `store_business_profiles`, 층별정보(매장평수·좌석수·층수 등)는 `store_floors`, 대표 · 서브 이미지는 `store_image_files` 테이블로 분리하여 관리한다. 픽업오더 앱이 읽는 영업시간 · 편의시설 · 부가서비스 구독은 「점포 운영정보」 절에 둔다.
 
 ### 점포 `stores` · 중심
 
@@ -295,6 +295,7 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 | FK | BP | id | `bp_code_id` | 소속 BP, bp_codes FK |
 |  | 점포 유형 코드 | code | `store_type_code` | 공통코드 `STORE_TYPE`(DIRECT 직영점포·FRANCHISE 가맹점포), 변경 불가 |
 |  | 점포명 | text | `name` | 1~50자, 필수 |
+|  | 점포 소개 | text | `introduction` | 500자, 선택, 줄바꿈 보존. 픽업오더 앱 점포 정보에 보인다(2026-11-30 · spec-store S-STRINF 제안, api 마이그레이션 전) |
 |  | 점포 연락처 | text | `phone` | 숫자 9~12자리(050X 평생번호 12자리 · api 마이그레이션 `20261023103403_team1_stores_phone_twelve_digits`) |
 |  | 우편번호 | text | `zip_code` |  |
 |  | 기본주소 | text | `address` |  |
@@ -329,14 +330,16 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 |  | 최근 수정 일시 | datetime | `updated_at` |  |
 | FK | 수정자 | id | `updated_by` | admin_accounts FK |
 
-### 점포 대표 이미지 파일 `store_image_files` · 엔티티
+### 점포 이미지 파일 `store_image_files` · 엔티티
 
-점포 대표 이미지 파일의 정보를 관리하는 테이블이다. 파일 자체는 파일 저장소에 두고 이 테이블에는 저장 위치와 파일 정보만 둔다. 대표 이미지는 선택이고 점포당 1장이라, 삭제되지 않은 행은 점포마다 최대 하나다(부분 유일). 이미지를 바꾸면 기존 행을 삭제 처리하고 새 행을 만든다.
+점포 이미지 파일의 정보를 관리하는 테이블이다. 파일 자체는 파일 저장소에 두고 이 테이블에는 저장 위치와 파일 정보만 둔다. 대표 이미지는 선택이고 점포당 1장이라, 삭제되지 않은 대표 이미지 행은 점포마다 최대 하나다(부분 유일). 서브 이미지(2026-11-27 · spec-store S-STRINF 제안, api 마이그레이션 전)는 같은 테이블에 이미지 구분 `SUB` 로 점포당 최대 9장 두고 표시 순서로 정렬한다 — 픽업오더 앱 점포 사진은 대표 다음 서브 순서다. 이미지를 바꾸면 기존 행을 삭제 처리하고 새 행을 만든다.
 
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
 |---|---|---|---|---|
 | PK | 파일 ID | id | `file_id` |  |
-| FK | 점포 | id | `store_id` | stores FK, 삭제되지 않은 행은 점포당 1개 |
+| FK | 점포 | id | `store_id` | stores FK, 삭제되지 않은 대표 이미지는 점포당 1개 · 서브 이미지는 9개까지(앱 검사) |
+|  | 이미지 구분 | enum | `image_kind` | 대표(MAIN) · 서브(SUB), 기본 대표 |
+|  | 표시 순서 | int | `display_order` | 서브 이미지만 1~9, 대표는 비운다 |
 |  | 원본 파일명 | text | `file_name` |  |
 |  | 파일 구분 | enum | `file_type` | JPG·PNG |
 |  | 파일 크기 | int | `size_bytes` | 5MB 이하 |
@@ -402,12 +405,70 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 - BP 코드 `1` -- `N` 점포 · 소속
 - 점포 `1` -- `N` 점포 층별정보
 - 점포 `1` -- `0..1` 점포 사업자정보
-- 점포 `1` -- `0..1` 점포 대표 이미지 파일
+- 점포 `1` -- `N` 점포 이미지 파일 · 대표 0..1 + 서브 0~9
 - 점포 `1` -- `N` 점포 변경 이력
 - 관리자 계정 `1` -- `N` 관리자 점포 매핑
 - 점포 `1` -- `N` 관리자 점포 매핑
 - 관리자 계정 `1` -- `N` 점포 · 등록자
 - 관리자 계정 `1` -- `N` 점포 변경 이력 · 변경자
+
+---
+
+## 점포 운영정보
+
+픽업오더 앱이 읽는 점포 정보다(픽업오더 App Lite 화면정의서 검토 2026-11-27 · 배치 · 편의시설 2026-11-30, spec-store `S-STRINF` 제안, **1팀 확인 필요**). 점포 등록 · 수정에서 입력하고 모두 선택이며 운영 전환 조건이 아니다. api DDL 이 아직 없어 세 테이블 모두 논리 ERD 에만 두고 물리 모델 · 스키마에는 넣지 않는다. 점포 소개(`stores.introduction`)와 서브 이미지(`store_image_files`)는 「점포관리」 절의 테이블에 더했다. 앱에 보이는 점포는 운영 · 본사 점포 아님 · 픽업오더 부가서비스 구독 점포다. 영업중 · 준비중 전환은 별도 메뉴라 아직 테이블을 두지 않는다.
+
+### 점포 영업시간 `store_business_hours` · 엔티티
+
+점포별 요일마다 한 행이다(점포 · 요일 복합 PK). 정기 휴무는 매주 요일만 받고 임시 휴무는 받지 않는다 — BP 휴일과 따로이고 서로 반영하지 않는다. 정기 휴무 요일이 하나도 없으면 연중무휴로 본다. 고칠 때마다 점포의 일곱 행을 바꾸고 바뀐 값은 점포 변경 이력에 남긴다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 점포 | id | `store_id` | stores FK |
+| PK | 요일 | enum | `day_of_week` | MON · TUE · WED · THU · FRI · SAT · SUN |
+|  | 정기 휴무 여부 | bool | `is_regular_holiday` | true 면 영업 · 브레이크 시각을 비운다 |
+|  | 영업 시작 시각 | time | `open_time` | 10분 단위 HH:MM, 휴무 아니면 필수 |
+|  | 영업 끝 시각 | time | `close_time` | 시작보다 뒤(자정 넘김은 미정) |
+|  | 브레이크 시작 시각 | time | `break_start_time` | 선택, 끝과 함께 |
+|  | 브레이크 끝 시각 | time | `break_end_time` | 선택, 영업시간 안 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 점포 편의시설 `store_amenities` · 엔티티
+
+점포가 고른 편의시설이다(점포 · 편의시설 복합 PK). 편의시설은 공통코드가 아니라 api 고정 목록(enum)이고 아이콘은 픽업오더 앱이 값마다 갖는다. 두 표를 잇는 부속 관계 표라 `is_deleted` 없이 고칠 때마다 행을 지우고 다시 넣는다(`post_audiences` 와 같은 방식) — 바뀐 값은 점포 변경 이력에 남긴다. 서로 맞지 않는 값(유아의자 · 노키즈존)도 막지 않는다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 점포 | id | `store_id` | stores FK |
+| PK | 편의시설 | enum | `amenity` | 가칭 `store_amenity` 17개 — PARKING 주차 · VALET_PARKING 발렛파킹 · WIFI 무선 인터넷 · RESTROOM 화장실 · SEPARATE_RESTROOMS 남녀 화장실 구분 · POWER_OUTLET 콘센트 · GROUP_SEATING 단체석 · OUTDOOR_SEATING 야외 좌석 · HIGH_CHAIR 유아의자 · PET_FRIENDLY 반려동물 동반 · NO_KIDS_ZONE 노키즈존 · WHEELCHAIR_ACCESSIBLE 휠체어 이용 · DELIVERY 배달 · DRIVE_THROUGH 드라이브스루 · RESERVATION 예약 · CORKAGE 콜키지 · PRIVATE_ROOM_RENTAL 대관 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+
+### 점포 부가서비스 구독 `store_subscriptions` · 엔티티
+
+점포가 쓰는 부가서비스(픽업오더 등)다. 구독 화면은 아직 없고 테이블로 먼저 관리한다(2026-11-27 류제영) — 픽업오더 앱에 보이는 점포를 가르는 데 쓴다. 이용 중 · 해지 예정 구독과 정산은 폐점 조건(S-MNRZOM)에 아직 넣지 않았다. 컬럼은 이 문서의 제안이고 구독 기능을 만들 때 다시 정한다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 구독 ID | id | `store_subscription_id` |  |
+| FK | 점포 | id | `store_id` | stores FK |
+|  | 서비스 코드 | code | `service_code` | 공통코드 `SERVICE`(플랫폼고정), 픽업오더 등 |
+|  | 이용 시작일 | date | `start_date` |  |
+|  | 이용 종료일 | date | `end_date` | 비우면 이용 중, 같은 점포 · 서비스의 열린 구독은 하나 |
+|  | 삭제 여부 | bool | `is_deleted` |  |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+**관계**
+
+- 점포 `1` -- `0..7` 점포 영업시간 · 요일마다 한 행
+- 점포 `1` -- `N` 점포 편의시설
+- 점포 `1` -- `N` 점포 부가서비스 구독
 
 ---
 
