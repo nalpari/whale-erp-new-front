@@ -83,7 +83,7 @@ export const tableRow = (columns, cells) =>
   `<tr class="h-[46px] border-b border-erp-thead-line">${cells
     .map(
       (cell, i) =>
-        `<td class="truncate px-[10px] ${columns[i].align === "left" ? "text-left" : "text-center"}"${typeof cell === "string" && !cell.includes("<") ? ` title="${cell}"` : ""}>${cell}</td>`,
+        `<td class="truncate px-[10px] ${columns[i].align === "left" ? "text-left" : columns[i].align === "right" ? "pr-[18px] text-right" : "text-center"}"${typeof cell === "string" && !cell.includes("<") ? ` title="${cell}"` : ""}>${cell}</td>`,
     )
     .join("")}</tr>`;
 export const tableEmptyRow = (columns, empty = "데이터가 없습니다.") =>

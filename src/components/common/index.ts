@@ -21,6 +21,7 @@ export { DetailTable, DetailValues, type DetailRow } from "./detail-table";
 export { RoundBox, RoundButton, RoundEmpty, RoundLink, RoundRows, SummaryStrip } from "./round-box";
 export { ReadonlyCard, ReadonlyValue } from "./readonly-card";
 export { HelpTip } from "./help-tip";
+export { CopyButton } from "./copy-button";
 export { Blocked } from "./blocked";
 export { ListToolbar } from "./list-toolbar";
 export { Pagination } from "./pagination";

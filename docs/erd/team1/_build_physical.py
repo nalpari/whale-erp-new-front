@@ -43,7 +43,9 @@ class LTable:
 
 
 SECTION_SLUG = {"인증·계정": "auth", "점포관리": "store", "BP 마스터 계정 관리": "bp",
-                "환경설정 & 시스템관리": "system", "시설물·장비 관리": "facility", "3팀 참조 엔티티": "ref"}
+                "환경설정 & 시스템관리": "system", "시설물·장비 관리": "facility",
+                "기초정보관리 · 상품": "product", "기초정보관리 · 카테고리 · 가격 · 점포 적용": "pricing",
+                "3팀 참조 엔티티": "ref"}
 
 
 def read_catalog():
@@ -104,6 +106,22 @@ FK_TARGET = {
     # 3팀 직원 레코드 — 1팀 모델에 없어 참조 컬럼을 적는다(api 20261111153316_team1_facilities, SQL 에만 있는 FK)
     "manager_staff_member_id": ("staff_members", "staff_member_id"),
     "facility_repair_id": ("facility_repairs", None),
+    # 기초정보관리(논리 모델만)
+    "product_id": ("products", None),
+    "component_product_id": ("products", None),
+    "product_component_id": ("product_components", None),
+    "option_product_id": ("option_products", None),
+    "product_option_set_id": ("product_option_sets", None),
+    "product_option_id": ("product_options", None),
+    "product_list_id": ("product_lists", None),
+    "category_list_id": ("category_lists", None),
+    "category_id": ("categories", None),
+    "parent_category_id": ("categories", None),
+    "price_list_id": ("price_lists", None),
+    "general_price_list_id": ("price_lists", None),
+    "promotion_price_list_id": ("price_lists", None),
+    "price_list_item_id": ("price_list_items", None),
+    "store_product_setting_id": ("store_product_settings", None),
 }
 FK_IN_TABLE = {("code_items", "group_code"): ("code_groups", "group_code"),
                ("code_items", "bp_code"): ("bp_codes", "bp_code")}
@@ -141,7 +159,13 @@ EXTERNAL_ENUMS = {"attachment_file_type"}
 # 아직 api DDL 이 없어 논리 ERD 에만 두는 테이블 — 물리 모델 · 스키마에 넣지 않는다(물리 보기에선 논리 칸으로 그린다)
 LOGICAL_ONLY = {"facility_repairs", "facility_repair_parts",
                 # 점포 운영정보(2026-11-27 · 11-30, spec-store S-STRINF 제안 · 1팀 확인 필요)
-                "store_business_hours", "store_amenities"}
+                "store_business_hours", "store_amenities",
+                # 기초정보관리(2차) — api DDL 이 아직 없다(2026-12-01)
+                "products", "product_image_files", "product_components", "option_products", "option_product_favorites",
+                "product_option_sets", "product_options", "product_store_mappings", "product_lists", "product_list_items",
+                "category_lists", "categories", "category_products", "price_lists", "price_list_items",
+                "price_list_item_service_prices", "price_change_histories", "store_master_data_settings",
+                "store_product_lists", "store_product_settings", "store_product_service_settings", "store_category_settings"}
 
 # 타입·기본값 개별 지정
 PHYS = {
@@ -272,6 +296,12 @@ CHECKS = [
     ("admin_accounts", "email_lower", "\"email\" = lower(\"email\")"),
     ("admin_accounts", "withdraw_reason_detail_length", "char_length(\"withdraw_reason_detail\") <= 500"),
     ("admin_accounts", "failed_login_count_nonnegative", "\"failed_login_count\" >= 0"),
+    # 불리한 개정이면 개정 사유 · 개정 후 내용이 있어야 한다. 시행일 30일 규칙은 등록일 기준이라 api 가 검사한다(DB CHECK 아님)
+    ("terms_versions", "is_unfavorable_change_revision_required",
+     "NOT \"is_unfavorable_change\" OR (\"revision_reason\" IS NOT NULL AND \"revision_after_text\" IS NOT NULL)"),
+    # 이용약관 두 유형은 늘 간주 동의라 다시 동의 필요를 켤 수 없다(개인정보 · 마케팅 · 위치정보만)
+    ("terms_versions", "is_reagreement_required_type_allowed",
+     "NOT \"is_reagreement_required\" OR \"terms_type_code\" NOT IN ('TERMS_SERVICE', 'STAFF_TERMS_SERVICE')"),
     ("stores", "store_code_format", "\"store_code\" ~ '^ST[0-9]{6}$'"),
     ("stores", "name_length", "char_length(\"name\") BETWEEN 1 AND 50"),
     ("stores", "phone_format", "\"phone\" ~ '^[0-9]{9,12}$'"),
@@ -534,6 +564,16 @@ LAYOUT = {
                         "public_holiday", "holiday", "holiday_store", "holiday_except", "sync_hist", "excel_hist"}},
     "facility": {"cols": {"store_ref": 0, "staff_ref": 0, "facility": 1, "facility_doc": 2, "repair": 2, "repair_part": 3},
                  "full": {"facility", "facility_doc", "repair", "repair_part"}},
+    # 기초정보관리 — 논리 모델만이라 물리 보기에서도 논리 칸으로 그린다(LOGICAL_ONLY)
+    "product": {"cols": {"store_ref": 0, "p_store": 0, "p_image": 0, "plist": 0, "product": 1, "plist_item": 1,
+                         "component": 2, "opt_set": 2, "opt": 2, "fav": 3, "opt_product": 3},
+                "full": {"p_store", "p_image", "plist", "product", "plist_item", "component", "opt_set", "opt",
+                         "fav", "opt_product"}},
+    "pricing": {"cols": {"cat_list": 0, "category": 0, "cat_product": 0, "plist_ref": 1, "price_list": 1,
+                         "price_item": 1, "service_price": 1, "store_cat": 1, "store_plist": 2, "product_ref": 2,
+                         "price_hist": 2, "store_ref": 3, "store_setting": 3, "store_product": 3, "store_service": 3},
+                "full": {"cat_list", "category", "cat_product", "price_list", "price_item", "service_price",
+                         "store_cat", "store_plist", "price_hist", "store_setting", "store_product", "store_service"}},
 }
 
 # 관계 연결점·꺾는 위치 지정 (영역, 관계 순번) → dict. 자동 배치로 선이 박스를 지나갈 때만 쓴다.

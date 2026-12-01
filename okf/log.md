@@ -4,6 +4,7 @@
 * **Update**: [점포 관리](/stores.md) — 목업 `docs/mockup/stores/`(등록 · 수정 · 상세 · 화면정의서 3 · 영역 개요)를 빌드 데모와 같게 맞췄다: 점포 운영정보 · 점포 소개 · 서브 이미지(공통 `assets/store-operation.js`), 상세 두 단 배치 · 서브 이미지 슬라이드 · 위치적용 따로 한 줄, 운영 조건 점포 주소 · 연락처. 상세 두 단 배치를 concept 에도 적었다. spec-store `S-STRINF` 는 P-20261201-101903-2e01 로 다시 올렸다.
 
 ## 2026-11-30
+* **Update**: [Whale ERP Front](/whale-erp-front.md) · [Staff members screen](/screens/staff-members.md) · [Payslips screen](/screens/payslips.md) — 급여 계좌 복사(사용자 지정): 직원 상세 근로계약 칸 · 근로계약 상세 「직원 정보」의 「급여 계좌」 뒤에 복사 아이콘(공통 `CopyButton` — 숫자만 복사, 툴팁은 아이콘 아래 공통 모양, 누르면 토스트), 급여명세서 상세 「급여 산정 기준」에 「급여 계좌」 줄을 더했다(api 상세 응답의 계좌 칸, 직원 상세와 같은 가림 규칙).
 * **Update**: 목업 `docs/mockup/master/store-products-easy.html` 「점포 상품 관리 · UI 보완」을 더했다(사용자 지정) — 기능은 점포 상품 관리와 같다. 점포 적용 · 카테고리 분류의 상품 리스트 구성은 기존 화면 그대로 두고(기간 상품 리스트 표는 줄이 많아지면 표 영역 안에서 스크롤), 점포 찾기 선택칸 · 판매 채널 칩 · 일괄 품절/판매 · 카테고리 분류 트리를 더했다. 메뉴 `assets/app.js` 에 한 줄. [기초정보관리](/master.md) 본문은 바뀌지 않았다.
 
 ## 2026-11-27

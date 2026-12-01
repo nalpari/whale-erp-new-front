@@ -18,7 +18,18 @@ const to = (R, path) => {
 };
 
 const ERP_MENUS = [
-  ["기초정보관리", [["상품 정보 관리"], ["가격 정보 관리"], ["카테고리 정보 관리"], ["자재 정보 관리"]]],
+  // 기초정보관리 — 목업 docs/mockup/master 의 「· UI 보완」 화면을 기준으로 옮겼다(2026-11-30 사용자 지정). 메뉴 이름에는 「UI 보완」을 붙이지 않는다
+  [
+    "기초정보관리",
+    [
+      ["상품 정보 관리", "master/products.html"],
+      ["카테고리 정보 관리", "master/categories.html"],
+      ["가격 정보 관리", "master/prices.html"],
+      ["옵션 상품 관리", "master/option-products.html"],
+      ["점포 상품 관리", "master/store-products.html"],
+      ["자재 정보 관리"],
+    ],
+  ],
   ["점포관리", [["점포 정보 관리", "stores/index.html"], ["계약서 템플릿 관리"], ["계약서 관리"], ["시설물 및 장비 관리", "stores/facilities.html"], ["시설물 및 장비 수리 이력", "stores/repairs.html"], ["점검표 템플릿 관리"], ["점검 결과 관리"]]],
   [
     "직원관리",
@@ -588,6 +599,8 @@ const PLATFORM_MENUS = [
       ["플랫폼 권한 관리", "system/roles.html"],
       ["플랫폼 메뉴 관리", "system/menus.html"],
       ["플랫폼 공통코드 관리", "system/codes.html"],
+      // 이용약관 관리 — 1팀 새 화면 제안(목업 system/terms.html, 2026-12-01 사용자 지정, 앱 화면 없음)
+      ["이용약관 관리", "system/terms.html"],
       // 알림 템플릿 관리는 3팀 화면, NOTIFY-7 · 2026-10-07 재영, 1팀 전달 사항 14번
       ["알림 템플릿 관리", "notify/templates.html"],
       ["플랫폼 휴일 관리", "system/holidays.html"],

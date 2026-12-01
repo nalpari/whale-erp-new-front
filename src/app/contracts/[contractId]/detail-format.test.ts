@@ -1,7 +1,7 @@
 // node --test "src/app/contracts/[contractId]/detail-format.test.ts"
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { insuranceText, kstDateTime, partTimeRows, payDayText, probationText, processRows, TAX_PROFILE_UNAVAILABLE, taxProfileTexts, weeklyHoursOf, workDayLines } from "./detail-format.ts";
+import { insuranceText, kstDateTime, partTimeRows, payDayText, probationText, processRows, TAX_PROFILE_UNAVAILABLE, taxProfileAccountDigits, taxProfileTexts, weeklyHoursOf, workDayLines } from "./detail-format.ts";
 import type { ContractDetail } from "../new/contract-form-model.ts";
 
 const label = (d: string) => ({ MON: "월", TUE: "화", WED: "수", THU: "목", FRI: "금", SAT: "토", SUN: "일" })[d] ?? d;
@@ -223,4 +223,12 @@ test("신고 정보 — 풀 수 없으면 두 칸 모두 실패 문구", () => {
     rrn: TAX_PROFILE_UNAVAILABLE,
     account: TAX_PROFILE_UNAVAILABLE,
   });
+});
+
+test("급여 계좌 복사 값 — 계좌가 보일 때(OK)만 숫자, 그 밖은 null(2026-11-30)", () => {
+  assert.equal(taxProfileAccountDigits({ status: "OK", rrnMasked: "900101-1******", bankName: "KB국민은행", accountNumber: "1234-5678-901234" }), "12345678901234");
+  assert.equal(taxProfileAccountDigits({ status: "OK", rrnMasked: null, bankName: null, accountNumber: "12345678901234" }), null);
+  const empty = { rrnMasked: null, bankName: null, accountNumber: null };
+  for (const t of [{ status: "NONE", ...empty } as const, { status: "HIDDEN", ...empty } as const, { status: "UNAVAILABLE", ...empty } as const, undefined])
+    assert.equal(taxProfileAccountDigits(t), null);
 });

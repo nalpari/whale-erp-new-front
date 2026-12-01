@@ -37,6 +37,17 @@ export function payrollAccountText(account: { bankName: string; accountNumber: s
 }
 
 /**
+ * 「급여 계좌」 복사 아이콘이 넣을 값 — 계좌번호의 숫자만(은행 이체 칸이 하이픈을 받지 않는 곳이 많다, 2026-11-30 사용자 지정).
+ * 은행 · 번호가 다 있을 때만 값이고, 줄 글자가 「-」인 경우(신고 정보 없음 · 빈 칸)는 null 이라 아이콘을 두지 않는다.
+ */
+export function payrollAccountDigits(account: { bankName: string | null; accountNumber: string | null } | null | undefined): string | null {
+  if (!account?.bankName || !account.accountNumber) return null;
+  // 하이픈 · 공백만 뺀다. 그 밖의 글자(가림표 * 등)가 섞이면 null — 숫자만 골라 붙이면 다른 계좌번호가 복사된다(pr-agent 제안)
+  const digits = account.accountNumber.replace(/[\s-]/g, "");
+  return /^[0-9]+$/.test(digits) ? digits : null;
+}
+
+/**
  * 신고 정보를 풀 수 없을 때(api 키 없음 · 복호화 실패) 급여 계좌 칸에 보이는 글자. 근로계약 상세(UNAVAILABLE)와 직원 상세
  * 근로계약 칸(payrollAccountUnavailable, WHALEERP-758)이 같이 쓴다 — detail-format 이 이 파일을 읽어 여기 둔다
  */
