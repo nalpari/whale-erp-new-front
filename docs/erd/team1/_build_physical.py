@@ -141,6 +141,8 @@ ENUMS = {
     ("menus", "status"): ("use_status", ["ACTIVE", "INACTIVE"], "사용 · 사용중지"),
     ("bp_holidays", "repeat_end_type"): ("repeat_end_type", ["NONE", "UNTIL_DATE", "COUNT"], "없음 · 날짜 · 횟수"),
     ("store_image_files", "file_type"): ("store_image_file_type", ["JPG", "PNG"], "JPG · PNG"),
+    # 서브 이미지(2026-11-27, S-STRINF 제안 · api 마이그레이션 전)
+    ("store_image_files", "image_kind"): ("store_image_kind", ["MAIN", "SUB"], "대표 · 서브"),
     ("public_holidays", "source"): ("public_holiday_source", ["RULE", "PUBLIC_API"], "규칙 계산 · 공식 API"),
     ("excel_download_logs", "delivery_method"): ("excel_delivery_method", ["DIRECT", "SCHEDULED"],
                                                  "바로 받기 · 예약 생성"),
@@ -156,6 +158,8 @@ EXTERNAL_ENUMS = {"attachment_file_type"}
 
 # 아직 api DDL 이 없어 논리 ERD 에만 두는 테이블 — 물리 모델 · 스키마에 넣지 않는다(물리 보기에선 논리 칸으로 그린다)
 LOGICAL_ONLY = {"facility_repairs", "facility_repair_parts",
+                # 점포 운영정보(2026-11-27 · 11-30, spec-store S-STRINF 제안 · 1팀 확인 필요)
+                "store_business_hours", "store_amenities",
                 # 기초정보관리(2차) — api DDL 이 아직 없다(2026-12-01)
                 "products", "product_image_files", "product_components", "option_products", "option_product_favorites",
                 "product_option_sets", "product_options", "product_store_mappings", "product_lists", "product_list_items",
@@ -170,6 +174,7 @@ PHYS = {
     ("store_floors", "floor_area_pyeong"): {"type": "numeric(8,1)"},
     ("store_floors", "floor_area_sqm"): {"type": "numeric(10,2)"},
     ("stores", "is_location_applied"): {"default": "true"},
+    ("store_image_files", "image_kind"): {"default": "'MAIN'"},
     ("bp_codes", "account_status_code"): {"default": None},
     ("admin_accounts", "failed_login_count"): {"default": "0"},
     ("code_groups", "status"): {"default": "'ACTIVE'"},
@@ -217,7 +222,7 @@ REQUIRED = {
     "mail_send_logs": ["mail_type_code", "from_email", "to_email", "subject", "body", "result", "sent_at"],
     "stores": ["store_code", "bp_code_id", "store_type_code", "name", "store_status_code"],
     "store_floors": ["store_id"],
-    "store_image_files": ["store_id", "file_name", "file_type", "size_bytes", "storage_key"],
+    "store_image_files": ["store_id", "image_kind", "file_name", "file_type", "size_bytes", "storage_key"],
     "store_business_profiles": ["store_id"],
     "store_change_histories": ["store_id", "field", "changed_at", "retain_end_date"],
     "admin_store_mappings": ["admin_account_id", "store_id"],
@@ -254,7 +259,9 @@ UNIQUES = [
      "사용·미사용 계정 간 고유 — 탈퇴 코드 값이 정해지면 조건을 맞춘다"),
     ("terms_versions", ["terms_type_code", "version"], None, "약관 유형별 버전 고유"),
     ("stores", ["store_code"], None, "점포코드 고유"),
-    ("store_image_files", ["store_id"], '"is_deleted" = false', "삭제되지 않은 대표 이미지는 점포당 하나"),
+    ("store_image_files", ["store_id"], '"is_deleted" = false AND "image_kind" = \'MAIN\'', "삭제되지 않은 대표 이미지는 점포당 하나(서브는 9장까지 앱 검사)"),
+    ("store_image_files", ["store_id", "display_order"], '"is_deleted" = false AND "image_kind" = \'SUB\'',
+     "삭제되지 않은 서브 이미지는 점포 안에서 표시 순서가 겹치지 않는다"),
     ("role_groups", ["role_code"], None, "권한 코드 고유"),
     ("menus", ["menu_code"], None, "메뉴 코드 고유"),
     ("public_holidays", ["holiday_date"], None, "한 날짜에 한 건"),
@@ -298,6 +305,10 @@ CHECKS = [
     ("store_floors", "floor_area_pyeong_nonnegative", "\"floor_area_pyeong\" >= 0"),
     ("store_floors", "floor_area_sqm_nonnegative", "\"floor_area_sqm\" >= 0"),
     ("store_image_files", "size_bytes_range", "\"size_bytes\" BETWEEN 1 AND 5242880"),
+    # 서브 이미지만 표시 순서 1~9, 대표는 비운다(2026-11-27, S-STRINF 제안)
+    ("store_image_files", "display_order_by_kind",
+     "(\"image_kind\" = 'MAIN' AND \"display_order\" IS NULL) OR (\"image_kind\" = 'SUB' AND \"display_order\" BETWEEN 1 AND 9)"),
+    ("stores", "introduction_length", "char_length(\"introduction\") <= 500"),
     ("store_business_profiles", "biz_ceo_phone_format", "\"biz_ceo_phone\" ~ '^[0-9]{10,11}$'"),
     ("store_business_profiles", "biz_category_length", "char_length(\"biz_category\") <= 50"),
     ("store_business_profiles", "biz_item_length", "char_length(\"biz_item\") <= 50"),
@@ -535,9 +546,9 @@ LAYOUT = {
                       "login_hist": 2, "bp_code": 2, "change_hist": 2, "mail_hist": 3},
              "full": {"session", "temp_pw", "terms_ver", "terms_hist", "admin_account", "login_hist", "bp_code",
                       "change_hist", "mail_hist"}},
-    "store": {"cols": {"bp_code_ref": 0, "store_floor": 0, "admin_account_sub": 0, "store": 1, "store_hist": 2,
-                       "store_image": 2, "mapping": 2, "store_biz": 3},
-              "full": {"store", "store_floor", "store_hist", "store_image", "mapping", "store_biz"}},
+    "store": {"cols": {"bp_code_ref": 0, "store_floor": 0, "admin_account_sub": 0, "amenity": 3, "store": 1, "store_hist": 2,
+                       "store_image": 2, "mapping": 2, "store_biz": 3, "hours": 3},
+              "full": {"store", "store_floor", "store_hist", "store_image", "mapping", "store_biz", "hours", "amenity"}},
     "bp": {"cols": {"bp_code": 0, "store": 0, "bp_hist": 1, "admin_account_sub": 1, "account_ref": 2, "staff_ref": 2},
            "full": {"bp_code", "bp_hist"}},
     "system": {"cols": {"role_group": 0, "code_group": 0, "role_menu": 1, "code_item": 1, "menu": 2,
@@ -564,7 +575,10 @@ LAYOUT = {
 REL_FIX = {
     ("auth", 7): {"at_a": 264, "at_b": 264},   # 관리자 계정 → 메일 발송 이력: 로그인 이력과 BP 코드 사이로
     ("store", 2): {"at_a": 120, "at_b": 120},  # 점포 → 점포 변경 이력: 곧게
-    ("store", 3): {"at_a": 304, "at_b": 304},  # 점포 → 점포 사업자정보: 변경 이력과 대표 이미지 사이로
+    ("store", 3): {"at_a": 284, "at_b": 284},  # 점포 → 점포 사업자정보: 변경 이력과 이미지 사이(272~336)의 첫 줄
+    # 점포 → 영업시간 · 편의시설: 같은 틈으로 나가 사업자정보 아래로 꺾는다. 편의시설 세로선이 왼쪽이라 엇갈리지 않는다(2026-12-01)
+    ("store", 7): {"at_a": 304, "at_b": 560, "mid": (2, 80)},
+    ("store", 8): {"at_a": 324, "at_b": 900, "mid": (2, 40)},
     ("store", 4): {"mid": (1, 52)},            # 점포 → 대표 이미지 / 관리자 점포 매핑: 세로선이 겹치지 않게
     ("store", 5): {"mid": (1, 76)},
     ("system", 4): {"mid": (2, GAP_X - 32)},   # BP 휴일 → 휴일 예외 점포: 두 박스 왼쪽 바깥으로 돈다

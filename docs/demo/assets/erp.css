@@ -288,6 +288,9 @@
   .top-\[2px\] {
     top: 2px;
   }
+  .top-\[4px\] {
+    top: 4px;
+  }
   .top-\[5px\] {
     top: 5px;
   }
@@ -440,6 +443,9 @@
   }
   .right-0 {
     right: 0px;
+  }
+  .right-\[4px\] {
+    right: 4px;
   }
   .right-\[8px\] {
     right: 8px;
@@ -975,6 +981,10 @@
     width: 68px;
     height: 68px;
   }
+  .size-\[72px\] {
+    width: 72px;
+    height: 72px;
+  }
   .size-\[80px\] {
     width: 80px;
     height: 80px;
@@ -1235,6 +1245,9 @@
   .max-h-\[300px\] {
     max-height: 300px;
   }
+  .max-h-\[320px\] {
+    max-height: 320px;
+  }
   .max-h-\[322px\] {
     max-height: 322px;
   }
@@ -1475,6 +1488,9 @@
   .w-\[130px\] {
     width: 130px;
   }
+  .w-\[132px\] {
+    width: 132px;
+  }
   .w-\[136px\] {
     width: 136px;
   }
@@ -1507,6 +1523,9 @@
   }
   .w-\[190px\] {
     width: 190px;
+  }
+  .w-\[194px\] {
+    width: 194px;
   }
   .w-\[200px\] {
     width: 200px;
@@ -4854,6 +4873,10 @@
   }
   .has-\[\:checked\]\:bg-erp-thead-bg:has(:is(:checked)) {
     background-color: var(--color-erp-thead-bg);
+  }
+  .has-\[\:checked\]\:font-medium:has(:is(:checked)) {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
   }
   .has-\[\:checked\]\:font-semibold:has(:is(:checked)) {
     --tw-font-weight: var(--font-weight-semibold);

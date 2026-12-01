@@ -1,6 +1,7 @@
 // 점포 화면(stores/*)만 쓰는 조각. 앱 src/app/stores/store-parts.tsx · src/components/address-field.tsx 등을 옮겼다(2026-10-30 「front대로」 재영).
 // 다른 화면이 쓰는 biz-form.mjs 의 address · disabledButton 은 그대로 두고, 점포 화면은 여기 것을 쓴다.
 import * as ui from "./ui.mjs";
+import * as x from "./extra.mjs";
 import { ICON } from "./extra.mjs";
 
 // 폐점 견본 점포 — 목록 · 폐점 상세만 쓴다. site.mjs STORES 에 넣으면 헤더 범위(전체 N개점)가 모든 화면에서 바뀌어 여기 따로 둔다.
@@ -126,3 +127,165 @@ export const typeCards = () =>
         `<label class="group flex cursor-pointer flex-col items-center gap-[10px] rounded-[4px] border bg-white px-[18px] py-[24px] transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-erp-brand has-[:checked]:border-erp-brand has-[:checked]:bg-erp-thead-bg has-[:focus-visible]:border-erp-brand border-erp-panel-line"><input type="radio" name="storeTypeCode" class="sr-only"><b class="text-[16px] font-semibold text-erp-ink">${label}</b><span class="text-[13px] text-erp-label">${desc}</span></label>`,
     )
     .join("")}</div>`;
+
+// ── 점포 운영정보(픽업오더 앱이 읽는 값, 2026-11-27 류제영 검토 · spec-store S-STRINF, 1팀 확인 필요) ──
+// 영업시간 · 정기 휴무 · 점포 소개 · 편의시설과 서브 이미지. 모두 선택 입력이고 운영 전환 조건이 아니다.
+const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
+// 편의시설은 api 고정 목록(enum StoreAmenity) — 아이콘은 앱이 값마다 갖는다(공통코드 아님).
+// 목록 17개는 2026-11-30 사용자 결정(구글 · 캐치테이블 · 네이버 · 카카오 조사 기반, 「추천 14 + 음식점 3」). 순서는 화면 순서다.
+// 서로 맞지 않는 값(유아의자 · 노키즈존)도 함께 고를 수 있다 — 막지 않는다(2026-11-30 사용자 결정). 아이콘은 데모 견본이다.
+const AMENITY_DEFS = [
+  ["PARKING", "주차", '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3"/>'],
+  ["VALET_PARKING", "발렛파킹", '<path d="M5 16l1.5-5h11L19 16"/><rect x="3.5" y="16" width="17" height="3" rx="1"/><circle cx="12" cy="5" r="2"/>'],
+  ["WIFI", "무선 인터넷", '<path d="M2 9a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/>'],
+  ["RESTROOM", "화장실", '<circle cx="7" cy="4.5" r="1.8"/><path d="M5 9h4l1 6H8v6H6v-6H4z"/><circle cx="17" cy="4.5" r="1.8"/><path d="M15 9h4v12h-4z"/>'],
+  ["SEPARATE_RESTROOMS", "남녀 화장실 구분", '<circle cx="7" cy="4.5" r="1.8"/><path d="M5 9h4l1 6H8v6H6v-6H4z"/><path d="M12 3v18"/><circle cx="17" cy="4.5" r="1.8"/><path d="M15 9h4v12h-4z"/>'],
+  ["POWER_OUTLET", "콘센트", '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9.5 9v3M14.5 9v3M9 15.5h6"/>'],
+  ["GROUP_SEATING", "단체석", '<circle cx="7" cy="7" r="2"/><circle cx="12" cy="6" r="2"/><circle cx="17" cy="7" r="2"/><path d="M3 13h18M5 13v6M19 13v6"/>'],
+  ["OUTDOOR_SEATING", "야외 좌석", '<path d="M12 3v15M4 9l8-6 8 6z"/><path d="M6 21h12M9 18h6"/>'],
+  ["HIGH_CHAIR", "유아의자", '<path d="M7 3v9h10"/><path d="M7 12l-2 9M17 12l2 9M9 16h6"/>'],
+  ["PET_FRIENDLY", "반려동물 동반", '<circle cx="6" cy="10" r="1.8"/><circle cx="10" cy="6" r="1.8"/><circle cx="14" cy="6" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>'],
+  ["NO_KIDS_ZONE", "노키즈존", '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/><circle cx="12" cy="9" r="1.6"/><path d="M10 16v-3h4v3"/>'],
+  ["WHEELCHAIR_ACCESSIBLE", "휠체어 이용", '<circle cx="11" cy="4" r="1.8"/><path d="M11 7v6h5l2 5"/><path d="M8 10a5 5 0 1 0 6 7"/>'],
+  ["DELIVERY", "배달", '<path d="M3 7h10v8H3zM13 10h4l3 3v2h-7"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/>'],
+  ["DRIVE_THROUGH", "드라이브스루", '<path d="M5 15l1.5-5h11L19 15"/><rect x="3.5" y="15" width="17" height="3" rx="1"/><path d="M8 6h8M14 4l2 2-2 2"/>'],
+  ["RESERVATION", "예약", '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/>'],
+  ["CORKAGE", "콜키지", '<path d="M10 3h4v4l1.5 3v11h-7V10L10 7z"/><path d="M8.5 14h7"/>'],
+  ["PRIVATE_ROOM_RENTAL", "대관", '<path d="M4 21V5l8-2 8 2v16"/><path d="M10 21v-5h4v5M9 9h6"/>'],
+];
+const AMENITY_ICON = Object.fromEntries(AMENITY_DEFS.map(([, name, icon]) => [name, icon]));
+export const AMENITIES = AMENITY_DEFS.map(([, name]) => name);
+const amenityIcon = (name) =>
+  `<svg viewBox="0 0 24 24" width="18" height="18" class="shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AMENITY_ICON[name]}</svg>`;
+
+// 견본 값 — 정의서 12장 예시(「월화수목 07:30~21:00 · 토 12:00~18:30」 · 휴무 「금, 일」). 정기 휴무는 표시용이라 금 · 일에도 영업시간이 있다(2026-12-01 사용자 지정)
+export const SAMPLE_OPERATION = {
+  closed: ["금", "일"],
+  hours: { 월: ["07:30", "21:00"], 화: ["07:30", "21:00"], 수: ["07:30", "21:00"], 목: ["07:30", "21:00"], 금: ["07:30", "21:00"], 토: ["12:00", "18:30"], 일: ["12:00", "18:30"] },
+  // 브레이크 타임은 평일 · 주말 두 묶음으로 받는다(2026-12-01 사용자 결정) — 저장은 그 묶음 요일들의 영업시간 행에 같은 값으로 들어간다
+  breaks: { weekday: ["15:00", "16:00"], weekend: ["", ""] },
+  intro: "신촌역 3번 출구 앞, 아침 7시 반부터 문을 여는 동네 커피집입니다.\n원두는 매주 직접 볶아 씁니다.",
+  amenities: ["무선 인터넷", "화장실", "유아의자"],
+  subImages: 3,
+};
+
+const time = (value, label) => `<div class="w-[132px] shrink-0">${ui.textField({ type: "time", step: 600, value, "aria-label": label })}</div>`;
+const tilde = '<span class="shrink-0 text-[14px] text-erp-label">~</span>';
+
+// 등록 · 수정 폼 묶음. v 를 주지 않으면 빈 칸(등록 화면)이다.
+export const operationGroup = (A, v = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", amenities: [] }) => {
+  const closed = ui.field(
+    "정기 휴무",
+    `<div role="group" aria-label="정기 휴무 요일" class="flex flex-wrap gap-[18px]">${DAYS.map((d) => ui.checkbox(A, d, v.closed.includes(d))).join("")}</div>`,
+  );
+  // 정기 휴무는 표시용이고 영업시간과 따로다 — 일곱 요일 모두 입력한다(2026-12-01 사용자 지정)
+  const rows = DAYS.map((d) => {
+    const [s = "", e = ""] = v.hours[d] ?? [];
+    return `<div data-hours-row="${d}" class="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px] last:border-b-0"><span class="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">${d}</span><div class="flex items-center gap-[6px]">${time(s, `${d} 영업 시작`)}${tilde}${time(e, `${d} 영업 끝`)}</div></div>`;
+  }).join("");
+  // 브레이크 타임 — 요일마다가 아니라 평일(월~금) · 주말(토 · 일) 두 줄로 받는다(2026-12-01 사용자 결정 — 실제 매장은 대부분 평일 · 주말로 갈린다).
+  // 따로 테이블을 두지 않고 저장할 때 그 묶음의 각 요일 영업시간 행(store_business_hours)에 같은 값을 넣는다.
+  const b = v.breaks ?? { weekday: ["", ""], weekend: ["", ""] };
+  const breakRow = (key, label, days) =>
+    `<div class="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px] last:border-b-0"><span class="w-[96px] shrink-0 text-[14px] font-medium text-erp-ink">${label} <span class="text-[13px] font-normal text-erp-label">${days}</span></span><div class="flex items-center gap-[6px]">${time(b[key][0], `${label} 브레이크 시작`)}${tilde}${time(b[key][1], `${label} 브레이크 끝`)}</div></div>`;
+  const breaks =
+    `<div role="group" aria-label="브레이크 타임" class="flex flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">브레이크 타임</span>` +
+    `<div class="rounded-[2px] border border-erp-thead-line">${breakRow("weekday", "평일", "월~금")}${breakRow("weekend", "주말", "토 · 일")}</div>` +
+    note("선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다.") +
+    `</div>`;
+  // [모든 요일에 같게] — 맨 위 요일(월)의 영업 시작 · 끝을 아래 모든 요일에 복사한다(2026-11-30 사용자 지정).
+  // 맨 위 요일의 영업 시작 · 끝이 비어 있으면 복사하지 않고 안내한다.
+  const COPY_HOURS =
+    "const g=this.closest('[aria-label=영업시간]'),r=[...g.querySelectorAll('[data-hours-row]')],m=g.querySelector('[data-copy-msg]');if(!r.length)return;" +
+    "const f=[...r[0].querySelectorAll('input')].map((i)=>i.value);if(!f[0]||!f[1]){m.textContent=r[0].dataset.hoursRow+'요일 영업 시작 · 끝을 먼저 입력해 주세요.';m.hidden=false;return;}" +
+    "m.hidden=true;r.slice(1).forEach((x)=>x.querySelectorAll('input').forEach((i,k)=>{i.value=f[k];}));";
+  const hours =
+    `<div role="group" aria-label="영업시간" class="flex flex-col gap-[8px]"><span class="flex items-center justify-between text-[14px] font-medium text-erp-label">영업시간${ui.button("모든 요일에 같게", { variant: "soft", onclick: COPY_HOURS, title: "맨 위 요일의 영업시간을 아래 모든 요일에 똑같이 채웁니다." })}</span>` +
+    `<div class="rounded-[2px] border border-erp-thead-line">${rows}</div>` +
+    `<p data-copy-msg hidden class="text-[13px] text-erp-off"></p>` +
+    note("일곱 요일 모두 영업 시작 · 끝을 입력합니다. 정기 휴무는 픽업오더 앱에 보여 주는 표시라 영업시간과 따로 둡니다.<br>정기 휴무를 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.") +
+    `</div>`;
+  return ui.formGroup("점포 운영정보", closed, hours, breaks, amenityPicker(A, v.amenities));
+};
+
+// 편의시설 — 폼에는 고른 것만 칩(× 로 빼기)으로 두고, [편의시설 추가] 팝업에서 전체 목록을 보며 검색 · 골라 더한다(2026-11-30 사용자 지정).
+// 팝업은 지금 고른 것을 체크한 채 열리고, [추가]를 누르면 체크한 것으로 칩을 다시 그린다. 검색은 이름에 들어 있는 글자로 거른다.
+const AMENITY_CHIP = (n) =>
+  `<span data-amenity-chip="${n}" class="flex h-[34px] items-center gap-[6px] rounded-[2px] border border-erp-brand bg-erp-thead-bg pr-[6px] pl-[12px] text-[14px] font-medium text-erp-ink">${amenityIcon(n)}${n}<button type="button" aria-label="${n} 빼기" class="grid size-[22px] place-items-center rounded-[2px] text-[16px] leading-none text-erp-label hover:text-erp-ink">×</button></span>`;
+export const amenityPicker = (A, selected = []) => {
+  const id = x.dialogId();
+  const chips = selected.map(AMENITY_CHIP).join("");
+  const options = AMENITIES.map(
+    (n) =>
+      `<label data-amenity-option="${n}" class="flex h-[42px] cursor-pointer items-center gap-[8px] rounded-[2px] border border-erp-field-line bg-white px-[12px] text-[14px] text-erp-ink transition-colors duration-150 hover:border-erp-brand has-[:checked]:border-erp-brand has-[:checked]:bg-erp-thead-bg has-[:checked]:font-medium"><input type="checkbox" value="${n}" class="size-[16px] accent-erp-brand">${amenityIcon(n)}${n}</label>`,
+  ).join("");
+  const body =
+    `<div class="flex flex-col gap-[12px]">${ui.searchField(A, { placeholder: "편의시설 이름으로 찾기", label: "편의시설 검색" })}` +
+    `<div data-amenity-list class="grid max-h-[320px] grid-cols-2 gap-[6px] overflow-y-auto">${options}</div>` +
+    `<p data-amenity-empty hidden class="py-[24px] text-center text-[14px] text-erp-muted">조건에 맞는 편의시설이 없습니다.</p></div>`;
+  const dialog = x.dialog(id, "편의시설 추가", body, ui.button("취소", { variant: "off", "data-close": true }) + ui.button("추가", { "data-amenity-apply": true, "data-close": true }), "w-[520px]");
+  const script =
+    `<script>(()=>{const d=document.getElementById("${id}"),box=d.previousElementSibling.querySelector("[data-amenity-chips]"),empty=d.previousElementSibling.querySelector("[data-amenity-none]"),T=${JSON.stringify(
+      Object.fromEntries(AMENITIES.map((n) => [n, AMENITY_CHIP(n)])),
+    )};` +
+    `const sync=()=>{empty.hidden=box.children.length>0;};` +
+    `box.addEventListener("click",(e)=>{const b=e.target.closest("button");if(b){b.parentElement.remove();sync();}});` +
+    // 열 때마다 지금 칩을 체크로 옮기고 검색을 비운다
+    `new MutationObserver(()=>{if(!d.open)return;const has=new Set([...box.children].map((c)=>c.dataset.amenityChip));d.querySelectorAll("[data-amenity-option] input").forEach((i)=>{i.checked=has.has(i.value);});const s=d.querySelector("input[type=search],input:not([type=checkbox])");if(s){s.value="";s.dispatchEvent(new Event("input",{bubbles:true}));}}).observe(d,{attributes:true,attributeFilter:["open"]});` +
+    `d.addEventListener("input",(e)=>{if(e.target.type==="checkbox")return;const q=e.target.value.trim();let n=0;d.querySelectorAll("[data-amenity-option]").forEach((o)=>{const hit=!q||o.dataset.amenityOption.includes(q);o.hidden=!hit;if(hit)n++;});d.querySelector("[data-amenity-empty]").hidden=n>0;});` +
+    `d.querySelector("[data-amenity-apply]").addEventListener("click",()=>{box.innerHTML=[...d.querySelectorAll("[data-amenity-option] input:checked")].map((i)=>T[i.value]).join("");sync();});sync();})();</script>`;
+  return (
+    `<div role="group" aria-label="편의시설" class="flex flex-col gap-[8px]"><span class="flex items-center justify-between text-[14px] font-medium text-erp-label">편의시설${x.dialogTrigger("편의시설 추가", id, "soft")}</span>` +
+    `<div data-amenity-chips class="flex flex-wrap gap-[6px]">${chips}</div>` +
+    `<p data-amenity-none class="text-[14px] text-erp-muted"${selected.length ? " hidden" : ""}>고른 편의시설이 없습니다. [편의시설 추가]로 고르세요.</p></div>` +
+    dialog +
+    script
+  );
+};
+
+// 점포 소개 — 점포 기본정보 묶음의 대표 이미지 위(2026-11-30 사용자 지정)
+export const introField = (intro = "") =>
+  `<label class="flex flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">점포 소개</span>${ui.textarea({ rows: 4, value: intro, maxlength: 500, placeholder: "500자 이내로 입력해 주세요." })}` +
+  `<span class="self-end text-[13px] text-erp-label">${intro.length} / 500</span></label>`;
+
+// 서브 이미지 칸 — 대표 이미지 아래(최대 9장 · 끌어서 순서). 견본은 점포 아이콘 상자로 장수만 보인다.
+const thumb = (i, editable = true) =>
+  `<span class="relative grid size-[72px] shrink-0 place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${editable ? "cursor-grab" : ""}" aria-label="서브 이미지 ${i}"><svg viewBox="0 0 24 24" width="22" height="22" class="fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON.store}</svg>` +
+  `<span class="absolute left-[4px] top-[4px] rounded-[2px] bg-white/90 px-[4px] text-[11px] font-semibold text-erp-ink">${i}</span>` +
+  (editable ? `<button type="button" aria-label="서브 이미지 ${i} 삭제" class="absolute right-[4px] top-[4px] grid size-[18px] place-items-center rounded-full bg-white/90 text-[12px] leading-none text-erp-ink">×</button>` : "") +
+  `</span>`;
+export const subImagesField = (count = 0) =>
+  `<div role="group" aria-label="서브 이미지" class="flex flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">서브 이미지 <span class="font-normal">${count} / 9</span></span>` +
+  `<div class="flex flex-wrap items-center gap-[6px]">${Array.from({ length: count }, (_, i) => thumb(i + 1)).join("")}${count < 9 ? ui.button("이미지 올리기", { variant: "soft" }) : ""}</div>` +
+  note("대표 이미지 다음에 이 순서로 픽업오더 앱에 보입니다. 끌어서 순서를 바꿀 수 있습니다. (JPG · PNG, 5MB까지, 최대 9장)") +
+  `</div>`;
+
+// 상세의 점포 소개 줄 — 점포 기본정보 표 제목 아래 · 대표 이미지 위(2026-11-30 사용자 지정)
+export const introRow = (intro = "") => ["점포 소개", intro ? `<span class="whitespace-pre-line py-[4px]">${intro}</span>` : '<span class="text-erp-label">-</span>', true];
+
+// 상세 표 — 값이 없으면 「-」, 정기 휴무가 없으면 「연중무휴」
+export const operationTable = (v = SAMPLE_OPERATION) => {
+  const dash = '<span class="text-erp-label">-</span>';
+  // 정기 휴무와 따로 일곱 요일을 모두 보인다(2026-12-01 사용자 지정)
+  const hourLine = DAYS.map((d) => {
+    const [s, e] = v.hours[d] ?? [];
+    return `<span class="flex items-center gap-[12px]"><b class="w-[20px] font-medium">${d}</b>${s ? `${s} ~ ${e}` : dash}</span>`;
+  }).join("");
+  // 브레이크 타임은 평일 · 주말 두 값으로 따로 한 줄(2026-12-01 사용자 결정). 없으면 「없음」
+  const b = v.breaks ?? { weekday: ["", ""], weekend: ["", ""] };
+  const breakVal = ([s, e]) => (s ? `${s} ~ ${e}` : '<span class="text-erp-label">없음</span>');
+  const breakLine = ui.detailValues([
+    `<span><span class="mr-[10px] text-erp-label">평일</span>${breakVal(b.weekday)}</span>`,
+    `<span><span class="mr-[10px] text-erp-label">주말</span>${breakVal(b.weekend)}</span>`,
+  ]);
+  const chips = v.amenities.length
+    ? `<span class="flex flex-wrap gap-[12px]">${v.amenities.map((n) => `<span class="flex items-center gap-[4px]">${amenityIcon(n)}${n}</span>`).join("")}</span>`
+    : dash;
+  return ui.detailTable("점포 운영정보", [
+    ["정기 휴무", v.closed.length ? v.closed.join(", ") : "연중무휴"],
+    ["영업시간", `<span class="flex flex-col gap-[4px] py-[4px]">${hourLine}</span>`, true],
+    ["브레이크 타임", breakLine],
+    ["편의시설", chips, true],
+    // 서브 이미지는 상세에서 대표 이미지 칸의 슬라이드로 본다(2026-11-30 사용자 지정) — 이 표에는 두지 않는다
+  ]);
+};

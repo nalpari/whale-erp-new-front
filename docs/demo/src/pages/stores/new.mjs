@@ -5,7 +5,7 @@
 import * as ui from "../../ui.mjs";
 import * as f from "../../biz-form.mjs";
 import { erpHeader, link } from "../../site.mjs";
-import { IMAGE_NOTE, LOCATION_NOTE, address, note, statusBadge, storeImage, typeCards, locationApplyField } from "../../store-parts.mjs";
+import { IMAGE_NOTE, LOCATION_NOTE, address, introField, note, operationGroup, statusBadge, storeImage, subImagesField, typeCards, locationApplyField } from "../../store-parts.mjs";
 
 export const render = ({ A, R }, { bpStatus } = {}) => {
   // 대표 이미지(184px 점포 아이콘)는 기본정보 맨 아래 — 버튼 · 안내는 그림 아래쪽에 맞춘다(앱과 같다)
@@ -41,7 +41,9 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
       ) +
       LOCATION_NOTE +
       `</div>`,
+    introField(),
     image,
+    subImagesField(0),
   );
 
   // 층별 표는 처음엔 줄 없이 안내 한 줄 — [층 추가]로 줄을 더한다(앱 FloorTable)
@@ -78,7 +80,8 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
     (blocked ? f.noticeBand(blocked) : "") +
       ui.sectionHead("점포 등록", ui.button("취소", { variant: "off", href: link(R, "stores/index.html") }) + save) +
       // 두 묶음은 각자 내용만큼의 높이로 둔다. 높이를 맞추려 늘리면 짧은 쪽 상자에 빈 자리가 남는다.
-      `<div class="grid grid-cols-2 items-start gap-[24px]">${basic}${biz}</div>` +
+      // 점포 운영정보(픽업오더 앱이 읽는 값, 2026-11-27 spec-store S-STRINF · 1팀 확인 필요)는 사업자정보 아래 — 모두 선택이라 빈 칸으로 연다(2026-11-30 사용자 지정)
+      `<div class="grid grid-cols-2 items-start gap-[24px]">${basic}<div class="flex flex-col gap-[24px]">${biz}${operationGroup(A)}</div></div>` +
       floors +
       f.SWAP_SCRIPT,
   );
