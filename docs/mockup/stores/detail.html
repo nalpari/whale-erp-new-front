@@ -207,17 +207,20 @@
                     <dt>정기 휴무</dt><dd>금, 일</dd>
                     <dt>영업시간</dt>
                     <dd style="display: flex; flex-direction: column; gap: 4px; padding-block: 6px">
-                      <span><b style="font-weight: 500; display: inline-block; width: 20px">월</b> 07:30 ~ 21:00 <span style="display: inline-block; width: 1px; height: 11px; margin: 0 8px; background: #d9d9d9; vertical-align: middle"></span><span class="subtle">브레이크 15:00 ~ 16:00</span></span>
-                      <span><b style="font-weight: 500; display: inline-block; width: 20px">화</b> 07:30 ~ 21:00 <span style="display: inline-block; width: 1px; height: 11px; margin: 0 8px; background: #d9d9d9; vertical-align: middle"></span><span class="subtle">브레이크 15:00 ~ 16:00</span></span>
-                      <span><b style="font-weight: 500; display: inline-block; width: 20px">수</b> 07:30 ~ 21:00 <span style="display: inline-block; width: 1px; height: 11px; margin: 0 8px; background: #d9d9d9; vertical-align: middle"></span><span class="subtle">브레이크 15:00 ~ 16:00</span></span>
-                      <span><b style="font-weight: 500; display: inline-block; width: 20px">목</b> 07:30 ~ 21:00 <span style="display: inline-block; width: 1px; height: 11px; margin: 0 8px; background: #d9d9d9; vertical-align: middle"></span><span class="subtle">브레이크 15:00 ~ 16:00</span></span>
+                      <span><b style="font-weight: 500; display: inline-block; width: 20px">월</b> 07:30 ~ 21:00</span>
+                      <span><b style="font-weight: 500; display: inline-block; width: 20px">화</b> 07:30 ~ 21:00</span>
+                      <span><b style="font-weight: 500; display: inline-block; width: 20px">수</b> 07:30 ~ 21:00</span>
+                      <span><b style="font-weight: 500; display: inline-block; width: 20px">목</b> 07:30 ~ 21:00</span>
                       <span><b style="font-weight: 500; display: inline-block; width: 20px">토</b> 12:00 ~ 18:30</span>
                     </dd>
+                    <!-- 브레이크 타임은 평일 · 주말 두 값으로 따로 한 줄(2026-12-01 사용자 결정). 없으면 「없음」 -->
+                    <dt>브레이크 타임</dt><dd><span class="subtle">평일</span> 15:00 ~ 16:00 | <span class="subtle">주말</span> <span class="subtle">없음</span></dd>
                     <dt>편의시설</dt><dd>무선 인터넷 · 화장실 · 유아의자</dd>
                   </dl>
                   <dl class="kv" data-show="unop closed" hidden>
                     <dt>정기 휴무</dt><dd>연중무휴</dd>
                     <dt>영업시간</dt><dd class="nil">-</dd>
+                    <dt>브레이크 타임</dt><dd><span class="subtle">평일</span> <span class="subtle">없음</span> | <span class="subtle">주말</span> <span class="subtle">없음</span></dd>
                     <dt>편의시설</dt><dd class="nil">-</dd>
                   </dl>
                 </div>

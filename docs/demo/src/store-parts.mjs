@@ -161,7 +161,9 @@ const amenityIcon = (name) =>
 // 견본 값 — 정의서 12장 예시(「월화수목 07:30~21:00 · 토 12:00~18:30」 · 휴무 「금, 일」)
 export const SAMPLE_OPERATION = {
   closed: ["금", "일"],
-  hours: { 월: ["07:30", "21:00", "15:00", "16:00"], 화: ["07:30", "21:00", "15:00", "16:00"], 수: ["07:30", "21:00", "15:00", "16:00"], 목: ["07:30", "21:00", "15:00", "16:00"], 토: ["12:00", "18:30"] },
+  hours: { 월: ["07:30", "21:00"], 화: ["07:30", "21:00"], 수: ["07:30", "21:00"], 목: ["07:30", "21:00"], 토: ["12:00", "18:30"] },
+  // 브레이크 타임은 평일 · 주말 두 묶음으로 받는다(2026-12-01 사용자 결정) — 저장은 그 묶음 요일들의 영업시간 행에 같은 값으로 들어간다
+  breaks: { weekday: ["15:00", "16:00"], weekend: ["", ""] },
   intro: "신촌역 3번 출구 앞, 아침 7시 반부터 문을 여는 동네 커피집입니다.\n원두는 매주 직접 볶아 씁니다.",
   amenities: ["무선 인터넷", "화장실", "유아의자"],
   subImages: 3,
@@ -171,36 +173,39 @@ const time = (value, label) => `<div class="w-[132px] shrink-0">${ui.textField({
 const tilde = '<span class="shrink-0 text-[14px] text-erp-label">~</span>';
 
 // 등록 · 수정 폼 묶음. v 를 주지 않으면 빈 칸(등록 화면)이다.
-export const operationGroup = (A, v = { closed: [], hours: {}, intro: "", amenities: [] }) => {
+export const operationGroup = (A, v = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", amenities: [] }) => {
   const closed = ui.field(
     "정기 휴무",
     `<div role="group" aria-label="정기 휴무 요일" class="flex flex-wrap gap-[18px]">${DAYS.map((d) => ui.checkbox(A, d, v.closed.includes(d))).join("")}</div>`,
   );
   // 정기 휴무로 고른 요일은 줄을 두지 않는다 — 「휴무」로 표시할 필요가 없다(2026-11-30 사용자 지정)
   const rows = DAYS.filter((d) => !v.closed.includes(d)).map((d) => {
-    const [s = "", e = "", bs = "", be = ""] = v.hours[d] ?? [];
-    // 칸이 좁으면(오른쪽 단 · 1260 창) 브레이크 묶음이 다음 줄로 내려간다 — 가로로 넘쳐 화면이 잘리지 않게(2026-11-30)
-    const body =
-      `<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-[12px] gap-y-[6px]">` +
-      `<div class="flex items-center gap-[6px]">${time(s, `${d} 영업 시작`)}${tilde}${time(e, `${d} 영업 끝`)}</div>` +
-      // 브레이크 묶음은 왼쪽 세로선(#d9d9d9 값 구분선)으로 영업시간과 가른다 — 다음 줄로 내려가도 선이 남아 브레이크인 줄 보인다(2026-12-01 사용자 지정)
-      `<div class="flex items-center gap-[6px] border-l border-[#d9d9d9] pl-[12px]"><span class="w-[52px] shrink-0 text-[13px] text-erp-label">브레이크</span>${time(bs, `${d} 브레이크 시작`)}${tilde}${time(be, `${d} 브레이크 끝`)}</div>` +
-      `</div>`;
-    return `<div data-hours-row="${d}" class="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px] last:border-b-0"><span class="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">${d}</span>${body}</div>`;
+    const [s = "", e = ""] = v.hours[d] ?? [];
+    return `<div data-hours-row="${d}" class="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px] last:border-b-0"><span class="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">${d}</span><div class="flex items-center gap-[6px]">${time(s, `${d} 영업 시작`)}${tilde}${time(e, `${d} 영업 끝`)}</div></div>`;
   }).join("");
-  // [모든 요일에 같게] — 맨 위 요일(정기 휴무가 아닌 첫 요일)의 영업 시작 · 끝 · 브레이크 네 칸을 아래 모든 요일에 복사한다(2026-11-30 사용자 지정).
+  // 브레이크 타임 — 요일마다가 아니라 평일(월~금) · 주말(토 · 일) 두 줄로 받는다(2026-12-01 사용자 결정 — 실제 매장은 대부분 평일 · 주말로 갈린다).
+  // 따로 테이블을 두지 않고 저장할 때 그 묶음의 각 요일 영업시간 행(store_business_hours)에 같은 값을 넣는다. 정기 휴무 요일에는 넣지 않는다.
+  const b = v.breaks ?? { weekday: ["", ""], weekend: ["", ""] };
+  const breakRow = (key, label, days) =>
+    `<div class="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px] last:border-b-0"><span class="w-[96px] shrink-0 text-[14px] font-medium text-erp-ink">${label} <span class="text-[13px] font-normal text-erp-label">${days}</span></span><div class="flex items-center gap-[6px]">${time(b[key][0], `${label} 브레이크 시작`)}${tilde}${time(b[key][1], `${label} 브레이크 끝`)}</div></div>`;
+  const breaks =
+    `<div role="group" aria-label="브레이크 타임" class="flex flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">브레이크 타임</span>` +
+    `<div class="rounded-[2px] border border-erp-thead-line">${breakRow("weekday", "평일", "월~금")}${breakRow("weekend", "주말", "토 · 일")}</div>` +
+    note("선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다. 정기 휴무 요일에는 적용하지 않습니다.") +
+    `</div>`;
+  // [모든 요일에 같게] — 맨 위 요일(정기 휴무가 아닌 첫 요일)의 영업 시작 · 끝을 아래 모든 요일에 복사한다(2026-11-30 사용자 지정).
   // 맨 위 요일의 영업 시작 · 끝이 비어 있으면 복사하지 않고 안내한다.
   const COPY_HOURS =
     "const g=this.closest('[aria-label=영업시간]'),r=[...g.querySelectorAll('[data-hours-row]')],m=g.querySelector('[data-copy-msg]');if(!r.length)return;" +
     "const f=[...r[0].querySelectorAll('input')].map((i)=>i.value);if(!f[0]||!f[1]){m.textContent=r[0].dataset.hoursRow+'요일 영업 시작 · 끝을 먼저 입력해 주세요.';m.hidden=false;return;}" +
     "m.hidden=true;r.slice(1).forEach((x)=>x.querySelectorAll('input').forEach((i,k)=>{i.value=f[k];}));";
   const hours =
-    `<div role="group" aria-label="영업시간" class="flex flex-col gap-[8px]"><span class="flex items-center justify-between text-[14px] font-medium text-erp-label">영업시간${ui.button("모든 요일에 같게", { variant: "soft", onclick: COPY_HOURS, title: "맨 위 요일의 영업시간 · 브레이크를 아래 모든 요일에 똑같이 채웁니다." })}</span>` +
+    `<div role="group" aria-label="영업시간" class="flex flex-col gap-[8px]"><span class="flex items-center justify-between text-[14px] font-medium text-erp-label">영업시간${ui.button("모든 요일에 같게", { variant: "soft", onclick: COPY_HOURS, title: "맨 위 요일의 영업시간을 아래 모든 요일에 똑같이 채웁니다." })}</span>` +
     `<div class="rounded-[2px] border border-erp-thead-line">${rows}</div>` +
     `<p data-copy-msg hidden class="text-[13px] text-erp-off"></p>` +
-    note("정기 휴무가 아닌 요일마다 영업 시작 · 끝을 입력합니다. 브레이크 타임은 요일마다 하나이고 선택입니다.<br>정기 휴무를 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.") +
+    note("정기 휴무가 아닌 요일마다 영업 시작 · 끝을 입력합니다.<br>정기 휴무를 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.") +
     `</div>`;
-  return ui.formGroup("점포 운영정보", closed, hours, amenityPicker(A, v.amenities));
+  return ui.formGroup("점포 운영정보", closed, hours, breaks, amenityPicker(A, v.amenities));
 };
 
 // 편의시설 — 폼에는 고른 것만 칩(× 로 빼기)으로 두고, [편의시설 추가] 팝업에서 전체 목록을 보며 검색 · 골라 더한다(2026-11-30 사용자 지정).
@@ -263,16 +268,23 @@ export const operationTable = (v = SAMPLE_OPERATION) => {
   const dash = '<span class="text-erp-label">-</span>';
   // 정기 휴무 요일은 영업시간 줄에 두지 않는다 — 바로 위 「정기 휴무」 줄이 말한다(2026-11-30 사용자 지정)
   const hourLine = DAYS.filter((d) => !v.closed.includes(d)).map((d) => {
-    const [s, e, bs, be] = v.hours[d] ?? [];
-    // 브레이크 앞에 값 구분선(11px #d9d9d9)을 둔다(2026-12-01 사용자 지정)
-    return `<span class="flex items-center gap-[12px]"><b class="w-[20px] font-medium">${d}</b>${s ? `${s} ~ ${e}${bs ? `<span class="h-[11px] w-px bg-[#d9d9d9]"></span><span class="text-erp-label">브레이크 ${bs} ~ ${be}</span>` : ""}` : dash}</span>`;
+    const [s, e] = v.hours[d] ?? [];
+    return `<span class="flex items-center gap-[12px]"><b class="w-[20px] font-medium">${d}</b>${s ? `${s} ~ ${e}` : dash}</span>`;
   }).join("");
+  // 브레이크 타임은 평일 · 주말 두 값으로 따로 한 줄(2026-12-01 사용자 결정). 없으면 「없음」
+  const b = v.breaks ?? { weekday: ["", ""], weekend: ["", ""] };
+  const breakVal = ([s, e]) => (s ? `${s} ~ ${e}` : '<span class="text-erp-label">없음</span>');
+  const breakLine = ui.detailValues([
+    `<span><span class="mr-[10px] text-erp-label">평일</span>${breakVal(b.weekday)}</span>`,
+    `<span><span class="mr-[10px] text-erp-label">주말</span>${breakVal(b.weekend)}</span>`,
+  ]);
   const chips = v.amenities.length
     ? `<span class="flex flex-wrap gap-[12px]">${v.amenities.map((n) => `<span class="flex items-center gap-[4px]">${amenityIcon(n)}${n}</span>`).join("")}</span>`
     : dash;
   return ui.detailTable("점포 운영정보", [
     ["정기 휴무", v.closed.length ? v.closed.join(", ") : "연중무휴"],
     ["영업시간", `<span class="flex flex-col gap-[4px] py-[4px]">${hourLine}</span>`, true],
+    ["브레이크 타임", breakLine],
     ["편의시설", chips, true],
     // 서브 이미지는 상세에서 대표 이미지 칸의 슬라이드로 본다(2026-11-30 사용자 지정) — 이 표에는 두지 않는다
   ]);

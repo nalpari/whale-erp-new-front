@@ -17,11 +17,13 @@
   // 수정 견본 — 정의서 12장 예시(월~목 07:30~21:00 · 토 12:00~18:30 · 휴무 금, 일)
   var SAMPLE = {
     closed: ["금", "일"],
-    hours: { 월: ["07:30", "21:00", "15:00", "16:00"], 화: ["07:30", "21:00", "15:00", "16:00"], 수: ["07:30", "21:00", "15:00", "16:00"], 목: ["07:30", "21:00", "15:00", "16:00"], 토: ["12:00", "18:30", "", ""] },
+    hours: { 월: ["07:30", "21:00"], 화: ["07:30", "21:00"], 수: ["07:30", "21:00"], 목: ["07:30", "21:00"], 토: ["12:00", "18:30"] },
+    // 브레이크 타임은 평일 · 주말 두 묶음(2026-12-01 사용자 결정) — 저장은 그 묶음 요일들의 영업시간 행에 같은 값으로
+    breaks: { weekday: ["15:00", "16:00"], weekend: ["", ""] },
     intro: "신촌역 3번 출구 앞, 아침 7시 반부터 문을 여는 동네 커피집입니다.\n원두는 매주 직접 볶아 씁니다.",
     amenities: ["WIFI", "RESTROOM", "HIGH_CHAIR"],
   };
-  var EMPTY = { closed: [], hours: {}, intro: "", amenities: [] };
+  var EMPTY = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", amenities: [] };
   var nameOf = {};
   AMENITIES.forEach(function (a) { nameOf[a[0]] = a[1]; });
   var esc = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); };
@@ -57,25 +59,33 @@
       return '<label class="inline" style="gap: 6px"><input type="checkbox"' + (v.closed.indexOf(d) >= 0 ? " checked" : "") + " /> " + d + "</label>";
     }).join("");
     // 정기 휴무로 고른 요일은 영업시간 줄을 두지 않는다(2026-11-30 사용자 지정)
+    var t = function (val, label) { return '<input class="input mono" type="time" step="600" value="' + val + '" aria-label="' + label + '" style="width: 150px" />'; };
     var rows = DAYS.filter(function (d) { return v.closed.indexOf(d) < 0; }).map(function (d) {
-      var h = v.hours[d] || ["", "", "", ""];
-      var t = function (val, label) { return '<input class="input mono" type="time" step="600" value="' + val + '" aria-label="' + d + " " + label + '" style="width: 150px" />'; };
+      var h = v.hours[d] || ["", ""];
       return '<div data-hours-row="' + d + '" style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--hairline)">' +
         '<b style="width: 24px; font-weight: 500; flex: none">' + d + "</b>" +
-        '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; flex: 1; min-width: 0">' +
-        '<span class="inline" style="gap: 6px">' + t(h[0], "영업 시작") + '<span class="subtle">~</span>' + t(h[1], "영업 끝") + "</span>" +
-        // 브레이크 묶음은 왼쪽 세로선으로 영업시간과 가른다 — 다음 줄로 내려가도 선이 남는다(2026-12-01 사용자 지정)
-        '<span class="inline" style="gap: 6px; border-left: 1px solid #d9d9d9; padding-left: 12px"><span class="subtle" style="width: 52px; font-size: 13px">브레이크</span>' + t(h[2], "브레이크 시작") + '<span class="subtle">~</span>' + t(h[3], "브레이크 끝") + "</span></div></div>";
+        '<span class="inline" style="gap: 6px">' + t(h[0], d + " 영업 시작") + '<span class="subtle">~</span>' + t(h[1], d + " 영업 끝") + "</span></div>";
     }).join("");
+    // 브레이크 타임 — 요일마다가 아니라 평일(월~금) · 주말(토 · 일) 두 줄(2026-12-01 사용자 결정 — 실제 매장은 대부분 평일 · 주말로 갈린다).
+    // 따로 테이블을 두지 않고 저장할 때 그 묶음의 각 요일 영업시간 행에 같은 값을 넣는다. 정기 휴무 요일에는 넣지 않는다
+    var b = v.breaks;
+    var breakRow = function (key, label, days) {
+      return '<div style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--hairline)">' +
+        '<b style="width: 96px; font-weight: 500; flex: none">' + label + ' <span class="subtle" style="font-size: 13px; font-weight: 400">' + days + "</span></b>" +
+        '<span class="inline" style="gap: 6px">' + t(b[key][0], label + " 브레이크 시작") + '<span class="subtle">~</span>' + t(b[key][1], label + " 브레이크 끝") + "</span></div>";
+    };
     box.className = "stack--lg";
     box.style.cssText = "display: flex; flex-direction: column";
     box.innerHTML =
       '<h3 class="t-h3" style="margin: 0">점포 운영정보</h3>' +
       '<div class="field"><label>정기 휴무</label><div class="inline" style="gap: 18px; flex-wrap: wrap" role="group" aria-label="정기 휴무 요일">' + closed + "</div></div>" +
-      '<div class="field" data-hours><label class="inline" style="justify-content: space-between">영업시간<button class="btn btn--secondary btn--sm" type="button" data-copy-hours title="맨 위 요일의 영업시간 · 브레이크를 아래 모든 요일에 똑같이 채웁니다.">모든 요일에 같게</button></label>' +
+      '<div class="field" data-hours><label class="inline" style="justify-content: space-between">영업시간<button class="btn btn--secondary btn--sm" type="button" data-copy-hours title="맨 위 요일의 영업시간을 아래 모든 요일에 똑같이 채웁니다.">모든 요일에 같게</button></label>' +
       '<div style="border: 1px solid var(--hairline); border-radius: 2px">' + rows + "</div>" +
       '<span class="err" data-copy-msg hidden></span>' +
-      '<span class="help">정기 휴무가 아닌 요일마다 영업 시작 · 끝을 입력합니다. 브레이크 타임은 요일마다 하나이고 선택입니다.<br />정기 휴무를 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.</span></div>' +
+      '<span class="help">정기 휴무가 아닌 요일마다 영업 시작 · 끝을 입력합니다.<br />정기 휴무를 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.</span></div>' +
+      '<div class="field"><label>브레이크 타임</label>' +
+      '<div style="border: 1px solid var(--hairline); border-radius: 2px">' + breakRow("weekday", "평일", "월~금") + breakRow("weekend", "주말", "토 · 일") + "</div>" +
+      '<span class="help">선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다. 정기 휴무 요일에는 적용하지 않습니다.</span></div>' +
       '<div class="field"><label class="inline" style="justify-content: space-between">편의시설<button class="btn btn--secondary btn--sm" type="button" data-open="' + id + '" data-amenity-open>편의시설 추가</button></label>' +
       '<div class="inline" style="gap: 6px; flex-wrap: wrap" data-amenity-chips></div>' +
       '<span class="help" data-amenity-none>고른 편의시설이 없습니다. [편의시설 추가]로 고르세요.</span></div>' +

@@ -427,8 +427,8 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 |  | 정기 휴무 여부 | bool | `is_regular_holiday` | true 면 영업 · 브레이크 시각을 비운다 |
 |  | 영업 시작 시각 | time | `open_time` | 10분 단위 HH:MM, 휴무 아니면 필수 |
 |  | 영업 끝 시각 | time | `close_time` | 시작보다 뒤(자정 넘김은 미정) |
-|  | 브레이크 시작 시각 | time | `break_start_time` | 선택, 끝과 함께 |
-|  | 브레이크 끝 시각 | time | `break_end_time` | 선택, 영업시간 안 |
+|  | 브레이크 시작 시각 | time | `break_start_time` | 선택, 끝과 함께. 화면은 평일(월~금) · 주말(토 · 일) 두 값으로 받아 그 묶음 요일 행에 같은 값을 넣는다(2026-12-01) — 별도 테이블 없음 |
+|  | 브레이크 끝 시각 | time | `break_end_time` | 선택, 영업시간 안. 정기 휴무 요일 행은 비운다 |
 |  | 등록 일시 | datetime | `created_at` |  |
 | FK | 등록자 | id | `created_by` | admin_accounts FK |
 |  | 최근 수정 일시 | datetime | `updated_at` |  |
