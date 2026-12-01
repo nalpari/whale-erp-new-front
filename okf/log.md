@@ -1,5 +1,8 @@
 # Bundle history
 
+## 2026-12-01
+* **Update**: [Whale ERP Frontend](/whale-erp-front.md) · [운영 알림](/notify.md) — 알림 템플릿 관리를 메뉴 권한으로 막는다(WHALEERP-737, 2026-11-20 김지영 결정): 화면을 `/platform/notification-templates` 에서 `/notification-templates` 로 옮기고(api 메뉴 행 · 권한 가드와 같은 주소, 옛 주소는 남기지 않음), 임시 메뉴 `PENDING_PLATFORM_MENU` 와 헤더 끼워 넣기를 지웠다. 등록 권한이 없으면 [등록], 수정 권한이 없으면 [저장] · [기본 문구로 되돌리기] · 사용 여부를 숨기고 「수정 권한이 없어 내용만 볼 수 있습니다.」 띠를 둔다.
+
 ## 2026-11-30
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [Staff members screen](/screens/staff-members.md) · [Payslips screen](/screens/payslips.md) — 급여 계좌 복사(사용자 지정): 직원 상세 근로계약 칸 · 근로계약 상세 「직원 정보」의 「급여 계좌」 뒤에 복사 아이콘(공통 `CopyButton` — 숫자만 복사, 툴팁은 아이콘 아래 공통 모양, 누르면 토스트), 급여명세서 상세 「급여 산정 기준」에 「급여 계좌」 줄을 더했다(api 상세 응답의 계좌 칸, 직원 상세와 같은 가림 규칙).
 * **Update**: 목업 `docs/mockup/master/store-products-easy.html` 「점포 상품 관리 · UI 보완」을 더했다(사용자 지정) — 기능은 점포 상품 관리와 같다. 점포 적용 · 카테고리 분류의 상품 리스트 구성은 기존 화면 그대로 두고(기간 상품 리스트 표는 줄이 많아지면 표 영역 안에서 스크롤), 점포 찾기 선택칸 · 판매 채널 칩 · 일괄 품절/판매 · 카테고리 분류 트리를 더했다. 메뉴 `assets/app.js` 에 한 줄. [기초정보관리](/master.md) 본문은 바뀌지 않았다.

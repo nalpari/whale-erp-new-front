@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { Badge, Button, DataTable, ListToolbar, Pagination, Select, Tag, type Column } from "@/components/common";
+import { usePagePermission } from "@/components/site/session-gate";
 import { isTeam1Mail, recipientLabel, updatedLabel, type TemplateQuery } from "@/lib/notification-template-view";
 import type { TemplateListItem } from "@/lib/notification-templates";
 import { PAGE_SIZES } from "@/lib/staff-members";
 
-const BASE = "/platform/notification-templates";
+const BASE = "/notification-templates";
 
 // 사용 안 함 줄은 흐리게(데모 templates.mjs 의 dim). 공통 표는 줄 모양을 받지 않아 칸 안을 흐린다.
 const cellOf = (t: TemplateListItem, node: ReactNode) => (t.isActive ? node : <span className="opacity-50">{node}</span>);
@@ -16,6 +17,8 @@ const cellOf = (t: TemplateListItem, node: ReactNode) => (t.isActive ? node : <s
 // 알림 템플릿 목록 한 채널. 줄 이름을 누르면 수정 화면으로 간다. 알림톡 탭은 받는 사람 · 제목 대신 카카오 템플릿 코드 · 본문 요약.
 export function TemplateList({ items, total, query, totalPages }: { items: TemplateListItem[]; total: number; query: TemplateQuery; totalPages: number }) {
   const router = useRouter();
+  // 등록 권한이 없으면 [등록]을 두지 않는다 — 막는 것은 api(create)다(WHALEERP-737).
+  const can = usePagePermission();
 
   const go = (next: TemplateQuery) => {
     const params = new URLSearchParams({ channel: next.channel });
@@ -55,7 +58,7 @@ export function TemplateList({ items, total, query, totalPages }: { items: Templ
   return (
     <>
       <ListToolbar total={total}>
-        <Button href={`${BASE}/new`}>등록</Button>
+        {can.create && <Button href={`${BASE}/new`}>등록</Button>}
         <div className="w-[80px] shrink-0">
           <Select
             aria-label="페이지당 건수"

@@ -1,4 +1,4 @@
-// 알림 템플릿 데이터 접근(/platform/notification-templates). api 는 whale-erp-api `/notification-templates` 다.
+// 알림 템플릿 데이터 접근(/notification-templates). api 는 whale-erp-api `/notification-templates` 다.
 // 플랫폼 마스터 · 플랫폼 관리자만 받고, 아니면 403 이다 — 토큰은 authHeaders() 가 붙인다(로그인 전에는 개발용 토큰).
 // 고치는 요청은 읽은 updatedAt 을 함께 보낸다. 그사이 누가 고쳤으면 api 가 409 로 막는다.
 import type { components } from "./api-types.generated";

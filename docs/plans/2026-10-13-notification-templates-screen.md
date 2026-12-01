@@ -17,9 +17,9 @@
 
 | 주소 | 화면 |
 |---|---|
-| `/platform/notification-templates?channel=` | 목록. 채널 탭 넷(운영 알림 · 앱 푸시 · 메일 · 알림톡), 건수, 등록 버튼 |
-| `/platform/notification-templates/new` | 등록 |
-| `/platform/notification-templates/[id]` | 수정 |
+| `/notification-templates?channel=` | 목록. 채널 탭 넷(운영 알림 · 앱 푸시 · 메일 · 알림톡), 건수, 등록 버튼 |
+| `/notification-templates/new` | 등록 |
+| `/notification-templates/[id]` | 수정 |
 
 - **메뉴:** `platform-menus.ts` 시스템관리에 「알림 템플릿 관리」를 공통코드 관리 다음에 한 줄 더한다(NOTIFY-7, 1팀 전달 사항 14번 — 이 파일은 공통 헤더가 나오면 지우는 임시 파일).
 - **목록 칸:** 템플릿 이름(1팀 메일 8종은 「1팀」 꼬리표) · 템플릿 코드 · 받는 사람 · 제목 · 최근 수정(고친 적 없으면 「기본 문구」) · 사용 여부. 알림톡 탭은 제목 대신 카카오 템플릿 코드 · 본문 요약. 사용 안 함 줄은 흐리게. 쪽 나눔은 다른 목록과 같이 20 · 50 · 100.
@@ -39,3 +39,11 @@
 ## 할 일 순서
 
 1. api 타입 받기 → 2. 순수 함수 테스트 → 구현 → 3. 목록 · 수정 · 등록 화면 · 서버 액션 → 4. 메뉴 한 줄 → 5. 개발 서버에서 재영 확인 → 6. okf `notify.md` · `log.md`
+
+## 메뉴 권한으로 막기 (WHALEERP-737, 2026-12-01)
+
+api 가 메뉴 행 「알림 템플릿 관리」(`/notification-templates`, 시스템관리 · 공통코드 관리 다음)와 권한을 넣고 컨트롤러를 `@MenuPermission` 으로 막는다. front 는:
+
+1. `src/app/platform/notification-templates` → `src/app/notification-templates`, 화면 안 주소 · `revalidatePath` 도 새 주소로. 옛 주소는 남기지 않는다.
+2. `PENDING_PLATFORM_MENU` 와 쓰는 곳(`isAllowed` · `serviceOfPath` · admin-header 끼워 넣기)을 지운다. `menus.test.ts` 는 「메뉴에 있으면 열리고 없으면 막힌다」로.
+3. `usePagePermission()` — create 가 없으면 목록 [등록]을, update 가 없으면 수정 화면 [저장] · [기본 문구로 되돌리기] · 사용 여부를 숨기고 폼 위에 info 띠 「수정 권한이 없어 내용만 볼 수 있습니다.」. 등록 화면도 create 가 없으면 [저장]이 없다.
