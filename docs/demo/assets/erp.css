@@ -447,9 +447,6 @@
   .right-\[4px\] {
     right: 4px;
   }
-  .right-\[6px\] {
-    right: 6px;
-  }
   .right-\[8px\] {
     right: 8px;
   }
@@ -623,9 +620,6 @@
   }
   .z-50 {
     z-index: 50;
-  }
-  .z-\[1\] {
-    z-index: 1;
   }
   .z-\[5\] {
     z-index: 5;
@@ -1535,6 +1529,9 @@
   }
   .w-\[190px\] {
     width: 190px;
+  }
+  .w-\[194px\] {
+    width: 194px;
   }
   .w-\[200px\] {
     width: 200px;
@@ -4724,14 +4721,6 @@
     }
     .hover\:bg-erp-field-line:hover {
       background-color: var(--color-erp-field-line);
-    }
-    .hover\:bg-erp-nav\/80:hover {
-      background-color: color-mix(in srgb, #282f37 80%, transparent);
-    }
-    @supports (color: color-mix(in lab, red, red)) {
-      .hover\:bg-erp-nav\/80:hover {
-        background-color: color-mix(in oklab, var(--color-erp-nav) 80%, transparent);
-      }
     }
     .hover\:bg-erp-on-bg:hover {
       background-color: var(--color-erp-on-bg);

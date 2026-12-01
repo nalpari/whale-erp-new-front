@@ -186,19 +186,19 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
   const slideCount = (photo ? 1 : 0) + op.subImages;
   const subSlide = (i) =>
     `<span role="img" aria-label="서브 이미지 ${i}" class="grid place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${PHOTO_BOX}"><svg viewBox="0 0 24 24" width="48" height="48" class="shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x.ICON.store}</svg></span>`;
+  // 넘기기 화살표 · 「현재 / 전체」는 사진 위가 아니라 사진 바로 아래 한 줄에 둔다 — 사진 위에 얹으니 눈에 띄지 않았다(2026-12-01 사용자 지정).
+  // 화살표는 26px 흰 바탕 · 회청 테두리 버튼(회색 머리 줄 안 버튼과 같은 크기), 번호는 13px 500 먹색 · 전체 장수는 회색
   const arrow = (dir) =>
-    `<button type="button" data-slide="${dir}" aria-label="${dir < 0 ? "이전" : "다음"} 사진" class="absolute top-1/2 ${dir < 0 ? "left-[6px]" : "right-[6px]"} z-[1] grid size-[28px] -translate-y-1/2 place-items-center rounded-full bg-erp-nav/50 text-white transition-colors duration-150 ease-out hover:bg-erp-nav/80"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="${dir < 0 ? "M8.5 3 4.5 7l4 4" : "M5.5 3l4 4-4 4"}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+    `<button type="button" data-slide="${dir}" aria-label="${dir < 0 ? "이전" : "다음"} 사진" class="grid size-[26px] place-items-center rounded-[2px] border border-erp-brand bg-white text-erp-ink transition-colors duration-150 ease-out hover:bg-erp-subtle"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="${dir < 0 ? "M8.5 3 4.5 7l4 4" : "M5.5 3l4 4-4 4"}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
   const photoSlider =
     slideCount > 1
-      ? `<div data-slider class="relative ${PHOTO_BOX}">` +
+      ? `<div data-slider class="flex w-[194px] flex-col gap-[10px]">` +
         [photo ? photoCell : "", ...Array.from({ length: op.subImages }, (_, i) => subSlide(i + 1))]
           .filter(Boolean)
           .map((s, i) => `<div data-slide-item${i ? " hidden" : ""}>${s}</div>`)
           .join("") +
-        arrow(-1) +
-        arrow(1) +
-        `<span data-slide-count class="pointer-events-none absolute top-[8px] right-[8px] rounded-[2px] bg-erp-nav/50 px-[6px] text-[12px] leading-[20px] font-medium text-white">1 / ${slideCount}</span>` +
-        `<script>(()=>{const s=document.currentScript.parentElement,it=[...s.querySelectorAll("[data-slide-item]")],c=s.querySelector("[data-slide-count]");let n=0;s.addEventListener("click",(e)=>{const b=e.target.closest("[data-slide]");if(!b)return;it[n].hidden=true;n=(n+Number(b.dataset.slide)+it.length)%it.length;it[n].hidden=false;c.textContent=(n+1)+" / "+it.length;});})();</script>` +
+        `<div class="flex items-center justify-center gap-[12px]">${arrow(-1)}<span class="min-w-[44px] text-center text-[13px] font-medium text-erp-ink" aria-live="polite"><span data-slide-count>1</span><span class="text-erp-label"> / ${slideCount}</span></span>${arrow(1)}</div>` +
+        `<script>(()=>{const s=document.currentScript.parentElement,it=[...s.querySelectorAll("[data-slide-item]")],c=s.querySelector("[data-slide-count]");let n=0;s.addEventListener("click",(e)=>{const b=e.target.closest("[data-slide]");if(!b)return;it[n].hidden=true;n=(n+Number(b.dataset.slide)+it.length)%it.length;it[n].hidden=false;c.textContent=n+1;});})();</script>` +
         `</div>`
       : photoCell;
   // 점포 소개는 변경이력 줄 바로 위, 카드 폭 한 줄(2026-11-30 사용자 지정)
