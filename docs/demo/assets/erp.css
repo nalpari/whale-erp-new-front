@@ -288,6 +288,9 @@
   .top-\[2px\] {
     top: 2px;
   }
+  .top-\[4px\] {
+    top: 4px;
+  }
   .top-\[5px\] {
     top: 5px;
   }
@@ -440,6 +443,12 @@
   }
   .right-0 {
     right: 0px;
+  }
+  .right-\[4px\] {
+    right: 4px;
+  }
+  .right-\[6px\] {
+    right: 6px;
   }
   .right-\[8px\] {
     right: 8px;
@@ -611,6 +620,9 @@
   }
   .z-50 {
     z-index: 50;
+  }
+  .z-\[1\] {
+    z-index: 1;
   }
   .z-\[5\] {
     z-index: 5;
@@ -955,6 +967,10 @@
     width: 68px;
     height: 68px;
   }
+  .size-\[72px\] {
+    width: 72px;
+    height: 72px;
+  }
   .size-\[80px\] {
     width: 80px;
     height: 80px;
@@ -1197,6 +1213,9 @@
   .max-h-\[288px\] {
     max-height: 288px;
   }
+  .max-h-\[320px\] {
+    max-height: 320px;
+  }
   .max-h-\[322px\] {
     max-height: 322px;
   }
@@ -1415,6 +1434,9 @@
   }
   .w-\[130px\] {
     width: 130px;
+  }
+  .w-\[132px\] {
+    width: 132px;
   }
   .w-\[136px\] {
     width: 136px;
@@ -4455,6 +4477,14 @@
     .hover\:bg-erp-field-line:hover {
       background-color: var(--color-erp-field-line);
     }
+    .hover\:bg-erp-nav\/80:hover {
+      background-color: color-mix(in srgb, #282f37 80%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .hover\:bg-erp-nav\/80:hover {
+        background-color: color-mix(in oklab, var(--color-erp-nav) 80%, transparent);
+      }
+    }
     .hover\:bg-erp-on-bg:hover {
       background-color: var(--color-erp-on-bg);
     }
@@ -4612,6 +4642,10 @@
   }
   .has-\[\:checked\]\:bg-erp-thead-bg:has(:is(:checked)) {
     background-color: var(--color-erp-thead-bg);
+  }
+  .has-\[\:checked\]\:font-medium:has(:is(:checked)) {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
   }
   .has-\[\:focus-visible\]\:border-erp-brand:has(:is(:focus-visible)) {
     border-color: var(--color-erp-brand);

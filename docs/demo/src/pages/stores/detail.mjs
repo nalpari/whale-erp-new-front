@@ -7,7 +7,7 @@ import * as x from "../../extra.mjs";
 import * as f from "../../biz-form.mjs";
 import { tag, warnBand } from "../../config-parts.mjs";
 import { STORES, erpHeader, link } from "../../site.mjs";
-import { CLOSED_STORE, blocked, locationApplyHelp, noticeBand, statusBadge } from "../../store-parts.mjs";
+import { CLOSED_STORE, SAMPLE_OPERATION, blocked, introRow, locationApplyHelp, noticeBand, operationTable, statusBadge } from "../../store-parts.mjs";
 
 // DetailValues 로 값을 여럿 늘어놓는 줄들의 첫 칸 너비 — 사업자등록번호 · 대표자정보처럼 짝을 이루는 줄들이
 // 값이 비어 있을 때도 구분선(|)이 들쑥날쑥하지 않게 맞춘다(2026-10-19 점검 — 실사용자 확인).
@@ -99,6 +99,9 @@ const DETAIL = {
 const REQUIREMENTS = [
   ["BUSINESS_VERIFICATION", "사업자정보 인증", "미인증"],
   ["COORDINATES", "좌표(위도 · 경도)", "미저장"],
+  // 점포 주소 · 연락처는 픽업오더 앱에 보이는 값이라 운영 조건에 더했다(2026-11-27 spec-store S-MNRZOM 제안 · 1팀 확인 필요, api enum 값 이름은 가칭)
+  ["STORE_ADDRESS", "점포 주소", "미입력"],
+  ["STORE_PHONE", "점포 연락처", "미입력"],
 ];
 const addressLine = ([zip, base, detail]) =>
   `<span><span class="mr-[10px]"><span class="text-erp-label">[ 우편번호</span> ${zip} <span class="text-erp-label">]</span></span><b class="font-semibold">${base}</b>, ${detail}</span>`;
@@ -160,9 +163,10 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
       ui.detailValues([
         `<span class="${LAT_COL}"><span class="mr-[10px] text-erp-label">위도</span>${d.lat}</span>`,
         `<span class="whitespace-nowrap"><span class="mr-[10px] text-erp-label">경도</span>${d.lng}</span>`,
-        `<span class="mr-[10px] inline-flex items-center gap-[4px] align-middle text-erp-label">출퇴근 위치적용${locationApplyHelp}</span>${d.location}`,
       ]),
     ],
+    // 출퇴근 위치적용은 위치정보 줄에서 빼 따로 한 줄(앱 · DESIGN.md 점포 상세 배치 2026-11-18 — 좁은 창에서 잘렸다)
+    [`<span class="inline-flex items-center gap-[4px]">위치적용${locationApplyHelp}</span>`, d.location],
     ["재직직원", `${staff}명`],
     // 등록 · 최종수정 두 칸 + [변경이력]. 고친 적 없으면 최종수정은 「-」(앱 wasUpdated). 처리자 이름이 길면 말줄임해 버튼은 자리를 지킨다(2026-10-19 점검).
     [
@@ -176,7 +180,29 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
   const photoCell = photo
     ? `<button type="button" data-dialog="${zoomId}" aria-label="${name} 대표 이미지 크게 보기" class="group/photo relative block shrink-0 cursor-zoom-in overflow-hidden rounded-[8px] ${PHOTO_BOX}"><img src="${A}img/${photo}" alt="${name} 대표 이미지" class="size-full rounded-[8px] object-cover"><span class="pointer-events-none absolute right-[8px] bottom-[8px] grid size-[28px] place-items-center rounded-full bg-erp-nav/50 text-white transition-colors duration-150 ease-out group-hover/photo:bg-erp-nav/80"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.75" stroke="currentColor" stroke-width="1.5"/><path d="M12.75 12.75 17 17M8.5 6v5M6 8.5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span></button>`
     : `<span role="img" aria-label="대표 이미지 없음" class="grid shrink-0 place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${PHOTO_BOX}"><svg viewBox="0 0 24 24" width="48" height="48" class="shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x.ICON.store}</svg></span>`;
-  const basic = `<div class="w-full">${ui.detailTable("점포 기본정보", [])}<div class="flex"><div class="shrink-0 border-b border-l border-erp-thead-line bg-white p-[18px]">${photoCell}</div><div class="min-w-0 flex-1 [&_dt]:border-l-0">${ui.detailTable(null, basicRows.filter(([l]) => l !== "변경이력"))}</div></div>${ui.detailTable(null, basicRows.filter(([l]) => l === "변경이력"))}</div>`;
+  const op = code === "ST000006" ? SAMPLE_OPERATION : { closed: [], hours: {}, intro: "", amenities: [], subImages: 0 };
+  // 서브 이미지는 대표 이미지 칸에서 슬라이드로 넘겨 본다 — 대표 → 서브 순서, 좌우 화살표 · 「1 / N」(2026-11-30 사용자 지정).
+  // 견본 서브 이미지는 점포 아이콘 상자다. 한 장뿐이면 화살표 · 번호를 두지 않는다.
+  const slideCount = (photo ? 1 : 0) + op.subImages;
+  const subSlide = (i) =>
+    `<span role="img" aria-label="서브 이미지 ${i}" class="grid place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${PHOTO_BOX}"><svg viewBox="0 0 24 24" width="48" height="48" class="shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x.ICON.store}</svg></span>`;
+  const arrow = (dir) =>
+    `<button type="button" data-slide="${dir}" aria-label="${dir < 0 ? "이전" : "다음"} 사진" class="absolute top-1/2 ${dir < 0 ? "left-[6px]" : "right-[6px]"} z-[1] grid size-[28px] -translate-y-1/2 place-items-center rounded-full bg-erp-nav/50 text-white transition-colors duration-150 ease-out hover:bg-erp-nav/80"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="${dir < 0 ? "M8.5 3 4.5 7l4 4" : "M5.5 3l4 4-4 4"}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  const photoSlider =
+    slideCount > 1
+      ? `<div data-slider class="relative ${PHOTO_BOX}">` +
+        [photo ? photoCell : "", ...Array.from({ length: op.subImages }, (_, i) => subSlide(i + 1))]
+          .filter(Boolean)
+          .map((s, i) => `<div data-slide-item${i ? " hidden" : ""}>${s}</div>`)
+          .join("") +
+        arrow(-1) +
+        arrow(1) +
+        `<span data-slide-count class="pointer-events-none absolute top-[8px] right-[8px] rounded-[2px] bg-erp-nav/50 px-[6px] text-[12px] leading-[20px] font-medium text-white">1 / ${slideCount}</span>` +
+        `<script>(()=>{const s=document.currentScript.parentElement,it=[...s.querySelectorAll("[data-slide-item]")],c=s.querySelector("[data-slide-count]");let n=0;s.addEventListener("click",(e)=>{const b=e.target.closest("[data-slide]");if(!b)return;it[n].hidden=true;n=(n+Number(b.dataset.slide)+it.length)%it.length;it[n].hidden=false;c.textContent=(n+1)+" / "+it.length;});})();</script>` +
+        `</div>`
+      : photoCell;
+  // 점포 소개는 변경이력 줄 바로 위, 카드 폭 한 줄(2026-11-30 사용자 지정)
+  const basic = `<div class="w-full">${ui.detailTable("점포 기본정보", [])}<div class="flex"><div class="shrink-0 border-b border-l border-erp-thead-line bg-white p-[18px]">${photoSlider}</div><div class="min-w-0 flex-1 [&_dt]:border-l-0">${ui.detailTable(null, basicRows.filter(([l]) => l !== "변경이력"))}</div></div>${ui.detailTable(null, [introRow(op.intro), ...basicRows.filter(([l]) => l === "변경이력")])}</div>`;
   const zoomDialog = photo
     ? x
         .dialog(zoomId, `${name} 대표 이미지`, `<img src="${A}img/${photo}" alt="${name} 대표 이미지" class="block max-h-[calc(100dvh-200px)] max-w-[min(960px,calc(100vw-80px))] rounded-[2px] object-contain">`, ui.button("닫기", { variant: "off", "data-close": true }))
@@ -284,8 +310,9 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
     // 등록 직후 대표 이미지만 실패했을 때의 띠(「점포는 저장했습니다.」)는 데모에 두지 않는다
     `<div class="flex flex-col gap-[12px]">${bpBlocked ? f.noticeBand(bpBlocked) : ""}${head}${
       state === "폐점" ? noticeBand("info", "폐점 점포는 조회만 할 수 있습니다. 영업을 다시 시작하려면 신규 점포로 등록해 주세요.") : ""
-    }<div class="grid grid-cols-2 items-start gap-[24px]">${basic}${bizInfo}</div></div>` +
-      floors +
+    // 점포 운영정보(2026-11-27 spec-store S-STRINF · 1팀 확인 필요)는 사업자정보 아래(2026-11-30 사용자 지정) — 운영 견본만 값이 있고 나머지는 비어 「연중무휴」 · 「-」다
+    // 점포 공간정보는 점포 기본정보 아래 왼쪽 단(2026-11-30 사용자 지정)
+    }<div class="grid grid-cols-2 items-start gap-[24px]"><div class="flex flex-col gap-[24px]">${basic}${floors}</div><div class="flex flex-col gap-[24px]">${bizInfo}${operationTable(op)}</div></div></div>` +
       statusDialog +
       deleteDialog +
       historyDialog +
