@@ -12,6 +12,10 @@
       .ez-panel-body { display: flex; flex-direction: column; gap: var(--s-4); }
       .ez-unit { display: inline-flex; align-items: center; gap: 6px; }
       .ez-unit .input { text-align: right; }
+      /* 쓰는 단위 상품 표 — 5줄 높이까지만 보이고 넘치면 표 안에서만 스크롤(열 이름 줄 고정). 팝업 크기 · 버튼 자리는 상품 수와 상관없이 같다(2026-11-30 사용자 지정) */
+      .ez-uses { max-height: 232px; overflow-y: auto; border: 1px solid var(--hairline); border-radius: 4px; }
+      .ez-uses .tbl { min-width: 0; }
+      .ez-uses.is-many { height: 232px; } /* 찾기로 줄이 줄어도 팝업 높이가 흔들리지 않게 */
       .modal .err { display: flex; align-items: center; gap: 4px; margin-top: 6px; color: #ef6363; font-size: 13px; }
       .ez-dup { margin-top: 6px; font-size: 13px; color: #c2410c; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
       .ez-favcheck { display: inline-flex; align-items: center; gap: 6px; height: 34px; font-size: 13px; color: #555; white-space: nowrap; }
@@ -100,6 +104,7 @@
             <div class="seg">
               <button type="button" data-ez-demo="base" aria-pressed="true">기본</button>
               <button type="button" data-ez-demo="zero" aria-pressed="false">등록 없음</button>
+              <button type="button" data-ez-demo="many" aria-pressed="false">쓰는 상품 많음</button>
               <button type="button" data-ez-demo="reset" aria-pressed="false">즐겨찾기 처음으로</button>
             </div>
           </div>
@@ -242,8 +247,10 @@
             <span class="help">비활성으로 바꾸면 옵션 SET 에서 새로 고를 수 없고, 이미 넣은 SET 에서는 부가서비스에 보이지 않습니다. 즐겨찾기에서도 빠집니다.</span>
           </div>
           <div class="field">
-            <label>이 옵션 상품을 쓰는 단위 상품 <span class="subtle" data-e-n></span></label>
-            <div class="tblwrap"><table class="tbl">
+            <label for="e-uses-q">이 옵션 상품을 쓰는 단위 상품 <span class="subtle" data-e-n></span></label>
+            <!-- 10개를 넘으면 찾기 칸을 보인다 — 상품명 · SET 으로 바로 거른다(2026-11-30 사용자 지정) -->
+            <div class="inputwrap" data-e-qwrap hidden><span data-icon="search" data-icon-size="15"></span><input class="input" id="e-uses-q" placeholder="상품명 · SET 으로 찾기" autocomplete="off" data-e-q /></div>
+            <div class="ez-uses"><table class="tbl">
               <thead><tr><th scope="col">단위 상품</th><th scope="col">SET</th></tr></thead>
               <tbody data-e-uses></tbody>
             </table></div>
@@ -263,16 +270,16 @@
       (function () {
         /* 목업 전용 — 옵션 상품 · 즐겨찾기. 옵션 데이터는 화면 안에만 있고, 즐겨찾기만 브라우저 저장소에 둬 상품 등록 보완안이 읽는다 */
         var FAV_KEY = "whale-mockup-opt-fav", FAV_MAX = 10;
-        /* [이름, 코드, 추가 가격, 활성, 최종수정, 쓰는 단위 상품 [[상품, SET]]] — option-products.html 과 같은 예시 */
+        /* [이름, 코드, 추가 가격, 활성, 최종수정, 쓰는 단위 상품 [[상품, SET]]] — 상품 상세 · 등록(UI 보완)의 옵션 SET 과 맞춘 예시(2026-11-30). 세트는 세트 공통 · 아메리카노 1 · 2 어디서 쓰는지 「 / 」로 잇는다 */
         var SEED = [
-          ["샷 추가", "OP000001", 500, true, "2026-11-10", [["아메리카노", "추가"], ["카페라떼", "추가"], ["바닐라라떼", "추가"], ["아메리카노 2잔 + 치즈케익 세트", "아메리카노 1 · 추가"]]],
-          ["바닐라 시럽", "OP000002", 500, true, "2026-11-18", [["아메리카노", "추가"], ["카페라떼", "추가"], ["아메리카노 2잔 + 치즈케익 세트", "아메리카노 2 · 추가"]]],
+          ["샷 추가", "OP000001", 500, true, "2026-11-10", [["아메리카노", "추가"], ["카페라떼", "추가"], ["바닐라라떼", "추가"], ["아메리카노 2잔 + 치즈케익 세트", "아메리카노 1 · 추가 / 아메리카노 2 · 추가"]]],
+          ["바닐라 시럽", "OP000002", 500, true, "2026-11-18", [["아메리카노", "추가"], ["카페라떼", "추가"], ["아메리카노 2잔 + 치즈케익 세트", "아메리카노 1 · 추가 / 아메리카노 2 · 추가"]]],
           ["헤이즐넛 시럽", "OP000003", 500, true, "2026-11-18", []],
           ["휘핑 추가", "OP000004", 500, true, "2026-11-20", []],
-          ["디카페인 원두", "OP000005", 500, true, "2026-11-20", [["아메리카노", "원두 선택"], ["아메리카노 2잔 + 치즈케익 세트", "아메리카노 1 · 원두 선택"]]],
+          ["디카페인 원두", "OP000005", 500, true, "2026-11-20", [["아메리카노", "원두 선택"], ["아메리카노 2잔 + 치즈케익 세트", "아메리카노 1 · 원두 선택 / 아메리카노 2 · 원두 선택"]]],
           ["라지 사이즈", "OP000006", 700, true, "2026-11-24", []],
           ["얼음 많이", "OP000007", 0, false, "2026-11-24", [["콜드브루", "얼음 양"]]],
-          ["포장 봉투", "OP000008", 100, true, "2026-11-25", [["크루아상", "포장"]]]
+          ["포장 봉투", "OP000008", 100, true, "2026-11-25", [["크루아상", "포장"], ["아메리카노 2잔 + 치즈케익 세트", "세트 공통 · 포장"]]]
         ];
         var DEFAULT_FAV = ["OP000001", "OP000002", "OP000005", "OP000006", "OP000004"];
         var TODAY = "2026-11-30";
@@ -435,6 +442,19 @@
         }
 
         /* ---------- 수정 팝업 ---------- */
+        /* 쓰는 단위 상품 표 — 찾기 칸 글자로 상품명 · SET 을 거른다 */
+        function drawUses() {
+          var o = cur, q = norm($("[data-e-q]").value);
+          var list = o.uses.filter(function (u) { return !q || norm(u[0] + u[1]).indexOf(q) > -1; });
+          $("[data-e-uses]").innerHTML = !o.uses.length
+            ? '<tr><td colspan="2" class="subtle" style="text-align: center">아직 이 옵션을 넣은 단위 상품이 없습니다.</td></tr>'
+            : !list.length
+              ? '<tr><td colspan="2" class="subtle" style="text-align: center">맞는 단위 상품이 없습니다.</td></tr>'
+              : list.map(function (u) { return '<tr><td><a class="tlink" href="products-detail-easy.html' + (/세트/.test(u[0]) ? "?state=set" : "") + '">' + esc(u[0]) + "</a></td><td>" + esc(u[1]) + "</td></tr>"; }).join("");
+        }
+        document.addEventListener("input", function (e) { if (e.target.matches("[data-e-q]")) drawUses(); });
+        /* 목업 「쓰는 상품 많음」 — 샷 추가를 24개 상품이 쓰는 경우. 더한 상품 이름은 이 상태에만 있는 예시다 */
+        var MANY = ["아이스 아메리카노", "아이스 카페라떼", "카푸치노", "카라멜 마키아또", "돌체라떼", "플랫화이트", "코르타도", "에스프레소", "아이스 바닐라라떼", "헤이즐넛 라떼", "연유라떼", "아인슈페너", "모카", "화이트 모카", "아이스 모카", "티라미수 라떼", "시나몬 라떼", "오트 라떼", "아이스 흑당라떼", "더블샷 라떼"];
         function openEdit(o) {
           cur = o;
           $("[data-e-code]").textContent = o.code;
@@ -445,9 +465,11 @@
           $("[data-e-use]").setAttribute("aria-pressed", String(o.on));
           $("[data-e-err]").hidden = true;
           $("[data-e-n]").textContent = o.uses.length + "개";
-          $("[data-e-uses]").innerHTML = o.uses.length
-            ? o.uses.map(function (u) { return '<tr><td><a class="tlink" href="products-detail-easy.html' + (/세트/.test(u[0]) ? "?state=set" : "") + '">' + esc(u[0]) + "</a></td><td>" + esc(u[1]) + "</td></tr>"; }).join("")
-            : '<tr><td colspan="2" class="subtle" style="text-align: center">아직 이 옵션을 넣은 단위 상품이 없습니다.</td></tr>';
+          $("[data-e-qwrap]").hidden = o.uses.length <= 10;
+          $(".ez-uses").classList.toggle("is-many", o.uses.length > 10);
+          $("[data-e-q]").value = "";
+          drawUses();
+          $(".ez-uses").scrollTop = 0;
           $("[data-e-del]").disabled = !!o.uses.length;
           $("[data-e-delwhy]").textContent = o.uses.length ? "쓰는 단위 상품이 있어 삭제할 수 없습니다. 비활성으로 바꿔 주세요." : "";
           editSync();
@@ -508,7 +530,9 @@
             var k = x.dataset.ezDemo;
             if (k === "reset") { try { localStorage.removeItem(FAV_KEY); } catch (er) {} load(false); toast("즐겨찾기를 처음 예시로 되돌렸습니다."); }
             else load(k === "zero");
-            fresh = {}; resetFilter(); draw(); return;
+            fresh = {}; resetFilter(); draw();
+            if (k === "many") { var shot = byCode("OP000001"); shot.uses = shot.uses.concat(MANY.map(function (n) { return [n, "추가"]; })); draw(); openEdit(shot); }
+            return;
           }
           if (t.closest("[data-add-open]")) { openAdd(); return; }
           if (t.closest("[data-a-save]")) { saveAdd(); return; }
