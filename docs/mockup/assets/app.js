@@ -335,7 +335,7 @@
           { text: "이용약관 관리", href: "system/terms.html" },
           /* 알림 템플릿 관리는 3팀 화면, NOTIFY-7 · 2026-10-07 재영, 1팀 전달 사항 14번 */
           { key: "tpl-list", text: "알림 템플릿 관리", href: "notify/templates.html", sub: [
-            { text: "템플릿 목록", href: "notify/templates.html", route: "/platform/notification-templates" },
+            { text: "템플릿 목록", href: "notify/templates.html", route: "/notification-templates" },
             { text: "템플릿 수정", href: "notify/templates-edit.html", route: "…/notification-templates/[id]" },
             { text: "템플릿 등록", href: "notify/templates-new.html", route: "…/notification-templates/new" }
           ]},
