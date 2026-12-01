@@ -64,7 +64,8 @@
         '<b style="width: 24px; font-weight: 500; flex: none">' + d + "</b>" +
         '<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; flex: 1; min-width: 0">' +
         '<span class="inline" style="gap: 6px">' + t(h[0], "영업 시작") + '<span class="subtle">~</span>' + t(h[1], "영업 끝") + "</span>" +
-        '<span class="inline" style="gap: 6px"><span class="subtle" style="width: 52px; font-size: 13px">브레이크</span>' + t(h[2], "브레이크 시작") + '<span class="subtle">~</span>' + t(h[3], "브레이크 끝") + "</span></div></div>";
+        // 브레이크 묶음은 왼쪽 세로선으로 영업시간과 가른다 — 다음 줄로 내려가도 선이 남는다(2026-12-01 사용자 지정)
+        '<span class="inline" style="gap: 6px; border-left: 1px solid #d9d9d9; padding-left: 12px"><span class="subtle" style="width: 52px; font-size: 13px">브레이크</span>' + t(h[2], "브레이크 시작") + '<span class="subtle">~</span>' + t(h[3], "브레이크 끝") + "</span></div></div>";
     }).join("");
     box.className = "stack--lg";
     box.style.cssText = "display: flex; flex-direction: column";

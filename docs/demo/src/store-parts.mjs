@@ -183,7 +183,8 @@ export const operationGroup = (A, v = { closed: [], hours: {}, intro: "", amenit
     const body =
       `<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-[12px] gap-y-[6px]">` +
       `<div class="flex items-center gap-[6px]">${time(s, `${d} 영업 시작`)}${tilde}${time(e, `${d} 영업 끝`)}</div>` +
-      `<div class="flex items-center gap-[6px]"><span class="w-[52px] shrink-0 text-[13px] text-erp-label">브레이크</span>${time(bs, `${d} 브레이크 시작`)}${tilde}${time(be, `${d} 브레이크 끝`)}</div>` +
+      // 브레이크 묶음은 왼쪽 세로선(#d9d9d9 값 구분선)으로 영업시간과 가른다 — 다음 줄로 내려가도 선이 남아 브레이크인 줄 보인다(2026-12-01 사용자 지정)
+      `<div class="flex items-center gap-[6px] border-l border-[#d9d9d9] pl-[12px]"><span class="w-[52px] shrink-0 text-[13px] text-erp-label">브레이크</span>${time(bs, `${d} 브레이크 시작`)}${tilde}${time(be, `${d} 브레이크 끝`)}</div>` +
       `</div>`;
     return `<div data-hours-row="${d}" class="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px] last:border-b-0"><span class="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">${d}</span>${body}</div>`;
   }).join("");
@@ -263,7 +264,8 @@ export const operationTable = (v = SAMPLE_OPERATION) => {
   // 정기 휴무 요일은 영업시간 줄에 두지 않는다 — 바로 위 「정기 휴무」 줄이 말한다(2026-11-30 사용자 지정)
   const hourLine = DAYS.filter((d) => !v.closed.includes(d)).map((d) => {
     const [s, e, bs, be] = v.hours[d] ?? [];
-    return `<span class="flex gap-[12px]"><b class="w-[20px] font-medium">${d}</b>${s ? `${s} ~ ${e}${bs ? `<span class="text-erp-label">브레이크 ${bs} ~ ${be}</span>` : ""}` : dash}</span>`;
+    // 브레이크 앞에 값 구분선(11px #d9d9d9)을 둔다(2026-12-01 사용자 지정)
+    return `<span class="flex items-center gap-[12px]"><b class="w-[20px] font-medium">${d}</b>${s ? `${s} ~ ${e}${bs ? `<span class="h-[11px] w-px bg-[#d9d9d9]"></span><span class="text-erp-label">브레이크 ${bs} ~ ${be}</span>` : ""}` : dash}</span>`;
   }).join("");
   const chips = v.amenities.length
     ? `<span class="flex flex-wrap gap-[12px]">${v.amenities.map((n) => `<span class="flex items-center gap-[4px]">${amenityIcon(n)}${n}</span>`).join("")}</span>`
