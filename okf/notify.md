@@ -3,7 +3,7 @@ type: Area
 title: 운영 알림
 description: 문의·도입문의의 접수와 상태 변경, 직원 근로계약의 날인·거부·만료·갱신 예정을 관리자 웹 알림함으로 알린다. 메일은 업무 쪽이 따로 보낸다(운영 정책 NTF-03).
 tags: [mockup, notify]
-generated: { by: claude-code/opus-5.5, at: 2026-11-20T15:00:00Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-01T06:00:00Z }
 sources:
   - id: notifications-page
     resource: ../src/app/notifications/page.tsx
@@ -31,9 +31,9 @@ sources:
 | 주소 | 이름 | 하는 일 | 스펙 |
 |------|------|---------|------|
 | `/notifications` | 알림함 | 자기에게 권한이 있는 알림만 모아 본다. 읽음으로 바꾸고, 눌러서 그 업무 화면으로 간다. | `S-GDUNIT` |
-| `/platform/notification-templates` | 알림 템플릿 관리 | 채널 탭 넷(운영 알림·앱 푸시·메일·알림톡)에서 템플릿 이름·코드별 문구를 본다. 플랫폼 운영자 전용. | `F-TZPHZT` |
-| `/platform/notification-templates/new` | 알림 템플릿 등록 | 수정 화면과 같은 틀. 채널·유형을 고르면 템플릿 코드 기본값이 채워지고 변수 목록을 넣는다. | `F-TZPHZT` |
-| `/platform/notification-templates/[id]` | 알림 템플릿 수정 | 모든 항목(채널·유형·코드·변수 목록·제목·본문)과 사용 여부, 미리보기, 변경이력. 기본 문구로 되돌리기는 기본 40건에만(제목·본문·변수 목록, NOTIFY-17·18). | `S-QQPYIU` |
+| `/notification-templates` | 알림 템플릿 관리 | 채널 탭 넷(운영 알림·앱 푸시·메일·알림톡)에서 템플릿 이름·코드별 문구를 본다. 플랫폼 운영자 전용, 메뉴 「알림 템플릿 관리」(시스템관리, 공통코드 관리 다음) 권한으로 연다 — 등록 권한이 없으면 [등록]이 없다(WHALEERP-737). | `F-TZPHZT` |
+| `/notification-templates/new` | 알림 템플릿 등록 | 수정 화면과 같은 틀. 채널·유형을 고르면 템플릿 코드 기본값이 채워지고 변수 목록을 넣는다. | `F-TZPHZT` |
+| `/notification-templates/[id]` | 알림 템플릿 수정 | 모든 항목(채널·유형·코드·변수 목록·제목·본문)과 사용 여부, 미리보기, 변경이력. 기본 문구로 되돌리기는 기본 40건에만(제목·본문·변수 목록, NOTIFY-17·18). 수정 권한이 없으면 [저장]·[기본 문구로 되돌리기]·사용 여부를 숨기고 「수정 권한이 없어 내용만 볼 수 있습니다.」 띠를 둔다. | `S-QQPYIU` |
 | `화면 없음` | 알림 생성 | 사건을 감지해 누구에게 보낼지 정하고 저장하는 일이다. 사람이 보는 화면이 없다. | `S-JUWPXF` |
 
 # 정책

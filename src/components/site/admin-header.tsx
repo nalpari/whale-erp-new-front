@@ -7,7 +7,7 @@ import { logout } from "@/app/actions";
 import { bpPath, isBpPathScreen, stripBp } from "@/lib/bp-path";
 import { signOut } from "@/lib/sign-out";
 import type { ServiceCode } from "@/lib/browser-storage";
-import { entryUrlOf, findMenu, firstMenuUrl, HOME, PENDING_PLATFORM_MENU } from "@/lib/menus";
+import { entryUrlOf, firstMenuUrl, HOME } from "@/lib/menus";
 import type { AccountBp, AdminStore } from "@/lib/session";
 import { branchStores, isClosedStore, openStores, SCOPE_PARAM, scopeFromAddress, scopeKeyOf, scopeOfKey, withScope } from "@/lib/store-scope";
 import { BpSelectDialog } from "./bp-select-dialog";
@@ -49,10 +49,7 @@ export function AdminHeader({ alarm }: { alarm: ReactNode }) {
         // 하위 메뉴로 가는 길로만 들어온 메뉴는 조회 권한이 없다(isAllowed 가 막는다). 권한 있는 첫 하위 메뉴로 보내고, 없으면 뺀다.
         const href = entryUrlOf(c);
         if (!href) return [];
-        const item = { label: c.name, href: linkOf(href) };
-        const pending = PENDING_PLATFORM_MENU;
-        const missing = service === "PLATFORM" && c.url === pending.after && !findMenu(all, (x) => x.url === pending.url);
-        return missing ? [item, { label: pending.name, href: pending.url }] : [item];
+        return [{ label: c.name, href: linkOf(href) }];
       });
       return { label: m.name, items, href: items.length === 0 && m.permission.read && m.url ? linkOf(m.url) : undefined };
     });

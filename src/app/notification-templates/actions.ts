@@ -50,7 +50,7 @@ async function run(what: string, act: () => Promise<TemplateDetail>): Promise<Te
     return { ok: false, ...failureOf(error, what) };
   }
   // 목록 · 상세를 모두 새로 그리게 한다(상세는 [id] 동적 경로라 layout 단위로 비운다).
-  revalidatePath("/platform/notification-templates", "layout");
+  revalidatePath("/notification-templates", "layout");
   return { ok: true, detail };
 }
 

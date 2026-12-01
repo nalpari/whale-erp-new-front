@@ -12,7 +12,7 @@ export function ChannelTabs({ channels, selected }: { channels: EnumValue[]; sel
       {channels.map((c) => (
         <Link
           key={c.value}
-          href={`/platform/notification-templates?channel=${c.value}`}
+          href={`/notification-templates?channel=${c.value}`}
           aria-current={c.value === selected ? "page" : undefined}
           className={`-mb-px flex h-[42px] items-center border-b-2 px-[18px] text-[15px] transition-colors duration-150 ease-out ${c.value === selected ? ON : OFF}`}
         >
