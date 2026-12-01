@@ -357,7 +357,7 @@ DIAGRAMS.append(Diagram(
            "→|등록자|id|created_by|",
            "|최근 수정 일시|datetime|updated_at|",
            "→|수정자|id|updated_by|"],
-          2, 288),
+          2, 300),
         E("store_biz", "점포 사업자정보", "store_business_profiles", "entity",
           ["#→|점포|id|store_id|stores FK, 1:1",
            "|상호명|text|biz_trade_name|직접 입력",
@@ -383,42 +383,15 @@ DIAGRAMS.append(Diagram(
            "→|등록자|id|created_by|",
            "|최근 수정 일시|datetime|updated_at|",
            "→|수정자|id|updated_by|"],
-          2, 640),
+          2, 660),
         E("admin_account_sub", "관리자 계정 (소속)", "admin_accounts", "entity",
           ["#|관리자 ID|id|admin_account_id|", "|관리자 로그인ID|text|login_id|고유",
            "→|BP|id|bp_code_id|",
            "|권한 유형 코드|code|role_type_code|ROLE_TYPE"],
           0, 580),
-    ],
-    [
-        R("bp_code_ref", "right", "store", "left", "1", "N", "소속", at_a=108, at_b=108),
-        R("store", "left", "store_floor", "right", "1", "N", "", at_a=390, at_b=390),
-        R("store", "right", "store_hist", "left", "1", "N", "", at_a=108, at_b=108),
-        R("store", "right", "store_biz", "left", "1", "0..1", "", at_a=268, at_b=268),
-        R("store", "right", "store_image", "left", "1", "N", "", at_a=400, at_b=400),
-        R("store", "right", "mapping", "left", "1", "N", "", at_a=448, at_b=700),
-        R("admin_account_sub", "right", "mapping", "left", "1", "N", "", at_a=640, at_b=760),
-    ],
-    [
-        ("coral", "중심", "점포 상태는 한 방향이다", ["미운영 -> 운영 -> 폐점 단방향 전환이다", "운영 전환은 사업자정보 인증 완료가 조건이다", "미운영 상태에서만 삭제할 수 있다"]),
-        ("ink", "", "사업자·층별정보·이미지 분리", ["사업자등록번호·대표자·업태·종목 등은 별도 테이블이다", "층별정보는 한 점포에 여러 층을 등록할 수 있다(1:N)", "이미지는 파일 테이블에 대표 1장 · 서브 9장까지 두고 서브는 표시 순서로 정렬한다", "인증 완료 여부는 사업자등록번호 유무로 판정한다"]),
-        ("muted", "", "3팀 연계", ["위도·경도와 위치 적용 여부는 3팀 출퇴근 판정에 쓰인다", "위치 적용 여부가 true 인 점포만 위치로 출퇴근 허용 여부를 판정한다", "근무지 반경은 점포에서 관리하지 않는다"]),
-    ],
-))
-
-# ── 2-1. 점포 운영정보 ────────────────────────────────────────────────────
-# 픽업오더 앱이 읽는 점포 정보(2026-11-27 · 11-30, spec-store S-STRINF 제안 · 1팀 확인 필요). api DDL 전이라 논리 ERD 에만 있다(_build_physical LOGICAL_ONLY).
-DIAGRAMS.append(Diagram(
-    "store_operation", "점포 운영정보", "점포 운영정보",
-    "픽업오더 앱이 읽는 점포 정보다 — 정기 휴무 · 영업시간 · 편의시설. 점포 등록 · 수정에서 입력하고 모두 선택이며 운영 전환 조건이 아니다. 점포 소개 · 서브 이미지는 점포관리 장의 테이블에 더했다.",
-    [
-        E("store_ref", "점포", "stores", "entity",
-          ["#|점포 ID|id|store_id|", "|점포코드|text|store_code|ST+6자리",
-           "→|BP|id|bp_code_id|",
-           "|점포 소개|text|introduction|500자, 선택",
-           "|점포 상태 코드|code|store_status_code|운영만 앱에 보인다"],
-          0, 40),
-        E("hours", "점포 영업시간", "store_business_hours", "focal",
+        # 점포 운영정보 — 픽업오더 앱이 읽는 값(2026-11-27 · 11-30, spec-store S-STRINF 제안 · 1팀 확인 필요).
+        # api DDL 전이라 논리 ERD 에만 있다(_build_physical LOGICAL_ONLY). 선이 다른 박스를 지나지 않게 사업자정보 아래 · 관리자 계정 아래에 둔다
+        E("hours", "점포 영업시간", "store_business_hours", "entity",
           ["#→|점포|id|store_id|", "#|요일|enum|day_of_week|MON ~ SUN",
            "|정기 휴무 여부|bool|is_regular_holiday|매주 요일만, BP 휴일과 따로",
            "|영업 시작 시각|time|open_time|10분 단위",
@@ -427,20 +400,30 @@ DIAGRAMS.append(Diagram(
            "|브레이크 끝 시각|time|break_end_time|영업시간 안",
            "|등록 일시|datetime|created_at|", "→|등록자|id|created_by|",
            "|최근 수정 일시|datetime|updated_at|", "→|수정자|id|updated_by|"],
-          1, 40),
+          3, 480),
         E("amenity", "점포 편의시설", "store_amenities", "entity",
           ["#→|점포|id|store_id|", "#|편의시설|enum|amenity|api enum 17개, 아이콘은 앱",
            "|등록 일시|datetime|created_at|고칠 때 지우고 다시 넣음", "→|등록자|id|created_by|"],
-          1, 380),
+          3, 820),
     ],
     [
-        R("store_ref", "right", "hours", "left", "1", "0..7", "요일마다", at_a=108, at_b=108),
-        R("store_ref", "right", "amenity", "left", "1", "N", "", at_a=196, at_b=456, mid=328),
+        R("bp_code_ref", "right", "store", "left", "1", "N", "소속", at_a=108, at_b=108),
+        R("store", "left", "store_floor", "right", "1", "N", "", at_a=390, at_b=390),
+        R("store", "right", "store_hist", "left", "1", "N", "", at_a=108, at_b=108),
+        R("store", "right", "store_biz", "left", "1", "0..1", "", at_a=256, at_b=256),  # 변경 이력과 이미지 사이 틈(252~300)의 첫 줄
+        R("store", "right", "store_image", "left", "1", "N", "", at_a=400, at_b=400),
+        R("store", "right", "mapping", "left", "1", "N", "", at_a=448, at_b=700),
+        R("admin_account_sub", "right", "mapping", "left", "1", "N", "", at_a=640, at_b=760),
+        # 점포 → 영업시간 · 편의시설: 변경 이력과 이미지 사이 틈으로 나가 사업자정보 아래로 꺾는다.
+        # 세로선은 편의시설이 왼쪽(992) · 영업시간이 오른쪽(1016)이라 서로 엇갈리지 않는다
+        R("store", "right", "hours", "left", "1", "0..7", "", at_a=276, at_b=520, mid=1016),
+        R("store", "right", "amenity", "left", "1", "N", "", at_a=296, at_b=876, mid=992),
     ],
     [
-        ("coral", "중심", "앱이 읽는 점포 정보", ["정기 휴무는 매주 요일만이고 하나도 없으면 연중무휴다", "영업시간은 정기 휴무가 아닌 요일마다 시작 · 끝 + 브레이크 하나다", "모두 선택이고 운영 전환 조건이 아니다"]),
-        ("ink", "", "편의시설은 enum", ["공통코드가 아니라 api 고정 목록 17개다 — 아이콘은 픽업오더 앱이 갖는다", "부속 관계 표라 고칠 때마다 지우고 다시 넣는다", "서로 맞지 않는 값도 막지 않는다"]),
-        ("muted", "", "아직 정하지 않은 것", ["api DDL 전이라 논리 ERD 에만 있다(1팀 확인 필요)", "자정을 넘기는 영업시간을 받을지", "부가서비스 구독 테이블은 3팀이 만든다 · 영업중 · 준비중 메뉴의 테이블은 아직 없다"]),
+        ("coral", "중심", "점포 상태는 한 방향이다", ["미운영 -> 운영 -> 폐점 단방향 전환이다", "운영 전환은 사업자정보 인증 완료가 조건이다", "미운영 상태에서만 삭제할 수 있다"]),
+        ("ink", "", "사업자·층별정보·이미지 분리", ["사업자등록번호·대표자·업태·종목 등은 별도 테이블이다", "층별정보는 한 점포에 여러 층을 등록할 수 있다(1:N)", "이미지는 파일 테이블에 대표 1장 · 서브 9장까지 두고 서브는 표시 순서로 정렬한다", "인증 완료 여부는 사업자등록번호 유무로 판정한다"]),
+        ("muted", "", "3팀 연계", ["위도·경도와 위치 적용 여부는 3팀 출퇴근 판정에 쓰인다", "위치 적용 여부가 true 인 점포만 위치로 출퇴근 허용 여부를 판정한다", "근무지 반경은 점포에서 관리하지 않는다"]),
+        ("ink", "", "점포 운영정보(픽업오더 앱)", ["점포 소개 · 서브 이미지 · 영업시간 · 편의시설은 모두 선택이고 운영 전환 조건이 아니다", "정기 휴무는 매주 요일만, 없으면 연중무휴 · 영업시간은 요일마다 시작 · 끝 + 브레이크 하나", "편의시설은 공통코드가 아닌 api enum 17개 — 고칠 때 지우고 다시 넣는다", "영업시간 · 편의시설은 api DDL 전이라 논리에만(1팀 확인 필요) · 부가서비스 구독은 3팀이 만든다"]),
     ],
 ))
 

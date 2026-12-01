@@ -42,7 +42,7 @@ class LTable:
         self.desc = []
 
 
-SECTION_SLUG = {"인증·계정": "auth", "점포관리": "store", "점포 운영정보": "store_operation", "BP 마스터 계정 관리": "bp",
+SECTION_SLUG = {"인증·계정": "auth", "점포관리": "store", "BP 마스터 계정 관리": "bp",
                 "환경설정 & 시스템관리": "system", "시설물·장비 관리": "facility", "3팀 참조 엔티티": "ref"}
 
 
@@ -522,9 +522,9 @@ LAYOUT = {
                       "login_hist": 2, "bp_code": 2, "change_hist": 2, "mail_hist": 3},
              "full": {"session", "temp_pw", "terms_ver", "terms_hist", "admin_account", "login_hist", "bp_code",
                       "change_hist", "mail_hist"}},
-    "store": {"cols": {"bp_code_ref": 0, "store_floor": 0, "admin_account_sub": 0, "store": 1, "store_hist": 2,
-                       "store_image": 2, "mapping": 2, "store_biz": 3},
-              "full": {"store", "store_floor", "store_hist", "store_image", "mapping", "store_biz"}},
+    "store": {"cols": {"bp_code_ref": 0, "store_floor": 0, "admin_account_sub": 0, "amenity": 3, "store": 1, "store_hist": 2,
+                       "store_image": 2, "mapping": 2, "store_biz": 3, "hours": 3},
+              "full": {"store", "store_floor", "store_hist", "store_image", "mapping", "store_biz", "hours", "amenity"}},
     "bp": {"cols": {"bp_code": 0, "store": 0, "bp_hist": 1, "admin_account_sub": 1, "account_ref": 2, "staff_ref": 2},
            "full": {"bp_code", "bp_hist"}},
     "system": {"cols": {"role_group": 0, "code_group": 0, "role_menu": 1, "code_item": 1, "menu": 2,
@@ -534,8 +534,6 @@ LAYOUT = {
                         "public_holiday", "holiday", "holiday_store", "holiday_except", "sync_hist", "excel_hist"}},
     "facility": {"cols": {"store_ref": 0, "staff_ref": 0, "facility": 1, "facility_doc": 2, "repair": 2, "repair_part": 3},
                  "full": {"facility", "facility_doc", "repair", "repair_part"}},
-    "store_operation": {"cols": {"store_ref": 0, "hours": 1, "amenity": 1},
-                        "full": {"hours", "amenity"}},
 }
 
 # 관계 연결점·꺾는 위치 지정 (영역, 관계 순번) → dict. 자동 배치로 선이 박스를 지나갈 때만 쓴다.
@@ -543,11 +541,13 @@ LAYOUT = {
 REL_FIX = {
     ("auth", 7): {"at_a": 264, "at_b": 264},   # 관리자 계정 → 메일 발송 이력: 로그인 이력과 BP 코드 사이로
     ("store", 2): {"at_a": 120, "at_b": 120},  # 점포 → 점포 변경 이력: 곧게
-    ("store", 3): {"at_a": 304, "at_b": 304},  # 점포 → 점포 사업자정보: 변경 이력과 대표 이미지 사이로
+    ("store", 3): {"at_a": 284, "at_b": 284},  # 점포 → 점포 사업자정보: 변경 이력과 이미지 사이(272~336)의 첫 줄
+    # 점포 → 영업시간 · 편의시설: 같은 틈으로 나가 사업자정보 아래로 꺾는다. 편의시설 세로선이 왼쪽이라 엇갈리지 않는다(2026-12-01)
+    ("store", 7): {"at_a": 304, "at_b": 560, "mid": (2, 80)},
+    ("store", 8): {"at_a": 324, "at_b": 900, "mid": (2, 40)},
     ("store", 4): {"mid": (1, 52)},            # 점포 → 대표 이미지 / 관리자 점포 매핑: 세로선이 겹치지 않게
     ("store", 5): {"mid": (1, 76)},
     ("system", 4): {"mid": (2, GAP_X - 32)},   # BP 휴일 → 휴일 예외 점포: 두 박스 왼쪽 바깥으로 돈다
-    ("store_operation", 1): {"mid": (0, 48)},  # 점포 → 점포 편의시설: 점포 열 오른쪽 틈에서 꺾는다
 }
 
 COMPACT_KEEP = {"bp_code", "store_code", "role_code", "menu_code", "login_id", "name", "trade_name",
