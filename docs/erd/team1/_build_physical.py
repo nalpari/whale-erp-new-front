@@ -141,7 +141,7 @@ EXTERNAL_ENUMS = {"attachment_file_type"}
 # 아직 api DDL 이 없어 논리 ERD 에만 두는 테이블 — 물리 모델 · 스키마에 넣지 않는다(물리 보기에선 논리 칸으로 그린다)
 LOGICAL_ONLY = {"facility_repairs", "facility_repair_parts",
                 # 점포 운영정보(2026-11-27 · 11-30, spec-store S-STRINF 제안 · 1팀 확인 필요)
-                "store_business_hours", "store_amenities", "store_subscriptions"}
+                "store_business_hours", "store_amenities"}
 
 # 타입·기본값 개별 지정
 PHYS = {
@@ -534,8 +534,8 @@ LAYOUT = {
                         "public_holiday", "holiday", "holiday_store", "holiday_except", "sync_hist", "excel_hist"}},
     "facility": {"cols": {"store_ref": 0, "staff_ref": 0, "facility": 1, "facility_doc": 2, "repair": 2, "repair_part": 3},
                  "full": {"facility", "facility_doc", "repair", "repair_part"}},
-    "store_operation": {"cols": {"store_ref": 0, "subscription": 0, "hours": 1, "amenity": 1},
-                        "full": {"hours", "amenity", "subscription"}},
+    "store_operation": {"cols": {"store_ref": 0, "hours": 1, "amenity": 1},
+                        "full": {"hours", "amenity"}},
 }
 
 # 관계 연결점·꺾는 위치 지정 (영역, 관계 순번) → dict. 자동 배치로 선이 박스를 지나갈 때만 쓴다.

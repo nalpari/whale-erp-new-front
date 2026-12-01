@@ -410,7 +410,7 @@ DIAGRAMS.append(Diagram(
 # 픽업오더 앱이 읽는 점포 정보(2026-11-27 · 11-30, spec-store S-STRINF 제안 · 1팀 확인 필요). api DDL 전이라 논리 ERD 에만 있다(_build_physical LOGICAL_ONLY).
 DIAGRAMS.append(Diagram(
     "store_operation", "점포 운영정보", "점포 운영정보",
-    "픽업오더 앱이 읽는 점포 정보다 — 정기 휴무 · 영업시간 · 편의시설 · 부가서비스 구독. 점포 등록 · 수정에서 입력하고 모두 선택이며 운영 전환 조건이 아니다. 점포 소개 · 서브 이미지는 점포관리 장의 테이블에 더했다.",
+    "픽업오더 앱이 읽는 점포 정보다 — 정기 휴무 · 영업시간 · 편의시설. 점포 등록 · 수정에서 입력하고 모두 선택이며 운영 전환 조건이 아니다. 점포 소개 · 서브 이미지는 점포관리 장의 테이블에 더했다.",
     [
         E("store_ref", "점포", "stores", "entity",
           ["#|점포 ID|id|store_id|", "|점포코드|text|store_code|ST+6자리",
@@ -432,25 +432,15 @@ DIAGRAMS.append(Diagram(
           ["#→|점포|id|store_id|", "#|편의시설|enum|amenity|api enum 17개, 아이콘은 앱",
            "|등록 일시|datetime|created_at|고칠 때 지우고 다시 넣음", "→|등록자|id|created_by|"],
           1, 380),
-        E("subscription", "점포 부가서비스 구독", "store_subscriptions", "entity",
-          ["#|구독 ID|id|store_subscription_id|", "→|점포|id|store_id|",
-           "|서비스 코드|code|service_code|SERVICE, 픽업오더 등",
-           "|이용 시작일|date|start_date|",
-           "|이용 종료일|date|end_date|비우면 이용 중",
-           "|삭제 여부|bool|is_deleted|",
-           "|등록 일시|datetime|created_at|", "→|등록자|id|created_by|",
-           "|최근 수정 일시|datetime|updated_at|", "→|수정자|id|updated_by|"],
-          0, 260),
     ],
     [
         R("store_ref", "right", "hours", "left", "1", "0..7", "요일마다", at_a=108, at_b=108),
         R("store_ref", "right", "amenity", "left", "1", "N", "", at_a=196, at_b=456, mid=328),
-        R("store_ref", "bottom", "subscription", "top", "1", "N", "", at_a=160, at_b=160),
     ],
     [
         ("coral", "중심", "앱이 읽는 점포 정보", ["정기 휴무는 매주 요일만이고 하나도 없으면 연중무휴다", "영업시간은 정기 휴무가 아닌 요일마다 시작 · 끝 + 브레이크 하나다", "모두 선택이고 운영 전환 조건이 아니다"]),
         ("ink", "", "편의시설은 enum", ["공통코드가 아니라 api 고정 목록 17개다 — 아이콘은 픽업오더 앱이 갖는다", "부속 관계 표라 고칠 때마다 지우고 다시 넣는다", "서로 맞지 않는 값도 막지 않는다"]),
-        ("muted", "", "아직 정하지 않은 것", ["api DDL 전이라 논리 ERD 에만 있다(1팀 확인 필요)", "자정을 넘기는 영업시간을 받을지", "구독 테이블 컬럼은 구독 기능을 만들 때 다시 정한다 · 영업중 · 준비중 메뉴의 테이블은 아직 없다"]),
+        ("muted", "", "아직 정하지 않은 것", ["api DDL 전이라 논리 ERD 에만 있다(1팀 확인 필요)", "자정을 넘기는 영업시간을 받을지", "부가서비스 구독 테이블은 3팀이 만든다 · 영업중 · 준비중 메뉴의 테이블은 아직 없다"]),
     ],
 ))
 
