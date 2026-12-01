@@ -9,8 +9,8 @@
   var SELF = document.body.dataset.selfCode || "";
   /* 단위 상품 · 그 상품의 옵션 SET [이름, 필수, 다중, [옵션 상품명, 추가 가격]] */
   var PRODS = [
-    ["아메리카노","PD000001",[["원두 선택",true,false,[["디카페인 원두",500]]],["추가",false,true,[["샷 추가",500],["바닐라 시럽",500]]]]],
-    ["카페라떼","PD000002",[["추가",false,true,[["샷 추가",500],["바닐라 시럽",500]]]]],
+    ["아메리카노","PD000001",[["원두 선택",true,false,[["디카페인 원두",500]]],["추가",false,true,[["샷 추가",500,3],["바닐라 시럽",500]]]]],
+    ["카페라떼","PD000002",[["추가",false,true,[["샷 추가",500,3],["바닐라 시럽",500]]]]],
     ["바닐라라떼","PD000003",[["추가",false,true,[["샷 추가",500]]]]],
     ["콜드브루","PD000004",[["얼음 양",false,false,[["얼음 많이",0]]]]],
     ["흑당라떼","PD000005",[]],
@@ -66,8 +66,12 @@
     if (o.isNew) price.focus();
   }
   /* 옵션 SET 카드 — 연결 상품 묶음에 넣을 때 쓴다. 칸 모양은 화면의 SET 카드와 같고, 연결 상품 묶음에도 같은 카드를 쓴다(PL-47) */
+  /* 수량입력 — 칸 하나. 숫자를 넣으면 주문 화면에서 [−] 수량 [+]로 고르는 옵션이 되고 그 값이 최대 수량이다. 비우면 한 번만 고른다 */
+  var QTY_BOX = '<span class="inline" style="gap: 4px; flex-wrap: nowrap">' +
+    '<input class="input mono" data-optq-max inputmode="numeric" maxlength="2" placeholder="-" aria-label="수량입력(최대 수량)" style="width: 56px; text-align: right" value="{max}" />' +
+    '<span class="subtle" style="font-size: 12.5px">개까지</span></span>';
   var sw = function (on, label) { return '<span class="toggle" role="switch" aria-pressed="' + on + '" tabindex="0"' + (label ? ' aria-label="' + label + '"' : "") + "></span>"; };
-  function optRow(name, price) {
+  function optRow(name, price, max) {
     var o = OPTS.filter(function (x) { return x[0] === name; })[0];
     return '<tr><td style="min-width: 240px"><div class="addr__q" data-optq>' + searchIc() +
       '<input class="input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="옵션 상품" placeholder="옵션 상품명 입력" autocomplete="off" value="' + esc(name) + '" />' +
@@ -76,7 +80,7 @@
       '<td data-optq-code>' + (o ? '<span class="mono">' + o[1] + "</span>" : '<span class="nil">-</span>') + "</td>" +
       '<td class="num"><input class="input mono" style="width: 96px; text-align: right" inputmode="numeric" aria-label="추가 가격" value="' + (o ? price : "") + '" placeholder="0" data-optq-price />' +
       '<span class="help" data-optq-base style="display: block; margin-top: 4px">' + (o ? "기본 " + won(o[2]) : "") + "</span></td>" +
-      "<td>" + sw(false, "수량입력") + '</td><td><input type="checkbox" aria-label="기본선택" /></td><td>' + sw(true, "사용") + '</td><td><button class="tbtn" type="button">빼기</button></td></tr>';
+      '<td style="white-space: nowrap">' + QTY_BOX.replace("{max}", max || "") + '</td><td><input type="checkbox" aria-label="기본선택" /></td><td>' + sw(true, "사용") + '</td><td><button class="tbtn" type="button">빼기</button></td></tr>';
   }
   function setCard(s) {
     return '<div style="border: 1px solid var(--hairline); border-radius: 6px; padding: var(--s-4); background: var(--surface-card)" class="stack--lg" data-set-card>' +
@@ -85,7 +89,7 @@
       '<button class="btn btn--secondary btn--sm" type="button" data-set-del>SET 삭제</button></div>' +
       '<div class="inline" style="gap: var(--s-5); flex-wrap: wrap"><span class="inline" style="gap: 6px">필수선택 ' + sw(s[1]) + '</span><span class="inline" style="gap: 6px">다중선택 ' + sw(s[2]) + '</span><span class="inline" style="gap: 6px">사용 ' + sw(true) + "</span></div>" +
       '<div class="tblwrap" style="overflow: visible"><table class="tbl"><thead><tr><th scope="col">옵션 상품</th><th scope="col">옵션 코드</th><th scope="col" class="num">추가 가격</th><th scope="col">수량입력</th><th scope="col">기본선택</th><th scope="col">사용</th><th scope="col"></th></tr></thead><tbody>' +
-      (s[3].length ? s[3] : [["", ""]]).map(function (x) { return optRow(x[0], x[1]); }).join("") + "</tbody></table></div>" +
+      (s[3].length ? s[3] : [["", ""]]).map(function (x) { return optRow(x[0], x[1], x[2]); }).join("") + "</tbody></table></div>" +
       '<div class="inline"><button class="btn btn--secondary btn--sm" type="button" data-opt-add>+ 옵션 추가</button><a class="tlink" href="option-products.html">옵션 상품 관리 ›</a></div></div>';
   }
   /* 연결 상품 묶음 — 연결 상품 줄 하나에 묶음 하나. 줄을 빼면 묶음도 빠진다 */
@@ -128,7 +132,7 @@
     m.querySelector("[data-lo-name]").textContent = o.name;
     m.querySelector("[data-lo-sets]").innerHTML = o.sets.map(function (s, i) {
       return '<label class="inline" style="gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--hairline)"><input type="checkbox" checked data-lo-i="' + i + '" />' +
-        "<b>" + esc(s[0]) + '</b><span class="tag">' + (s[1] ? "필수" : "선택") + '</span><span class="subtle">' + s[3].map(function (x) { return esc(x[0]) + " +" + x[1]; }).join(" · ") + "</span></label>";
+        "<b>" + esc(s[0]) + '</b><span class="tag">' + (s[1] ? "필수" : "선택") + '</span><span class="subtle">' + s[3].map(function (x) { return esc(x[0]) + " +" + x[1] + (x[2] ? " (최대 " + x[2] + "개)" : ""); }).join(" · ") + "</span></label>";
     }).join("");
     m.hidden = false;
   }
@@ -176,6 +180,7 @@
       tr.querySelector("[data-optq-code]").innerHTML = '<span class="nil">-</span>';
       var p = tr.querySelector("[data-optq-price]"); p.value = ""; p.placeholder = "0";
       tr.querySelector("[data-optq-base]").textContent = ""; tr.querySelector("[data-optq-new]").hidden = true;
+      var qm = tr.querySelector("[data-optq-max]"); if (qm) qm.value = "";
       tb3.appendChild(tr); b.querySelector("input").focus();
     }
   });
@@ -192,15 +197,55 @@
     var on = function (i) { return sws[i] && sws[i].getAttribute("aria-pressed") === "true"; };
     var opts = [].map.call(card.querySelectorAll("tbody tr"), function (r) {
       var n = r.querySelector("[data-optq] input").value, p = r.querySelector("[data-optq-price]");
-      return n ? { name: n, price: +(p.value || 0) } : null;
+      var mx = r.querySelector("[data-optq-max]"), max = mx ? +(mx.value || 0) : 0;
+      return n ? { name: n, price: +(p.value || 0), max: max } : null;
     }).filter(Boolean);
     return { name: name, req: on(0), multi: on(1), use: sws.length > 2 ? on(2) : true, opts: opts };
   }
+  /* 수량을 고르는 옵션 — [−] 0 [+]. 0 이면 고르지 않은 것, 최대 수량에 닿으면 [+]가 막힌다.
+     단일선택 SET 이면 한 옵션만 수량을 가진다 — 다른 옵션을 고르면 0 으로 돌아간다. 추가 가격은 수량과 상관없이 그대로다 */
+  var STEP = "width: 26px; height: 26px; border: 1px solid var(--hairline-strong); border-radius: 4px; background: #fff; font-size: 15px; line-height: 1; cursor: pointer";
+  function qtyChip(o, grp, single) {
+    return '<span class="inline" data-pvq data-single="' + single + '" data-max="' + o.max + '" data-pv-grp="' + grp + '" style="gap: 6px; border: 1px solid var(--hairline-strong); border-radius: 4px; padding: 4px 6px 4px 10px; font-size: 13px">' +
+      esc(o.name) + (o.price ? '<span class="mono subtle" data-pvq-price>+' + o.price.toLocaleString() + "</span>" : "") +
+      '<button type="button" data-pv-step="-1" aria-label="' + esc(o.name) + ' 수량 빼기" style="' + STEP + '" disabled>−</button>' +
+      '<b class="mono" data-pv-n style="min-width: 16px; text-align: center" aria-live="polite">0</b>' +
+      '<button type="button" data-pv-step="1" aria-label="' + esc(o.name) + ' 수량 더하기" style="' + STEP + '">+</button>' +
+      '<span class="subtle" data-pvq-max style="font-size: 12px">최대 ' + o.max + "개</span></span>";
+  }
+  function setQty(chip, n) {
+    var max = +chip.dataset.max;
+    n = Math.max(0, Math.min(max, n));
+    chip.querySelector("[data-pv-n]").textContent = n;
+    chip.querySelector('[data-pv-step="-1"]').disabled = n === 0;
+    var plus = chip.querySelector('[data-pv-step="1"]');
+    plus.disabled = n >= max; plus.title = n >= max ? "최대 " + max + "개까지 고를 수 있습니다." : "";
+    chip.querySelector("[data-pvq-max]").style.color = n >= max ? "#ef6363" : "";
+    chip.style.borderColor = n > 0 ? "#6b7988" : "";
+  }
+  function clearGroup(grp, keep) {
+    document.querySelectorAll('#pop-order-pv [data-pv-grp="' + grp + '"]').forEach(function (el) {
+      if (el === keep) return;
+      if (el.matches("[data-pvq]")) setQty(el, 0); else el.checked = false;
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("#pop-order-pv [data-pv-step]");
+    if (!b) return;
+    var chip = b.closest("[data-pvq]"), n = +chip.querySelector("[data-pv-n]").textContent + +b.dataset.pvStep;
+    if (n > 0 && chip.dataset.single === "true") clearGroup(chip.dataset.pvGrp, chip);
+    setQty(chip, n);
+  });
+  document.addEventListener("change", function (e) {
+    var r = e.target.closest('#pop-order-pv input[data-pv-single="true"]');
+    if (r && r.checked) clearGroup(r.dataset.pvGrp, r);
+  });
   function setHtml(s) {
     var type = s.multi ? "checkbox" : "radio", grp = "pv-" + ++uid;
     return '<div style="display: flex; flex-direction: column; gap: 6px"><div class="inline" style="gap: 6px"><b style="font-size: 13.5px">' + esc(s.name) + '</b><span class="tag">' + (s.req ? "필수" : "선택") + "</span>" + (s.multi ? '<span class="subtle" style="font-size: 12px">여러 개</span>' : "") + "</div>" +
       '<div class="inline" style="gap: 6px; flex-wrap: wrap">' + (s.opts.length ? s.opts.map(function (o) {
-        return '<label class="inline" style="gap: 6px; border: 1px solid var(--hairline-strong); border-radius: 4px; padding: 6px 10px; font-size: 13px"><input type="' + type + '" name="' + grp + '" />' + esc(o.name) + (o.price ? '<span class="mono subtle">+' + o.price.toLocaleString() + "</span>" : "") + "</label>";
+        if (o.max > 0) return qtyChip(o, grp, !s.multi);
+        return '<label class="inline" style="gap: 6px; border: 1px solid var(--hairline-strong); border-radius: 4px; padding: 6px 10px; font-size: 13px"><input type="' + type + '" name="' + grp + '" data-pv-grp="' + grp + '" data-pv-single="' + !s.multi + '" />' + esc(o.name) + (o.price ? '<span class="mono subtle">+' + o.price.toLocaleString() + "</span>" : "") + "</label>";
       }).join("") : '<span class="subtle" style="font-size: 12.5px">옵션 없음</span>') + "</div></div>";
   }
   function block(title, sub, sets) {
@@ -228,8 +273,15 @@
     var ex = e.target.closest("[data-sample-go]");
     if (ex) location.search = ex.dataset.sampleGo ? "?sample=" + ex.dataset.sampleGo : "";
   });
+  /* 수량입력 칸 — 숫자만 남긴다(앞의 0 은 지워 0 은 들어가지 않는다, 두 자리까지) */
+  document.addEventListener("input", function (e) {
+    var m = e.target.closest("[data-optq-max]");
+    if (!m) return;
+    var v = m.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 2);
+    if (m.value !== v) m.value = v;
+  });
   /* 목업 예시 — ?sample=set 이면 「아메리카노 2잔 + 치즈케익 세트」를 채워 둔다 */
-  var ALL = { "아메리카노": ["아메리카노","PD000001",[["원두 선택",true,false,[["디카페인 원두",500]]],["추가",false,true,[["샷 추가",500],["바닐라 시럽",500]]]]], "치즈케익": ["치즈케익","PD000011",[]] };
+  var ALL = { "아메리카노": ["아메리카노","PD000001",[["원두 선택",true,false,[["디카페인 원두",500]]],["추가",false,true,[["샷 추가",500,3],["바닐라 시럽",500]]]]], "치즈케익": ["치즈케익","PD000011",[]] };
   function linkSample(tr, key) {
     var p = ALL[key], o = { name: p[0], code: p[1], sets: p[2] };
     tr.querySelector("[data-linkq] input").value = o.name;
@@ -247,6 +299,17 @@
       if (c) { c.querySelector(".field input").value = "포장"; var oi = c.querySelector("[data-optq] input"); if (oi) oi.value = "포장 봉투"; var pp = c.querySelector("[data-optq-price]"); if (pp) pp.value = "100"; var cd = c.querySelector("[data-optq-code]"); if (cd) cd.innerHTML = '<span class="tag">새 옵션</span>'; }
       document.querySelectorAll("[data-sample-go]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.sampleGo === "set"); });
     }
+  });
+  /* 목업 예시 — ?sample=qty 면 단일 상품의 옵션 SET 「추가」(다중선택)에 샷 추가 최대 3개 · 바닐라 시럽(수량 없음)을 채워 둔다 */
+  document.addEventListener("DOMContentLoaded", function () {
+    if (!/[?&]sample=qty\b/.test(location.search)) return;
+    var c = document.querySelector("[data-set-host] > div");
+    if (!c) return;
+    c.querySelector(".field input").value = "추가";
+    var sws = c.querySelectorAll(":scope > .inline .toggle");
+    if (sws[1]) sws[1].setAttribute("aria-pressed", "true");
+    c.querySelector("tbody").innerHTML = optRow("샷 추가", 500, 3) + optRow("바닐라 시럽", 500);
+    document.querySelectorAll("[data-sample-go]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.sampleGo === "qty"); });
   });
   /* 상품 유형 — 세트 상품일 때만 연결 상품 칸을 보인다. 세트인데 연결 상품이 없으면 저장을 막는다(PL-11 · PL-46) */
   function isSet() { var r = document.querySelector('input[name="ptype"]:checked'); return r && r.value === "set"; }

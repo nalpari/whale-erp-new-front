@@ -2042,6 +2042,11 @@ a.channel:hover {
 .toggle[aria-pressed="true"] {
   background: var(--ink);
 }
+/* 표 칸 안 스위치(상품 옵션 줄의 수량입력 · 사용) — span 이라 칸 안에서 크기가 0 이 되어 보이지 않았다 */
+td > .toggle {
+  display: inline-block;
+  vertical-align: middle;
+}
 .toggle[aria-pressed="true"]::after {
   transform: translateX(14px);
 }

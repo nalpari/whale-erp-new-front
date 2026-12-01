@@ -6,7 +6,7 @@ tags: [mockup, master]
 sources:
   - { id: master-policy, resource: ../docs/raw/2026-11-26-기초정보-정책서.md, title: 기초정보(상품 · 카테고리 · 가격) 정책서 — Notion 원본을 옮긴 것 }
   - { id: master-mockup, resource: ../docs/mockup/master, title: 기초정보관리 목업(정책서 기준) }
-generated: { by: claude-code/opus-5.5, at: 2026-11-26T02:55:31Z }
+generated: { by: claude-code/opus-5.5, at: 2026-11-27T02:34:05Z }
 ---
 
 근거: 정책서 `docs/raw/2026-11-26-기초정보-정책서.md`(원본은 Notion 「기초정보(상품 · 카테고리 · 가격) 정책서」, 문의는 「기초정보 정책서 문의」) · 목업 `docs/mockup/master/`(2차, 정책서 기준으로 그림). 구현 전이고, 상태는 초안(쟁점 미확정)이다.
@@ -66,6 +66,10 @@ generated: { by: claude-code/opus-5.5, at: 2026-11-26T02:55:31Z }
 * 옵션(B안, 2026-11-25): 단위 상품마다 옵션 SET(이름 · 필수선택 · 다중선택 · 노출 순서 · 상태)을 만들고 SET 에 옵션 상품을 넣는다(PL-12).
   * 옵션 줄은 자동완성 선택칸이다. 없는 이름은 「새 옵션으로 등록」을 골라, 단위 상품을 저장할 때 옵션 상품 관리에 새로 등록된다(코드 채번 · 활성). 공백 · 대소문자만 다르면 같은 옵션이다(PL-44).
   * 추가 가격은 옵션 상품의 기본값을 불러오고 단위 상품마다 바꿀 수 있다. 옵션 상품의 기본 가격을 바꾸면 따로 바꾸지 않은 줄에만 반영한다 — 잠정(문의 Q3). 이름 · 상태 변경은 바로 반영(PL-45).
+  * 수량입력(2026-11-27 사용자 지정): 옵션 줄의 「수량입력」은 숫자 칸 하나다(스위치 없음). 숫자만 들어가고 0 은 들어가지 않는다. 값이 있으면 수량을 고르는 옵션이고 그 값이 최대 수량, 비우면 수량 선택이 없는 옵션이다 — 수량 선택 여부를 이 값으로 가른다.
+    * 주문 화면에서 수량 옵션은 [−] 수량 [+]로 고른다. 0 이면 고르지 않은 것이고, 입력한 최대 수량에 닿으면 [+]가 막혀 그 이상 올릴 수 없다. 수량입력이 빈 옵션은 한 번만 고른다.
+    * 추가 가격은 수량에 따라 바뀌지 않는다 — 3개를 골라도 그 옵션의 추가 가격 한 번이다(사용자 지정).
+    * 잠정: 최대 수량 상한 99(두 자리). 단일선택 SET 에서는 한 옵션만 수량을 가질 수 있어 다른 옵션을 고르면 0 으로 돌아간다.
 * 상품 유형 · 연결 상품(PL-46):
   * 세트 상품만 연결 상품을 두고, 후보는 단일 상품만이다. 세트는 연결 상품이 1개 이상 있어야 저장된다.
   * 수량 칸은 없다 — 같은 상품이 두 개면 두 번 연결한다. 재고는 연결한 수만큼 차감한다(재고 관리는 이 영역 밖).
@@ -114,7 +118,7 @@ generated: { by: claude-code/opus-5.5, at: 2026-11-26T02:55:31Z }
 | 표준 표기 | 영문 식별자 | 비고 |
 |---|---|---|
 | 단위 상품 | `product` · `product_code` | `product_type`(`SINGLE` / `SET`) · `standard_price_amount` · `is_active` · `first_activated_at` |
-| 옵션 SET · 옵션 | `product_option_set` · `product_option` | `is_required` · `is_multiple` · `option_product_id` · `extra_price_amount`(상품에서 바꾼 값) · `product_component_id`(비면 세트 공통) |
+| 옵션 SET · 옵션 | `product_option_set` · `product_option` | `is_required` · `is_multiple` · `option_product_id` · `extra_price_amount`(상품에서 바꾼 값) · `product_component_id`(비면 세트 공통) · `max_quantity`(수량입력 · 최대 수량, 비면 수량 선택 없음, 1 ~ 99) |
 | 옵션 상품 | `option_product` · `option_product_code` | 기본 `extra_price_amount` |
 | 연결 상품 | `product_component` | `product_id` · `component_product_id` · `display_order`(수량 없음) |
 | 상품 리스트 | `product_list` · `product_list_item` | |
