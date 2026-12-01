@@ -330,6 +330,9 @@
           { text: "플랫폼 권한 관리", href: "system/roles.html" },
           { text: "플랫폼 메뉴 관리", href: "system/menus.html" },
           { text: "플랫폼 공통코드 관리", href: "system/codes.html" },
+          /* 이용약관 관리 — 새 화면 제안(2026-12-01 사용자 지정, 1팀 확인 필요). 약관 유형 6종(TERMS_TYPE)의 버전(terms_versions)을 등록 · 시행 예정 수정하고
+             동의 현황(terms_agreement_logs)을 본다. 지금은 문구를 api 마이그레이션으로만 넣는다(api#66) */
+          { text: "이용약관 관리", href: "system/terms.html" },
           /* 알림 템플릿 관리는 3팀 화면, NOTIFY-7 · 2026-10-07 재영, 1팀 전달 사항 14번 */
           { key: "tpl-list", text: "알림 템플릿 관리", href: "notify/templates.html", sub: [
             { text: "템플릿 목록", href: "notify/templates.html", route: "/platform/notification-templates" },

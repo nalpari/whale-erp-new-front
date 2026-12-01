@@ -28,6 +28,8 @@
 - `docs/mockup/config/` 11개 HTML (admins, admins-detail, admins-new, admins-edit, roles, codes, holidays, holidays-detail, holidays-new, holidays-edit, overview)
 - `docs/mockup/system/` 9개 HTML (admins, admins-detail, admins-new, admins-edit, roles, menus, codes, holidays, overview)
 - `docs/mockup/stores/` 시설물·장비 8개 HTML (facilities, facilities-detail, facilities-new, facilities-edit, repairs, repairs-detail, repairs-new, repairs-edit) · claude.ai 문서 「시설물·장비 관리 정책서」(2026-11-11)
+- `docs/mockup/master/` 기초정보관리 HTML(products · categories · prices · option-products · store-products 와 UI 보완안 `*-easy.html`) · 데모 `docs/demo/master/` · 정책서 `docs/raw/2026-11-26-기초정보-정책서.md` · `okf/master.md` (2026-12-01, 2차 · 논리 모델만)
+- `docs/mockup/system/terms.html` 이용약관 관리(1팀 새 화면 제안) 머리 주석 「정한 것」 Q1~Q6 — 약관 개정 간주 동의 · 다시 동의 필요 · 불리한 개정 안내 메일 (2026-12-01)
 - Manyfast 기능·명세 참조 코드: R-LYZWGG, R-QTPRUQ, R-DJGLEO, R-NMDCYH, R-KJGJXP
 
 ## 3팀과 맞닿는 곳
@@ -78,6 +80,12 @@
 
 공통코드 `TERMS_TYPE` 여섯 유형의 버전을 유형별로 관리한다. (약관 유형, 버전)이 고유하고 `is_active` 로 현재 적용 중인 버전을 가린다. 관리자 계정은 동의한 버전 ID를 참조한다.
 
+개정은 기본이 공지 + 간주 동의다(목업 `docs/mockup/system/terms.html` 「정한 것」 Q1~Q6, 2026-12-01 사용자). 매일 0시 배치가 시행일이 된 버전의 `is_active` 를 켜고 이전 버전을 끄며, 그때 사용 상태인 관리자 계정마다 `terms_agreement_logs` 에 `channel = TERMS_CHANGED` 이력을 남기고 `admin_accounts` 의 동의 버전 칸을 새 버전으로 바꾼다. 거부 버튼은 없고 시행일 전 회원 탈퇴가 거부다.
+
+- 다시 동의 필요(`is_reagreement_required`)는 개인정보 · 마케팅 · 위치정보 유형(`PRIVACY_COLLECT` · `STAFF_PRIVACY` · `MARKETING` · `LOCATION`)만 켤 수 있다. 켠 버전은 시행 뒤 다음 로그인 때 다시 동의받고 `channel = REAGREEMENT` 로 남긴다. 이용약관 둘(`TERMS_SERVICE` · `STAFF_TERMS_SERVICE`)은 늘 간주 동의다(CHECK `terms_versions_is_reagreement_required_type_allowed`).
+- 회원에게 불리한 개정(`is_unfavorable_change`)이면 개정 사유 · 개정 후 내용이 있어야 하고(CHECK `terms_versions_is_unfavorable_change_revision_required`), 개정 전 내용은 새 조항이면 비운다. 시행일이 등록일부터 30일 뒤 이후여야 한다 — 등록일 기준이라 DB CHECK 가 아니라 api 가 검사한다. 시행 30일 전 배치가 개정 안내 메일(제안 템플릿 `EMAIL_TERMS_CHANGE_NOTICE`, 3팀 알림 템플릿)을 보내고 `notice_mail_sent_at` 을 채워 두 번 보내지 않는다. 불리하지 않은 개정은 메일 없이 공지사항만이다.
+- 직원 근무 앱 약관 넷의 동의 이력 테이블은 3팀에 요청한다(Q3).
+
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
 |---|---|---|---|---|
 | PK | 약관 버전 ID | id | `terms_version_id` |  |
@@ -86,7 +94,13 @@
 |  | 약관 내용 | text | `content` | 약관 본문 |
 |  | 제목 | text | `title` |  |
 |  | 시행일 | date | `effective_date` |  |
-|  | 사용 여부 | bool | `is_active` | 현재 적용 중인 버전 |
+|  | 사용 여부 | bool | `is_active` | 현재 적용 중인 버전. 매일 0시 배치가 시행일로 바꾼다 — 시행일이 된 버전을 켜고 이전 버전을 끈다 |
+|  | 불리한 개정 여부 | bool | `is_unfavorable_change` | 회원에게 불리한 개정. true 면 시행 30일 전 개정 안내 메일을 보낸다. 시행일이 등록일부터 30일 뒤 이후여야 하는 규칙은 api 가 검사한다(DB CHECK 아님) |
+|  | 개정 사유 | text | `revision_reason` | 불리한 개정이면 필수 |
+|  | 개정 전 내용 | text | `revision_before_text` | 새 조항이면 비운다 |
+|  | 개정 후 내용 | text | `revision_after_text` | 불리한 개정이면 필수 |
+|  | 다시 동의 필요 | bool | `is_reagreement_required` | 개인정보 · 마케팅 · 위치정보 유형(`PRIVACY_COLLECT` · `STAFF_PRIVACY` · `MARKETING` · `LOCATION`)만 true. 시행 뒤 다음 로그인 때 다시 동의받는다 |
+|  | 안내 메일 발송 일시 | datetime | `notice_mail_sent_at` | 개정 안내 메일을 보낸 일시. 배치가 두 번 보내지 않게 |
 |  | 삭제 여부 | bool | `is_deleted` |  |
 |  | 등록 일시 | datetime | `created_at` |  |
 | FK | 등록자 | id | `created_by` | admin_accounts FK |
@@ -138,9 +152,9 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 |  | 이메일 | text | `email` | 사용·미사용 계정 간 고유 |
 |  | 권한 유형 코드 | code | `role_type_code` | 공통코드 `ROLE_TYPE`(플랫폼 마스터·플랫폼 관리자·BP 마스터·BP 관리자·가맹 마스터·가맹 관리자) |
 | FK | 권한 그룹 | id | `role_group_id` | 한 명에 하나 |
-| FK | 이용약관 최근 동의 버전 | id | `terms_of_use_version_id` | terms_versions FK, 동의 전(플랫폼등록 계정 첫 로그인 전)은 비움 |
+| FK | 이용약관 최근 동의 버전 | id | `terms_of_use_version_id` | terms_versions FK, 동의 전(플랫폼등록 계정 첫 로그인 전)은 비움. 시행일 0시 배치(간주 동의)가 새 버전으로 바꾼다 |
 |  | 이용약관 동의 일시 | datetime | `terms_of_use_agreed_at` |  |
-| FK | 개인정보 최근 동의 버전 | id | `privacy_version_id` | terms_versions FK, 동의 전은 비움 |
+| FK | 개인정보 최근 동의 버전 | id | `privacy_version_id` | terms_versions FK, 동의 전은 비움. 시행일 0시 배치(간주 동의)가 새 버전으로 바꾸고, 다시 동의 필요 버전이면 다음 로그인 때 재동의하면서 바꾼다 |
 |  | 개인정보 동의 일시 | datetime | `privacy_agreed_at` |  |
 |  | 약관 최근 동의 일시 | datetime | `terms_agreed_at` | 이용약관과 개인정보 수집·이용 동의한 일시 |
 |  | 강제 비밀번호 변경 대상 | bool | `is_password_change_required` | 초기·임시 비밀번호 발급 시 true |
@@ -236,7 +250,7 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 | FK | 약관 버전 | id | `terms_version_id` | terms_versions FK |
 |  | 동의 여부 | bool | `is_agreed` |  |
 |  | 동의 일시 | datetime | `agreed_at` |  |
-|  | 동의 경로 | enum | `channel` | 회원가입·최초 로그인·재동의·약관변경 |
+|  | 동의 경로 | enum | `channel` | 회원가입·최초 로그인·재동의·약관변경. `TERMS_CHANGED`(약관변경)는 시행일 0시 배치가 남기는 간주 동의, `REAGREEMENT`(재동의)는 다시 동의 필요를 켠 버전에 다음 로그인 때 동의한 것 |
 |  | 접속 IP | text | `client_address` |  |
 
 ### 메일 발송 이력 `mail_send_logs` · 이력
@@ -801,6 +815,369 @@ PK 는 그룹 코드 + 상세코드 + BP 코드이며 셋 다 필수다. 플랫�
 |  | 삭제 여부 | bool | `is_deleted` | 줄을 빼거나 수리 이력을 지우면 true |
 |  | 등록 일시 | datetime | `created_at` |  |
 | FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+## 기초정보관리 · 상품
+
+BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리하는 영역이다(2차). 근거는 정책서 `docs/raw/2026-11-26-기초정보-정책서.md`(PL-1 ~ 47 · 10장 영문 식별자 초안) · `okf/master.md` · 목업 `docs/mockup/master/`(UI 보완안 `*-easy.html` 포함) · 데모 `docs/demo/master/`(2026-11-30) 다. 아직 api DDL 이 없어 논리 모델로만 둔다(물리 ERD 에 넣지 않는다). 테이블 이름은 정책서 10장 초안을 복수형으로 쓰고, 초안에 없는 것(이미지 · 연결 · 즐겨찾기 등)은 이 문서가 제안한다.
+
+- 기초 정보는 BP 하나에 한 벌이다(PL-1). 상품 · 옵션 상품 · 상품 리스트 · 카테고리 리스트 · 가격 리스트는 모두 `bp_code_id` 를 갖고, 화면에 BP 선택칸이 없다.
+- 단위 상품은 단일 상품 · 세트 상품이다(PL-46). 세트만 연결 상품(단일 상품)을 두고, 같은 상품이 두 개면 두 번 연결한다(수량 칸 없음).
+- 옵션은 단위 상품마다 만드는 옵션 SET 에 옵션 상품을 넣는다(B안, PL-12). 세트는 「세트 공통」 SET 과 연결 상품 줄마다의 SET 으로 나눈다(PL-47). 옵션 상품 관리의 「쓰는 단위 상품」은 따로 저장하지 않고 옵션 줄에서 거꾸로 센다.
+- 점포는 단위 상품 방식 · 상품 리스트 방식 중 하나만 쓴다(PL-6). 단위 상품 방식 점포만 단위 상품 점포 매핑에, 상품 리스트 방식은 점포 상품 리스트(「기초정보관리 · 카테고리 · 가격 · 점포 적용」)에 넣는다.
+- 상품 분류(`PRODUCT_CLASS`) · 마케팅 분류(`MARKETING_CLASS`) · 온도 분류(`TEMPERATURE_CLASS`)는 BP 공통코드다(PL-5). 그룹 코드 이름은 이 문서의 제안이다.
+
+### 단위 상품 `products` · 중심
+
+판매하는 상품 하나다(PL-10 · 11). 새 상품은 비활성이고(PL-13), 한 번도 활성화하지 않은 상품만 행을 지운다(PL-14 — 근로계약 작성 중처럼 남길 기록이 없어서다, 쟁점 4). 활성화했던 상품은 비활성으로 돌린다. 그래서 삭제 표시(`is_deleted`)를 두지 않는다. 표준가격은 필수이고 가격 적용 순서의 마지막이다(PL-30 · 34).
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 단위 상품 ID | id | `product_id` |  |
+| FK | BP | id | `bp_code_id` | bp_codes FK |
+|  | 상품 코드 | text | `product_code` | PD+6자리, 자동 채번 · 변경 불가, BP 안 고유 |
+|  | 상품 유형 | enum | `product_type` | `SINGLE` 단일 상품 · `SET` 세트 상품, 기본 단일. 세트 → 단일은 연결 상품을 모두 빼야 한다 |
+|  | 상품명 | text | `name` | 1~50자 |
+|  | 영어 이름 | text | `name_en` | 다국어 이름, 선택 |
+|  | 중국어 간체 이름 | text | `name_zh_hans` | 선택 |
+|  | 중국어 번체 이름 | text | `name_zh_hant` | 선택 |
+|  | 일본어 이름 | text | `name_ja` | 선택 |
+|  | 상품 분류 코드 | code | `product_class_code` | BP 공통코드 `PRODUCT_CLASS`(제안). UI 보완안은 이 칸 대신 표준 카테고리를 고른다(1팀 확인 필요) |
+|  | 설명 | text | `description` | 1~200자, 필수 |
+|  | 마케팅 분류 코드 | code | `marketing_class_codes` | BP 공통코드 `MARKETING_CLASS`(제안, NEW · BEST · EVENT), 여럿 고름 — 코드 배열 |
+|  | 온도 분류 코드 | code | `temperature_class_codes` | BP 공통코드 `TEMPERATURE_CLASS`(제안, HOT · ICED), 여럿 고름 — 코드 배열 |
+|  | 과세 구분 | enum | `tax_type` | `TAXABLE` 과세(가격에 VAT 포함) · `EXEMPT` 면세 · `NON_TAXABLE` 비과세 |
+|  | 표준가격 | int | `standard_price_amount` | 0 이상 원 단위 정수, 필수. 0 은 무료 |
+|  | 노출 순서 | int | `display_order` | 4자리까지, 비우면 맨 뒤 |
+|  | 활성 여부 | bool | `is_active` | 처음 false(PL-13) |
+|  | 처음 활성화 일시 | datetime | `first_activated_at` | 비어 있을 때만 행을 지울 수 있다(PL-14) |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 단위 상품 이미지 `product_image_files` · 엔티티
+
+단위 상품의 목록 이미지 1장이다(PL-11). 파일은 파일 저장소에 두고 저장 위치만 담는다. 삭제되지 않은 행은 상품마다 하나다(부분 유일). 바꾸면 기존 행을 삭제 처리하고 새 행을 만든다(점포 대표 이미지 `store_image_files` 와 같은 방식).
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 이미지 ID | id | `product_image_file_id` |  |
+| FK | 단위 상품 | id | `product_id` | products FK |
+|  | 파일 이름 | text | `file_name` | 1~255자 |
+|  | 파일 종류 | enum | `file_type` | JPG · PNG |
+|  | 파일 크기 | int | `size_bytes` | 5MB 이하 |
+|  | 저장 위치 | text | `storage_key` | 파일 저장소 키, 행마다 고유 |
+|  | 삭제 여부 | bool | `is_deleted` | 교체 · 빼기 시 true |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+
+### 연결 상품 `product_components` · 엔티티
+
+세트 상품을 이루는 단일 상품 한 줄이다(PL-46). 수량 칸이 없어 같은 상품이 두 개면 두 줄이고, 줄 순서로 「아메리카노 1」 · 「아메리카노 2」 번호를 붙인다. 연결은 재고 차감에만 쓰고 연결 상품의 가격 · 옵션 · 카테고리 · 매핑은 바꾸지 않는다. 줄을 빼면 행을 지우고 그 줄의 옵션 SET 도 함께 지운다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 연결 상품 ID | id | `product_component_id` |  |
+| FK | 세트 상품 | id | `product_id` | products FK, `product_type` = SET 인 상품 |
+| FK | 연결 상품 | id | `component_product_id` | products FK, `product_type` = SINGLE 인 상품만(세트 안에 세트 없음) |
+|  | 표시 순서 | int | `display_order` | 연결한 순서, 묶음 번호(「아메리카노 1」)를 이 순서로 매긴다 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+
+### 옵션 상품 `option_products` · 중심
+
+옵션 상품 관리에 한 번 등록하는 옵션이다(PL-12 · 44). 단위 상품 목록 · 상품 리스트 · 카테고리에는 나오지 않는다. 단위 상품 등록의 「새 옵션으로 등록」은 상품을 저장할 때 이 행을 만든다(코드 채번 · 활성). 쓰는 단위 상품(옵션 줄)이 있으면 삭제할 수 없다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 옵션 상품 ID | id | `option_product_id` |  |
+| FK | BP | id | `bp_code_id` | bp_codes FK |
+|  | 옵션 코드 | text | `option_product_code` | OP+6자리, 자동 채번 · 변경 불가, BP 안 고유 |
+|  | 옵션 상품명 | text | `name` | 1~30자. 공백 · 대소문자를 뺀 이름이 BP 안에서 겹치지 않는다(PL-44) |
+|  | 기본 추가 가격 | int | `extra_price_amount` | 0 이상 원 단위 정수. 바꾸면 따로 바꾸지 않은 옵션 줄에만 반영(PL-45, 잠정 문의 Q3) |
+|  | 활성 여부 | bool | `is_active` | 비활성이면 옵션 SET 에서 새로 고를 수 없고 부가서비스에 보이지 않는다. 즐겨찾기에서 빠진다 |
+|  | 삭제 여부 | bool | `is_deleted` | 쓰는 옵션 줄이 있으면 삭제 불가 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 즐겨찾기 옵션 `option_product_favorites` · 엔티티
+
+단위 상품 등록 · 수정의 옵션 칸에 칩으로 먼저 보이는 옵션 상품과 그 순서다(UI 보완안, 2026-11-30). 옵션 상품 관리에서 넣고 빼며 끌어서 순서를 바꾼다. 10개까지이고 활성 옵션만 넣는다. BP 공통 목록으로 두었다 — 계정마다 둘지는 1팀 확인이 필요하다(목업 Q1). 빼면 행을 지운다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 즐겨찾기 ID | id | `option_product_favorite_id` |  |
+| FK | BP | id | `bp_code_id` | bp_codes FK. 계정마다면 `admin_account_id` 로 바꾼다(Q1) |
+| FK | 옵션 상품 | id | `option_product_id` | option_products FK, (BP, 옵션 상품) 고유 |
+|  | 표시 순서 | int | `sort_order` | 1~10 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+
+### 옵션 SET `product_option_sets` · 엔티티
+
+단위 상품의 옵션 묶음이다(PL-12). 단일 상품은 연결 상품 없이 SET 만 두고, 세트 상품은 연결 상품 줄을 비우면 「세트 공통」, 채우면 그 연결 상품 묶음의 SET 이다(PL-47). 연결 상품의 SET 을 「가져오기」로 고르면 이 상품의 SET 으로 복사하고 그 뒤로 따라가지 않는다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 옵션 SET ID | id | `product_option_set_id` |  |
+| FK | 단위 상품 | id | `product_id` | products FK |
+| FK | 연결 상품 | id | `product_component_id` | product_components FK, 비면 세트 공통(단일 상품은 늘 비움). 그 상품의 연결 줄이어야 한다 |
+|  | SET 이름 | text | `name` | 1~30자, 필수 |
+|  | 필수선택 여부 | bool | `is_required` |  |
+|  | 다중선택 여부 | bool | `is_multiple` | false 면 한 옵션만 고르고, 수량을 가진 옵션도 하나뿐이다(잠정) |
+|  | 노출 순서 | int | `display_order` |  |
+|  | 사용 여부 | bool | `is_active` | SET 상태 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 옵션 `product_options` · 엔티티
+
+옵션 SET 안의 옵션 한 줄 — 어떤 옵션 상품을 얼마에 넣는지다(PL-12 · 44 · 45). 옵션 상품 관리의 「쓰는 단위 상품」은 이 표에서 옵션 상품으로 거꾸로 센다. 수량입력(2026-11-27 사용자 지정)은 최대 수량 하나로 가른다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 옵션 ID | id | `product_option_id` |  |
+| FK | 옵션 SET | id | `product_option_set_id` | product_option_sets FK |
+| FK | 옵션 상품 | id | `option_product_id` | option_products FK, 한 SET 안 고유 |
+|  | 추가 가격 | int | `extra_price_amount` | 이 상품에서 바꾼 값, 비면 옵션 상품의 기본 추가 가격을 따른다(PL-45). 수량과 상관없이 한 번 더한다 |
+|  | 최대 수량 | int | `max_quantity` | 1~99(잠정). 비면 수량 선택 없음, 값이 있으면 주문 화면 [−] n [+] 의 상한 |
+|  | 기본 선택 여부 | bool | `is_default` | SET 마다 하나만(UI 보완안) |
+|  | 노출 순서 | int | `display_order` |  |
+|  | 사용 여부 | bool | `is_active` | 옵션 상태 — 끄면 부가서비스에 보이지 않는다 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 단위 상품 점포 매핑 `product_store_mappings` · 엔티티
+
+단위 상품 방식 점포에 단위 상품을 매핑한 줄이다(PL-15, N:N). 매핑하면 그 점포의 부가서비스에 보일 수 있다. 단위 상품 방식 점포만 고르고 본사 점포 · 폐점 점포는 새로 넣지 않는다(PL-3). 점포 방식을 상품 리스트로 바꾸면 그 점포의 행을 모두 지운다(PL-6). 풀면 행을 지운다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 단위 상품 | id | `product_id` | products FK |
+| PK·FK | 점포 | id | `store_id` | stores FK, 그 BP 의 미운영 · 운영 점포(`is_hq` 아님) |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+
+### 상품 리스트 `product_lists` · 중심
+
+단위 상품 여러 개를 묶어 점포에 통째로 적용하는 단위다(PL-16). 새 리스트는 비활성으로 만들고 상세에서 상품을 넣는다. 점포에 매핑된 리스트는 지울 수 없고, 아니면 논리 삭제하며 붙은 카테고리 리스트 · 가격 리스트도 함께 지운다(PL-19, 쟁점 8).
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 상품 리스트 ID | id | `product_list_id` |  |
+| FK | BP | id | `bp_code_id` | bp_codes FK |
+|  | 리스트명 | text | `name` | 1~50자 |
+|  | 활성 여부 | bool | `is_active` | 처음 false. 상품 리스트 방식 점포의 노출 조건(PL-38) |
+|  | 삭제 여부 | bool | `is_deleted` | 점포 상품 리스트가 있으면 삭제 불가 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 상품 리스트 상품 `product_list_items` · 엔티티
+
+상품 리스트에 담은 단위 상품이다(N:N). 넣어도 가격 줄은 만들지 않는다 — 가격 리스트 화면에 빈 칸 줄로 보일 뿐이다(PL-18). 빼면 행을 지우고, 그 리스트의 가격 리스트 가격 줄과 카테고리 리스트 배정도 함께 지운다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 상품 리스트 | id | `product_list_id` | product_lists FK |
+| PK·FK | 단위 상품 | id | `product_id` | products FK |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+
+## 기초정보관리 · 카테고리 · 가격 · 점포 적용
+
+상품을 묶는 카테고리 트리, 상품 리스트에 붙는 가격 리스트, 점포가 어떤 상품 · 가격을 쓰는지 정하는 점포 적용과 점포 설정이다(2차, PL-6 · 7 · 17 · 20 ~ 43). 근거와 논리 모델로만 두는 까닭은 「기초정보관리 · 상품」과 같다.
+
+- 카테고리 리스트 · 가격 리스트는 점포에 직접 매핑하지 않고 상품 리스트를 따라간다(PL-7). 표준 카테고리는 상품 리스트가 없는 카테고리 리스트 한 줄이다.
+- 트리는 2단계다(PL-20). 상품은 어느 단계에도 배정할 수 있지만, UI 보완안은 2단계가 있는 1단계에 배정하지 않는다(2026-11-27 사용자 지정, 앱 검사 — 1팀 확인 필요). 리스트 · 분류 삭제는 실제 삭제이고 배정도 함께 지운다(PL-27).
+- 가격은 부가서비스마다 프로모션 → 일반 → 표준가격 순이다(PL-34). 빈 칸은 행이 없거나 값이 비어 다음 순위로 넘어가고, 0 은 무료다(PL-33). 프로모션 상태(대기 · 진행 중 · 종료)는 기간으로 셈해 저장하지 않는다(PL-35).
+- 모든 가격 변경은 가격 변경 이력에 남기고 지우지 않는다(PL-37).
+- 점포 설정(판매 상태 · 품절 · 분류 사용)은 기초 정보를 고쳐도 덮이지 않는다(PL-41 · 42). 「안 보이는 상품과 이유」(PL-39)는 저장하지 않고 노출 조건 다섯 가지로 셈한다.
+- 부가서비스는 1팀 공통코드 `SERVICE`(POS · KIOSK · 테이블오더 · 픽업오더 · QR오더)다.
+
+### 카테고리 리스트 `category_lists` · 중심
+
+분류 트리 한 벌이다. 표준 카테고리는 BP 마다 하나로 BP 가 생길 때 빈 채로 만들고 지우지 않는다(PL-23). 카테고리 리스트는 상품 리스트와 1:1 이고 배정 후보는 그 리스트의 상품뿐이다(PL-25). 카테고리 리스트를 지우면 행과 분류 · 배정을 모두 지운다(PL-27).
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 카테고리 리스트 ID | id | `category_list_id` |  |
+| FK | BP | id | `bp_code_id` | bp_codes FK |
+|  | 표준 카테고리 여부 | bool | `is_standard` | true 인 행은 BP 마다 하나, 지울 수 없다 |
+| FK | 상품 리스트 | id | `product_list_id` | product_lists FK, 표준이면 비움 · 아니면 필수, 고유(1:1) |
+|  | 리스트 코드 | text | `category_list_code` | CT+6자리, 자동 채번 · 변경 불가 |
+|  | 리스트명 | text | `name` | 1~30자. 표준은 「표준 카테고리」 |
+|  | 사용 여부 | bool | `is_active` | 리스트 상태 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 분류 `categories` · 엔티티
+
+카테고리 리스트 안의 분류 하나다(PL-20 · 21). 1단계는 상위가 비고 2단계는 같은 리스트의 1단계를 가리킨다. 노출 순서는 1단계끼리, 같은 1단계 안 2단계끼리 정한다(끌어서 순서 바꾸기, UI 보완안). 미사용 분류에도 배정할 수 있다. 지우면 행과 하위 분류 · 배정을 지운다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 분류 ID | id | `category_id` |  |
+| FK | 카테고리 리스트 | id | `category_list_id` | category_lists FK |
+| FK | 상위 분류 | id | `parent_category_id` | categories FK, 1단계는 비움. 같은 리스트의 1단계만 |
+|  | 단계 | int | `depth` | 1 · 2 |
+|  | 분류 코드 | text | `category_code` | 리스트 안 자동 채번(목업 SC0001 · CL0001), 변경 불가 |
+|  | 분류명 | text | `name` | 1~30자 |
+|  | 사용 여부 | bool | `is_active` | 미사용도 배정 가능 |
+|  | 노출 순서 | int | `display_order` | 형제 분류 사이 순서 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 분류 상품 배정 `category_products` · 엔티티
+
+분류에 배정한 단위 상품이다(PL-22, N:N). 한 상품을 여러 분류에 둘 수 있고, 배정하지 않은 상품은 부가서비스에 보이지 않는다(미배정 — 점포가 「카테고리 사용」을 끈 경우는 빼고, 쟁점 3). 카테고리 리스트의 배정 후보는 그 상품 리스트에 담긴 상품뿐이다. 빼면 행을 지운다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 분류 | id | `category_id` | categories FK |
+| PK·FK | 단위 상품 | id | `product_id` | products FK |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+
+### 가격 리스트 `price_lists` · 중심
+
+상품 리스트 하나에 붙는 가격표다(PL-31, 상품 리스트 1 : 가격 리스트 N). 묶인 상품 리스트 · 유형은 등록한 뒤 바꾸지 않는다. 논리 삭제하고, 그 리스트를 고른 점포 상품 리스트의 선택은 함께 풀린다(PL-37).
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 가격 리스트 ID | id | `price_list_id` |  |
+| FK | BP | id | `bp_code_id` | bp_codes FK |
+| FK | 상품 리스트 | id | `product_list_id` | product_lists FK, 등록 뒤 변경 불가 |
+|  | 가격 리스트 유형 | enum | `price_list_type` | `GENERAL` 일반 · `PROMOTION` 프로모션, 변경 불가 |
+|  | 가격 리스트 이름 | text | `name` | 1~30자 |
+|  | 시작일 | date | `start_date` | 프로모션만 필수, 일반은 비움 |
+|  | 종료일 | date | `end_date` | 프로모션만 필수, 시작일 이후. 상태는 기간으로 셈한다(PL-35). 기간이 겹치는 프로모션은 문의 Q8 |
+|  | 삭제 여부 | bool | `is_deleted` |  |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 가격 줄 `price_list_items` · 엔티티
+
+가격 리스트의 상품 하나의 기본 가격이다(PL-32). 관리자가 가격을 적어 저장해야 행이 생긴다 — 행이 없거나 기본 가격이 비면 그 리스트에 가격이 없어 다음 순위로 넘어간다(PL-18 · 33). 상품이 상품 리스트에서 빠지면 함께 지운다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 가격 줄 ID | id | `price_list_item_id` |  |
+| FK | 가격 리스트 | id | `price_list_id` | price_lists FK |
+| FK | 단위 상품 | id | `product_id` | products FK, 묶인 상품 리스트에 담긴 상품. (가격 리스트, 상품) 고유 |
+|  | 기본 가격 | int | `base_price_amount` | 0 이상 원 단위 정수. 비면 다음 순위(일반 → 표준가격, 프로모션 → 일반) |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 부가서비스별 가격 `price_list_item_service_prices` · 엔티티
+
+가격 줄의 부가서비스별 칸이다(PL-32, 쟁점 2 · 문의 Q7). 칸을 비우면(행이 없으면) 그 줄의 기본 가격을 따른다. 비우면 행을 지운다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 가격 줄 | id | `price_list_item_id` | price_list_items FK |
+| PK | 부가서비스 코드 | code | `service_code` | 공통코드 `SERVICE` |
+|  | 가격 | int | `price_amount` | 0 이상 원 단위 정수, 0 은 무료 |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 가격 변경 이력 `price_change_histories` · 이력
+
+표준가격 · 가격 리스트 가격이 바뀔 때마다 남기는 기록이다(PL-37). 지우지 않는다. 가격 정보 관리의 「가격 변경이력」 탭과 가격 리스트 상세가 이것을 보인다. 칸 하나가 한 행이다 — 일괄 적용으로 여러 칸을 바꾸면 칸마다 한 행이다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 변경 이력 ID | id | `price_change_history_id` |  |
+| FK | 단위 상품 | id | `product_id` | products FK |
+| FK | 가격 리스트 | id | `price_list_id` | price_lists FK, 비면 표준가격 변경 |
+|  | 부가서비스 코드 | code | `service_code` | 공통코드 `SERVICE`, 비면 기본 가격(표준가격) |
+|  | 이전 값 | int | `before_amount` | 비면 빈 칸이었다 |
+|  | 새 값 | int | `after_amount` | 비면 빈 칸으로 바꿨다 |
+|  | 변경 일시 | datetime | `changed_at` |  |
+| FK | 변경자 | id | `changed_by` | admin_accounts FK |
+
+### 점포 적용 `store_master_data_settings` · 중심
+
+점포가 어느 방식으로 상품을 쓰는지다(PL-6, 점포와 1:1). 행이 없으면 처음 값인 단위 상품 방식이다. 방식을 바꾸면 이전 방식의 매핑(단위 상품 점포 매핑 · 점포 상품 리스트의 노출)을 그 점포에서 푼다 — 저장 전에 풀리는 수를 확인받는다. 점포 상품 관리에서 BP 마스터 · BP 관리자만 고친다(PL-40).
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 점포 | id | `store_id` | stores FK(1:1), 본사 점포 제외 |
+|  | 상품 방식 | enum | `product_source_type` | `UNIT` 단위 상품 · `LIST` 상품 리스트, 기본 UNIT |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 점포 상품 리스트 `store_product_lists` · 엔티티
+
+상품 리스트 방식 점포에 상품 리스트를 매핑한 줄과 그 노출이다(PL-17 · 36, 정책서 10장 초안 — 매핑 한 줄에 노출을 함께 둔다). 상품 리스트 상세의 「적용 점포」가 매핑(노출 역할 비움)을 만들고, 점포 상품 관리가 기본 상품 리스트 하나와 기간 상품 리스트 · 리스트마다 일반 · 프로모션 가격 리스트를 정한다. 한 시점에 노출되는 리스트는 하나다(문의 Q9). 매핑을 풀면 행을 지운다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 점포 상품 리스트 ID | id | `store_product_list_id` |  |
+| FK | 점포 | id | `store_id` | stores FK, 미운영 · 운영 점포(`is_hq` 아님) |
+| FK | 상품 리스트 | id | `product_list_id` | product_lists FK, (점포, 상품 리스트) 고유 |
+|  | 노출 역할 | enum | `list_role` | `DEFAULT` 기본 · `PERIOD` 기간, 비면 매핑만. 기본은 점포마다 하나 |
+|  | 시작일 | date | `start_date` | 기간 상품 리스트만 필수 |
+|  | 종료일 | date | `end_date` | 기간 상품 리스트만 필수, 시작일 이후. 같은 점포의 기간끼리 겹치지 않는다 |
+| FK | 일반 가격 리스트 | id | `general_price_list_id` | price_lists FK, 그 상품 리스트의 GENERAL. 비면 표준가격 |
+| FK | 프로모션 가격 리스트 | id | `promotion_price_list_id` | price_lists FK, 그 상품 리스트의 PROMOTION. 비면 일반 가격 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 점포 상품 설정 `store_product_settings` · 엔티티
+
+점포가 상품 · 옵션마다 정하는 품절이다(PL-41). 품절은 모든 부가서비스에 같이 적용되고, 보이되 주문할 수 없다. 기본값(판매 중 · 품절 아님)이면 행을 두지 않아도 된다. 가맹 마스터 · 가맹 관리자도 맡은 점포에서 바꾼다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 점포 상품 설정 ID | id | `store_product_setting_id` |  |
+| FK | 점포 | id | `store_id` | stores FK |
+| FK | 단위 상품 | id | `product_id` | products FK |
+| FK | 옵션 | id | `product_option_id` | product_options FK, 비면 상품 줄 · 채우면 그 상품의 옵션 줄. (점포, 상품, 옵션) 고유 |
+|  | 품절 여부 | bool | `is_sold_out` | 기본 false |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 부가서비스별 판매 상태 `store_product_service_settings` · 엔티티
+
+점포 상품 설정 한 줄의 부가서비스별 판매 상태다(PL-41). 판매 중지인 부가서비스에는 그 상품 · 옵션이 보이지 않는다(PL-38 다섯째 조건). 행이 없으면 「판매」다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 점포 상품 설정 | id | `store_product_setting_id` | store_product_settings FK |
+| PK | 부가서비스 코드 | code | `service_code` | 공통코드 `SERVICE` |
+|  | 판매 여부 | bool | `is_on_sale` | false 면 판매 중지 |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 점포 분류 사용 `store_category_settings` · 엔티티
+
+점포가 카테고리 분류마다 정하는 사용 여부다(PL-41). 분류는 상품 리스트의 카테고리 리스트에 속하므로 상품 리스트마다 따로 정해진다. 상위 분류를 끄면 하위도 쓰지 않는다. 본사가 미사용으로 둔 분류는 켤 수 없다. 행이 없으면 「사용」이다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 점포 | id | `store_id` | stores FK |
+| PK·FK | 분류 | id | `category_id` | categories FK |
+|  | 사용 여부 | bool | `is_used` |  |
 |  | 최근 수정 일시 | datetime | `updated_at` |  |
 | FK | 수정자 | id | `updated_by` | admin_accounts FK |
 
