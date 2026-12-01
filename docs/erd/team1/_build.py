@@ -399,11 +399,11 @@ DIAGRAMS.append(Diagram(
         # api DDL 전이라 논리 ERD 에만 있다(_build_physical LOGICAL_ONLY). 선이 다른 박스를 지나지 않게 사업자정보 아래 · 관리자 계정 아래에 둔다
         E("hours", "점포 영업시간", "store_business_hours", "entity",
           ["#→|점포|id|store_id|", "#|요일|enum|day_of_week|MON ~ SUN",
-           "|정기 휴무 여부|bool|is_regular_holiday|매주 요일만, BP 휴일과 따로",
+           "|정기 휴무 여부|bool|is_regular_holiday|표시용, 영업시간과 따로",
            "|영업 시작 시각|time|open_time|10분 단위",
            "|영업 끝 시각|time|close_time|시작보다 뒤",
            "|브레이크 시작 시각|time|break_start_time|평일 · 주말 값을 요일 행에",
-           "|브레이크 끝 시각|time|break_end_time|영업시간 안, 휴무 요일은 비움",
+           "|브레이크 끝 시각|time|break_end_time|영업시간 안",
            "|등록 일시|datetime|created_at|", "→|등록자|id|created_by|",
            "|최근 수정 일시|datetime|updated_at|", "→|수정자|id|updated_by|"],
           3, 480),
