@@ -57,19 +57,14 @@
       .tm-md { width: 100%; min-height: 300px; font-family: var(--mono, monospace); font-size: 13px; line-height: 1.6; resize: vertical; }
       .tm-logs { max-height: 360px; overflow-y: auto; border: 1px solid var(--hairline); border-radius: 4px; }
       .tm-logs .tbl { min-width: 0; }
+      .tm-pager { display: flex; justify-content: center; gap: 4px; }
+      .tm-pager button { min-width: 32px; height: 32px; padding: 0 8px; border: 1px solid var(--hairline); border-radius: 4px; background: #fff; font: inherit; font-size: 13px; color: var(--body); cursor: pointer; }
+      .tm-pager button[aria-current="page"] { background: var(--ink, #171717); border-color: var(--ink, #171717); color: #fff; font-weight: 600; }
+      .tm-pager button:disabled { opacity: 0.4; cursor: default; }
       .tm-logs thead th { position: sticky; top: 0; z-index: 1; }
       .tm-ro { opacity: 0.55; }
       .tm-tt { line-height: 1.8; }
-      .tm-advbox { margin: 10px 0 0 24px; padding: 14px 16px; border: 1px solid rgba(239, 99, 99, 0.35); background: #fffafa; border-radius: 4px; display: flex; flex-direction: column; gap: 14px; }
       .tm-linkbtn { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: #366fe3; cursor: pointer; text-decoration: underline; align-self: flex-start; }
-      .tm-mail { border: 1px solid #e5e5e5; border-radius: 4px; background: #fff; font-size: 14px; line-height: 1.7; color: #3c4046; }
-      .tm-mail__head { padding: 10px 16px; border-bottom: 1px solid #eee; background: #f8f9fb; font-size: 13px; color: #888; }
-      .tm-mail__head b { color: #3c4046; font-weight: 600; }
-      .tm-mail__body { padding: 18px 22px; display: flex; flex-direction: column; gap: 12px; }
-      .tm-mail__body table { border-collapse: collapse; font-size: 13px; width: 100%; }
-      .tm-mail__body th, .tm-mail__body td { border: 1px solid #e9edf5; padding: 6px 8px; text-align: left; vertical-align: top; }
-      .tm-mail__body th { background: #f8f9fb; color: #858b94; font-weight: 500; }
-      .tm-mail__btn { display: inline-block; background: #6b7988; color: #fff; padding: 8px 16px; border-radius: 2px; font-size: 13px; align-self: flex-start; }
       .tm-tt .tm-tag { margin: 0 6px 0 0 !important; }
       .tm-plan { margin: 0; border: 1px solid rgba(149, 96, 19, 0.3); background: #fff6e5; border-radius: 4px; padding: 12px 16px; display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px 12px; font-size: 14px; align-items: center; }
       .tm-plan dt { color: #956013; font-weight: 600; font-size: 13px; }
@@ -78,7 +73,6 @@
       .tm-plan .sub { color: #888; font-size: 13px; }
       .tm-adv { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; cursor: pointer; }
       .tm-adv input { width: 16px; height: 16px; margin: 0; }
-      .tm-advhelp { margin: 6px 0 0 24px; padding-left: 16px; font-size: 12.5px; color: #888; line-height: 1.6; }
       .tm-tag--adv { color: #ef6363; background: #fff1f1; border-color: rgba(239, 99, 99, 0.4); margin-left: 6px; }
     </style>
   </head>
@@ -99,7 +93,7 @@
             시행일은 그 유형의 다른 버전 시행일보다 뒤여야 한다 — 번호가 높은 버전이 먼저 지난 버전이 되는 일을 막는다.
          ⑤ 등록 — 버전(v1.1 형식, 지금 가장 높은 버전의 다음 값을 미리 채움) · 제목 · 시행일 · 본문. 시행일은 내일부터.
             표준안 제3조: 적용일 7일 전부터 공지 · 회원에게 불리한 개정은 30일 전 공지 + 이메일 개별 통지. 7일이 안 남으면 경고만 하고 막지는 않는다(법무 확인 전).
-            「회원에게 불리한 개정」을 체크하면 시행일은 30일 뒤 이후만 저장되고, 시행 30일 전에 안내 메일이 간다(Q4).
+            「회원에게 불리한 개정」 체크 · 개정 사유 · 안내 메일은 뺐다(2026-12-01 사용자 지정 — Q4 를 접음).
             공지는 커뮤니티 관리 공지사항의 「약관」 유형으로 따로 올린다 — 이 화면이 공지를 만들지 않는다.
          ⑥ 동의 현황 — BP 회원가입용 두 가지(TERMS_SERVICE · PRIVACY_COLLECT)는 관리자 계정 동의 이력(terms_agreement_logs), 직원 앱 넷은 3팀에 요청한 직원 동의 이력(Q3)을 본다.
             동의 경로 channel = SIGNUP 회원가입 · FIRST_LOGIN 최초 로그인 · REAGREEMENT 재동의 · TERMS_CHANGED 약관변경. 접속 IP 는 client_address.
@@ -115,7 +109,7 @@
            Q5 (결정 2026-12-01 사용자) 거부 버튼은 두지 않는다 — 회원 탈퇴(직원은 앱 탈퇴)가 거부다. 시행일 0시에 사용 상태로 남은 계정을 동의로 보고, 그 전에 탈퇴 · 삭제한 계정은 빠진다.
               첫 로그인 전 계정은 첫 로그인 때 그 버전에 직접 동의한다. 공지 · 안내 메일에 「동의하지 않으면 시행일 전 탈퇴」를 적는다.
            Q6 (결정 2026-12-01 사용자 · 고침 같은 날 · 법무 확인 필요) 기본은 모든 약관이 공지 + 간주 동의다. 개인정보(PRIVACY_COLLECT · STAFF_PRIVACY) · 마케팅 · 위치정보만
-              등록 팝업에 「다시 동의 필요」 체크를 두고, 수집 항목 · 목적이 늘거나 보유 기간이 길어지거나 제3자 제공이 생기면 체크한다 — 그 버전만 시행 뒤 다음 로그인(앱 실행) 때 다시 동의받는다(channel = REAGREEMENT).
+              등록 팝업에 「재동의 여부」 체크를 두고(2026-12-01 이름 변경 · 모든 유형에 늘 보인다), 수집 항목 · 목적이 늘거나 보유 기간이 길어지거나 제3자 제공이 생기면 체크한다 — 그 버전만 시행 뒤 다음 로그인(앱 실행) 때 다시 동의받는다(channel = REAGREEMENT).
               개인정보 동의는 법정 동의라 침묵으로 대신할 수 없지만, 예전 동의 범위 안의 개정은 그 동의가 그대로 유효해 공지로 충분하다(다른 서비스 관행과 같다). 이용약관은 계약 조건이라 체크가 없다.
               필요한 것: terms_versions 칸(제안 is_reagreement_required, 1팀). 처음엔 「개인정보 · 선택 동의는 늘 재동의」로 정했다가 오탈자만 고쳐도 모든 사용자에게 팝업이 떠 바꿨다.
            Q4 (결정 2026-12-01 사용자) 불리한 개정만 시행 30일 전에 개정 안내 메일을 보낸다. 불리한지는 시스템이 가리지 못해 등록하는 사람이 「회원에게 불리한 개정」을 체크한다(법무 검토 권장).
@@ -134,7 +128,6 @@
           <span class="badge badge--warn">1팀 작업</span>
           <div class="titlebar__end">
             <span class="filters__count mono">F-OFBCVL · /terms-versions</span>
-            <a class="btn btn--secondary btn--sm" href="../auth/terms.html" data-tm-public>약관 전문 화면</a>
             <!-- 새 버전 등록은 다른 화면처럼 제목 줄 오른쪽(2026-12-01 사용자 지정 — 전엔 버전 목록 머리) -->
             <button class="btn btn--primary btn--sm" type="button" data-tm-new data-tm-edit-only><span data-icon="plus" data-icon-size="14"></span>새 버전 등록</button>
           </div>
@@ -155,6 +148,7 @@
                 <button type="button" data-tm-today="2026-12-01" aria-pressed="true">2026-12-01</button>
                 <button type="button" data-tm-today="2026-12-15" aria-pressed="false">2026-12-15 · v1.1 시행일</button>
                 <button type="button" data-tm-reset aria-pressed="false">처음으로</button>
+                <button type="button" data-tm-empty aria-pressed="false">약관 없는 유형</button>
               </div>
             </div>
           </div>
@@ -184,7 +178,8 @@
                       <th scope="col">제목</th>
                       <th scope="col" style="width: 120px">시행일</th>
                       <th scope="col" style="width: 100px">상태</th>
-                      <th scope="col" style="width: 130px">동의</th>
+                      <th scope="col" style="width: 90px">재동의</th>
+                      <th scope="col" style="width: 110px">동의</th>
                       <th scope="col" style="width: 170px">최종수정</th>
                     </tr></thead>
                     <tbody data-tm-rows></tbody>
@@ -192,12 +187,11 @@
                 </div>
               </section>
 
-              <section class="panel">
+              <section class="panel" data-tm-detail>
                 <div class="panel__head">
                   <h2 class="t-h2" data-tm-dtitle></h2>
                   <span data-tm-dstate></span>
                   <div class="panel__end tm-actions">
-                    <a class="btn btn--ghost btn--sm" data-tm-open-public href="../auth/terms.html">전문 화면에서 보기</a>
                     <button class="btn btn--secondary btn--sm" type="button" data-tm-copy data-tm-edit-only>새 버전으로 복사</button>
                     <button class="btn btn--secondary btn--sm" type="button" data-tm-del data-tm-edit-only>삭제</button>
                     <button class="btn btn--primary btn--sm" type="button" data-tm-edit data-tm-edit-only>수정</button>
@@ -205,7 +199,8 @@
                 </div>
                 <div class="panel__body" style="display: flex; flex-direction: column; gap: var(--s-4)">
                   <dl class="tm-info">
-                    <dt>약관 유형</dt><dd class="mono" data-tm-d-code></dd>
+                    <dt>약관 유형</dt><dd data-tm-d-code></dd>
+                    <dt>재동의 여부</dt><dd data-tm-d-re></dd>
                     <dt>등록</dt><dd data-tm-d-reg></dd>
                     <dt>최종수정</dt><dd data-tm-d-mod></dd>
                   </dl>
@@ -247,50 +242,14 @@
               <span class="err" data-f-date-err hidden></span>
             </div>
           </div>
-          <div class="field">
-            <label class="tm-adv"><input type="checkbox" data-f-adv /> 회원에게 불리한 개정 <span class="tm-tag tm-tag--next">ERD 칸 제안 · is_unfavorable_change</span></label>
-            <ul class="tm-advhelp">
-              <li>시스템이 가리지 못해 등록하는 사람이 판단합니다(법무 검토 권장).</li>
-              <li>해당 — 요금 인상 · 새 유료 항목, 회사 책임 축소(손해배상 한도 · 면책), 회원 권리 제한(해지 조건 · 데이터 내려받기 기간), 개인정보 수집 항목 · 목적 확대 · 제3자 제공 추가.</li>
-              <li>해당 없음 — 오탈자 · 조문 정리, 회원에게 유리한 변경.</li>
-              <li>체크하면 시행일이 30일 뒤 이후여야 하고, 시행 30일 전에 사용 계정 이메일로 개정 안내 메일이 갑니다.</li>
-            </ul>
-            <!-- 불리한 개정 안내 — 체크하면 열린다. 개정 사유 한 줄과 개정 전 · 개정 후 두 칸. 메일 · 공지에 대조로 나가고, 본문 전체는 보내지 않고 링크로 둔다 -->
-            <div class="tm-advbox" data-f-advbox hidden>
-              <div class="field">
-                <label for="tm-reason">개정 사유 <span class="req">*</span></label>
-                <input class="input" id="tm-reason" maxlength="200" placeholder="예: 유료 요금제 도입에 따른 요금 · 결제 조항 정비" autocomplete="off" data-f-reason />
-                <span class="err" data-f-reason-err hidden></span>
-              </div>
-              <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 12px; align-items: start">
-                <div class="field">
-                  <label for="tm-before">개정 전 내용</label>
-                  <textarea class="textarea" id="tm-before" rows="6" data-f-before placeholder="지금 약관에서 바뀌는 부분을 적습니다. 새로 생기는 조항이면 비워 둡니다.&#10;예: 제10조 (이용 요금) 서비스의 요금은 홈페이지의 요금 안내에 따릅니다."></textarea>
-                </div>
-                <div class="field">
-                  <label for="tm-after">개정 후 내용 <span class="req">*</span></label>
-                  <textarea class="textarea" id="tm-after" rows="6" data-f-after placeholder="바뀐 뒤의 내용을 적습니다.&#10;예: 제10조 (이용 요금) 기본 요금은 매월 1일에 지난달 이용분을 청구합니다."></textarea>
-                  <span class="err" data-f-after-err hidden></span>
-                </div>
-              </div>
-              <button type="button" class="tm-linkbtn" data-f-mailpv>안내 메일 미리보기</button>
-              <div data-f-mail hidden></div>
-            </div>
-          </div>
           <div class="warn" data-f-date-warn hidden style="margin-top: -8px"></div>
 
           <div class="field" data-f-re-wrap>
-            <label class="tm-adv"><input type="checkbox" data-f-re /> 다시 동의 필요 <span class="tm-tag tm-tag--next">ERD 칸 제안 · is_reagreement_required</span></label>
-            <ul class="tm-advhelp">
-              <li>개인정보 · 마케팅 · 위치정보처럼 법이 동의를 요구하는 약관에만 있습니다. 이용약관은 늘 공지 + 간주 동의입니다.</li>
-              <li>체크 — 수집 항목 · 수집 목적이 늘거나, 보유 기간이 길어지거나, 제3자 제공이 생길 때. 예전 동의가 늘어난 범위를 덮지 못합니다.</li>
-              <li>체크 안 함 — 문구 정리, 위탁사 · 연락처 변경처럼 동의 범위가 그대로일 때. 공지만 하고 간주 동의합니다.</li>
-            </ul>
+            <label class="tm-adv"><input type="checkbox" data-f-re /> 재동의 여부 <span class="tm-tag tm-tag--next">ERD 칸 제안 · is_reagreement_required</span></label>
           </div>
-          <div class="tm-note" data-f-agree-wrap></div>
 
           <div class="field">
-            <label for="tm-md">본문 <span class="req">*</span> <span class="subtle" style="font-weight: 400">Markdown — ## 조 제목, 1. 항, - 목록, | 표 |</span></label>
+            <label for="tm-md">본문 <span class="req">*</span> <span class="subtle" style="font-weight: 400">Markdown — <code class="mono" style="font-size: 12px">## 조 제목</code> · <code class="mono" style="font-size: 12px">1. 항</code> · <code class="mono" style="font-size: 12px">- 목록</code> · <code class="mono" style="font-size: 12px">| 표 |</code></span></label>
             <div class="tm-edtabs" role="group" aria-label="본문 보기">
               <button type="button" data-f-tab="write" aria-pressed="true">쓰기</button>
               <button type="button" data-f-tab="preview" aria-pressed="false">미리보기</button>
@@ -299,7 +258,7 @@
             <div class="tm-doc" data-f-pv hidden style="max-height: 300px; min-height: 300px"></div>
             <span class="err" data-f-md-err hidden></span>
           </div>
-          <div class="tm-note">공지는 따로 올립니다 — 커뮤니티 관리 공지사항에서 유형 「약관」으로 시행일 7일 전(불리한 개정은 30일 전)부터 게시합니다. <a class="tlink" href="../support/notice-edit.html">공지사항 등록 ›</a></div>
+          <div class="tm-note">공지는 따로 올립니다 — 커뮤니티 관리 공지사항에서 유형 「약관」으로 시행일 7일 전부터 게시합니다. <a class="tlink" href="../support/notice-edit.html">공지사항 등록 ›</a></div>
         </div>
         <div class="modal__foot">
           <button class="btn btn--ghost" type="button" data-m-close>취소</button>
@@ -308,29 +267,15 @@
       </div>
     </div>
 
-    <!-- 개정 안내 메일 미리보기 — 불리한 개정 버전의 시행 30일 전 메일(제안 템플릿 EMAIL_TERMS_CHANGE_NOTICE, 3팀) -->
-    <div class="modal" id="pop-tm-mail" hidden role="dialog" aria-modal="true" aria-labelledby="pop-tmm-t">
-      <div class="modal__box modal__box--wide" style="max-width: 760px">
-        <div class="modal__head">
-          <h2 class="t-h2" id="pop-tmm-t">개정 안내 메일 미리보기</h2>
-          <button class="iconbtn" type="button" data-m-close aria-label="닫기" data-icon="x" data-icon-size="16" style="margin-left: auto"></button>
-        </div>
-        <div class="modal__body" data-mail-body></div>
-        <div class="modal__foot"><button class="btn btn--primary" type="button" data-m-close>닫기</button></div>
-      </div>
-    </div>
-
     <!-- 동의 현황 — terms_agreement_logs 를 그 버전으로 거른 목록. 관리자 계정 이름 · 권한은 admin_accounts 에서 -->
     <div class="modal" id="pop-tm-logs" hidden role="dialog" aria-modal="true" aria-labelledby="pop-tml-t">
       <div class="modal__box modal__box--wide" style="max-width: 900px">
         <div class="modal__head">
-          <h2 class="t-h2" id="pop-tml-t">동의 현황</h2>
+          <h2 class="t-h2" id="pop-tml-t">동의 이력</h2>
           <span class="tm-tag" data-l-ver style="margin-left: 8px"></span>
           <button class="iconbtn" type="button" data-m-close aria-label="닫기" data-icon="x" data-icon-size="16" style="margin-left: auto"></button>
         </div>
         <div class="modal__body" style="display: flex; flex-direction: column; gap: var(--s-4)">
-          <dl class="tm-info" data-l-sum></dl>
-          <div class="tm-note tm-note--warn" data-l-staffnote hidden><span>직원 동의 기록은 3팀 ERD 에 아직 없어 요청한 테이블입니다(Q3) — <span class="mono">terms_agreement_logs</span> 와 같은 모양(직원 계정 <span class="mono">account_id</span> · <span class="mono">terms_version_id</span> · 동의 일시 · 경로 · 접속 IP)이고 이름 · 경로 값은 3팀이 정합니다.</span></div>
           <div style="display: flex; gap: 8px; align-items: center">
             <div class="inputwrap" style="width: 260px"><span data-icon="search" data-icon-size="15"></span><input class="input" placeholder="아이디 · 이름 · BP 로 찾기" autocomplete="off" data-l-q aria-label="아이디 · 이름 · BP 로 찾기" /></div>
             <select class="select" style="width: 160px" data-l-ch aria-label="동의 경로">
@@ -341,6 +286,8 @@
               <option value="TERMS_CHANGED">약관변경</option>
             </select>
             <span class="subtle" style="margin-left: auto; font-size: 13px" data-l-n></span>
+            <!-- 한 쪽 건수 — 다른 화면의 변경이력 팝업처럼 20 · 50, 처음 20(2026-12-01 사용자 지정) -->
+            <select class="select" style="width: 80px" data-l-size aria-label="페이지당 건수"><option selected>20</option><option>50</option></select>
           </div>
           <div class="tm-logs"><table class="tbl">
             <thead><tr>
@@ -349,6 +296,8 @@
             </tr></thead>
             <tbody data-l-rows></tbody>
           </table></div>
+          <!-- 쪽 나눔 — 한 쪽 건수는 위 선택(20 · 50)(2026-12-01 사용자 지정) -->
+          <nav class="tm-pager" aria-label="동의 이력 페이지" data-l-pager></nav>
         </div>
         <div class="modal__foot">
           <button class="btn btn--primary" type="button" data-m-close>닫기</button>
@@ -368,7 +317,7 @@
           { code: "LOCATION", name: "위치정보 수집·이용 동의", where: "직원 근무 앱 · 첫 출퇴근 · 3팀", req: "GPS 출퇴근 필수", logs: "staff" }
         ];
         var MD_SERVICE = "## 제1조 (목적)\n이 약관은 주식회사 인터플러그(이하 “회사”)가 제공하는 웨일ERP 서비스(이하 “서비스”)의 이용과 관련하여 회사와 회원 사이의 권리, 의무 및 책임사항과 그 밖에 필요한 사항을 정합니다.\n\n## 제2조 (정의)\n1. “서비스”란 회사가 클라우드 방식으로 제공하는 점포·직원·근태·급여 관리 등 웨일ERP 의 모든 기능을 말합니다.\n2. “회원”이란 이 약관에 동의하고 회사와 이용계약을 체결한 사업자를 말합니다.\n\n## 제3조 (약관의 게시와 개정)\n1. 회사는 이 약관을 서비스 초기 화면과 홈페이지에 게시합니다.\n2. 회사는 관련 법령을 위반하지 않는 범위에서 약관을 개정할 수 있으며, 적용일 7일 전부터 공지합니다. 회원에게 불리한 개정은 적용일 30일 전부터 공지하고, 등록된 이메일로 따로 알립니다.\n3. 회원이 적용일까지 거부 의사를 밝히지 않으면 개정 약관에 동의한 것으로 봅니다. 동의하지 않는 회원은 이용계약을 해지할 수 있습니다.\n\n## 제10조 (이용 요금)\n1. 서비스의 요금과 결제 방법은 홈페이지의 요금 안내에 따릅니다. [요금 체계·결제 방식은 아직 확정 전]\n\n(… 제22조까지 — 전문은 약관 전문 화면에서 봅니다)";
-        var MD_SERVICE_11 = MD_SERVICE.replace("[요금 체계·결제 방식은 아직 확정 전]", "기본 요금은 매월 1일에 지난달 이용분을 등록된 결제 수단으로 청구합니다.\n2. 부가서비스 요금은 부가서비스 주문 때 따로 안내합니다.");
+        var MD_SERVICE_11 = MD_SERVICE.replace("[요금 체계·결제 방식은 아직 확정 전]", "기본 요금은 매월 1일에 지난달 이용분을 등록된 결제 수단으로 청구합니다.\n2. 부가서비스 요금은 부가서비스 주문 때 따로 안내합니다.\n3. 요금제별 월 요금(예시)은 아래와 같습니다.\n\n| 요금제 | 월 요금 | 포함 점포 |\n|---|---|---|\n| 기본 | 30,000원 | 1개 |\n| 프로 | 90,000원 | 5개까지 |\n\n- 요금은 부가세를 포함한 금액입니다.\n- 포함 점포를 넘으면 점포마다 월 10,000원을 더합니다.");
         var MD_PRIVACY = "## 개인정보 수집·이용 동의 (BP 회원가입)\n회사는 회원가입과 서비스 제공을 위해 아래와 같이 개인정보를 수집·이용합니다.\n\n| 항목 | 목적 | 보유 기간 |\n|---|---|---|\n| 아이디, 이름, 연락처, 이메일 | 회원 식별, 계정 관리, 공지 전달 | 회원 탈퇴 시까지 |\n| 사업자등록번호, 상호, 대표자명 | 사업자 확인 | 회원 탈퇴 시까지 |\n\n- 동의를 거부할 수 있으나, 거부하면 회원가입을 할 수 없습니다.\n- 선택 항목은 입력한 경우에만 수집합니다.";
         var MD_GENERIC = function (t) { return "## " + t + "\n이 문구는 목업 표본입니다. 실제 v1.0 문구는 api DB terms_versions 에 있고 약관 전문 화면에서 볼 수 있습니다.\n\n1. 수집 항목\n2. 수집·이용 목적\n3. 보유 및 이용 기간\n4. 동의를 거부할 권리와 거부 시 불이익"; };
 
@@ -377,7 +326,9 @@
           ["kimbp01", "김민준", "BP 마스터", "㈜고래커피"], ["leebp22", "이서연", "BP 마스터", "한빛베이커리"], ["parkadm", "박지훈", "BP 관리자", "㈜고래커피"],
           ["choi_fm", "최유진", "가맹 마스터", "㈜고래커피"], ["jung77", "정하늘", "BP 마스터", "바다식당"], ["kang01", "강도윤", "BP 관리자", "한빛베이커리"],
           ["yoon_s", "윤소희", "가맹 관리자", "㈜고래커피"], ["han99", "한지우", "BP 마스터", "온기분식"], ["seo_bm", "서현우", "BP 마스터", "㈜한강푸드시스템"],
-          ["moon12", "문채원", "BP 관리자", "바다식당"], ["shin_a", "신예린", "가맹 마스터", "온기분식"], ["oh_bp", "오세라", "BP 마스터", "새벽정육"]
+          ["moon12", "문채원", "BP 관리자", "바다식당"], ["shin_a", "신예린", "가맹 마스터", "온기분식"], ["oh_bp", "오세라", "BP 마스터", "새벽정육"],
+          /* 쪽 나눔이 보이게 더한 표본(2026-12-01) */
+          ["lim_bm", "임도현", "BP 마스터", "푸른제과"], ["song77", "송하은", "BP 관리자", "푸른제과"], ["bae_fm", "배서준", "가맹 마스터", "바다식당"], ["jo_adm", "조은비", "BP 관리자", "온기분식"], ["kwon01", "권태윤", "BP 마스터", "하루정찬"], ["yu_bp", "유나래", "BP 관리자", "하루정찬"], ["nam_fa", "남궁민", "가맹 관리자", "한빛베이커리"], ["ahn22", "안지민", "BP 마스터", "숲속카페"], ["hwang_b", "황보람", "BP 관리자", "숲속카페"], ["jeon01", "전우진", "BP 마스터", "새벽정육"], ["go_fm", "고은서", "가맹 마스터", "㈜한강푸드시스템"], ["ma_bp", "마준혁", "BP 관리자", "㈜한강푸드시스템"], ["ryu_a", "류시아", "BP 마스터", "다온식품"], ["seol99", "설태오", "BP 관리자", "다온식품"]
         ];
         /* 직원 계정 표본 — 3팀에 요청한 직원 약관 동의 이력(Q3, 이름 미정) + accounts · staff_members. 직원은 로그인 이메일로 들어온다 */
         var STAFF = [
@@ -393,45 +344,23 @@
         /* 직원 쪽 경로는 3팀 테이블에서 정한다(안) — 앱 가입(초대 수락) · 첫 출퇴근(위치정보) · 앱 설정(마케팅) · 약관변경(자정 배치) */
         var CH_STAFF = { SIGNUP: "앱 가입", FIRST_CHECK_IN: "첫 출퇴근", APP_SETTING: "앱 설정", TERMS_CHANGED: "약관변경" };
         /* 개정 때 동의 받는 방식(Q1 · Q5 · Q6) — 기본은 공지 + 간주 동의(시행일까지 탈퇴하지 않으면 동의).
-           개인정보 · 마케팅 · 위치정보는 수집 항목 · 목적 · 보유 기간 · 제3자 제공이 늘어 「다시 동의 필요」를 체크한 버전만 시행 뒤 다시 동의받는다 */
-        function canReagree(t) { return !t.deem; }
-        function agreeText(t, re) {
-          var quit = "회원 탈퇴" + (t.logs === "staff" ? "(직원은 앱 탈퇴)" : "");
-          if (!re || t.deem) return "다시 동의받지 않습니다 — 시행일 0시에 사용 상태로 남아 있는 계정은 동의한 것으로 보고 「약관변경」 동의 이력을 남깁니다. 거부는 시행일 전 " + quit + "입니다" + (t.deem ? "(표준안 제3조 3항)." : " — 수집 항목 · 목적이 늘지 않아 예전 동의가 그대로 유효합니다.");
-          var after = t.code === "MARKETING" ? "동의하지 않으면 마케팅 수신이 꺼지고 앱은 그대로 씁니다." : t.code === "LOCATION" ? "동의하지 않으면 GPS 출퇴근을 쓸 수 없습니다." : t.logs === "staff" ? "동의하지 않으면 앱을 쓸 수 없습니다." : "필수라 동의하지 않으면 로그아웃만 할 수 있습니다(강제 비밀번호 변경 팝업의 약관 동의와 같다).";
-          return "다시 동의받습니다 — 예전 동의가 늘어난 범위를 덮지 못해 시행 뒤 다음 " + (t.logs === "staff" ? "앱 실행" : "로그인") + " 때 다시 동의받고 「재동의」 이력을 남깁니다. " + after;
-        }
+           개인정보 · 마케팅 · 위치정보는 수집 항목 · 목적 · 보유 기간 · 제3자 제공이 늘어 「재동의 여부」를 체크한 버전만 시행 뒤 다시 동의받는다 */
         /* 시행 예정 요약 상자용 짧은 문구 — [꼬리표, 설명] */
         function agreeShort(t, re) {
           var quit = t.logs === "staff" ? "앱 탈퇴" : "회원 탈퇴";
-          if (!re || t.deem) return ['<span class="tm-tag">간주 동의</span>', "시행일까지 " + quit + "하지 않으면 동의로 봅니다", "다시 묻지 않음"];
+          if (!re) return ['<span class="tm-tag">간주 동의</span>', "시행일까지 " + quit + "하지 않으면 동의로 봅니다", "다시 묻지 않음"];
           var no = t.code === "MARKETING" ? "마케팅 수신이 꺼집니다" : t.code === "LOCATION" ? "GPS 출퇴근을 쓸 수 없습니다" : t.logs === "staff" ? "앱을 쓸 수 없습니다" : "로그아웃만 할 수 있습니다";
           return ['<span class="tm-tag tm-tag--next">재동의</span>', "시행 뒤 다음 " + (t.logs === "staff" ? "앱 실행" : "로그인") + " 때 다시 동의받습니다", "거부하면 " + no];
         }
-        /* 개정 안내 메일 — 개정 사유 · 바뀌는 조항 대조표 · 시행일 · 거부 방법 · 전문 링크. 받는 사람 이름은 표본 */
-        function mailHtml(t, v) {
-          var staff = t.logs === "staff", d = v.date.split("-");
-          var how = v.re && !t.deem
-            ? "시행 뒤 처음 " + (staff ? "앱을 실행" : "로그인") + "할 때 개정 내용에 다시 동의를 받습니다. " + agreeShort(t, true)[2] + "."
-            : "시행일까지 " + (staff ? "앱 탈퇴" : "회원 탈퇴") + "를 하지 않으면 개정 약관에 동의한 것으로 봅니다. 동의하지 않으시면 시행일 전에 " + (staff ? "[앱 > 설정 > 탈퇴]" : "[마이페이지 > 회원 탈퇴]") + "로 이용계약을 해지할 수 있습니다.";
-          return '<div class="tm-mail"><div class="tm-mail__head">제목 <b>[웨일ERP] ' + esc(t.name) + " 개정 안내 (" + v.date + " 시행)</b><br>받는 사람 이 약관을 받는 사용 계정 전체 · 보내는 날 " + addDays(v.date, -30) + "</div>" +
-            '<div class="tm-mail__body"><div>안녕하세요, ' + (staff ? "서지안님" : "㈜고래커피 김민준님") + ".<br>웨일ERP " + esc(t.name) + "이(가) <b>" + d[0] + "년 " + (+d[1]) + "월 " + (+d[2]) + "일</b>부터 아래와 같이 바뀝니다.</div>" +
-            "<div><b>개정 사유</b> " + esc(v.reason || "-") + "</div>" +
-            '<table><thead><tr><th style="width: 50%">개정 전</th><th>개정 후</th></tr></thead><tbody><tr><td style="white-space: pre-line">' + (v.before ? esc(v.before) : '<span style="color: #999">새로 생기는 내용</span>') + '</td><td style="white-space: pre-line; color: #ef6363">' + esc(v.after || "-") + "</td></tr></tbody></table>" +
-            "<div>" + how + "</div>" +
-            '<span class="tm-mail__btn">개정 약관 전문 보기</span>' +
-            '<div style="font-size: 12.5px; color: #888">이 메일은 회원에게 불리한 약관 개정을 알리기 위해 수신 동의와 관계없이 보내는 안내입니다. 문의: 고객지원 &gt; 문의하기</div></div></div>';
-        }
-        function syncAdvBox() { $("[data-f-advbox]").hidden = !$("[data-f-adv]").checked; $("[data-f-mail]").hidden = true; }
         function chOf(kind) { return kind === "staff" ? CH_STAFF : CH; }
         function seedLogs(day0, chs, kind, n) {
           var src = kind === "staff" ? STAFF : PEOPLE;
           return src.slice(0, n || src.length).map(function (p, i) {
-            var d = new Date(day0); d.setDate(d.getDate() + i * 3);
+            var d = new Date(day0); d.setDate(d.getDate() + i * 2);
             return { id: p[0], name: p[1], role: p[2], bp: p[3], at: d.toISOString().slice(0, 10) + " " + String(9 + (i % 9)).padStart(2, "0") + ":" + String((i * 7) % 60).padStart(2, "0"), ch: chs[i % chs.length], ip: (kind === "staff" ? "223.38." : "211.36.") + (10 + i) + "." + (100 + i * 3) };
           });
         }
-        var TOTAL_ACCOUNTS = 14; /* 동의 대상 관리자 계정 수(사용 · 미사용, 표본) */
+        var TOTAL_ACCOUNTS = 28; /* 동의 대상 관리자 계정 수(사용 · 미사용, 표본) */
 
         function seed() {
           var v = {};
@@ -489,31 +418,34 @@
             var a = active(t.code), n = VERS[t.code].filter(function (v) { return stateOf(t.code, v) === "next"; });
             return '<li><button type="button" class="tm-type" data-type="' + t.code + '" aria-current="' + (t.code === cur) + '">' +
               '<span class="tm-type__name">' + esc(t.name) + "</span>" +
-              '<span class="tm-type__ver">' + (a ? "<b>" + a.ver + "</b> 적용 중" : '<span class="subtle">적용 버전 없음</span>') + "</span>" +
-              '<span class="tm-type__sub"><span class="tm-code">' + t.code + "</span>" +
-              '<span class="tm-tag' + (t.req.indexOf("필수") === 0 ? " tm-tag--req" : "") + '">' + t.req + "</span>" +
-              "<span>" + esc(t.where) + "</span>" +
-              (t.draft ? '<span class="tm-tag">초안 · 법무 검토 전</span>' : "") +
-              (n.length ? '<span class="tm-tag tm-tag--next">' + n[0].ver + " 시행 예정 " + n[0].date.slice(5) + "</span>" : "") +
-              "</span></button></li>";
+              '<span class="tm-type__ver">' + (a ? "<b>" + a.ver + "</b> 적용 중" : VERS[t.code].length ? '<span class="subtle">적용 버전 없음</span>' : '<span class="subtle">등록된 약관 없음</span>') + "</span>" +
+              /* 이름 아래 줄은 시행 예정 알림만(2026-12-01 사용자 지정 — 코드 · 필수 · 받는 곳 · 초안 꼬리표는 뺐다) */
+              (n.length ? '<span class="tm-type__sub"><span class="tm-tag tm-tag--next">' + n[0].ver + " 시행 예정 " + n[0].date.slice(5) + "</span></span>" : "") +
+              "</button></li>";
           }).join("");
         }
 
         function agreeCell(t, v) {
           var s = stateOf(t.code, v);
           if (s === "next") return '<span class="subtle">시행 전</span>';
-          return '<button type="button" class="tm-agree" data-logs="' + v.ver + '">' + (v.logs || []).length + "명 보기</button>";
+          return '<button type="button" class="tm-agree" data-logs="' + v.ver + '">동의 이력</button>';
         }
 
         function drawVers() {
           var t = typeOf(cur), list = VERS[cur].slice().sort(function (a, b) { return vnum(b.ver) - vnum(a.ver); });
-          if (!sel || list.indexOf(sel) < 0) sel = active(cur) || list[0];
+          if (!sel || list.indexOf(sel) < 0) sel = active(cur) || list[0] || null;
           $("[data-tm-vtitle]").textContent = t.name;
           $("[data-tm-vcount]").textContent = list.length + "개 버전";
+          /* 등록된 버전이 없는 유형 — 목록에는 두고, 표는 빈 줄 · 본문 칸은 숨긴다(2026-12-01 사용자 지정) */
+          $("[data-tm-detail]").hidden = !sel;
+          if (!sel) {
+            $("[data-tm-rows]").innerHTML = '<tr><td colspan="7" style="text-align: center; color: #999; height: 92px">등록된 약관이 없습니다.' + (role === "edit" ? " [새 버전 등록]으로 첫 버전을 등록합니다." : "") + "</td></tr>";
+            return;
+          }
           $("[data-tm-rows]").innerHTML = list.map(function (v) {
             return '<tr class="tm-row" data-ver="' + v.ver + '" aria-current="' + (v === sel) + '">' +
-              '<td><b class="mono">' + v.ver + '</b></td><td class="tm-tt" title="' + esc(v.title) + '"><span style="white-space: nowrap; margin-right: 6px">' + esc(v.title) + "</span>" + (v.adv ? '<span class="tm-tag tm-tag--adv">불리한 개정</span>' : "") + (v.re ? '<span class="tm-tag tm-tag--next" style="margin-left: 6px">재동의</span>' : "") + '</td><td class="mono" style="white-space: nowrap">' + v.date + "</td>" +
-              "<td>" + stBadge(stateOf(cur, v)) + "</td><td>" + agreeCell(t, v) + '</td><td class="mono" style="white-space: nowrap">' + (v.mod ? esc(v.mod.split(" · ")[0]) : '<span class="nil">-</span>') + "</td></tr>";
+              '<td><b class="mono">' + v.ver + '</b></td><td class="tm-tt" title="' + esc(v.title) + '"><span style="white-space: nowrap; margin-right: 6px">' + esc(v.title) + "</span>" + '</td><td class="mono" style="white-space: nowrap">' + v.date + "</td>" +
+              "<td>" + stBadge(stateOf(cur, v)) + "</td><td>" + (v.re ? "예" : '<span class="subtle">아니오</span>') + "</td><td>" + agreeCell(t, v) + '</td><td class="mono" style="white-space: nowrap">' + (v.mod ? esc(v.mod.split(" · ")[0]) : '<span class="nil">-</span>') + "</td></tr>";
           }).join("");
           drawDetail();
         }
@@ -522,18 +454,17 @@
           var t = typeOf(cur), v = sel, s = stateOf(cur, v);
           $("[data-tm-dtitle]").textContent = v.ver + " · " + v.title;
           $("[data-tm-dstate]").innerHTML = stBadge(s);
-          $("[data-tm-d-code]").textContent = cur;
+          $("[data-tm-d-code]").textContent = t.name; /* 코드값이 아니라 코드명(2026-12-01 사용자 지정) */
           $("[data-tm-d-reg]").textContent = v.reg;
           $("[data-tm-d-mod]").innerHTML = v.mod ? esc(v.mod) : '<span class="nil">-</span>';
+          $("[data-tm-d-re]").textContent = v.re ? "예" : "아니오";
           $("[data-tm-d-body]").innerHTML = md(v.md);
-          $("[data-tm-open-public]").href = "../auth/terms.html#" + cur;
           var note = $("[data-tm-d-note]"), msg = "", plan = "";
           if (s === "next") {
             var days = Math.round((new Date(v.date) - new Date(today)) / 864e5);
             var ag = agreeShort(t, v.re), mailDay = addDays(v.date, -30), cur0 = active(cur);
             plan = "<dt>시행</dt><dd><b class=\"mono\">" + v.date + "</b> 0시 <span class=\"sub\">" + days + "일 뒤" + (cur0 ? " · " + cur0.ver + " 은 지난 버전이 됩니다" : "") + "</span></dd>" +
-              "<dt>동의</dt><dd>" + ag[0] + "<span>" + ag[1] + "</span><span class=\"sub\">" + ag[2] + "</span></dd>" +
-              "<dt>안내 메일</dt><dd>" + (v.adv ? '<span class="tm-tag tm-tag--adv">불리한 개정</span><b class="mono">' + mailDay + "</b>" + (mailDay <= today ? " 보냄" : " 보낼 예정") + ' <button type="button" class="tm-linkbtn" data-mail-pv>메일 미리보기</button>' : '<span class="sub">보내지 않음 · 공지사항으로만 알립니다</span>') + "</dd>";
+              "<dt>동의</dt><dd>" + ag[0] + "<span>" + ag[1] + "</span><span class=\"sub\">" + ag[2] + "</span></dd>";
           } else if (s === "on" && t.logs === "staff") {
             var sn = (v.logs || []).length, sleft = TOTAL_STAFF - sn;
             msg = "가입한 직원 계정 " + TOTAL_STAFF + "개 가운데 " + sn + "개가 이 버전에 동의했습니다." +
@@ -564,12 +495,12 @@
         function openModal(id) { lastFocus = document.activeElement; var m = $(id); m.hidden = false; var f = m.querySelector("input:not([type=radio]),textarea,button.btn--primary"); if (f) setTimeout(function () { f.focus(); }, 0); }
         function closeModal() { $$(".modal").forEach(function (m) { m.hidden = true; }); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
         function addDays(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }
-        function nextVer() { var max = VERS[cur].reduce(function (m, v) { return Math.max(m, vnum(v.ver)); }, 0); return "v" + Math.floor(max / 1000) + "." + (max % 1000 + 1); }
+        function nextVer() { var max = VERS[cur].reduce(function (m, v) { return Math.max(m, vnum(v.ver)); }, 0); return max ? "v" + Math.floor(max / 1000) + "." + (max % 1000 + 1) : "v1.0"; }
         function setErr(k, msg) { var e = $("[data-f-" + k + "-err]"); e.hidden = !msg; e.innerHTML = msg ? '<span data-icon="alert" data-icon-size="13"></span>' + esc(msg) : ""; }
 
         function openForm(mode, from) {
           editing = mode === "edit" ? sel : null;
-          var t = typeOf(cur), src = from || sel;
+          var t = typeOf(cur), src = from || sel || { title: t.name, md: "" };
           $("#pop-tm-t").textContent = mode === "edit" ? "시행 예정 버전 수정" : "새 버전 등록";
           $("[data-f-type]").textContent = cur;
           $("[data-f-ver]").value = mode === "edit" ? sel.ver : nextVer();
@@ -578,14 +509,7 @@
           var lastDate = VERS[cur].reduce(function (m, v) { return v.date > m ? v.date : m; }, today);
           $("[data-f-date]").value = mode === "edit" ? sel.date : [addDays(today, 30), addDays(lastDate, 1)].sort()[1];
           $("[data-f-date]").min = addDays(today, 1);
-          $("[data-f-adv]").checked = mode === "edit" ? !!sel.adv : false;
-          $("[data-f-reason]").value = mode === "edit" ? sel.reason || "" : "";
-          $("[data-f-before]").value = mode === "edit" ? sel.before || "" : "";
-          $("[data-f-after]").value = mode === "edit" ? sel.after || "" : "";
-          setErr("reason", ""); setErr("after", ""); syncAdvBox();
-          $("[data-f-re-wrap]").hidden = !canReagree(t);
           $("[data-f-re]").checked = mode === "edit" ? !!sel.re : false;
-          $("[data-f-agree-wrap]").textContent = agreeText(t, $("[data-f-re]").checked);
           $("[data-f-md]").value = src.md;
           $("[data-f-save]").textContent = mode === "edit" ? "저장" : "등록";
           ["ver", "title", "date", "md"].forEach(function (k) { setErr(k, ""); });
@@ -598,14 +522,9 @@
           if (k === "preview") $("[data-f-pv]").innerHTML = md($("[data-f-md]").value);
         }
         function dateWarn() {
-          var d = $("[data-f-date]").value, w = $("[data-f-date-warn]"), adv = $("[data-f-adv]").checked;
+          var d = $("[data-f-date]").value, w = $("[data-f-date-warn]");
           if (!d || d <= today) { w.hidden = true; return; }
           var days = Math.round((new Date(d) - new Date(today)) / 864e5);
-          if (adv) {
-            w.hidden = false;
-            w.textContent = days < 30 ? "불리한 개정은 시행일을 " + addDays(today, 30) + " 이후로 골라야 합니다(30일 전 공지 · 메일 안내)." : "시행 30일 전인 " + addDays(d, -30) + " 에 사용 계정 이메일로 개정 안내 메일을 보냅니다. 공지사항(유형 「약관」)도 그날부터 게시해 주세요.";
-            return;
-          }
           w.hidden = days >= 7;
           w.textContent = "시행일까지 " + days + "일 남았습니다. 표준안 제3조는 적용일 7일 전부터 공지하도록 합니다 — 저장은 됩니다.";
         }
@@ -620,22 +539,15 @@
           if (!title) { setErr("title", "제목을 입력해 주세요."); ok = false; }
           if (!date) { setErr("date", "시행일을 선택해 주세요."); ok = false; }
           else if (date <= today) { setErr("date", "시행일은 내일 이후로 선택해 주세요."); ok = false; }
-          else if ($("[data-f-adv]").checked && date < addDays(today, 30)) { setErr("date", "회원에게 불리한 개정은 시행일을 " + addDays(today, 30) + " 이후로 선택해 주세요."); ok = false; }
           else {
             var later = VERS[cur].filter(function (v) { return v !== editing && v.date >= date; }).sort(function (x, y) { return x.date < y.date ? 1 : -1; })[0];
             if (later) { setErr("date", "시행일은 " + later.ver + " 시행일(" + later.date + ") 뒤로 선택해 주세요."); ok = false; }
           }
-          var reason = $("[data-f-reason]").value.trim(), before = $("[data-f-before]").value.trim(), after = $("[data-f-after]").value.trim();
-          setErr("reason", ""); setErr("after", "");
-          if ($("[data-f-adv]").checked) {
-            if (!reason) { setErr("reason", "개정 사유를 입력해 주세요."); ok = false; }
-            if (!after) { setErr("after", "개정 후 내용을 입력해 주세요."); ok = false; }
-          }
           if (!body) { setErr("md", "본문을 입력해 주세요."); ok = false; setTab("write"); }
           if (!ok) { var f = $(".modal:not([hidden]) .err:not([hidden])"); if (f) { var inp = f.parentNode.querySelector("input,textarea"); if (inp) inp.focus(); } return; }
-          var re = canReagree(typeOf(cur)) && $("[data-f-re]").checked, agree = re ? "REAGREEMENT" : "TERMS_CHANGED", adv = $("[data-f-adv]").checked, now = today + " " + new Date().toTimeString().slice(0, 5) + " · 홍길동";
-          if (editing) { editing.title = title; editing.date = date; editing.md = body; editing.agree = agree; editing.adv = adv; editing.re = re; editing.reason = adv ? reason : ""; editing.before = adv ? before : ""; editing.after = adv ? after : ""; editing.mod = now; sel = editing; }
-          else { sel = { ver: ver, title: title, date: date, md: body, reg: now, mod: "", agree: agree, adv: adv, re: re, reason: adv ? reason : "", before: adv ? before : "", after: adv ? after : "", logs: [] }; VERS[cur].push(sel); }
+          var re = $("[data-f-re]").checked, agree = re ? "REAGREEMENT" : "TERMS_CHANGED", now = today + " " + new Date().toTimeString().slice(0, 5) + " · 홍길동";
+          if (editing) { editing.title = title; editing.date = date; editing.md = body; editing.agree = agree; editing.re = re; editing.mod = now; sel = editing; }
+          else { sel = { ver: ver, title: title, date: date, md: body, reg: now, mod: "", agree: agree, re: re, logs: [] }; VERS[cur].push(sel); }
           closeModal(); draw();
         }
         function delVer() {
@@ -644,28 +556,28 @@
         }
 
         /* 동의 현황 */
-        var logVer = null;
+        var logVer = null, logPage = 1, LOG_SIZE = 20;
         function openLogs(ver) {
           logVer = VERS[cur].filter(function (v) { return v.ver === ver; })[0];
           $("[data-l-ver]").textContent = cur + " · " + ver;
           var kind = typeOf(cur).logs, chm = chOf(kind);
-          $("[data-l-staffnote]").hidden = kind !== "staff";
           $("[data-l-h1]").textContent = kind === "staff" ? "로그인 이메일" : "아이디";
           $("[data-l-h3]").textContent = kind === "staff" ? "근무지" : "권한";
           $("[data-l-q]").placeholder = kind === "staff" ? "이메일 · 이름 · 근무지로 찾기" : "아이디 · 이름 · BP 로 찾기";
           $("[data-l-ch]").innerHTML = '<option value="">동의 경로 전체</option>' + Object.keys(chm).map(function (k) { return '<option value="' + k + '">' + chm[k] + "</option>"; }).join("");
-          var n = (logVer.logs || []).length, cnt = {};
-          (logVer.logs || []).forEach(function (l) { cnt[l.ch] = (cnt[l.ch] || 0) + 1; });
-          var changed = (cnt.REAGREEMENT || 0) + (cnt.TERMS_CHANGED || 0);
-          $("[data-l-sum]").innerHTML = "<dt>동의</dt><dd>" + n + "명</dd><dt>" + (kind === "staff" ? "가입 · 첫 출퇴근 · 앱 설정" : "회원가입 · 최초 로그인") + "</dt><dd>" + (n - changed) + "명</dd><dt>약관변경</dt><dd>" + changed + "명</dd>";
-          $("[data-l-q]").value = ""; $("[data-l-ch]").value = "";
+          $("[data-l-q]").value = ""; $("[data-l-ch]").value = ""; logPage = 1; $("[data-l-size]").value = "20"; LOG_SIZE = 20;
           drawLogs(); openModal("#pop-tm-logs");
         }
         function drawLogs() {
           var q = $("[data-l-q]").value.trim().toLowerCase(), ch = $("[data-l-ch]").value;
           var rows = (logVer.logs || []).filter(function (l) { return (!ch || l.ch === ch) && (!q || (l.id + l.name + l.role + l.bp).toLowerCase().indexOf(q) >= 0); });
+          var pages = Math.max(1, Math.ceil(rows.length / LOG_SIZE));
+          if (logPage > pages) logPage = pages;
           $("[data-l-n]").textContent = "총 " + rows.length + " 건 · 동의 일시 최신순";
-          $("[data-l-rows]").innerHTML = rows.length ? rows.slice().reverse().map(function (l) {
+          var shown = rows.slice().reverse().slice((logPage - 1) * LOG_SIZE, logPage * LOG_SIZE);
+          var nums = ""; for (var k = 1; k <= pages; k++) nums += '<button type="button" data-l-page="' + k + '"' + (k === logPage ? ' aria-current="page"' : "") + ">" + k + "</button>";
+          $("[data-l-pager]").innerHTML = rows.length ? '<button type="button" data-l-page="' + (logPage - 1) + '"' + (logPage <= 1 ? " disabled" : "") + ' aria-label="이전 페이지">‹</button>' + nums + '<button type="button" data-l-page="' + (logPage + 1) + '"' + (logPage >= pages ? " disabled" : "") + ' aria-label="다음 페이지">›</button>' : "";
+          $("[data-l-rows]").innerHTML = rows.length ? shown.map(function (l) {
             return '<tr><td class="mono">' + l.id + "</td><td>" + l.name + "</td><td>" + l.role + "</td><td>" + l.bp + '</td><td class="mono">' + l.at + "</td><td>" + chOf(typeOf(cur).logs)[l.ch] + '</td><td class="mono">' + l.ip + "</td></tr>";
           }).join("") : '<tr><td colspan="7" style="text-align: center; color: #999; height: 92px">' + ((logVer.logs || []).length ? "조건에 맞는 동의 이력이 없습니다." : "동의 이력이 없습니다.") + "</td></tr>";
         }
@@ -685,20 +597,13 @@
           var t = e.target, b;
           if ((b = t.closest("[data-type]"))) { cur = b.dataset.type; sel = null; draw(); return; }
           if ((b = t.closest("[data-logs]"))) { e.stopPropagation(); openLogs(b.dataset.logs); return; }
+          if ((b = t.closest("[data-l-page]")) && !b.disabled) { logPage = +b.dataset.lPage; drawLogs(); return; }
           if ((b = t.closest("tr.tm-row"))) { sel = VERS[cur].filter(function (v) { return v.ver === b.dataset.ver; })[0]; drawVers(); return; }
           if (t.closest("[data-tm-new]")) { openForm("new", active(cur) || sel); return; }
           if (t.closest("[data-tm-copy]")) { openForm("new", sel); return; }
           if (t.closest("[data-tm-edit]")) { openForm("edit"); return; }
           if (t.closest("[data-tm-del]")) { delVer(); return; }
           if (t.closest("[data-f-save]")) { saveForm(); return; }
-          if (t.closest("[data-f-mailpv]")) {
-            var box = $("[data-f-mail]");
-            box.hidden = !box.hidden;
-            if (!box.hidden) box.innerHTML = mailHtml(typeOf(cur), { date: $("[data-f-date]").value || addDays(today, 30), reason: $("[data-f-reason]").value.trim(), before: $("[data-f-before]").value.trim(), after: $("[data-f-after]").value.trim(), re: $("[data-f-re]").checked });
-            t.closest("[data-f-mailpv]").textContent = box.hidden ? "안내 메일 미리보기" : "미리보기 닫기";
-            return;
-          }
-          if (t.closest("[data-mail-pv]")) { $("[data-mail-body]").innerHTML = mailHtml(typeOf(cur), sel); openModal("#pop-tm-mail"); return; }
           if ((b = t.closest("[data-f-tab]"))) { setTab(b.dataset.fTab); return; }
           if (t.closest("[data-m-close]") || t.matches(".modal")) { closeModal(); return; }
           if ((b = t.closest("[data-tm-role]"))) {
@@ -711,10 +616,15 @@
             $$("[data-tm-today],[data-tm-reset]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
             simulateLogs(); sel = null; draw(); return;
           }
+          if ((b = t.closest("[data-tm-empty]"))) {
+            /* 목업 — 직원 개인정보 동의(초안)의 버전을 비워 「등록된 약관 없음」 유형을 보인다 */
+            VERS = seed(); VERS.STAFF_PRIVACY = []; cur = "STAFF_PRIVACY"; sel = null;
+            b.setAttribute("aria-pressed", "true"); draw(); return;
+          }
           if ((b = t.closest("[data-tm-reset]"))) {
             VERS = seed(); today = "2026-12-01"; cur = "TERMS_SERVICE"; sel = null;
             $$("[data-tm-today]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.tmToday === today)); });
-            b.setAttribute("aria-pressed", "false"); draw(); return;
+            b.setAttribute("aria-pressed", "false"); $("[data-tm-empty]").setAttribute("aria-pressed", "false"); draw(); return;
           }
         });
         document.addEventListener("input", function (e) {
@@ -722,11 +632,9 @@
           if (e.target.matches("[data-f-ver]")) setErr("ver", "");
           if (e.target.matches("[data-f-title]")) setErr("title", "");
           if (e.target.matches("[data-f-md]")) setErr("md", "");
-          if (e.target.matches("[data-f-reason]")) setErr("reason", "");
-          if (e.target.matches("[data-f-after]")) setErr("after", "");
-          if (e.target.matches("[data-l-q]")) drawLogs();
+          if (e.target.matches("[data-l-q]")) { logPage = 1; drawLogs(); }
         });
-        document.addEventListener("change", function (e) { if (e.target.matches("[data-f-re]")) $("[data-f-agree-wrap]").textContent = agreeText(typeOf(cur), e.target.checked); if (e.target.matches("[data-f-adv]")) { dateWarn(); setErr("date", ""); syncAdvBox(); setErr("reason", ""); setErr("after", ""); } if (e.target.matches("[data-l-ch]")) drawLogs(); if (e.target.matches("[data-f-date]")) dateWarn(); });
+        document.addEventListener("change", function (e) { if (e.target.matches("[data-l-size]")) { LOG_SIZE = +e.target.value; logPage = 1; drawLogs(); } if (e.target.matches("[data-l-ch]")) { logPage = 1; drawLogs(); } });
         document.addEventListener("keydown", function (e) {
           var open = $(".modal:not([hidden])");
           if (e.key === "Escape" && open) { closeModal(); return; }

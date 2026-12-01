@@ -5,6 +5,7 @@
 * **Update**: [점포 관리](/stores.md) — 정기 휴무는 앱 표시용이고 영업시간 입력과 따로다(사용자 지정): 휴무로 고른 요일도 영업시간 줄을 두고 입력받는다(등록 · 수정 · 상세), 브레이크도 휴무 요일에 넣는다. 데모 · 목업 · 1팀 ERD 메모를 맞췄다.
 * **Update**: [점포 관리](/stores.md) — 브레이크 타임을 평일(월~금) · 주말(토 · 일) 두 값으로 받는다(사용자 결정). 따로 테이블을 두지 않고 저장할 때 그 묶음 요일의 `store_business_hours` 행에 같은 값을 넣는다(정기 휴무 요일 제외). 상세는 「브레이크 타임 | 평일 … | 주말 …」 한 줄. 데모 · 목업(화면정의서 3) · 1팀 ERD 메모를 맞췄다.
 * **Update**: [점포 관리](/stores.md) — 목업 `docs/mockup/stores/`(등록 · 수정 · 상세 · 화면정의서 3 · 영역 개요)를 빌드 데모와 같게 맞췄다: 점포 운영정보 · 점포 소개 · 서브 이미지(공통 `assets/store-operation.js`), 상세 두 단 배치 · 서브 이미지 슬라이드 · 위치적용 따로 한 줄, 운영 조건 점포 주소 · 연락처. 상세 두 단 배치를 concept 에도 적었다. spec-store `S-STRINF` 는 P-20261201-101903-2e01 로 다시 올렸다.
+* **Update**: [기초정보관리](/master.md) — 일반 가격 리스트는 부가서비스별 가격을 입력할 수 없다(사용자 지정, 쟁점 2 · 문의 Q7 확정): 상품마다 기본 가격 한 칸이고 부가서비스별 칸은 프로모션 가격 리스트만. 목업 원래 화면(`master/prices-detail.html` · `prices-new.html`) · UI 보완(`assets/prices-easy.js` · `prices-detail-easy.html`) · 데모(`docs/demo/src/master-price-parts.mjs`)에서 일반이면 부가서비스 열 · 펼치기 · 일괄 적용의 부가서비스 칸을 뺐다. 처음 목업(0014dfc2)은 일반이 한 칸이었고 57f7e315 에서 정책서 PL-32 추천안 B 로 열렸던 것을 되돌린 것이다.
 
 ## 2026-11-30
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [Staff members screen](/screens/staff-members.md) · [Payslips screen](/screens/payslips.md) — 급여 계좌 복사(사용자 지정): 직원 상세 근로계약 칸 · 근로계약 상세 「직원 정보」의 「급여 계좌」 뒤에 복사 아이콘(공통 `CopyButton` — 숫자만 복사, 툴팁은 아이콘 아래 공통 모양, 누르면 토스트), 급여명세서 상세 「급여 산정 기준」에 「급여 계좌」 줄을 더했다(api 상세 응답의 계좌 칸, 직원 상세와 같은 가림 규칙).

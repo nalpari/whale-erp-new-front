@@ -296,12 +296,6 @@ CHECKS = [
     ("admin_accounts", "email_lower", "\"email\" = lower(\"email\")"),
     ("admin_accounts", "withdraw_reason_detail_length", "char_length(\"withdraw_reason_detail\") <= 500"),
     ("admin_accounts", "failed_login_count_nonnegative", "\"failed_login_count\" >= 0"),
-    # 불리한 개정이면 개정 사유 · 개정 후 내용이 있어야 한다. 시행일 30일 규칙은 등록일 기준이라 api 가 검사한다(DB CHECK 아님)
-    ("terms_versions", "is_unfavorable_change_revision_required",
-     "NOT \"is_unfavorable_change\" OR (\"revision_reason\" IS NOT NULL AND \"revision_after_text\" IS NOT NULL)"),
-    # 이용약관 두 유형은 늘 간주 동의라 다시 동의 필요를 켤 수 없다(개인정보 · 마케팅 · 위치정보만)
-    ("terms_versions", "is_reagreement_required_type_allowed",
-     "NOT \"is_reagreement_required\" OR \"terms_type_code\" NOT IN ('TERMS_SERVICE', 'STAFF_TERMS_SERVICE')"),
     ("stores", "store_code_format", "\"store_code\" ~ '^ST[0-9]{6}$'"),
     ("stores", "name_length", "char_length(\"name\") BETWEEN 1 AND 50"),
     ("stores", "phone_format", "\"phone\" ~ '^[0-9]{9,12}$'"),

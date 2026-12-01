@@ -29,7 +29,7 @@
 - `docs/mockup/system/` 9개 HTML (admins, admins-detail, admins-new, admins-edit, roles, menus, codes, holidays, overview)
 - `docs/mockup/stores/` 시설물·장비 8개 HTML (facilities, facilities-detail, facilities-new, facilities-edit, repairs, repairs-detail, repairs-new, repairs-edit) · claude.ai 문서 「시설물·장비 관리 정책서」(2026-11-11)
 - `docs/mockup/master/` 기초정보관리 HTML(products · categories · prices · option-products · store-products 와 UI 보완안 `*-easy.html`) · 데모 `docs/demo/master/` · 정책서 `docs/raw/2026-11-26-기초정보-정책서.md` · `okf/master.md` (2026-12-01, 2차 · 논리 모델만)
-- `docs/mockup/system/terms.html` 이용약관 관리(1팀 새 화면 제안) 머리 주석 「정한 것」 Q1~Q6 — 약관 개정 간주 동의 · 다시 동의 필요 · 불리한 개정 안내 메일 (2026-12-01)
+- `docs/mockup/system/terms.html` 이용약관 관리(1팀 새 화면 제안) 머리 주석 「정한 것」 Q1~Q6 — 약관 개정 간주 동의 · 재동의 여부 (2026-12-01, 같은 날 불리한 개정 안내 메일은 뺐다)
 - Manyfast 기능·명세 참조 코드: R-LYZWGG, R-QTPRUQ, R-DJGLEO, R-NMDCYH, R-KJGJXP
 
 ## 3팀과 맞닿는 곳
@@ -82,8 +82,8 @@
 
 개정은 기본이 공지 + 간주 동의다(목업 `docs/mockup/system/terms.html` 「정한 것」 Q1~Q6, 2026-12-01 사용자). 매일 0시 배치가 시행일이 된 버전의 `is_active` 를 켜고 이전 버전을 끄며, 그때 사용 상태인 관리자 계정마다 `terms_agreement_logs` 에 `channel = TERMS_CHANGED` 이력을 남기고 `admin_accounts` 의 동의 버전 칸을 새 버전으로 바꾼다. 거부 버튼은 없고 시행일 전 회원 탈퇴가 거부다.
 
-- 다시 동의 필요(`is_reagreement_required`)는 개인정보 · 마케팅 · 위치정보 유형(`PRIVACY_COLLECT` · `STAFF_PRIVACY` · `MARKETING` · `LOCATION`)만 켤 수 있다. 켠 버전은 시행 뒤 다음 로그인 때 다시 동의받고 `channel = REAGREEMENT` 로 남긴다. 이용약관 둘(`TERMS_SERVICE` · `STAFF_TERMS_SERVICE`)은 늘 간주 동의다(CHECK `terms_versions_is_reagreement_required_type_allowed`).
-- 회원에게 불리한 개정(`is_unfavorable_change`)이면 개정 사유 · 개정 후 내용이 있어야 하고(CHECK `terms_versions_is_unfavorable_change_revision_required`), 개정 전 내용은 새 조항이면 비운다. 시행일이 등록일부터 30일 뒤 이후여야 한다 — 등록일 기준이라 DB CHECK 가 아니라 api 가 검사한다. 시행 30일 전 배치가 개정 안내 메일(제안 템플릿 `EMAIL_TERMS_CHANGE_NOTICE`, 3팀 알림 템플릿)을 보내고 `notice_mail_sent_at` 을 채워 두 번 보내지 않는다. 불리하지 않은 개정은 메일 없이 공지사항만이다.
+- 재동의 여부(`is_reagreement_required`)는 모든 유형에서 켤 수 있다(2026-12-01 사용자 지정 — 전엔 「다시 동의 필요」, 개인정보 · 마케팅 · 위치정보 유형만). 켠 버전은 시행 뒤 다음 로그인 때 다시 동의받고 `channel = REAGREEMENT` 로 남긴다. 끈 버전은 간주 동의다.
+- 개정 안내는 공지사항으로만 한다. 「회원에게 불리한 개정」 칸(개정 사유 · 개정 전후 내용 · 안내 메일)은 두지 않는다(2026-12-01 사용자 지정 — 화면에서 뺐다).
 - 직원 근무 앱 약관 넷의 동의 이력 테이블은 3팀에 요청한다(Q3).
 
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
@@ -95,12 +95,7 @@
 |  | 제목 | text | `title` |  |
 |  | 시행일 | date | `effective_date` |  |
 |  | 사용 여부 | bool | `is_active` | 현재 적용 중인 버전. 매일 0시 배치가 시행일로 바꾼다 — 시행일이 된 버전을 켜고 이전 버전을 끈다 |
-|  | 불리한 개정 여부 | bool | `is_unfavorable_change` | 회원에게 불리한 개정. true 면 시행 30일 전 개정 안내 메일을 보낸다. 시행일이 등록일부터 30일 뒤 이후여야 하는 규칙은 api 가 검사한다(DB CHECK 아님) |
-|  | 개정 사유 | text | `revision_reason` | 불리한 개정이면 필수 |
-|  | 개정 전 내용 | text | `revision_before_text` | 새 조항이면 비운다 |
-|  | 개정 후 내용 | text | `revision_after_text` | 불리한 개정이면 필수 |
-|  | 다시 동의 필요 | bool | `is_reagreement_required` | 개인정보 · 마케팅 · 위치정보 유형(`PRIVACY_COLLECT` · `STAFF_PRIVACY` · `MARKETING` · `LOCATION`)만 true. 시행 뒤 다음 로그인 때 다시 동의받는다 |
-|  | 안내 메일 발송 일시 | datetime | `notice_mail_sent_at` | 개정 안내 메일을 보낸 일시. 배치가 두 번 보내지 않게 |
+|  | 재동의 여부 | bool | `is_reagreement_required` | 모든 유형, 기본 false. true 면 시행 뒤 다음 로그인 때 다시 동의받는다 |
 |  | 삭제 여부 | bool | `is_deleted` |  |
 |  | 등록 일시 | datetime | `created_at` |  |
 | FK | 등록자 | id | `created_by` | admin_accounts FK |
@@ -154,7 +149,7 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 | FK | 권한 그룹 | id | `role_group_id` | 한 명에 하나 |
 | FK | 이용약관 최근 동의 버전 | id | `terms_of_use_version_id` | terms_versions FK, 동의 전(플랫폼등록 계정 첫 로그인 전)은 비움. 시행일 0시 배치(간주 동의)가 새 버전으로 바꾼다 |
 |  | 이용약관 동의 일시 | datetime | `terms_of_use_agreed_at` |  |
-| FK | 개인정보 최근 동의 버전 | id | `privacy_version_id` | terms_versions FK, 동의 전은 비움. 시행일 0시 배치(간주 동의)가 새 버전으로 바꾸고, 다시 동의 필요 버전이면 다음 로그인 때 재동의하면서 바꾼다 |
+| FK | 개인정보 최근 동의 버전 | id | `privacy_version_id` | terms_versions FK, 동의 전은 비움. 시행일 0시 배치(간주 동의)가 새 버전으로 바꾸고, 재동의 버전이면 다음 로그인 때 재동의하면서 바꾼다 |
 |  | 개인정보 동의 일시 | datetime | `privacy_agreed_at` |  |
 |  | 약관 최근 동의 일시 | datetime | `terms_agreed_at` | 이용약관과 개인정보 수집·이용 동의한 일시 |
 |  | 강제 비밀번호 변경 대상 | bool | `is_password_change_required` | 초기·임시 비밀번호 발급 시 true |
@@ -250,7 +245,7 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 | FK | 약관 버전 | id | `terms_version_id` | terms_versions FK |
 |  | 동의 여부 | bool | `is_agreed` |  |
 |  | 동의 일시 | datetime | `agreed_at` |  |
-|  | 동의 경로 | enum | `channel` | 회원가입·최초 로그인·재동의·약관변경. `TERMS_CHANGED`(약관변경)는 시행일 0시 배치가 남기는 간주 동의, `REAGREEMENT`(재동의)는 다시 동의 필요를 켠 버전에 다음 로그인 때 동의한 것 |
+|  | 동의 경로 | enum | `channel` | 회원가입·최초 로그인·재동의·약관변경. `TERMS_CHANGED`(약관변경)는 시행일 0시 배치가 남기는 간주 동의, `REAGREEMENT`(재동의)는 재동의 여부를 켠 버전에 다음 로그인 때 동의한 것 |
 |  | 접속 IP | text | `client_address` |  |
 
 ### 메일 발송 이력 `mail_send_logs` · 이력
@@ -1124,7 +1119,7 @@ BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리
 
 ### 부가서비스별 가격 `price_list_item_service_prices` · 엔티티
 
-가격 줄의 부가서비스별 칸이다(PL-32, 쟁점 2 · 문의 Q7). 칸을 비우면(행이 없으면) 그 줄의 기본 가격을 따른다. 비우면 행을 지운다.
+가격 줄의 부가서비스별 칸이다(PL-32). 프로모션 가격 리스트의 가격 줄만 갖는다 — 일반 가격 리스트는 부가서비스별 가격을 입력할 수 없다(2026-12-01 사용자 지정, 쟁점 2 · 문의 Q7 확정, 앱 검사). 칸을 비우면(행이 없으면) 그 줄의 기본 가격을 따른다. 비우면 행을 지운다.
 
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
 |---|---|---|---|---|
