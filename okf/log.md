@@ -1,5 +1,8 @@
 # Bundle history
 
+## 2026-12-01
+* **Update**: [기초정보관리](/master.md) — 일반 가격 리스트는 부가서비스별 가격을 입력할 수 없다(사용자 지정, 쟁점 2 · 문의 Q7 확정): 상품마다 기본 가격 한 칸이고 부가서비스별 칸은 프로모션 가격 리스트만. 목업 원래 화면(`master/prices-detail.html` · `prices-new.html`) · UI 보완(`assets/prices-easy.js` · `prices-detail-easy.html`) · 데모(`docs/demo/src/master-price-parts.mjs`)에서 일반이면 부가서비스 열 · 펼치기 · 일괄 적용의 부가서비스 칸을 뺐다. 처음 목업(0014dfc2)은 일반이 한 칸이었고 57f7e315 에서 정책서 PL-32 추천안 B 로 열렸던 것을 되돌린 것이다.
+
 ## 2026-11-30
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [Staff members screen](/screens/staff-members.md) · [Payslips screen](/screens/payslips.md) — 급여 계좌 복사(사용자 지정): 직원 상세 근로계약 칸 · 근로계약 상세 「직원 정보」의 「급여 계좌」 뒤에 복사 아이콘(공통 `CopyButton` — 숫자만 복사, 툴팁은 아이콘 아래 공통 모양, 누르면 토스트), 급여명세서 상세 「급여 산정 기준」에 「급여 계좌」 줄을 더했다(api 상세 응답의 계좌 칸, 직원 상세와 같은 가림 규칙).
 * **Update**: 목업 `docs/mockup/master/store-products-easy.html` 「점포 상품 관리 · UI 보완」을 더했다(사용자 지정) — 기능은 점포 상품 관리와 같다. 점포 적용 · 카테고리 분류의 상품 리스트 구성은 기존 화면 그대로 두고(기간 상품 리스트 표는 줄이 많아지면 표 영역 안에서 스크롤), 점포 찾기 선택칸 · 판매 채널 칩 · 일괄 품절/판매 · 카테고리 분류 트리를 더했다. 메뉴 `assets/app.js` 에 한 줄. [기초정보관리](/master.md) 본문은 바뀌지 않았다.

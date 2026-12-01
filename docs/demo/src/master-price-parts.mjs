@@ -71,8 +71,9 @@ export const VBAR = '<span class="h-[11px] w-px shrink-0 bg-[#d9d9d9]"></span>';
 
 // ── 가격 표(목업 PriceGrid) ──
 // 상품마다 표준가격 · 기본 가격 · 적용 가격 · 부가서비스별 가격(접으면 따로 정한 칸만 꼬리표, 펼치면 다섯 칸). 상세는 최종수정 열도 둔다.
+// 부가서비스별 가격은 프로모션만 — 일반 가격 리스트는 부가서비스 열 · [부가서비스별 가격 펼치기] · 일괄 적용의 부가서비스 칸이 없다(2026-12-01 사용자 지정).
 // 빈 기본 가격은 일반이면 표준가, 프로모션이면 일반 가격이 적용된다(PL-34) — 칸 안 회색 글자 「표준가 적용」 · 「일반가 적용」.
-// 상품을 체크하면 일괄 적용 줄(정액 할인 · 정률 할인 · 지정가, 원 미만 버림)이 열리고, 바꾼 칸은 파란 테두리와 「이전 값」이 붙는다.
+// 상품을 체크하면 일괄 적용 줄(정액 할인 · 정률 할인 · 지정가, 원 미만 버림)이 열리고, 바꾼 칸은 파란 테두리로 알린다(「이전 값」 글자는 두지 않는다, 2026-12-01 사용자 지정).
 // 겉 틀은 여기서 그리고 줄 · 머리는 GRID_SCRIPT 가 그린다. 표는 erp.js 의 목록 거르기가 잡지 않게 DOMContentLoaded 뒤에 그린다.
 // head: { title, right } — 표 위 제목 줄. ro 는 고칠 수 없는 표(종료된 프로모션), isNew 는 등록 화면(바뀐 칸 표시 · 바뀐 칸만 보기 없음)
 export const gridShell = (A, { title, right = "", ro = false, isNew = false }) => {
@@ -130,6 +131,8 @@ window.PriceGrid = (() => {
     const off = new AbortController();
     el._pgOff = off;
     const promo = !!opt.promo, ro = !!opt.ro, isNew = !!opt.isNew;
+    { const ob = el.querySelector("[data-pg-open]"); if (ob) ob.hidden = !promo; }
+    { const cs = el.querySelector('[data-bk="col"]'); if (cs) [...cs.options].slice(1).forEach((o) => { o.hidden = !promo; o.disabled = !promo; }); }
     const $ = (s) => el.querySelector(s);
     const rows = opt.items.map((it) => {
       const svc = {};
@@ -153,7 +156,8 @@ window.PriceGrid = (() => {
       const d = Math.round(((r.base - r.std) / r.std) * 100);
       return '<b class="font-semibold">' + won(r.base) + '원</b><span class="block text-[12px] text-erp-label">표준가 대비 ' + (d > 0 ? "+" : "") + d + "%</span>";
     };
-    const was = (o) => '<span data-was class="text-[12px] leading-[1.3] text-erp-on">이전 ' + (o == null ? "빈 칸" : won(o)) + "</span>";
+    // 바꾼 칸은 파란 테두리로만 알린다 — 「이전 값」 글자는 두지 않는다(2026-12-01 사용자 지정)
+    const was = () => "";
     const input = (r, key) => {
       const v = key === "base" ? r.base : r.svc[key], o = key === "base" ? r.o.base : r.o.svc[key], chg = !isNew && v !== o;
       const ph = key === "base" ? (promo ? "일반가 적용" : "표준가 적용") : "기본 가격";
@@ -162,14 +166,14 @@ window.PriceGrid = (() => {
     };
     function head() {
       // 열 폭 — 상품 열이 남는 폭을 갖는다(체크 · 상품 · 표준가격 · 기본 가격 · 적용 가격 · 부가서비스 · 최종수정)
-      const cols = [...(ro ? [] : ["w-[52px]"]), "", "w-[110px]", "w-[150px]", "w-[150px]", ...(st.open ? SVC.map(() => "w-[124px]") : ["w-[260px]"]), ...(opt.showUpd ? ["w-[200px]"] : [])];
+      const cols = [...(ro ? [] : ["w-[52px]"]), "", "w-[110px]", "w-[150px]", "w-[150px]", ...(!promo ? [] : st.open ? SVC.map(() => "w-[124px]") : ["w-[260px]"]), ...(opt.showUpd ? ["w-[200px]"] : [])];
       $("[data-pg-cols]").innerHTML = cols.map((c) => (c ? '<col class="' + c + '">' : "<col>")).join("");
       const th = (t, right) => '<th scope="col" class="px-[10px] font-medium text-erp-thead-text' + (right ? " pr-[18px] text-right" : "") + '">' + t + "</th>";
       $("[data-pg-head]").innerHTML = '<tr class="h-[42px] border-y border-erp-thead-line bg-erp-thead-bg">' +
         (ro ? "" : '<th scope="col" class="px-[10px]"><span class="inline-flex">' + check('data-pg-all aria-label="보이는 상품 모두 선택"', false) + "</span></th>") +
         th("상품") + th("표준가격", true) + th("기본 가격", true) + th("적용 가격") +
-        (st.open ? SVC.map((s) => th(s, true)).join("") : th("부가서비스별 가격")) + (opt.showUpd ? th("최종수정") : "") + "</tr>";
-      $("[data-pg-table]").classList.toggle("min-w-[1240px]", st.open);
+        (!promo ? "" : st.open ? SVC.map((s) => th(s, true)).join("") : th("부가서비스별 가격")) + (opt.showUpd ? th("최종수정") : "") + "</tr>";
+      $("[data-pg-table]").classList.toggle("min-w-[1240px]", promo && st.open);
     }
     function body() {
       const vs = visible();
@@ -182,7 +186,7 @@ window.PriceGrid = (() => {
           '<td class="px-[10px] pr-[18px] text-right text-erp-label">' + won(r.std) + "원</td>" +
           '<td class="px-[10px]">' + input(r, "base") + "</td>" +
           '<td data-eff class="px-[10px] leading-[1.4]">' + eff(r) + "</td>" +
-          (st.open ? SVC.map((s) => '<td class="px-[10px]">' + input(r, s) + "</td>").join("")
+          (!promo ? "" : st.open ? SVC.map((s) => '<td class="px-[10px]">' + input(r, s) + "</td>").join("")
             : '<td class="px-[10px]">' + (set.length ? '<span class="flex flex-wrap gap-[4px]">' + set.map((s) => TAG.replace("@", s + " " + (r.svc[s] === 0 ? "무료" : won(r.svc[s])))).join("") + "</span>" : '<span class="text-erp-muted">기본 가격과 같음</span>') + "</td>") +
           (opt.showUpd ? '<td class="truncate px-[10px] text-center text-erp-label">' + (r.upd || '<span class="text-erp-muted">-</span>') + "</td>" : "") + "</tr>";
       }).join("");
@@ -197,7 +201,7 @@ window.PriceGrid = (() => {
     }
     function tools() {
       const set = rows.filter((r) => SVC.some((s) => r.svc[s] != null)).length;
-      $("[data-pg-open]").textContent = st.open ? "부가서비스별 가격 접기" : "부가서비스별 가격 펼치기" + (set ? " · " + set + "개 상품" : "");
+      if (promo) $("[data-pg-open]").textContent = st.open ? "부가서비스별 가격 접기" : "부가서비스별 가격 펼치기" + (set ? " · " + set + "개 상품" : "");
       $("[data-pg-count]").textContent = "상품 " + rows.length + "개" + (st.q || st.only ? " 중 " + visible().length + "개" : "");
     }
     const preview = () => {
