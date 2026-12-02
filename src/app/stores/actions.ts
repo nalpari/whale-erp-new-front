@@ -141,6 +141,11 @@ export async function addStoreSubImageAction(id: number, data: FormData): Promis
   try {
     const saved = await addStoreSubImage(id, file);
     refresh();
+    // 순서 저장에 이 id 가 필요하다 — 응답 모양이 다르면(빈 본문 등) 올라갔는지 모르는 것으로 돌려준다
+    if (!Number.isInteger(saved?.fileId)) {
+      console.error("서브 이미지 저장 응답에 fileId 가 없습니다", id);
+      return { ok: false, message: "서브 이미지 저장 결과를 확인하지 못했습니다." };
+    }
     return { ok: true, fileId: saved.fileId };
   } catch (error) {
     return failureOf(error, "서브 이미지 저장");

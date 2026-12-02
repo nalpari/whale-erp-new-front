@@ -111,7 +111,7 @@ type Props =
 
 /**
  * 점포 등록(S-ALHLHW) · 수정(S-JEPOMK) 공용 폼. 데모 docs/demo/stores/new · edit 의 배치 — 등록 화면에서만 점포유형
- * 큰 카드, 기본정보 · 사업자정보 나란히, 점포 공간정보. [취소] [저장]은 제목 줄 오른쪽(근로계약서 작성 화면과 같은
+ * 큰 카드, 두 단(왼쪽 기본정보 — 점포 소개 · 대표 · 서브 이미지 포함, 오른쪽 사업자정보 · 점포 운영정보), 점포 공간정보. [취소] [저장]은 제목 줄 오른쪽(근로계약서 작성 화면과 같은
  * 자리, 2026-10-19 점검). 저장하면 상세로 간다.
  * 필수는 점포유형 · 점포명뿐이다. 점포유형은 등록 뒤 바꿀 수 없어 수정 화면에는 그 카드를 두지 않고 위 제목 줄에
  * 점포유형 · 점포코드로만 알린다. 점포상태는 지금 상태에서 갈 수 있는 곳만 고른다.
@@ -119,7 +119,9 @@ type Props =
  * 사업자 진위확인은 이 화면에서 통과한 값만 저장할 때 함께 보낸다(서버가 국세청에 다시 확인). 연동 전이라 지금은 503 문구가 칸 아래에 뜬다.
  * 점포 주소를 검색해 고르면 카카오 로컬 API 로 위도 · 경도를 채운다(못 받으면 이유를 칸 아래에 두고 직접 적는다).
  * 대표 이미지는 고르면 미리보기만 바꾸고, 점포를 저장한 뒤 PUT · DELETE /stores/:id/image 로 이어서 보낸다(등록은 점포가 생긴 뒤에야
- * 올릴 수 있다). 이미지만 실패하면 점포 저장은 그대로 두고 알린다 — 등록은 상세의 띠로, 수정은 이 화면의 띠로.
+ * 올릴 수 있다). 서브 이미지도 같은 방식으로 이어서 보낸다 — 뺀 것 지우기 → 새 것 올리기 → 순서 저장(planSubImages). 폐점 저장은 둘 다
+ * 먼저 보낸다. 이미지만 실패하면 점포 저장은 그대로 두고 대표 · 서브 중 실패한 쪽을 알린다 — 등록은 상세의 띠(?imageFailed · ?subImageFailed),
+ * 수정은 이 화면의 띠로.
  */
 export function StoreFormView(props: Props) {
   const { mode, backHref, imageTypes, amenityLabels } = props;
@@ -157,13 +159,13 @@ export function StoreFormView(props: Props) {
   const [dialog, setDialog] = useState<"close-blocked" | "close-confirm" | null>(null);
   /**
    * 폐점을 막은 까닭 — message 는 확인을 못 했거나 api 가 거절한 문구, counts 는 막힘(퇴근하지 않은 출근)을 보일 폐점 확인 값.
-   * notSaved 는 저장(PUT)이 막혀 다른 수정 내용도 저장되지 않은 때다 — 폐점 저장은 대표 이미지를 먼저 보내므로 이미지는 바뀌었을 수 있다(image:
+   * notSaved 는 저장(PUT)이 막혀 다른 수정 내용도 저장되지 않은 때다 — 폐점 저장은 대표 · 서브 이미지를 먼저 보내므로 이미지는 바뀌었을 수 있다(subImages: 서브 이미지를 먼저 반영함, image:
    * 저장 · 지움). canRetry 는 저장이 막힌 뒤 다시 보니 그 사이 퇴근이 등록되어 막힘이 풀린 때다
    */
   const [closeBlock, setCloseBlock] = useState<{
     message: string | null;
     counts: StoreClosingCounts | null;
-    notSaved?: { image: "saved" | "removed" | null; canRetry: boolean };
+    notSaved?: { image: "saved" | "removed" | null; subImages: boolean; canRetry: boolean };
   } | null>(null);
   /** 폐점 확인 창에 보일 「폐점하면 함께 처리될 것」 — 저장을 누를 때 지금 기준으로 다시 받는다 */
   const [closingCheck, setClosingCheck] = useState<StoreClosingCounts | null>(null);
@@ -454,25 +456,32 @@ export function StoreFormView(props: Props) {
     return { ok: true as const };
   };
 
-  /** 대표 이미지 → 서브 이미지 순서로 보낸다. 먼저 실패한 것을 돌려준다(바뀐 것이 없으면 null) */
+  /**
+   * 대표 이미지 → 서브 이미지 순서로 보낸다(수정 · 폐점). 대표 이미지가 실패하면 서브 이미지는 보내지 않는다 — 결과는 둘을 따로 돌려준다
+   * (보낼 것이 없었거나 보내지 않았으면 null). 실패 문구가 대표 · 서브 중 어느 쪽인지 가르고, 시도한 서브 이미지만 「저장된 만큼 다시 불러왔다」고 말한다
+   */
   const applyImages = async (storeId: number) => {
     const main = await applyImage(storeId);
-    if (main && !main.ok) return main;
+    if (main && !main.ok) return { main, sub: null, failed: main };
     const sub = await applySubImages(storeId);
-    if (sub && !sub.ok) return sub;
-    return main ?? sub;
+    return { main, sub, failed: sub && !sub.ok ? sub : null };
   };
+  /** 이미지 실패 띠의 아랫줄 — 대표 이미지가 실패했으면 고른 이미지를 남겼다고, 서브 이미지를 시도했다 실패했으면 다시 불러왔다고 */
+  const imageFailureDetail = (outcome: Awaited<ReturnType<typeof applyImages>>) =>
+    outcome.failed === outcome.main
+      ? `선택한 대표 이미지는 그대로 두었습니다.${hasSubImageChange ? " 서브 이미지는 아직 보내지 않았습니다." : ""} 다시 저장해 주세요.`
+      : `${outcome.main?.ok ? "대표 이미지는 저장했습니다. " : ""}서브 이미지는 저장된 만큼 다시 불러왔습니다. 확인한 뒤 다시 저장해 주세요.`;
 
   /**
    * 폐점 조건(퇴근하지 않은 출근 0건)을 지금 기준으로 확인한다. 채웠으면 { counts }(폐점 확인 값 — 없으면 null, 확인 창은 「수를 확인하지
    * 못했습니다」 안내로 연다)를 돌려주고, 못 채웠으면(확인을 못 한 것도), 또는 blocked 를 넘기면(저장이 이미 막혔으므로) 지금 확인 결과와
    * 상관없이 막힘 팝업을 띄우고 점포상태를 previous 로 되돌린 뒤 null 이다.
-   * blocked 는 저장(PUT)이 막혀 다시 확인할 때 — api 문구와, 먼저 보낸 대표 이미지를 저장 · 지웠는지를 싣는다
+   * blocked 는 저장(PUT)이 막혀 다시 확인할 때 — api 문구와, 먼저 보낸 대표 이미지를 저장 · 지웠는지 · 서브 이미지를 반영했는지를 싣는다
    */
   const checkClose = async (
     storeId: number,
     previous: StoreStatus,
-    blocked?: { message: string; image: "saved" | "removed" | null },
+    blocked?: { message: string; image: "saved" | "removed" | null; subImages: boolean },
   ): Promise<{ counts: StoreClosingCounts | null } | null> => {
     const result = await getStoreTransitions(storeId).catch(unknownResult("폐점 조건 확인"));
     if (!blocked && result.ok && result.canClose) return { counts: result.closing?.total ?? null };
@@ -490,7 +499,7 @@ export function StoreFormView(props: Props) {
     setCloseBlock({
       message,
       counts,
-      notSaved: blocked ? { image: blocked.image, canRetry: result.ok && result.canClose } : undefined,
+      notSaved: blocked ? { image: blocked.image, subImages: blocked.subImages, canRetry: result.ok && result.canClose } : undefined,
     });
     setDialog("close-blocked");
     setForm((f) => ({ ...f, storeStatus: previous }));
@@ -548,30 +557,28 @@ export function StoreFormView(props: Props) {
       // 이미지 저장은 점포 updatedAt 을 바꾸지 않는다(api 2026-10-14 확인) — 그래서 이어지는 점포 저장이 동시 수정(409)에 걸리지 않는다.
       // 바뀌면 폐점 + 이미지 저장이 409(먼저 수정했습니다)로 떨어진다.
       const closing = form.storeStatus === "CLOSED" && props.store.storeStatusCode !== "CLOSED";
-      // 이미지를 이 저장에서 이미 보냈는가 — setImage 는 이 async 안의 image 를 바꾸지 않으므로 따로 들고 간다
-      let imageSent = image.kind === "keep" && !hasSubImageChange;
+      // 대표 · 서브 이미지를 이 저장에서 이미 보냈는가(보낼 것이 없으면 보낸 것으로 본다) — setImage 는 이 async 안의 image 를 바꾸지 않으므로 따로 들고 간다
+      let mainSent = image.kind === "keep";
+      let subSent = !hasSubImageChange;
       if (closing) {
-        const imageFirst = await applyImages(storeId);
-        if (imageFirst && !imageFirst.ok) {
+        const first = await applyImages(storeId);
+        if (first.failed) {
           setDialog(null);
-          if (imageFirst.status === undefined) {
+          // 대표 이미지는 저장됐으면 칸을 풀어 다시 저장할 때 또 보내지 않는다
+          if (first.main?.ok) setImage({ kind: "keep" });
+          if (first.failed.status === undefined) {
             // 이미지가 바뀌었을 수도 있다 — 다시 받아 보이고 확인하게 한다
             router.refresh();
             setImage({ kind: "keep" });
             return setFailure({ title: "이미지 저장 결과를 확인하지 못해 폐점을 멈췄습니다.", detail: "최신 정보를 다시 불러왔습니다. 이미지를 확인한 뒤 다시 저장해 주세요." });
           }
-          if (hasSubImageChange) {
-            // 서브 이미지는 일부만 반영됐을 수 있다 — 다시 받은 목록으로 칸을 채운다(savedSubKey). 고른 대표 이미지는 남긴다
-            router.refresh();
-            return setFailure({
-              title: `이미지를 저장하지 못해 폐점하지 않았습니다 — ${imageFirst.message}`,
-              detail: "서브 이미지는 저장된 만큼 다시 불러왔습니다. 확인한 뒤 다시 저장해 주세요.",
-            });
-          }
-          return setFailure({ title: `이미지를 저장하지 못해 폐점하지 않았습니다 — ${imageFirst.message}`, detail: KEPT });
+          // 서브 이미지를 시도했으면 일부만 반영됐을 수 있다 — 다시 받아, 서버 목록이 바뀌었으면 그것으로 칸을 채운다(savedSubKey)
+          if (first.sub || first.main?.ok) router.refresh();
+          return setFailure({ title: `이미지를 저장하지 못해 폐점하지 않았습니다 — ${first.failed.message}`, detail: imageFailureDetail(first) });
         }
-        if (imageFirst) {
-          imageSent = true;
+        if (first.main || first.sub) {
+          mainSent = true;
+          subSent = true;
           // 이미지는 이미 바뀌었다 — 아래 점포 저장이 막혀도 화면이 새 이미지를 보이게 다시 받는다
           setImage({ kind: "keep" });
           router.refresh();
@@ -582,21 +589,20 @@ export function StoreFormView(props: Props) {
       // 확인과 저장 사이에 퇴근하지 않은 출근이 생겼다 — 같이 고친 칸까지 아무것도 저장되지 않았다(이미지는 위에서 먼저 보냈을 수 있다).
       // api 문구와 지금의 막힘을 보이고 점포상태를 되돌린다. 다른 칸은 입력한 그대로 둔다
       if (!result.ok && result.code === OPEN_CHECK_IN) {
-        const imageDone = closing && imageSent && image.kind !== "keep" ? (image.kind === "remove" ? "removed" : "saved") : null;
-        await checkClose(storeId, props.store.storeStatusCode, { message: result.message, image: imageDone });
+        const imageDone = closing && mainSent && image.kind !== "keep" ? (image.kind === "remove" ? "removed" : "saved") : null;
+        await checkClose(storeId, props.store.storeStatusCode, { message: result.message, image: imageDone, subImages: closing && subSent && hasSubImageChange });
         return;
       }
       if (result.ok) {
-        const imageResult = closing ? null : await applyImages(storeId);
-        if (imageResult && !imageResult.ok) {
-          // 점포 정보는 저장됐다. 새 수정 시각으로 다시 받고, 고른 대표 이미지는 남겨 다시 저장할 수 있게 한다.
-          // 서브 이미지는 일부만 반영됐을 수 있어 다시 받은 목록으로 칸을 채운다(savedSubKey)
+        const images = closing ? null : await applyImages(storeId);
+        if (images?.failed) {
+          // 점포 정보는 저장됐다. 새 수정 시각으로 다시 받는다 — 서버 서브 이미지 목록이 바뀌었으면 그것으로 칸을 채우고(savedSubKey),
+          // 대표 이미지는 실패했으면 고른 것을 남기고 저장됐으면 칸을 푼다
+          if (images.main?.ok) setImage({ kind: "keep" });
           router.refresh();
           refreshStores({ quiet: true });
-          return setFailure({
-            title: `점포 정보는 저장했지만 이미지는 저장하지 못했습니다 — ${imageResult.message}`,
-            detail: "선택한 대표 이미지는 그대로 두었습니다. 서브 이미지는 저장된 만큼 다시 불러왔습니다. 확인한 뒤 다시 저장해 주세요.",
-          });
+          const which = images.failed === images.main ? "대표 이미지" : "서브 이미지";
+          return setFailure({ title: `점포 정보는 저장했지만 ${which}는 저장하지 못했습니다 — ${images.failed.message}`, detail: imageFailureDetail(images) });
         }
         // 점포명 · 상태가 바뀌었으면 헤더 범위 선택기 · 점포 고르기에 바로 넣는다. 알림은 하나만 — 「수정되었습니다.」 토스트,
         // 폐점으로 처리한 것이 있으면 토스트 대신 결과 창(2026-11-03 사용자 지정). 「점포 목록이 변경되었습니다.」는 저장에서 띄우지 않는다(2026-11-16 사용자 지정)
@@ -614,7 +620,11 @@ export function StoreFormView(props: Props) {
         router.refresh();
         return setFailure({
           title: "수정 결과를 확인하지 못했습니다.",
-          detail: `최신 정보를 다시 불러왔습니다. 칸이 바뀌었으면 저장된 것입니다.${imageSent ? "" : " 대표 이미지는 아직 보내지 않았습니다."}${
+          detail: `최신 정보를 다시 불러왔습니다. 칸이 바뀌었으면 저장된 것입니다.${
+            [!mainSent && "대표 이미지", !subSent && "서브 이미지"].filter(Boolean).length
+              ? ` ${[!mainSent && "대표 이미지", !subSent && "서브 이미지"].filter(Boolean).join(" · ")}는 아직 보내지 않았습니다.`
+              : ""
+          }${
             // 폐점 결과를 모르면 퇴직 · 계약 종료도 이미 끝났을 수 있다
             closing ? ` ${CLOSING_UNKNOWN_RESULT_NOTE}` : ""
           }`,
@@ -1093,6 +1103,7 @@ export function StoreFormView(props: Props) {
           <ClosingCondition counts={closeBlock?.counts} />
           <p className="text-erp-label">
             점포상태를 이전 값으로 되돌렸습니다.
+            {closeBlock?.notSaved?.subImages && " 서브 이미지는 먼저 저장했습니다."}
             {closeBlock?.notSaved &&
               (closeBlock.notSaved.image === "saved"
                 ? " 대표 이미지는 먼저 저장했고, 다른 수정 내용은 저장되지 않았습니다 — 입력한 값은 그대로 두었습니다."

@@ -332,12 +332,15 @@ export function StoreSubImagesField({
     if (!files?.length) return;
     const room = SUB_IMAGE_MAX - slots.length;
     const picked = [...files];
-    const bad = picked.map((f) => [f, storeImageFileError(f, imageTypes)] as const).find(([, e]) => e);
+    // 형식 · 용량에 걸린 파일은 모두 「파일명 — 까닭」으로, 9장을 넘겨 뺀 것은 따로 한 줄로 알린다 — 말없이 빠지는 파일이 없게
+    const rejected = picked.flatMap((f) => {
+      const why = storeImageFileError(f, imageTypes);
+      return why ? [`${f.name} — ${why}`] : [];
+    });
     const ok = picked.filter((f) => !storeImageFileError(f, imageTypes));
     const added: SubImageSlot[] = ok.slice(0, room).map((file) => ({ key: `new-${++slotSeq}`, kind: "new", file, previewUrl: URL.createObjectURL(file) }));
-    setError(
-      bad ? `${bad[0].name} — ${bad[1]}` : ok.length > room ? `서브 이미지는 ${SUB_IMAGE_MAX}장까지 올릴 수 있습니다. 앞의 ${room}장만 넣었습니다.` : null,
-    );
+    const lines = [...rejected, ...(ok.length > room ? [`서브 이미지는 ${SUB_IMAGE_MAX}장까지 올릴 수 있습니다. ${ok.length - room}장은 넣지 않았습니다.`] : [])];
+    setError(lines.length ? lines.join("\n") : null);
     if (added.length) onChange([...slots, ...added]);
     if (input.current) input.current.value = "";
   };
@@ -422,7 +425,11 @@ export function StoreSubImagesField({
           </Button>
         )}
       </div>
-      <FieldMessage id={`${idPrefix}-sub-images`} message={error ?? undefined} />
+      {error && (
+        <p id={`${idPrefix}-sub-images`} role="alert" className="text-[13px] leading-[1.5] whitespace-pre-line text-erp-off">
+          {error}
+        </p>
+      )}
       <Note>
         {imageTypes.length
           ? `대표 이미지 다음에 이 순서로 픽업오더 앱에 보입니다. 끌어서 순서를 바꿀 수 있습니다. (${storeImageTypesText(imageTypes)}, 5MB까지, 최대 ${SUB_IMAGE_MAX}장)`
