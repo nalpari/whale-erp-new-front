@@ -1,7 +1,7 @@
 // node --test src/lib/store-image.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { imageKeyOf, storeImageAccept, storeImageFailureText, storeImageFileError, storeImageTypesOf, storeImageTypesText } from "./store-image.ts";
+import { imageKeyOf, storeImageAccept, storeImageFailureText, storeImageFileError, storeImageTypesOf, storeImageTypesText, storeSubImageFailureText } from "./store-image.ts";
 
 const TYPES = storeImageTypesOf(["JPG", "PNG"]);
 const MB = 1024 * 1024;
@@ -34,4 +34,12 @@ test("imageKeyOf: 서명(쿼리)만 다른 주소는 같은 이미지 — 쿼리
   assert.equal(imageKeyOf(a), imageKeyOf(b));
   assert.equal(imageKeyOf("https://s3.example/stores/1/abc.jpg"), "https://s3.example/stores/1/abc.jpg");
   assert.notEqual(imageKeyOf(a), imageKeyOf("https://s3.example/stores/1/def.thumb.jpg?X-Amz-Signature=1"));
+});
+
+test("서브 이미지 실패 문구 — 상태별로 가르고, 없으면 null", () => {
+  assert.equal(storeSubImageFailureText(undefined), null);
+  assert.match(storeSubImageFailureText("503") ?? "", /저장소/);
+  assert.match(storeSubImageFailureText("400") ?? "", /형식 · 크기/);
+  assert.match(storeSubImageFailureText("error") ?? "", /확인하지 못했습니다/);
+  assert.match(storeSubImageFailureText("409") ?? "", /모두 저장하지 못했습니다/);
 });

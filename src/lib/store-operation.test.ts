@@ -104,3 +104,37 @@ test("[모든 요일에 같게] — 월요일이 비었으면 하지 않는다",
   const f = { ...EMPTY_OPERATION_FORM, hours: { ...EMPTY_OPERATION_FORM.hours, MON: { start: "07:30", end: "21:00" } } };
   assert.deepEqual(copyFirstDayHours(f)?.hours.SUN, { start: "07:30", end: "21:00" });
 });
+
+test("브레이크 — 그 묶음에서 영업시간이 있는 모든 요일을 본다(요일마다 다를 때)", () => {
+  const f: OperationForm = {
+    ...EMPTY_OPERATION_FORM,
+    hours: { ...EMPTY_OPERATION_FORM.hours, MON: { start: "09:00", end: "18:00" }, TUE: { start: "12:00", end: "18:00" } },
+    breaks: { weekday: { start: "10:00", end: "11:00" }, weekend: { start: "", end: "" } },
+  };
+  assert.match(validateOperation(f).breakWeekday ?? "", /화요일 12:00 ~ 18:00/);
+  // 영업시간이 빈 요일(수~금)은 보지 않는다
+  assert.equal(validateOperation({ ...f, breaks: { ...f.breaks, weekday: { start: "15:00", end: "16:00" } } }).breakWeekday, undefined);
+});
+
+test("경계값 — 23:50 은 되고 23:55 · 24:00 · 9:00 은 안 된다, 끝 = 시작은 막고 브레이크는 영업 경계와 같아도 된다", () => {
+  const at = (start: string, end: string) => validateOperation({ ...EMPTY_OPERATION_FORM, hours: { ...EMPTY_OPERATION_FORM.hours, MON: { start, end } } }).hours;
+  assert.equal(at("09:00", "23:50"), undefined);
+  for (const end of ["23:55", "24:00"]) assert.equal(at("09:00", end), "월요일 — 시각은 10분 단위 HH:MM 입니다.");
+  assert.equal(at("9:00", "18:00"), "월요일 — 시각은 10분 단위 HH:MM 입니다.");
+  assert.match(at("09:00", "09:00") ?? "", /끝 시각은 시작보다 뒤/);
+  const open = withHours("09:00", "18:00");
+  for (const b of [{ start: "09:00", end: "10:00" }, { start: "17:00", end: "18:00" }])
+    assert.equal(validateOperation({ ...open, breaks: { weekday: b, weekend: { start: "", end: "" } } }).breakWeekday, undefined);
+  assert.equal(validateOperation({ ...open, breaks: { weekday: { start: "15:05", end: "16:00" }, weekend: { start: "", end: "" } } }).breakWeekday, "시각은 10분 단위 HH:MM 입니다.");
+});
+
+test("서브 이미지 계획 — 지우기와 순서 바꾸기가 섞여도 순서를 맞춘다", () => {
+  const saved = [11, 12, 13];
+  const mixed = planSubImages(saved, [{ kind: "saved", fileId: 13 }, { kind: "new", key: "n1" }, { kind: "saved", fileId: 11 }]);
+  assert.deepEqual(mixed.removed, [12]);
+  assert.deepEqual(mixed.orderAfter(new Map([["n1", 40]])), [13, 40, 11]);
+  // 지우기만 하고 순서가 그대로면 순서 저장은 없다
+  const onlyRemove = planSubImages(saved, [{ kind: "saved", fileId: 11 }, { kind: "saved", fileId: 13 }]);
+  assert.deepEqual(onlyRemove.removed, [12]);
+  assert.equal(onlyRemove.orderAfter(new Map()), null);
+});
