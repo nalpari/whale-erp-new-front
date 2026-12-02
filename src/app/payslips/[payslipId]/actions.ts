@@ -34,7 +34,7 @@ function failureOf(error: unknown, what: string): EditFailure {
     }
   }
   console.error(`급여명세서 ${what} 결과 모름`, error);
-  return { ok: false, unknown: true, message: `${what} 결과를 확인하지 못했습니다. 화면을 새로 고쳐 확인해 주세요.` };
+  return { ok: false, unknown: true, message: `${what} 결과를 확인하지 못했습니다. 화면을 새로고침해 확인해 주세요.` };
 }
 
 const send = async (method: "GET" | "PUT" | "POST", body?: object): Promise<RequestInit> => ({

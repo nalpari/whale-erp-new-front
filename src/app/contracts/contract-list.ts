@@ -286,14 +286,19 @@ export const savedCookieOf = (bpCodeId: number | string) => `contract-saved-${bp
 /** 쿠키가 사는 시간(초) — 저장 뒤 목록을 그릴 동안만. 목록이 그리면 SavedNotice 가 지운다 */
 export const SAVED_COOKIE_MAX_AGE = 60;
 
+// 저장 뒤 그 계약 상세에서 보이는 결과 알림(2026-12-02 사용자 지정 — 전엔 목록 위 띠, 개발 말투 · 줄표). 직원 확인을 기다려 계약이 바로 진행되지 않는 것
+// (가입 초대 · 소속 추가 확인 · 복귀 확인)만 띠로 남기고, 나머지는 토스트다(SAVED_TOASTS)
 const SAVED_NOTICES: Record<string, string> = {
-  DRAFT: "임시저장했습니다. 직원 이름을 눌러 이어 쓸 수 있습니다.",
-  PAPER: "종이 계약을 등록했습니다. 발송 · 전자서명 없이 바로 서명 완료입니다.",
-  SIGNUP_INVITE: "근로계약서를 저장하고 직원 휴대전화로 가입 초대 알림톡을 보냈습니다. 직원이 가입하면 직원 서명 대기로 넘어갑니다.",
-  IMMEDIATE_SEND: "근로계약서를 저장하고 직원 앱으로 보냈습니다. 직원이 서명하면 서명 완료입니다.",
-  AFFILIATION_CONFIRM: "근로계약서를 저장했습니다. 이 번호로 가입한 계정이 있어 소속 추가 확인을 기다립니다 — 직원이 이 점포 소속을 확인하면 앱에서 계약서를 봅니다.",
-  RETURN_CONFIRM: "근로계약서를 저장했습니다. 이 점포에서 퇴직한 직원의 계정이라 복귀 확인을 기다립니다 — 직원이 복귀를 확인하면 앱에서 계약서를 봅니다.",
+  DRAFT: "임시저장되었습니다.",
+  PAPER: "종이 계약이 등록되었습니다.",
+  SIGNUP_INVITE: "직원에게 가입 초대 알림톡을 보냈습니다. 직원이 가입하면 서명을 요청합니다.",
+  IMMEDIATE_SEND: "직원에게 서명을 요청했습니다.",
+  AFFILIATION_CONFIRM: "이미 가입한 직원이라 소속 추가 확인을 기다립니다. 직원이 확인하면 서명을 요청합니다.",
+  RETURN_CONFIRM: "이 점포에서 퇴직한 직원이라 복귀 확인을 기다립니다. 직원이 확인하면 서명을 요청합니다.",
 };
+
+/** 띠가 아니라 토스트로 알리는 결과 — 계약이 바로 진행된 것(임시저장 · 종이 계약 등록 · 앱으로 바로 보냄) */
+export const SAVED_TOASTS: ReadonlySet<string> = new Set(["DRAFT", "PAPER", "IMMEDIATE_SEND"]);
 
 /**
  * 저장 응답 → 안내 종류. 임시저장 · 종이 계약 등록은 상태로, 보낸 저장은 api 가 싣는 「시스템이 실제로 한 처리」(draftAction —

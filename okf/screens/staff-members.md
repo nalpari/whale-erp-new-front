@@ -4,7 +4,7 @@ title: 직원 정보 관리 화면 (구현)
 description: /staff-members 목록과 /staff-members/[id] 상세의 구현 상태 — 목록 · 상세를 api 에 붙였고, 목록 가입 상태 칸과 상세 가입 상태 줄에 가입 초대 재발송을 두었으며, 상세 머리에 퇴직 처리 · 퇴직일 변경 · 취소 확인창을, 기본 정보에 재입사로 이은 재직 이력 줄(WHALEERP-615)을, 그 아래에 비밀번호 초기화 확인창을, 그 아래에 가장 최근 근로계약 요약 칸을, 두 단 아래에 발송 이력 칸(WHALEERP-136)을, 오른쪽에 근무스케줄 · 출퇴근 현황 · 급여명세서 · TO-DO 영역을 영역마다 상세 요약 api(#183)로 따로 받아 두었다 — 근무스케줄은 데모대로 한 주 보기 · 주 넘김 · 주 선택 달력이다(2026-10-22 노영주, WHALEERP-185 기간 선택을 걷었다), 기본 정보 생년월일 줄에 [수정] 확인창(WHALEERP-602)을 두었다. 남은 것. 직원 앱 회원 탈퇴 계정은 목록 · 상세 가입 상태 칸과 상세 이메일 칸에 「탈퇴 계정」으로 보인다(WHALEERP-770).
 tags: [staff, screen, retirement, password-reset, invitation, birth-date]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-11-30T05:00:00Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-02T02:34:50Z }
 sources:
   - id: staff-members-lib
     resource: ../../src/lib/staff-members.ts
@@ -44,8 +44,8 @@ sources:
     last_modified: 2026-10-15T10:00:00Z
   - id: resend-invitation-button
     resource: ../../src/app/staff-members/resend-invitation-button.tsx
-    title: 가입 초대 재발송 버튼 · 확인창(WHALEERP-138) — 근로계약 관리 수정 권한(MN000006)으로 가린다
-    last_modified: 2026-10-23T05:20:57Z
+    title: 가입 초대 재발송 버튼 · 확인창(WHALEERP-138) — 근로계약 관리 수정 권한(MN000006)으로 가린다 확인창 본문 줄 사이는 띄우지 않는다(2026-12-02).
+    last_modified: 2026-12-02T02:35:00Z
   - id: staff-table
     resource: ../../src/app/staff-members/staff-table.tsx
     title: 목록 표 — 가입 상태 칸의 재발송 버튼, 가린 행의 이름 자리, 휴대전화번호 아이콘, 상세 링크에 목록 주소 ?back=, 빈 상태 fillEmpty, 계약 상태 칸 200px(꼬리표), 1260 창 기준 열 폭 · 표 상자 안 가로 스크롤(2026-11-18), 이름 링크는 재직 · 퇴직 직원(WHALEERP-763)
@@ -105,7 +105,7 @@ sources:
   - id: data-table
     resource: ../../src/components/common/data-table.tsx
     title: 공통 표 — 열 이름 줄 모양 headVariant(default · plain · none). 직원 상세만 plain · none 을 켠다. 목록 빈 상태 fillEmpty(고정 머리 scroll 표와 함께 써도 된다, 2026-11-05 — 이때 열 합이 넓으면 빈 표도 상자 안에서 가로로 민다, 2026-11-16)
-    last_modified: 2026-11-05T00:20:33Z
+    last_modified: 2026-12-02T02:35:00Z
   - id: attendance-query
     resource: ../../src/app/attendance-records/attendance-query.ts
     title: 출·퇴근 현황 조회 URL 쿼리 — 직원 상세 「관리」 주소가 쓰는 staffMemberId · employment · date · week · fixFrom/fixTo, 비고의 ENTRY_KIND_LABELS · REVIEW_REASONS, 다음날 표시 laterDayMark
@@ -133,7 +133,7 @@ sources:
   - id: birth-date
     resource: ../../src/lib/birth-date.ts
     title: 생년월일 정정 판정 — 버튼 노출 · 입력 검사 · 안내 문구 · 닫고 다시 받는 409
-    last_modified: 2026-11-09T05:36:58Z
+    last_modified: 2026-12-02T02:35:00Z
   - id: use-action-failure
     resource: ../../src/app/staff-members/[id]/use-action-failure.ts
     title: 상세 확인창 실패 처리(failureEffect) — 퇴직 처리는 모두, 비밀번호 초기화는 403 만, 생년월일 정정은 403 · 결과 모름을 쓴다

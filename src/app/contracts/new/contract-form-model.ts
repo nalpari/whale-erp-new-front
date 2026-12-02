@@ -108,6 +108,11 @@ export interface SaveResult {
   signedOverlap?: InProgressContract[];
   /** 저장 요청의 결과를 받지 못했다(저장 · 발송됐을 수 있음) — 같은 폼으로 다시 저장하지 못하게 막는다 */
   locked?: boolean;
+  /**
+   * 임시저장에 성공했다 — 목록으로 가지 않고 작성 화면에 머문다(2026-12-02 사용자 지정, 전엔 목록 + 「임시저장했습니다」 띠). 새 계약이면 화면이 이 ID 의
+   * 이어 쓰기 주소로 바꿔 다음 임시저장이 같은 계약을 고친다. 성공이라 error 는 빈 글자다
+   */
+  draftSaved?: { contractId: number };
 }
 
 /**
@@ -135,6 +140,26 @@ export function inProgressLine(c: InProgressContract, statusLabel: string): stri
   const period = c.startDate || c.endDate ? `${c.startDate ?? ""} ~ ${c.endDate ?? ""}`.trim() : null;
   return [c.name, period, statusLabel, `계약 ${c.contractId}`].filter(Boolean).join(" · ");
 }
+
+/** 대체 확인창 정보 상자의 계약 기간 — 「2026-12-01 ~ 기간의 정함 없음」. 시작일이 없으면 「-」(근로계약 상세 계약 기간과 같은 글자) */
+export function inProgressPeriod(c: Pick<InProgressContract, "startDate" | "endDate">): string {
+  return c.startDate ? `${c.startDate} ~ ${c.endDate ?? "기간의 정함 없음"}` : "-";
+}
+
+/**
+ * 대체하면 기존 계약에 일어나는 일 한 문장 — 그 계약들의 상태에 맞는 것만(2026-12-02 사용자 지정, 전엔 모든 상태를 늘어놓았다). 작성 중은 지우고,
+ * 그 밖(서명 요청 전 · 직원 서명 대기 · 직원 수정 요청)은 종료한다
+ */
+export function replaceOutcome(list: Pick<InProgressContract, "status">[]): string {
+  const drafts = list.filter((c) => c.status === "DRAFT").length;
+  if (drafts === list.length) return "기존 근로계약은 삭제됩니다.";
+  if (drafts === 0) return "기존 근로계약은 종료됩니다.";
+  return "작성 중인 근로계약은 삭제되고, 나머지 근로계약은 종료됩니다.";
+}
+
+/** 기존 계약의 이름이 지금 입력한 이름과 다른가 — 번호를 잘못 넣었을 수 있다. 이름이 없는 계약은 보지 않는다 */
+export const otherNameOf = (list: Pick<InProgressContract, "name">[], name: string): string | null =>
+  list.find((c) => c.name && c.name.trim() !== name.trim())?.name ?? null;
 
 /** 바로잡기로 다시 보낸 뒤 진행 중 목록(CONTRACT_IN_PROGRESS)으로 다시 물을 때 — 바로잡기 문구는 목록에 체결 완료가 있을 때만 */
 export const stillCorrecting = (body: CreateContractBody, list: InProgressContract[]): boolean =>

@@ -12,7 +12,7 @@ import { type CreateContractBody, type SavedContract, type SaveResult } from "./
 const isContractId = (id: unknown): id is number => Number.isInteger(id) && (id as number) >= 1 && (id as number) <= 2_147_483_647;
 
 /**
- * 근로계약서 초안 저장. 성공하면 목록으로 가서 시스템이 한 처리(가입 초대 · 소속 추가 확인 · 복귀 확인 · 즉시 발송)를 알린다(쿠키 savedCookieOf, WHALEERP-132). 실패하면 화면에 보일 문장을 돌려준다 —
+ * 근로계약서 초안 저장. 임시저장은 작성 화면에 머물고(draftSaved), 그 밖에 성공하면 목록으로 가서 시스템이 한 처리(가입 초대 · 소속 추가 확인 · 복귀 확인 · 즉시 발송)를 알린다(쿠키 savedCookieOf, WHALEERP-132). 실패하면 화면에 보일 문장을 돌려준다 —
  * api 의 400 · 404 · 409 문장(만 19세 미만, 같은 번호로 재직 중 등)을 그대로 쓴다. 같은 점포에 진행 중 계약이
  * 있으면(409 CONTRACT_IN_PROGRESS) 그 목록도 돌려줘 화면이 대체할지 묻는다(WHALEERP-129).
  * 초안 저장은 곧바로 보낸다(2026-10-19 재영) — 저장은 됐는데 가입 초대 · 소속 추가 확인 요청 알림톡이 실패하면(502) 그 계약 상세로 옮겨 알린다.
@@ -58,9 +58,13 @@ async function save(path: string, method: "POST" | "PUT", body: CreateContractBo
     console.error("근로계약 저장 응답을 받지 못함", contractId, e);
     return await unknownOutcome(contractId, back);
   }
+  // 임시저장은 작성 화면에 머문다 — 쓰다가 잠깐 저장하는 것이라 목록으로 보내면 매번 목록 → 이름 → 이어 쓰기로 돌아와야 했다(2026-12-02 사용자 지정)
+  if (saved.status === "DRAFT") return { error: "", draftSaved: { contractId: saved.contractId } };
   // 목록은 요청마다 새로 받는다(no-store). 따로 비울 캐시가 없다. 새 계약이면 점포 조건을 「전체」로 비운다
   const kind = savedKindOf(saved);
   const bp = (await bpHeader())["X-Bp-Code-Id"];
   if (kind && bp) (await cookies()).set(savedCookieOf(bp), kind, { path: "/", maxAge: SAVED_COOKIE_MAX_AGE, sameSite: "lax" });
-  redirect(await bpHref(listAfterSave(back, contractId === null ? null : body.storeId)));
+  // 저장(서명 요청 · 수정 저장) 뒤에는 그 계약 상세로 — 보낸 직후 궁금한 「잘 갔나 · 서명 기한」이 상세의 발송 · 서명 정보에 있다(2026-12-02 사용자 지정,
+  // 전엔 목록). 상세의 [목록]은 원래 보던 목록으로 돌아간다(새 계약이면 점포 조건을 「전체」로 비운 목록 — listAfterSave)
+  redirect(await bpHref(withBack(`/contracts/${saved.contractId}`, listAfterSave(back, contractId === null ? null : body.storeId))));
 }

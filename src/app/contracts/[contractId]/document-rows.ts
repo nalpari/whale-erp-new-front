@@ -35,13 +35,13 @@ const KNOWN = new Set([...PAPER_ORDER, "SIGNED_COPY", "SENT_ORIGINAL", "SIGNATUR
  * 체결됐는데 처리 완료본이 없을 때. 날인 직후면 곧 생기지만, 필기 서명 없이 체결된 옛 계약처럼 api 가 만들 수 없는 경우도 있어
  * 「잠시 뒤 생긴다」고 약속하지 않는다.
  */
-export const NO_SIGNED_COPY = "처리 완료본이 아직 없습니다. 서명 직후라면 잠시 뒤 새로 고쳐 주세요.";
+export const NO_SIGNED_COPY = "처리 완료본을 만들고 있습니다. 잠시 후 새로고침해 주세요.";
 
 /**
  * 마지막 발송의 보낸 원본이 아직 없을 때. api 는 발송 · 재발송 응답 뒤에 원본 PDF 를 만들어(늦으면 배치가) 직후에는 아직 없다 —
  * 재발송 직후 상세를 열면 원본이 안 보여 반영이 안 된 것처럼 보였다(통합테스트 IT-STAFF-005, 2026-11-13).
  */
-export const SENT_ORIGINAL_PENDING = "보낸 원본을 만드는 중입니다. 잠시 뒤 새로 고쳐 주세요.";
+export const SENT_ORIGINAL_PENDING = "보낸 원본을 만들고 있습니다. 잠시 후 새로고침해 주세요.";
 
 /**
  * 체결된 계약 — api 의 직원 앱 처리 완료본 내려받기(MyContractDocumentsService.executed)와 같은 기준: 체결 완료, 체결 완료에서 닫힌

@@ -1,5 +1,8 @@
 # Bundle history
 
+## 2026-12-02
+* **Update**: [Whale ERP Front](/whale-erp-front.md) · [Payslips screen](/screens/payslips.md) · [Staff members screen](/screens/staff-members.md) — 근로계약서 작성 · 이어 쓰기 · 상세 다듬기(사용자 지정): 칸 배치를 사고 순서로, 주휴일 요일 칸, 근로 조건 줄 가로선, 합계 줄 칸 합치기(DataTable `span` · FormGroup `divided`), 임시저장은 머물고 저장 뒤엔 상세로, 확인창 문구 · 버튼 이름, [직원 정보 수정] 자리, 긴 상세(근로계약 · 급여명세서) 맨 아래 버튼 묶음, 「새로 고쳐」 → 「새로고침해」, 저장 뒤 「필터 적용 중」이 잘못 켜지던 것(근로계약 · TO-DO).
+
 ## 2026-12-01
 * **Update**: spec-store `S-STRINF` 에 브레이크 타임 평일 · 주말 · 정기 휴무와 영업시간 분리 · 슬라이드 조작 위치를 반영해 P-20261201-170949-826c 로 올렸다(승인 대기).
 * **Update**: [점포 관리](/stores.md) — 정기 휴무는 앱 표시용이고 영업시간 입력과 따로다(사용자 지정): 휴무로 고른 요일도 영업시간 줄을 두고 입력받는다(등록 · 수정 · 상세), 브레이크도 휴무 요일에 넣는다. 데모 · 목업 · 1팀 ERD 메모를 맞췄다.

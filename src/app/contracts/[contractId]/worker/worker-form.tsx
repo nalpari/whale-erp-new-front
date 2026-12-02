@@ -2,7 +2,7 @@
 
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { Button, Checkbox, ConfirmDialog, DateField, Field, FieldMessage, FormGroup, TextField, useAction, useToast } from "@/components/common";
+import { Button, Checkbox, ConfirmDialog, DateField, Field, FieldMessage, FormGroup, TextField, useAction, useToast, RequiredMark } from "@/components/common";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { formatPhone, GENDERS, inProgressLine, shownProblems, type InProgressContract } from "../../new/contract-form-model";
 import { useInvalid } from "../../field-errors";
@@ -118,7 +118,7 @@ export function WorkerForm({
     <div ref={formRef} className="flex flex-col gap-[12px]">
       {/* 제목과 버튼은 세로 가운데 — 근로계약서 작성과 같다(2026-11-19 사용자 지정) */}
       <div className="flex items-center gap-[6px]">
-        <h2 className="flex-1 text-[18px] font-semibold text-erp-ink">근로자 정보 수정</h2>
+        <h2 className="flex-1 text-[18px] font-semibold text-erp-ink">직원 정보 수정</h2>
         <Button variant="off" href={at(withBack(`/contracts/${contractId}`, back))}>
           취소
         </Button>
@@ -162,7 +162,11 @@ export function WorkerForm({
             <FieldMessage id={ids.phone} message={errs.phone} />
           </div>
           <div ref={birthRef} data-invalid={errs.birthDate ? true : undefined} className="flex min-w-px flex-1 flex-col gap-[8px]">
-            <span className="text-[14px] font-medium text-erp-label">생년월일 *</span>
+            {/* 별표는 이름 · 휴대전화번호(Field)와 같은 빨간 필수 표시 — 글자로 「*」를 써 회색이었다(2026-12-02 사용자 지적) */}
+            <span className="text-[14px] font-medium text-erp-label">
+              생년월일
+              <RequiredMark />
+            </span>
             <DateField aria-label="생년월일" autoHyphen value={form.birthDate} onChange={(v) => set("birthDate", v)} />
             <FieldMessage id={ids.birthDate} message={errs.birthDate} />
           </div>
@@ -173,7 +177,10 @@ export function WorkerForm({
             data-invalid={errs.gender ? true : undefined}
             className="flex min-w-px flex-1 flex-col gap-[8px]"
           >
-            <span className="text-[14px] font-medium text-erp-label">성별 *</span>
+            <span className="text-[14px] font-medium text-erp-label">
+              성별
+              <RequiredMark />
+            </span>
             {/* 남 · 여는 근로계약서 작성과 같은 64px 카드 모양 선택, 외국인은 18px 뒤(2026-11-19 사용자 지정) */}
             <div className="flex min-h-[34px] items-center gap-[18px]">
               {/* 이름은 바깥 role=group(「성별」)이 단다 */}
