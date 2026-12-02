@@ -215,15 +215,18 @@ export function StoreFormView(props: Props) {
   const savedSubKey = props.mode === "edit" ? (props.store.subImages ?? []).map((i) => `${i.fileId}:${i.displayOrder}`).join(",") : "";
   /**
    * 이 화면이 이미 보낸 서브 이미지 결과 — 다시 받은 목록이 오기 전에 다시 저장해도 올린 파일을 또 올리거나 지운 것을 또 지우지 않게.
-   * ids 는 지금 서버 목록(순서대로), uploaded 는 올린 칸 key → fileId. null 이면 받은 목록 그대로다
+   * ids 는 지금 서버 목록(순서대로), uploaded 는 올린 칸 key → fileId, forKey 는 저장을 시작할 때의 받은 목록(savedSubKey).
+   * forKey 가 지금 받은 목록과 다르면 쓰지 않는다 — 저장하는 동안 목록을 다시 받아 칸이 리셋됐는데 끝난 저장이 옛 기록을 덮어쓰면,
+   * 방금 올린 이미지가 칸에 없어 「뺀 것」으로 잡혀 다음 저장에서 지워졌다(#349 리뷰)
    */
-  const [subSent, setSubSent] = useState<{ ids: number[]; uploaded: ReadonlyMap<string, number> } | null>(null);
+  const [subSentState, setSubSent] = useState<{ ids: number[]; uploaded: ReadonlyMap<string, number>; forKey: string } | null>(null);
   const [subFilledFor, setSubFilledFor] = useState(savedSubKey);
   if (subFilledFor !== savedSubKey) {
     setSubFilledFor(savedSubKey);
     setSubSlots(initialSubSlots());
     setSubSent(null);
   }
+  const subSent = subSentState?.forKey === savedSubKey ? subSentState : null;
 
   const store = props.mode === "edit" ? props.store : null;
   /** 저장된 서브 이미지 fileId(순서대로) · 칸이 그것과 다른가(뺌 · 새로 고름 · 순서). 이미 올린 새 칸은 저장된 칸으로 본다 */
@@ -451,7 +454,8 @@ export function StoreFormView(props: Props) {
     // 성공한 지우기 · 올리기를 그때그때 적어 둔다 — 중간에 실패해 다시 저장해도 이미 반영된 것은 다시 보내지 않는다
     let ids = [...savedSubIds];
     const uploaded = new Map(subSent?.uploaded);
-    const record = () => setSubSent({ ids, uploaded });
+    const forKey = savedSubKey;
+    const record = () => setSubSent({ ids, uploaded, forKey });
     for (const fileId of subPlan.removed) {
       const result = await deleteStoreSubImage(storeId, fileId).catch(unknownResult("서브 이미지 삭제"));
       if (!result.ok) {
