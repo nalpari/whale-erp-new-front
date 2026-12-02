@@ -58,8 +58,11 @@ import { bpPath } from "@/lib/bp-path";
 import { withHeaderStoreSearch } from "@/lib/store-scope";
 import { storeImageAccept, storeImageFileError, storeImageTypesText } from "@/lib/store-image";
 import {
+  addStoreSubImageAction,
   createStoreAction,
   deleteStoreImageAction,
+  deleteStoreSubImageAction,
+  reorderStoreSubImagesAction,
   getStoreTransitionsAction,
   putStoreImageAction,
   updateStoreAction,
@@ -67,6 +70,8 @@ import {
   type ActionFailure,
 } from "./actions";
 import { FieldMessage, StoreImage, StoreStatusBadge, StoreTypeCards } from "./store-parts";
+import { StoreIntroductionField, StoreOperationGroup, StoreSubImagesField, savedSubImageSlots, type SubImageSlot } from "./store-operation-fields";
+import { planSubImages, type OperationField } from "@/lib/store-operation";
 import { ClosingCheckList, ClosingCondition, ClosingResultDialog, hasClosingResult } from "./store-closing-parts";
 import { withBack } from "./stores-query";
 import { kstToday } from "@/lib/staff-members";
@@ -91,14 +96,15 @@ const unknownResult =
 /** 대표 이미지 칸 — 그대로 두기 · 새 파일(저장할 때 올림) · 지우기(저장할 때 지움) */
 type ImageChoice = { kind: "keep" } | { kind: "new"; file: File; previewUrl: string } | { kind: "remove" };
 
-/** imageTypes — 올릴 수 있는 형식(GET /enums StoreImageFileType). 비면 이미지 칸만 막는다 */
+/** imageTypes — 올릴 수 있는 형식(GET /enums StoreImageFileType). 비면 이미지 칸만 막는다. amenityLabels — 편의시설 목록 · 한글(GET /enums/StoreAmenity) */
 type Props =
-  | { mode: "create"; store?: never; backHref: string; imageTypes: readonly StoreImageFileType[] }
+  | { mode: "create"; store?: never; backHref: string; imageTypes: readonly StoreImageFileType[]; amenityLabels: EnumValue[] }
   | {
       mode: "edit";
       store: StoreDetail;
       backHref: string;
       imageTypes: readonly StoreImageFileType[];
+      amenityLabels: EnumValue[];
       /** 운영 조건 한글(GET /enums/StoreOperationRequirement). 새 점포는 미운영으로만 생겨 이 검증을 타지 않아 등록 화면엔 없다 */
       requirementLabels: EnumValue[];
     };
@@ -116,12 +122,15 @@ type Props =
  * 올릴 수 있다). 이미지만 실패하면 점포 저장은 그대로 두고 알린다 — 등록은 상세의 띠로, 수정은 이 화면의 띠로.
  */
 export function StoreFormView(props: Props) {
-  const { mode, backHref, imageTypes } = props;
+  const { mode, backHref, imageTypes, amenityLabels } = props;
   const router = useRouter();
   const getAddressCoordinate = useAction(getAddressCoordinateAction, { overlay: false });
   const verifyStoreBusiness = useAction(verifyStoreBusinessAction, { overlay: false });
   const putStoreImage = useAction(putStoreImageAction, { overlay: false });
   const deleteStoreImage = useAction(deleteStoreImageAction, { overlay: false });
+  const addStoreSubImage = useAction(addStoreSubImageAction, { overlay: false });
+  const reorderStoreSubImages = useAction(reorderStoreSubImagesAction, { overlay: false });
+  const deleteStoreSubImage = useAction(deleteStoreSubImageAction, { overlay: false });
   const getStoreTransitions = useAction(getStoreTransitionsAction, { overlay: false });
   const createStore = useAction(createStoreAction, { overlay: false });
   const updateStore = useAction(updateStoreAction, { overlay: false });
@@ -172,6 +181,9 @@ export function StoreFormView(props: Props) {
   /** 저장된 사업자정보를 재인증하려고 연 상태 — 대표자명 칸만 열린다(번호 · 개업일자는 저장 뒤 바꿀 수 없다). 인증을 마치면 다시 잠긴다 */
   const [reopenSaved, setReopenSaved] = useState(false);
   const [image, setImage] = useState<ImageChoice>({ kind: "keep" });
+  /** 서브 이미지 칸 — 저장된 것 + 새로 고른 것을 보일 순서대로. 점포를 저장한 뒤 지움 · 올림 · 순서를 이어서 보낸다 */
+  const initialSubSlots = () => (props.mode === "edit" ? savedSubImageSlots(props.store.subImages) : []);
+  const [subSlots, setSubSlots] = useState<SubImageSlot[]>(initialSubSlots);
   const [imageError, setImageError] = useState<string | null>(null);
   // [취소] 이탈 확인창 — 등록 화면에서 무언가 입력했으면 저장하지 않고 나간다고 한 번 묻는다(WHALEERP-696, 근로계약서 작성과 같은 문구)
   const [leaving, setLeaving] = useState(false);
@@ -197,8 +209,19 @@ export function StoreFormView(props: Props) {
     // 저장된 사업자정보는 다시 잠긴 「인증 완료」로 연다 — 재인증하려고 열어 둔 상태를 새 값에 남기지 않는다
     setReopenSaved(false);
   }
+  // 서브 이미지 저장은 점포 updatedAt 을 바꾸지 않는다 — 다시 받은 목록(fileId · 순서)이 바뀌면 그것으로 칸을 다시 채운다
+  const savedSubKey = props.mode === "edit" ? (props.store.subImages ?? []).map((i) => `${i.fileId}:${i.displayOrder}`).join(",") : "";
+  const [subFilledFor, setSubFilledFor] = useState(savedSubKey);
+  if (subFilledFor !== savedSubKey) {
+    setSubFilledFor(savedSubKey);
+    setSubSlots(initialSubSlots());
+  }
 
   const store = props.mode === "edit" ? props.store : null;
+  /** 저장된 서브 이미지 fileId(순서대로) · 칸이 그것과 다른가(뺌 · 새로 고름 · 순서) */
+  const savedSubIds = store ? savedSubImageSlots(store.subImages).flatMap((s) => (s.kind === "saved" ? [s.fileId] : [])) : [];
+  const subPlan = planSubImages(savedSubIds, subSlots);
+  const hasSubImageChange = subPlan.changed;
   /** 수정 뒤 돌아갈 상세(목록 쿼리를 싣는다) */
   const detailHref = store ? withBack(`/stores/${store.storeId}`, backHref) : "";
   const requirementLabels = props.mode === "edit" ? props.requirementLabels : [];
@@ -409,6 +432,37 @@ export function StoreFormView(props: Props) {
     return null;
   };
 
+  /** 서브 이미지를 칸대로 맞춘다 — 뺀 것 지우기 → 새 것 올리기(맨 뒤에 붙는다) → 순서가 다르면 순서 저장. 바뀐 것이 없으면 null */
+  const applySubImages = async (storeId: number) => {
+    if (!subPlan.changed) return null;
+    const newIds = new Map<string, number>();
+    for (const fileId of subPlan.removed) {
+      const result = await deleteStoreSubImage(storeId, fileId).catch(unknownResult("서브 이미지 삭제"));
+      if (!result.ok) return result;
+    }
+    for (const slot of subSlots) {
+      if (slot.kind !== "new") continue;
+      const data = new FormData();
+      data.append("file", slot.file, slot.file.name);
+      const result = await addStoreSubImage(storeId, data).catch(unknownResult("서브 이미지 저장"));
+      if (!result.ok) return result;
+      newIds.set(slot.key, result.fileId);
+    }
+    // 올린 것은 맨 뒤에 붙었다 — 지금 순서(남긴 것 + 올린 순서)가 칸 순서와 다를 때만 순서를 보낸다
+    const order = subPlan.orderAfter(newIds);
+    if (order) return reorderStoreSubImages(storeId, order).catch(unknownResult("서브 이미지 순서 저장"));
+    return { ok: true as const };
+  };
+
+  /** 대표 이미지 → 서브 이미지 순서로 보낸다. 먼저 실패한 것을 돌려준다(바뀐 것이 없으면 null) */
+  const applyImages = async (storeId: number) => {
+    const main = await applyImage(storeId);
+    if (main && !main.ok) return main;
+    const sub = await applySubImages(storeId);
+    if (sub && !sub.ok) return sub;
+    return main ?? sub;
+  };
+
   /**
    * 폐점 조건(퇴근하지 않은 출근 0건)을 지금 기준으로 확인한다. 채웠으면 { counts }(폐점 확인 값 — 없으면 null, 확인 창은 「수를 확인하지
    * 못했습니다」 안내로 연다)를 돌려주고, 못 채웠으면(확인을 못 한 것도), 또는 blocked 를 넘기면(저장이 이미 막혔으므로) 지금 확인 결과와
@@ -475,7 +529,9 @@ export function StoreFormView(props: Props) {
         }
         if (!result.ok) return applyServerError(result);
         // 점포는 생겼다 — 이미지가 실패해도 등록을 되돌리지 않고 상세에서 알린다(상태 코드만 주소에 싣는다)
+        // 대표 이미지가 실패해도 서브 이미지는 이어서 올린다 — 실패한 쪽을 따로 주소에 실어 상세가 맞는 문구를 보인다(코드 리뷰)
         const imageResult = await applyImage(result.storeId);
+        const subResult = await applySubImages(result.storeId);
         toast("saved");
         // 헤더 범위 선택기 · 점포 고르기에 새 점포를 바로 넣는다 — 「점포 목록이 변경되었습니다.」는 띄우지 않는다(quiet). 저장 토스트 하나로 끝낸다(2026-11-16 사용자 지정)
         refreshStores({ quiet: true });
@@ -483,6 +539,7 @@ export function StoreFormView(props: Props) {
         // 전엔 「전체」라 헤더와 필터가 갈렸다). 새 점포가 헤더 범위 밖이면 목록에는 없다(withHeaderStoreSearch 주석)
         const params = new URLSearchParams({ back: withHeaderStoreSearch(backHref) });
         if (imageResult && !imageResult.ok) params.set("imageFailed", String(imageResult.status ?? "error"));
+        if (subResult && !subResult.ok) params.set("subImageFailed", String(subResult.status ?? "error"));
         setSaved(true);
         return router.push(at(`/stores/${result.storeId}?${params}`));
       }
@@ -492,18 +549,26 @@ export function StoreFormView(props: Props) {
       // 바뀌면 폐점 + 이미지 저장이 409(먼저 수정했습니다)로 떨어진다.
       const closing = form.storeStatus === "CLOSED" && props.store.storeStatusCode !== "CLOSED";
       // 이미지를 이 저장에서 이미 보냈는가 — setImage 는 이 async 안의 image 를 바꾸지 않으므로 따로 들고 간다
-      let imageSent = image.kind === "keep";
+      let imageSent = image.kind === "keep" && !hasSubImageChange;
       if (closing) {
-        const imageFirst = await applyImage(storeId);
+        const imageFirst = await applyImages(storeId);
         if (imageFirst && !imageFirst.ok) {
           setDialog(null);
           if (imageFirst.status === undefined) {
             // 이미지가 바뀌었을 수도 있다 — 다시 받아 보이고 확인하게 한다
             router.refresh();
             setImage({ kind: "keep" });
-            return setFailure({ title: "대표 이미지 저장 결과를 확인하지 못해 폐점을 멈췄습니다.", detail: "최신 정보를 다시 불러왔습니다. 이미지를 확인한 뒤 다시 저장해 주세요." });
+            return setFailure({ title: "이미지 저장 결과를 확인하지 못해 폐점을 멈췄습니다.", detail: "최신 정보를 다시 불러왔습니다. 이미지를 확인한 뒤 다시 저장해 주세요." });
           }
-          return setFailure({ title: `대표 이미지를 저장하지 못해 폐점하지 않았습니다 — ${imageFirst.message}`, detail: KEPT });
+          if (hasSubImageChange) {
+            // 서브 이미지는 일부만 반영됐을 수 있다 — 다시 받은 목록으로 칸을 채운다(savedSubKey). 고른 대표 이미지는 남긴다
+            router.refresh();
+            return setFailure({
+              title: `이미지를 저장하지 못해 폐점하지 않았습니다 — ${imageFirst.message}`,
+              detail: "서브 이미지는 저장된 만큼 다시 불러왔습니다. 확인한 뒤 다시 저장해 주세요.",
+            });
+          }
+          return setFailure({ title: `이미지를 저장하지 못해 폐점하지 않았습니다 — ${imageFirst.message}`, detail: KEPT });
         }
         if (imageFirst) {
           imageSent = true;
@@ -522,14 +587,15 @@ export function StoreFormView(props: Props) {
         return;
       }
       if (result.ok) {
-        const imageResult = closing ? null : await applyImage(storeId);
+        const imageResult = closing ? null : await applyImages(storeId);
         if (imageResult && !imageResult.ok) {
-          // 점포 정보는 저장됐다. 새 수정 시각으로 다시 받고, 고른 이미지는 남겨 다시 저장할 수 있게 한다
+          // 점포 정보는 저장됐다. 새 수정 시각으로 다시 받고, 고른 대표 이미지는 남겨 다시 저장할 수 있게 한다.
+          // 서브 이미지는 일부만 반영됐을 수 있어 다시 받은 목록으로 칸을 채운다(savedSubKey)
           router.refresh();
           refreshStores({ quiet: true });
           return setFailure({
-            title: `점포 정보는 저장했지만 대표 이미지는 저장하지 못했습니다 — ${imageResult.message}`,
-            detail: "선택한 이미지는 그대로 두었습니다. 다시 저장해 주세요.",
+            title: `점포 정보는 저장했지만 이미지는 저장하지 못했습니다 — ${imageResult.message}`,
+            detail: "선택한 대표 이미지는 그대로 두었습니다. 서브 이미지는 저장된 만큼 다시 불러왔습니다. 확인한 뒤 다시 저장해 주세요.",
           });
         }
         // 점포명 · 상태가 바뀌었으면 헤더 범위 선택기 · 점포 고르기에 바로 넣는다. 알림은 하나만 — 「수정되었습니다.」 토스트,
@@ -589,6 +655,7 @@ export function StoreFormView(props: Props) {
   };
 
   const statusOptions = store ? nextStatuses(store.storeStatusCode) : [];
+  const operationErrors = errors as Partial<Record<OperationField, string>>;
   const hasImage = image.kind === "new" || (image.kind === "keep" && Boolean(store?.image));
   const shownImageUrl = image.kind === "new" ? image.previewUrl : image.kind === "remove" ? null : (store?.image?.url ?? null);
   const imageLocked = saving || checkingClose || closedOrBlocked || imageTypes.length === 0;
@@ -647,7 +714,7 @@ export function StoreFormView(props: Props) {
           <Button
             variant="off"
             disabled={saving || saved}
-            onClick={() => (shouldConfirmStoreLeave({ form, imageChosen: image.kind !== "keep", createUncertain }) ? setLeaving(true) : router.push(at(backHref)))}
+            onClick={() => (shouldConfirmStoreLeave({ form, imageChosen: image.kind !== "keep" || subSlots.length > 0, createUncertain }) ? setLeaving(true) : router.push(at(backHref)))}
           >
             취소
           </Button>
@@ -663,8 +730,8 @@ export function StoreFormView(props: Props) {
       {failure && <NoticeBand title={failure.title} detail={failure.detail} />}
       {store && store.storeStatusCode === "CLOSED" && <NoticeBand tone="info" title="폐점 점포는 조회만 할 수 있습니다. 영업을 다시 시작하려면 신규 점포로 등록해 주세요." />}
 
-      {/* 두 묶음은 같은 선에서 끝나게 높이를 맞춘다(FormGroup 상자가 flex-1 로 늘어난다, 2026-10-16 점검) */}
-      <div className="grid grid-cols-2 gap-[24px]">
+      {/* 두 단 — 왼쪽 점포 기본정보, 오른쪽 사업자정보 · 점포 운영정보. 각 단은 내용만큼의 높이다(데모와 같다, 2026-11-30) */}
+      <div className="grid grid-cols-2 items-start gap-[24px]">
         <FormGroup title="점포 기본정보">
           {/* 화면에서 고칠 수 없는 점포상태를 맨 위에 두고, 그다음 점포유형을 둔다(2026-10-16 점검). 점포유형은 등록
               뒤 바꿀 수 없다 — 등록 화면에서만 큰 선택 카드로 고른다. 수정 화면에서는 이 카드를 보이지 않고, 위
@@ -751,8 +818,9 @@ export function StoreFormView(props: Props) {
               }
               setForm((f) => ({ ...f, ...a, ...(cleared && { latitude: "", longitude: "", isLocationApplied: false }) }));
               clearError("addressDetail");
+              clearError("address");
             }}
-            detailError={errors.addressDetail}
+            detailError={errors.addressDetail ?? errors.address}
             onChoose={handleAddressChoose}
             // 운영 점포는 위도 · 경도가 있어야 하고 그 좌표는 이 주소에서 나온다 — 비워 둔 채로는 운영 상태를
             // 유지할 수 없으니 [지우기]를 숨긴다. 새 주소로 바꾸는 것(검색해 고르기)은 그대로 된다(2026-10-19).
@@ -818,6 +886,12 @@ export function StoreFormView(props: Props) {
               위도 · 경도가 없으면 <b className="font-semibold">출퇴근 위치적용</b>을 사용으로 바꿀 수 없습니다.
             </Note>
           </Stack>
+          <StoreIntroductionField
+            value={form.operation.introduction}
+            onChange={(introduction) => set("operation", { ...form.operation, introduction }, "introduction")}
+            errors={operationErrors}
+            messageId={messageId}
+          />
           <Labeled label="대표 이미지">
             <div className="flex items-end gap-[18px]">
               <StoreImage size={184} url={shownImageUrl} name={form.name.trim() || "점포"} />
@@ -857,8 +931,10 @@ export function StoreFormView(props: Props) {
               </div>
             </div>
           </Labeled>
+          <StoreSubImagesField slots={subSlots} onChange={setSubSlots} imageTypes={imageTypes} disabled={imageLocked} idPrefix={ids} />
         </FormGroup>
 
+        <div className="flex flex-col gap-[24px]">
         <FormGroup
           title={
             // 인증 상태는 상자 머리가 아니라 이 묶음 제목 옆에 둔다(2026-10-22 사용자 지정)
@@ -975,6 +1051,16 @@ export function StoreFormView(props: Props) {
             />
           </Stack>
         </FormGroup>
+        {/* 점포 운영정보(픽업오더 앱이 읽는 값)는 사업자정보 아래 — 모두 선택이라 운영 전환 조건이 아니다(2026-11-30 사용자 지정, okf stores.md) */}
+        <StoreOperationGroup
+          value={form.operation}
+          onChange={(operation, field) => set("operation", operation, field)}
+          amenityLabels={amenityLabels}
+          errors={operationErrors}
+          messageId={messageId}
+          disabled={closedOrBlocked}
+        />
+        </div>
       </div>
 
       <FormGroup title="점포 공간정보">

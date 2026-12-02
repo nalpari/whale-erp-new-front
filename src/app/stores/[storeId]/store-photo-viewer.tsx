@@ -11,13 +11,13 @@ import { drawnUrlOf, StoreImagePicture } from "../store-image-picture";
  * 바깥(배경)을 눌러도 닫힌다. 원본은 잘리지 않게 화면 안에 들어가는 만큼 줄여 보인다.
  * 이미지를 끝내 그리지 못하면(만료 · 지워진 파일) 원본 보기 버튼을 거두고 점포 아이콘(fallback)만 둔다 — 깨진 원본 팝업을 열지 않는다(코드 리뷰).
  */
-export function StorePhotoViewer({ url, name, boxClass, fallback }: { url: string; name: string; boxClass: string; fallback: ReactNode }) {
+export function StorePhotoViewer({ url, name, label, boxClass, fallback }: { url: string; name: string; label?: string; boxClass: string; fallback: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [open, setOpen] = useState(false);
   // 그리지 못한 주소 — 새로고침으로 새 주소를 받으면 다시 그려 본다
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
-  const alt = `${name} 대표 이미지`;
+  const alt = label ?? `${name} 대표 이미지`;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -68,6 +68,49 @@ export function StorePhotoViewer({ url, name, boxClass, fallback }: { url: strin
         </div>
       </dialog>
     </>
+  );
+}
+
+/**
+ * 대표 이미지 칸의 슬라이드 — 대표 → 서브 순서로 한 장씩 넘겨 본다(2026-11-30 사용자 지정). 넘기기 화살표 · 「현재 / 전체」는 사진 위가 아니라
+ * 사진 바로 아래 한 줄이다 — 사진 위에 얹으니 눈에 띄지 않았다(2026-12-01 사용자 지정). 한 장뿐이면 화살표 · 번호를 두지 않는다.
+ * 화살표는 26px 흰 바탕 · 회청 테두리 버튼(회색 머리 줄 안 버튼과 같은 크기), 번호는 13px 500 먹색 · 전체 장수는 회색이다
+ */
+export function StorePhotoSlider({ photos, boxClass, fallback }: { photos: { key: string; url: string; name: string; label: string }[]; boxClass: string; fallback: ReactNode }) {
+  const [index, setIndex] = useState(0);
+  if (photos.length === 0) return fallback;
+  const current = Math.min(index, photos.length - 1);
+  const photo = photos[current];
+  const viewer = <StorePhotoViewer key={photo.key} url={photo.url} name={photo.name} label={photo.label} boxClass={boxClass} fallback={fallback} />;
+  if (photos.length === 1) return viewer;
+  const step = (by: number) => setIndex((current + by + photos.length) % photos.length);
+  return (
+    <div className="flex flex-col gap-[10px]">
+      {viewer}
+      <div className="flex items-center justify-center gap-[12px]">
+        <SlideArrow direction={-1} onClick={() => step(-1)} />
+        <span className="min-w-[44px] text-center text-[13px] font-medium text-erp-ink" aria-live="polite">
+          {current + 1}
+          <span className="text-erp-label"> / {photos.length}</span>
+        </span>
+        <SlideArrow direction={1} onClick={() => step(1)} />
+      </div>
+    </div>
+  );
+}
+
+function SlideArrow({ direction, onClick }: { direction: -1 | 1; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={direction < 0 ? "이전 사진" : "다음 사진"}
+      className="grid size-[26px] place-items-center rounded-[2px] border border-erp-brand bg-white text-erp-ink transition-colors duration-150 ease-out hover:bg-erp-subtle motion-reduce:transition-none"
+    >
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+        <path d={direction < 0 ? "M8.5 3 4.5 7l4 4" : "M5.5 3l4 4-4 4"} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
   );
 }
 

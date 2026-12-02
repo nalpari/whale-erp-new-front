@@ -2,8 +2,9 @@ import { notFound } from "next/navigation";
 import { Badge, DetailTable, DetailValues, NoticeBand, Tag, type DetailRow } from "@/components/common";
 import { getEnum } from "@/lib/api";
 import { formatDateTime, formatPhone, wasUpdated } from "@/lib/format";
-import { storeImageFailureText } from "@/lib/store-image";
-import { getStore } from "@/lib/stores";
+import { storeImageFailureText, storeSubImageFailureText } from "@/lib/store-image";
+import { getStore, getStoreAmenityLabels } from "@/lib/stores";
+import { operationFormOf } from "@/lib/store-operation";
 import { CodeLabel } from "@/components/site/code-label";
 import { LocationApplyTip } from "@/components/site/location-apply-field";
 import { formatBizNumber, hasStoreCoordinates } from "@/lib/store-view";
@@ -14,7 +15,8 @@ import { backHrefOf } from "../stores-query";
 import { HistoryButton } from "./history-dialog";
 import { ImageFailedNotice } from "./image-failed-notice";
 import { StoreDetailActions } from "./store-detail-actions";
-import { StorePhotoViewer } from "./store-photo-viewer";
+import { StorePhotoSlider } from "./store-photo-viewer";
+import { StoreOperationTable } from "../store-operation-view";
 
 const muted = (text: string) => <span className="text-erp-muted">{text}</span>;
 const orDash = (v: string | null | undefined) => (v ? v : muted("-"));
@@ -57,12 +59,13 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
   const backHref = backHrefOf(search.back);
 
   // 운영 조건 한글(GET /enums/StoreOperationRequirement)을 못 받아도 상세는 연다 — 문구가 값 그대로 보일 뿐이다
-  const [store, requirementLabels] = await Promise.all([
+  const [store, requirementLabels, amenityLabels] = await Promise.all([
     getStore(storeId).catch(storeDenied(storeId)),
     getEnum("StoreOperationRequirement").catch((error: unknown) => {
       console.error("운영 조건 한글 조회 실패", storeId, error);
       return [];
     }),
+    getStoreAmenityLabels(),
   ]);
   if ("denied" in store) return <StoreDenied message={store.denied} />;
 
@@ -112,6 +115,12 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
       value: hasStoreCoordinates(store.latitude, store.longitude) && store.isLocationApplied ? "사용" : "미사용",
     },
     { label: "재직직원", value: <span>{store.staffCount.toLocaleString("ko-KR")}명</span> },
+    // 점포 소개 — 픽업오더 앱 점포 정보에 보인다(okf stores.md 「점포 운영정보」). 줄바꿈 그대로, 없으면 「-」
+    {
+      label: "점포 소개",
+      multiline: true,
+      value: store.introduction ? <span className="py-[4px] break-words whitespace-pre-wrap">{store.introduction}</span> : muted("-"),
+    },
   ];
   // 등록 · 최종수정 — 기본정보 카드에서 빼 사업자정보 아래 따로 둔 상자(2026-11-18 사용자 지정 · 1260 작업, 전엔 기본정보 사진 아래 「변경이력」 줄).
   // [변경이력] 버튼은 이 상자 제목 줄 오른쪽에 있다(DetailTable action). 고친 적 없으면(최종수정일시가 등록일시와 같으면, wasUpdated)
@@ -179,8 +188,18 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
     { label: "사업자주소", value: addressLines(b.zipCode, b.address, b.addressDetail), multiline: true },
   ];
 
+  const operation = operationFormOf(store);
+  // 대표 → 서브 순서로 한 장씩 넘겨 본다. 주소가 없는 사진(저장소를 못 쓴 때)은 뺀다
+  const photos = [
+    ...(store.image?.url ? [{ key: `main-${store.image.fileId}`, url: store.image.url, name: store.name, label: `${store.name} 대표 이미지` }] : []),
+    ...[...(store.subImages ?? [])]
+      .sort((a, b) => a.displayOrder - b.displayOrder)
+      .flatMap((i) => (i.url ? [{ key: `sub-${i.fileId}`, url: i.url, name: store.name, label: `${store.name} 서브 이미지 ${i.displayOrder}` }] : [])),
+  ];
+
   const bpInactive = store.bpAccountStatusCode !== "ACTIVE";
-  const imageFailure = storeImageFailureText(search.imageFailed);
+  // 등록 직후 대표 · 서브 이미지 중 실패한 쪽만 알린다 — 둘 다면 두 문장을 잇는다
+  const imageFailure = [storeImageFailureText(search.imageFailed), storeSubImageFailureText(search.subImageFailed)].filter(Boolean).join(" ") || null;
   // 사진이 없으면 원래 쓰던 회색 바탕 · 점포 아이콘(2026-11-03 사용자 지정)
   const noPhoto = (
     <span role="img" aria-label="대표 이미지 없음" className={`grid shrink-0 place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${PHOTO_BOX}`}>
@@ -225,30 +244,21 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
               따로 상자로 빼고 출퇴근 위치적용을 따로 한 줄로 빼니 좁은 창에서도 들어갔다(1366 은 그대로, 1260 은 위치정보의 경도만 아랫줄로).
               창이 1260 미만이면(틀은 1260 으로 가로 스크롤) 기본정보 → 공간정보 → 사업자정보 → 변경이력 순서로 위아래로 쌓는다(order, 사용자 지정).
               유형 태그는 위 점포명 줄로 옮겨 여기서는 다시 적지 않는다. 상태는 배지 대신 표 맨 위 점포상태 줄로 보인다(2026-10-19 점검). */}
+          {/* 두 단 — 왼쪽 점포 기본정보 · 점포 공간정보, 오른쪽 사업자정보 · 점포 운영정보 · 변경이력(2026-11-30 사용자 지정 — 데모 · okf stores.md 「점포 운영정보」).
+              창이 1260 미만이면(틀은 1260 으로 가로 스크롤) 왼쪽 단 → 오른쪽 단 순서로 위아래로 쌓는다. 유형 태그는 위 점포명 줄, 상태는 표 맨 위 점포상태 줄이다 */}
           <div className="grid grid-cols-1 items-start gap-[24px] min-[1260px]:grid-cols-2">
-            <div className="order-1 min-[1260px]:order-none">
+            <div className="flex min-w-0 flex-col gap-[24px]">
               {/* 사진 칸 — 위쪽에 붙이고, 표와 사이 세로선은 두지 않는다(2026-11-03 사용자 지정). 칸에 맞게 가운데를 잘라 채우고 누르면 원본을 크게 본다 */}
               <DetailTable
                 title="점포 기본정보"
                 rows={basicRows}
                 labelWidth={BASIC_LABEL_WIDTH}
-                aside={<div className="flex h-full items-center p-[18px]">{store.image?.url ? <StorePhotoViewer url={store.image.url} name={store.name} boxClass={PHOTO_BOX} fallback={noPhoto} /> : noPhoto}</div>}
-              />
-            </div>
-            <div className="order-3 min-[1260px]:order-none">
-              <DetailTable
-                title={
-                  <>
-                    사업자정보
-                    <span className="ml-[10px] inline-flex align-middle">
-                      <Badge tone={b.isVerified ? "on" : "off"}>{b.isVerified ? "인증 완료" : "미인증"}</Badge>
-                    </span>
-                  </>
+                aside={
+                  <div className="flex h-full items-center p-[18px]">
+                    <StorePhotoSlider photos={photos} boxClass={PHOTO_BOX} fallback={noPhoto} />
+                  </div>
                 }
-                rows={bizRows}
               />
-            </div>
-            <div className="order-2 min-[1260px]:order-none">
               {/* 점포 기본정보 · 사업자정보와 같은 DetailTable — 라벨은 "층구분"이고, 지상 1층 같은 값도 매장평수(평) ·
                   전용면적(㎡) · 좌석 수와 함께 오른쪽 데이터 줄에 구분선(|)으로 나열한다. 매장평수와 전용면적은 같은
                   면적의 단위 차이가 아니라 서로 다른 두 항목이라(okf/stores.md S-ALHLHW) 값마다 단위를 그대로 적어
@@ -274,7 +284,20 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
                 }
               />
             </div>
-            <div className="order-4 min-[1260px]:order-none">
+            <div className="flex min-w-0 flex-col gap-[24px]">
+              <DetailTable
+                title={
+                  <>
+                    사업자정보
+                    <span className="ml-[10px] inline-flex align-middle">
+                      <Badge tone={b.isVerified ? "on" : "off"}>{b.isVerified ? "인증 완료" : "미인증"}</Badge>
+                    </span>
+                  </>
+                }
+                rows={bizRows}
+              />
+              {/* 점포 운영정보(픽업오더 앱이 읽는 값) — 정기 휴무 · 영업시간 · 브레이크 타임 · 편의시설 */}
+              <StoreOperationTable operation={operation} amenityLabels={amenityLabels} />
               {/* 변경이력 상자 — 제목 줄 오른쪽에 [변경이력] 버튼(보기만 하는 버튼이라 흰 바탕 · 브랜드 테두리 outline), 아래 등록 · 최종수정 두 줄
                   (2026-11-18 사용자 지정 — 전엔 기본정보 사진 아래 한 줄 · 버튼은 그 줄 오른쪽 끝) */}
               <DetailTable title="변경이력" action={<HistoryButton storeId={store.storeId} variant="outline" />} rows={historyRows} />

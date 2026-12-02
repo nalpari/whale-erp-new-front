@@ -274,6 +274,9 @@ export function StoreDetailActions({
                     [
                       { code: "BUSINESS_VERIFICATION", missingWord: "미인증" },
                       { code: "COORDINATES", missingWord: "미저장" },
+                      // 점포 주소 · 연락처 — 픽업오더 앱에 보이는 값이라 미운영 → 운영 조건에 더했다(2026-12-02 api · STORE-2 변경)
+                      { code: "ADDRESS", missingWord: "미입력" },
+                      { code: "PHONE", missingWord: "미입력" },
                     ] as const
                   ).map(({ code, missingWord }) => {
                     const missing = transitions.missingForOperation.includes(code);
@@ -284,7 +287,7 @@ export function StoreDetailActions({
                     );
                   })}
                   {transitions.missingForOperation
-                    .filter((m) => m !== "BUSINESS_VERIFICATION" && m !== "COORDINATES")
+                    .filter((m) => !["BUSINESS_VERIFICATION", "COORDINATES", "ADDRESS", "PHONE"].includes(m))
                     .map((m) => (
                       <li key={m}>
                         {labelOf(requirementLabels, m)} - <span className="text-erp-off">미충족</span>

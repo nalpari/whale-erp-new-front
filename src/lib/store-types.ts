@@ -30,6 +30,15 @@ export type StoreBusinessInput = Schemas["StoreBusinessInputDto"];
 export type BusinessVerificationInput = Schemas["VerifyStoreBusinessDto"];
 export type BusinessVerificationResult = Schemas["StoreBusinessVerificationResponseDto"];
 
+/** 서브 이미지 — displayOrder(1~9) 순서로 온다. url 은 대표 이미지처럼 5분 서명 주소, 저장소를 못 쓰면 null */
+export type StoreSubImage = Schemas["StoreSubImageResponseDto"];
+/** enum Weekday(MON~SUN) — 영업시간 요일 */
+export type Weekday = Schemas["Weekday"];
+/** enum StoreAmenity — 편의시설. 한글은 GET /enums/StoreAmenity, 아이콘은 화면이 값마다 갖는다 */
+export type StoreAmenity = Schemas["StoreAmenity"];
+/** 등록 · 수정 요청의 점포 운영정보 칸(점포 소개 · 영업시간 · 브레이크 · 편의시설) */
+export type StoreOperationInput = Required<Pick<CreateStoreInput, "introduction" | "businessHours" | "breakTimes" | "amenities">>;
+
 /** 공통코드 STORE_STATUS */
 export type StoreStatus = StoreSummary["storeStatusCode"];
 /** 공통코드 STORE_TYPE */
