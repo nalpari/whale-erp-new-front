@@ -1,0 +1,196 @@
+// 점포 운영정보(픽업오더 앱이 읽는 값) — 정기 휴무 · 영업시간 · 브레이크 타임 · 점포 소개 · 편의시설의 칸 값 · 검사 · 요청 만들기.
+// 정책은 okf stores.md 「점포 운영정보」(2026-11-27 류제영 검토 · 2026-12-01 브레이크 평일 · 주말, spec-store S-STRINF · 1팀 확인 필요).
+// api 계약(2026-12-02): POST · PUT /stores 의 introduction · businessHours · breakTimes · amenities. 서브 이미지는 따로 경로다(stores.ts).
+// node --test 가 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
+import type { StoreAmenity, StoreDetail, StoreOperationInput, Weekday } from "./store-types.ts";
+
+/** 요일 — api enum Weekday. 값마다 순서를 적게 해 두어 enum 이 바뀌면 컴파일이 깨진다 */
+const DAY_ORDER = { MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6, SUN: 7 } satisfies Record<Weekday, number>;
+export const DAYS = (Object.keys(DAY_ORDER) as Weekday[]).sort((a, b) => DAY_ORDER[a] - DAY_ORDER[b]);
+/** 요일 한 글자 — 공통코드 · enum 한글이 아니라 달력 글자라 코드에 둔다 */
+export const DAY_LABEL: Record<Weekday, string> = { MON: "월", TUE: "화", WED: "수", THU: "목", FRI: "금", SAT: "토", SUN: "일" };
+/** 브레이크 타임 묶음 — 평일(월~금) · 주말(토 · 일)(2026-12-01 사용자 결정) */
+export const BREAK_GROUPS = { weekday: ["MON", "TUE", "WED", "THU", "FRI"], weekend: ["SAT", "SUN"] } as const satisfies Record<string, readonly Weekday[]>;
+export type BreakGroup = keyof typeof BREAK_GROUPS;
+export const BREAK_GROUP_LABEL: Record<BreakGroup, { name: string; days: string }> = {
+  weekday: { name: "평일", days: "월~금" },
+  weekend: { name: "주말", days: "토 · 일" },
+};
+
+/** 점포 소개 상한 — 500자, 줄바꿈 보존(api 와 같다) */
+export const INTRODUCTION_MAX = 500;
+/** 서브 이미지 상한 — 대표 이미지와 따로 9장(api 409 「서브 이미지는 9장까지 올릴 수 있습니다.」) */
+export const SUB_IMAGE_MAX = 9;
+
+export type TimeRange = { start: string; end: string };
+export type OperationForm = {
+  /** 정기 휴무 요일 — 앱에 보여 주는 표시일 뿐이라 영업시간 입력을 막지 않는다(2026-12-01 사용자 지정). 비면 「연중무휴」 */
+  holidays: Weekday[];
+  /** 요일마다 영업 시작 · 끝(HH:MM, "" 는 없음) — 정기 휴무 요일도 받는다 */
+  hours: Record<Weekday, TimeRange>;
+  breaks: Record<BreakGroup, TimeRange>;
+  introduction: string;
+  /** 고른 편의시설 — 보낼 때 enum 순서로 맞춘다 */
+  amenities: StoreAmenity[];
+};
+
+const emptyRange = (): TimeRange => ({ start: "", end: "" });
+const emptyHours = () => Object.fromEntries(DAYS.map((d) => [d, emptyRange()])) as Record<Weekday, TimeRange>;
+export const EMPTY_OPERATION_FORM: OperationForm = {
+  holidays: [],
+  hours: emptyHours(),
+  breaks: { weekday: emptyRange(), weekend: emptyRange() },
+  introduction: "",
+  amenities: [],
+};
+
+const isDay = (v: unknown): v is Weekday => typeof v === "string" && Object.hasOwn(DAY_ORDER, v);
+/** api 가 "HH:MM:SS" 로 줄 수도 있어 앞 다섯 글자만 쓴다 */
+const hhmm = (v: string | null | undefined) => (v ? v.slice(0, 5) : "");
+
+type OperationDetail = Pick<StoreDetail, "introduction" | "businessHours" | "breakTimes" | "amenities">;
+
+/** 상세 값으로 칸을 채운다. 영업시간을 넣은 적이 없으면 빈 목록이 온다 */
+export function operationFormOf(d: OperationDetail): OperationForm {
+  const rows = (d.businessHours ?? []).filter((r) => isDay(r.dayOfWeek));
+  const hours = emptyHours();
+  for (const r of rows) hours[r.dayOfWeek] = { start: hhmm(r.openTime), end: hhmm(r.closeTime) };
+  const breakOf = (group: BreakGroup): TimeRange => {
+    const given = d.breakTimes?.[group];
+    if (given) return { start: hhmm(given.startTime), end: hhmm(given.endTime) };
+    // 묶음 요일 값이 서로 다르면(DB 를 직접 고친 경우) api 는 null 을 준다 — 값이 있는 첫 행을 쓴다
+    const row = rows.find((r) => (BREAK_GROUPS[group] as readonly Weekday[]).includes(r.dayOfWeek) && r.breakStartTime && r.breakEndTime);
+    return row ? { start: hhmm(row.breakStartTime), end: hhmm(row.breakEndTime) } : emptyRange();
+  };
+  return {
+    holidays: DAYS.filter((day) => rows.some((r) => r.dayOfWeek === day && r.isRegularHoliday)),
+    hours,
+    breaks: { weekday: breakOf("weekday"), weekend: breakOf("weekend") },
+    introduction: d.introduction ?? "",
+    amenities: [...new Set(d.amenities ?? [])],
+  };
+}
+
+/** [모든 요일에 같게] — 맨 위 요일(월)의 영업 시작 · 끝을 나머지 요일에 채운다. 월이 비었으면 null(화면이 안내한다) */
+export function copyFirstDayHours(form: OperationForm): OperationForm | null {
+  const first = form.hours[DAYS[0]];
+  if (!first.start || !first.end) return null;
+  return { ...form, hours: Object.fromEntries(DAYS.map((d) => [d, { ...first }])) as Record<Weekday, TimeRange> };
+}
+
+export type OperationField = "hours" | "breakWeekday" | "breakWeekend" | "introduction";
+export type OperationErrors = Partial<Record<OperationField, string>>;
+export const breakFieldOf = (group: BreakGroup): OperationField => (group === "weekday" ? "breakWeekday" : "breakWeekend");
+
+// 10분 단위 HH:MM — 가장 늦은 시각은 23:50 이다(자정을 넘기는 영업 · 24:00 마감은 api 가 아직 받지 않는다)
+const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const minutesOf = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+// 문구는 api 와 같다(2026-12-02 api 오류 문구 표) — 저장 전에 칸 아래에서 먼저 알린다
+const TIME_MESSAGE = "시각은 10분 단위 HH:MM 입니다.";
+function timeProblem(t: string): string | null {
+  if (!t) return null;
+  if (!TIME_PATTERN.test(t) || minutesOf(t) % 10 !== 0) return TIME_MESSAGE;
+  return null;
+}
+/** 영업시간 한 줄 — 함께 적거나 함께 비우고, 끝이 시작보다 뒤(같은 날 안) */
+function hoursProblem(r: TimeRange): string | null {
+  const format = timeProblem(r.start) ?? timeProblem(r.end);
+  if (format) return format;
+  if (Boolean(r.start) !== Boolean(r.end)) return "영업 시작 · 끝 시각은 함께 넣거나 함께 비웁니다.";
+  if (r.start && minutesOf(r.end) <= minutesOf(r.start)) return "영업 끝 시각은 시작보다 뒤여야 합니다. 자정을 넘기는 영업은 아직 받지 않습니다.";
+  return null;
+}
+/** 브레이크 한 묶음 — 함께 적고 끝이 시작보다 뒤 */
+function breakProblem(r: TimeRange, name: string): string | null {
+  const format = timeProblem(r.start) ?? timeProblem(r.end);
+  if (format) return format;
+  if (Boolean(r.start) !== Boolean(r.end)) return `${name} 브레이크 타임은 시작 · 끝을 함께 입력해 주세요.`;
+  if (r.start && minutesOf(r.end) <= minutesOf(r.start)) return `${name} 브레이크 타임의 끝은 시작보다 뒤여야 합니다.`;
+  return null;
+}
+
+/** 칸별 오류. 모두 선택 칸이라 비어 있는 것은 오류가 아니다 — api 도 같은 규칙으로 다시 본다 */
+export function validateOperation(f: OperationForm): OperationErrors {
+  const errors: OperationErrors = {};
+  for (const day of DAYS) {
+    const problem = hoursProblem(f.hours[day]);
+    if (problem) {
+      errors.hours = `${DAY_LABEL[day]}요일 — ${problem}`;
+      break;
+    }
+  }
+  for (const group of ["weekday", "weekend"] as const) {
+    const key = breakFieldOf(group);
+    const b = f.breaks[group];
+    const name = BREAK_GROUP_LABEL[group].name;
+    const problem = breakProblem(b, name);
+    if (problem) {
+      errors[key] = problem;
+      continue;
+    }
+    if (!b.start) continue;
+    // 그 묶음에서 영업시간이 있는 모든 요일의 영업시간 안이어야 한다. 영업시간이 있는 요일이 하나도 없으면 넣을 수 없다(api 와 같다)
+    const open = BREAK_GROUPS[group].filter((day) => f.hours[day].start && f.hours[day].end && !hoursProblem(f.hours[day]));
+    if (!open.length) {
+      errors[key] = `${name} 브레이크 타임을 넣으려면 그 요일들의 영업시간이 필요합니다.`;
+      continue;
+    }
+    const outside = open.find((day) => {
+      const h = f.hours[day];
+      return minutesOf(b.start) < minutesOf(h.start) || minutesOf(b.end) > minutesOf(h.end);
+    });
+    if (outside)
+      errors[key] = `${name} 브레이크 타임은 그 요일 영업시간 안이어야 합니다(${DAY_LABEL[outside]}요일 ${f.hours[outside].start} ~ ${f.hours[outside].end}).`;
+  }
+  if (f.introduction.trim().length > INTRODUCTION_MAX) errors.introduction = `점포 소개는 ${INTRODUCTION_MAX}자까지입니다.`;
+  return errors;
+}
+
+/**
+ * 요청에 더할 칸. 영업시간은 빈 목록이거나 일곱 요일을 함께 보낸다(api 「영업시간은 월~일 일곱 요일을 함께 보냅니다.」).
+ * 정기 휴무 · 영업시간 · 브레이크가 모두 비면 빈 목록이다 — 일곱 빈 줄을 보내면 api 가 고치지 않은 「영업시간」을 변경이력에 남긴다(코드 리뷰).
+ * 브레이크는 평일 · 주말 두 값으로 보내고 api 가 그 묶음 요일 행에 같은 값을 넣는다(정기 휴무 요일 포함).
+ * 편의시설은 겹치지 않게만 보낸다 — 순서는 api 가 enum 순서로 맞춘다
+ */
+export function toOperationInput(f: OperationForm): StoreOperationInput {
+  const range = (r: TimeRange) => (r.start && r.end ? { startTime: r.start, endTime: r.end } : null);
+  const empty =
+    !f.holidays.length &&
+    DAYS.every((day) => !f.hours[day].start && !f.hours[day].end) &&
+    (["weekday", "weekend"] as const).every((g) => !f.breaks[g].start && !f.breaks[g].end);
+  return {
+    introduction: f.introduction.trim() ? f.introduction.trim() : null,
+    businessHours: empty ? [] : DAYS.map((day) => ({
+      dayOfWeek: day,
+      isRegularHoliday: f.holidays.includes(day),
+      openTime: f.hours[day].start || null,
+      closeTime: f.hours[day].end || null,
+    })),
+    breakTimes: { weekday: range(f.breaks.weekday), weekend: range(f.breaks.weekend) },
+    amenities: [...new Set(f.amenities)],
+  };
+}
+
+/** 상세 「정기 휴무」 — 고른 요일을 월 → 일 순서로, 없으면 「연중무휴」 */
+export const holidayText = (holidays: readonly Weekday[]) =>
+  holidays.length ? DAYS.filter((d) => holidays.includes(d)).map((d) => DAY_LABEL[d]).join(", ") : "연중무휴";
+/** 시작 ~ 끝, 비었으면 null */
+export const rangeText = (r: TimeRange) => (r.start && r.end ? `${r.start} ~ ${r.end}` : null);
+
+/**
+ * 서브 이미지를 칸대로 맞추는 계획 — api 는 올린 것을 맨 뒤에 붙이고 지우면 뒤의 것을 당긴다(순서는 따로 PUT).
+ * savedIds — 저장된 fileId(순서대로), slots — 화면 칸(저장된 것은 fileId, 새 것은 key). 지우기를 먼저 해 9장이 찬 점포에서도 빼고 더할 수 있다.
+ * orderAfter — 올린 새 fileId 를 받아, 순서 PUT 이 필요하면 그 목록 · 필요 없으면 null
+ */
+export function planSubImages(savedIds: readonly number[], slots: readonly ({ kind: "saved"; fileId: number } | { kind: "new"; key: string })[]) {
+  const kept = new Set(slots.flatMap((s) => (s.kind === "saved" ? [s.fileId] : [])));
+  const removed = savedIds.filter((id) => !kept.has(id));
+  const added = slots.flatMap((s) => (s.kind === "new" ? [s.key] : []));
+  const changed = removed.length > 0 || added.length > 0 || slots.map((s) => (s.kind === "saved" ? s.fileId : 0)).join() !== savedIds.join();
+  const orderAfter = (newIds: ReadonlyMap<string, number>): number[] | null => {
+    const order = slots.map((s) => (s.kind === "saved" ? s.fileId : (newIds.get(s.key) as number)));
+    const current = [...savedIds.filter((id) => kept.has(id)), ...added.map((key) => newIds.get(key) as number)];
+    return order.join() === current.join() ? null : order;
+  };
+  return { changed, removed, added, orderAfter };
+}

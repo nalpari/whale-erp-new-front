@@ -1,0 +1,443 @@
+"use client";
+
+// 점포 등록 · 수정의 점포 운영정보 칸 — 「점포 운영정보」 묶음(정기 휴무 · 영업시간 · 브레이크 타임 · 편의시설), 점포 소개, 서브 이미지.
+// 모두 선택 입력이고 운영 전환 조건이 아니다(okf stores.md 「점포 운영정보」). 데모 docs/demo/src/store-parts.mjs 의 operationGroup · introField · subImagesField.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button, Checkbox, ConfirmDialog, FormGroup, SearchField, Textarea, TimeField } from "@/components/common";
+import type { EnumValue } from "@/lib/enums";
+import { storeImageAccept, storeImageFileError, storeImageTypesText } from "@/lib/store-image";
+import {
+  BREAK_GROUP_LABEL,
+  DAYS,
+  DAY_LABEL,
+  INTRODUCTION_MAX,
+  SUB_IMAGE_MAX,
+  breakFieldOf,
+  copyFirstDayHours,
+  type OperationField,
+  type OperationForm,
+  type TimeRange,
+} from "@/lib/store-operation";
+import type { StoreAmenity, StoreImageFileType, StoreSubImage } from "@/lib/store-types";
+import { FieldMessage } from "./store-parts";
+import { AmenityIcon } from "./store-operation-view";
+
+type FieldProps = {
+  /** 칸 오류 — 저장할 때 검사 · api 거절 문구 */
+  errors: Partial<Record<OperationField, string>>;
+  /** 오류 문구 id — aria-describedby 로 잇는다 */
+  messageId: (key: OperationField) => string;
+  disabled?: boolean;
+};
+
+const Note = ({ children }: { children: ReactNode }) => <p className="text-[13px] leading-[1.6] text-erp-label">{children}</p>;
+const Label = ({ children, action }: { children: ReactNode; action?: ReactNode }) => (
+  <span className="flex min-h-[34px] items-center justify-between gap-[10px] text-[14px] font-medium text-erp-label">
+    <span>{children}</span>
+    {action}
+  </span>
+);
+const Tilde = () => <span className="shrink-0 text-[14px] text-erp-label">~</span>;
+
+/** 시작 ~ 끝 두 칸 */
+function RangeInputs({ value, label, invalid, describedBy, disabled, onChange }: {
+  value: TimeRange;
+  label: string;
+  invalid: boolean;
+  describedBy?: string;
+  disabled?: boolean;
+  onChange: (next: TimeRange) => void;
+}) {
+  return (
+    <div className="flex items-center gap-[6px]">
+      <div className="w-[132px] shrink-0">
+        <TimeField value={value.start} onChange={(start) => onChange({ ...value, start })} aria-label={`${label} 시작`} aria-invalid={invalid || undefined} aria-describedby={describedBy} disabled={disabled} />
+      </div>
+      <Tilde />
+      <div className="w-[132px] shrink-0">
+        <TimeField value={value.end} onChange={(end) => onChange({ ...value, end })} aria-label={`${label} 끝`} aria-invalid={invalid || undefined} aria-describedby={describedBy} disabled={disabled} />
+      </div>
+    </div>
+  );
+}
+
+/** 표 한 줄 — 46px, 아래 표 선(마지막 줄은 없음) */
+const Row = ({ children }: { children: ReactNode }) => (
+  <div className="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px] last:border-b-0">{children}</div>
+);
+
+/**
+ * 「점포 운영정보」 묶음. 정기 휴무는 앱에 보여 주는 표시라 영업시간 입력을 막지 않는다 — 휴무 요일도 영업시간 줄을 둔다(2026-12-01 사용자 지정).
+ * [모든 요일에 같게]는 맨 위 요일(월)의 영업시간을 나머지 요일에 채운다. 편의시설은 고른 것만 칩으로 두고 [편의시설 추가] 팝업에서 고른다
+ */
+export function StoreOperationGroup({
+  value,
+  onChange,
+  amenityLabels,
+  errors,
+  messageId,
+  disabled,
+}: FieldProps & { value: OperationForm; onChange: (next: OperationForm, field?: OperationField) => void; amenityLabels: EnumValue[] }) {
+  const [copyMessage, setCopyMessage] = useState<string | null>(null);
+  const describe = (key: OperationField) => (errors[key] ? messageId(key) : undefined);
+
+  const toggleHoliday = (day: (typeof DAYS)[number], checked: boolean) =>
+    onChange({ ...value, holidays: checked ? [...value.holidays, day] : value.holidays.filter((d) => d !== day) });
+  const handleCopy = () => {
+    const next = copyFirstDayHours(value);
+    if (!next) return setCopyMessage(`${DAY_LABEL[DAYS[0]]}요일 영업 시작 · 끝을 먼저 입력해 주세요.`);
+    setCopyMessage(null);
+    onChange(next, "hours");
+  };
+
+  return (
+    <FormGroup title="점포 운영정보">
+      <div role="group" aria-label="정기 휴무" className="flex flex-col gap-[8px]">
+        <Label>정기 휴무</Label>
+        <div className="flex flex-wrap gap-[18px]">
+          {DAYS.map((day) => (
+            <Checkbox key={day} label={DAY_LABEL[day]} checked={value.holidays.includes(day)} onChange={(e) => toggleHoliday(day, e.target.checked)} disabled={disabled} />
+          ))}
+        </div>
+        <Note>매주 쉬는 요일을 고릅니다. 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.</Note>
+      </div>
+
+      <div role="group" aria-label="영업시간" className="flex flex-col gap-[8px]">
+        <Label
+          action={
+            <Button variant="soft" onClick={handleCopy} disabled={disabled}>
+              모든 요일에 같게
+            </Button>
+          }
+        >
+          영업시간
+        </Label>
+        <div className="rounded-[2px] border border-erp-thead-line">
+          {DAYS.map((day) => (
+            <Row key={day}>
+              <span className="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">{DAY_LABEL[day]}</span>
+              <RangeInputs
+                value={value.hours[day]}
+                label={`${DAY_LABEL[day]} 영업`}
+                invalid={Boolean(errors.hours)}
+                describedBy={describe("hours")}
+                disabled={disabled}
+                onChange={(range) => {
+                  setCopyMessage(null);
+                  onChange({ ...value, hours: { ...value.hours, [day]: range } }, "hours");
+                }}
+              />
+            </Row>
+          ))}
+        </div>
+        {copyMessage && <p className="text-[13px] leading-[1.5] text-erp-off">{copyMessage}</p>}
+        <FieldMessage id={messageId("hours")} message={errors.hours} />
+        <Note>
+          10분 단위로 입력합니다. 정기 휴무는 앱에 보여 주는 표시라 영업시간과 따로 둡니다.
+          <br />
+          자정을 넘기는 영업은 아직 입력할 수 없습니다(가장 늦은 마감 23:50).
+        </Note>
+      </div>
+
+      <div role="group" aria-label="브레이크 타임" className="flex flex-col gap-[8px]">
+        <Label>브레이크 타임</Label>
+        <div className="rounded-[2px] border border-erp-thead-line">
+          {(["weekday", "weekend"] as const).map((group) => {
+            const key = breakFieldOf(group);
+            return (
+              <Row key={group}>
+                <span className="w-[96px] shrink-0 text-[14px] font-medium text-erp-ink">
+                  {BREAK_GROUP_LABEL[group].name} <span className="text-[13px] font-normal text-erp-label">{BREAK_GROUP_LABEL[group].days}</span>
+                </span>
+                <RangeInputs
+                  value={value.breaks[group]}
+                  label={`${BREAK_GROUP_LABEL[group].name} 브레이크`}
+                  invalid={Boolean(errors[key])}
+                  describedBy={describe(key)}
+                  disabled={disabled}
+                  onChange={(range) => onChange({ ...value, breaks: { ...value.breaks, [group]: range } }, key)}
+                />
+              </Row>
+            );
+          })}
+        </div>
+        <FieldMessage id={messageId("breakWeekday")} message={errors.breakWeekday} />
+        <FieldMessage id={messageId("breakWeekend")} message={errors.breakWeekend} />
+        <Note>선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다.</Note>
+      </div>
+
+      <AmenityPicker value={value.amenities} labels={amenityLabels} disabled={disabled} onChange={(amenities) => onChange({ ...value, amenities })} />
+    </FormGroup>
+  );
+}
+
+/**
+ * 편의시설 — 고른 것만 칩(× 로 빼기), [편의시설 추가] 팝업에서 전체 목록을 이름으로 검색해 체크하고 [추가]로 더한다.
+ * 팝업은 지금 고른 것을 체크한 채 연다(2026-11-30 사용자 지정). 목록 · 한글 · 순서는 GET /enums/StoreAmenity
+ */
+function AmenityPicker({ value, labels, disabled, onChange }: { value: StoreAmenity[]; labels: EnumValue[]; disabled?: boolean; onChange: (next: StoreAmenity[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [checked, setChecked] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const labelOf = (v: string) => labels.find((l) => l.value === v)?.label ?? v;
+  const options = labels.filter((l) => !query.trim() || l.label.includes(query.trim()));
+
+  const handleOpen = () => {
+    setChecked(value);
+    setQuery("");
+    setOpen(true);
+  };
+
+  return (
+    <div role="group" aria-label="편의시설" className="flex flex-col gap-[8px]">
+      <Label
+        action={
+          <Button variant="soft" onClick={handleOpen} disabled={disabled || !labels.length}>
+            편의시설 추가
+          </Button>
+        }
+      >
+        편의시설
+      </Label>
+      {value.length ? (
+        <div className="flex flex-wrap gap-[6px]">
+          {value.map((v) => (
+            <span key={v} className="flex h-[34px] items-center gap-[6px] rounded-[2px] border border-erp-brand bg-erp-thead-bg pr-[6px] pl-[12px] text-[14px] font-medium text-erp-ink">
+              <AmenityIcon value={v} />
+              {labelOf(v)}
+              <button
+                type="button"
+                aria-label={`${labelOf(v)} 빼기`}
+                disabled={disabled}
+                onClick={() => onChange(value.filter((x) => x !== v))}
+                className="grid size-[22px] place-items-center rounded-[2px] text-[16px] leading-none text-erp-label hover:text-erp-ink"
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="text-[14px] text-erp-muted">고른 편의시설이 없습니다. [편의시설 추가]로 고르세요.</p>
+      )}
+      {!labels.length && <Note>편의시설 목록을 불러오지 못해 지금은 고를 수 없습니다. 새로고침해 주세요.</Note>}
+      <ConfirmDialog
+        open={open}
+        title="편의시설 추가"
+        confirmLabel="추가"
+        wide="large"
+        onCancel={() => setOpen(false)}
+        onConfirm={() => {
+          // enum 순서로 둔다 — 목록에 없는 옛 값도 지우지 않는다
+          onChange([...labels.map((l) => l.value).filter((v) => checked.includes(v)), ...checked.filter((v) => !labels.some((l) => l.value === v))] as StoreAmenity[]);
+          setOpen(false);
+        }}
+      >
+        <div className="flex flex-col gap-[12px]">
+          <SearchField value={query} onValueChange={setQuery} placeholder="편의시설 이름으로 찾기" aria-label="편의시설 검색" />
+          {options.length ? (
+            <div className="grid max-h-[320px] grid-cols-2 gap-[6px] overflow-y-auto">
+              {options.map((l) => (
+                <label
+                  key={l.value}
+                  className="flex h-[42px] cursor-pointer items-center gap-[8px] rounded-[2px] border border-erp-field-line bg-white px-[12px] text-[14px] text-erp-ink transition-colors duration-150 hover:border-erp-brand has-[:checked]:border-erp-brand has-[:checked]:bg-erp-thead-bg has-[:checked]:font-medium"
+                >
+                  <input
+                    type="checkbox"
+                    className="size-[16px] accent-erp-brand"
+                    checked={checked.includes(l.value)}
+                    onChange={(e) => setChecked((c) => (e.target.checked ? [...c, l.value] : c.filter((x) => x !== l.value)))}
+                  />
+                  <AmenityIcon value={l.value} />
+                  {l.label}
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p className="py-[24px] text-center text-[14px] text-erp-muted">조건에 맞는 편의시설이 없습니다.</p>
+          )}
+        </div>
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+/** 점포 소개 — 500자, 줄바꿈 보존. 점포 기본정보 묶음의 대표 이미지 위(2026-11-30 사용자 지정) */
+export function StoreIntroductionField({ value, onChange, errors, messageId, disabled }: FieldProps & { value: string; onChange: (next: string) => void }) {
+  return (
+    <label className="flex flex-col gap-[8px]">
+      <span className="text-[14px] font-medium text-erp-label">점포 소개</span>
+      <Textarea
+        rows={4}
+        value={value}
+        maxLength={INTRODUCTION_MAX}
+        placeholder={`${INTRODUCTION_MAX}자 이내로 입력해 주세요.`}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={errors.introduction ? true : undefined}
+        aria-describedby={errors.introduction ? messageId("introduction") : undefined}
+        disabled={disabled}
+      />
+      <span className="flex items-start justify-between gap-[10px]">
+        <FieldMessage id={messageId("introduction")} message={errors.introduction} />
+        <span className="ml-auto shrink-0 text-[13px] text-erp-label">
+          {value.length} / {INTRODUCTION_MAX}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/** 서브 이미지 한 칸 — 저장된 것(fileId) 또는 새로 고른 것(저장할 때 올린다) */
+export type SubImageSlot =
+  | { key: string; kind: "saved"; fileId: number; url: string | null; fileName: string }
+  | { key: string; kind: "new"; file: File; previewUrl: string };
+
+/** 저장된 서브 이미지를 순서대로 칸으로. api 가 서브 이미지를 싣기 전 배포와 섞여도 깨지지 않게 없으면 빈 목록이다 */
+export const savedSubImageSlots = (images: readonly StoreSubImage[] | undefined): SubImageSlot[] =>
+  [...(images ?? [])].sort((a, b) => a.displayOrder - b.displayOrder).map((i) => ({ key: `saved-${i.fileId}`, kind: "saved", fileId: i.fileId, url: i.url, fileName: i.fileName }));
+
+let slotSeq = 0;
+
+/**
+ * 서브 이미지 — 대표 이미지 아래, 최대 9장, 끌어서 순서를 바꾼다(앱 사진은 대표 → 서브 순서). 형식 · 용량은 대표 이미지와 같다.
+ * 고른 파일 · 지운 것 · 순서는 점포를 저장한 뒤 이어서 보낸다(대표 이미지와 같은 방식)
+ */
+export function StoreSubImagesField({
+  slots,
+  onChange,
+  imageTypes,
+  disabled,
+  idPrefix,
+}: {
+  slots: SubImageSlot[];
+  onChange: (next: SubImageSlot[]) => void;
+  imageTypes: readonly StoreImageFileType[];
+  disabled?: boolean;
+  idPrefix: string;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  // 새로 고른 파일의 미리보기 주소는 브라우저 메모리를 잡는다 — 빠지거나 화면을 떠나면 놓는다
+  const previews = useRef(new Set<string>());
+  useEffect(() => {
+    const live = new Set(slots.flatMap((s) => (s.kind === "new" ? [s.previewUrl] : [])));
+    for (const url of previews.current) if (!live.has(url)) URL.revokeObjectURL(url);
+    previews.current = live;
+  }, [slots]);
+  useEffect(() => () => previews.current.forEach((url) => URL.revokeObjectURL(url)), []);
+
+  const locked = disabled || imageTypes.length === 0;
+  const handlePick = (files: FileList | null) => {
+    if (!files?.length) return;
+    const room = SUB_IMAGE_MAX - slots.length;
+    const picked = [...files];
+    // 형식 · 용량에 걸린 파일은 모두 「파일명 — 까닭」으로, 9장을 넘겨 뺀 것은 따로 한 줄로 알린다 — 말없이 빠지는 파일이 없게
+    const rejected = picked.flatMap((f) => {
+      const why = storeImageFileError(f, imageTypes);
+      return why ? [`${f.name} — ${why}`] : [];
+    });
+    const ok = picked.filter((f) => !storeImageFileError(f, imageTypes));
+    const added: SubImageSlot[] = ok.slice(0, room).map((file) => ({ key: `new-${++slotSeq}`, kind: "new", file, previewUrl: URL.createObjectURL(file) }));
+    const lines = [...rejected, ...(ok.length > room ? [`서브 이미지는 ${SUB_IMAGE_MAX}장까지 올릴 수 있습니다. ${ok.length - room}장은 넣지 않았습니다.`] : [])];
+    setError(lines.length ? lines.join("\n") : null);
+    if (added.length) onChange([...slots, ...added]);
+    if (input.current) input.current.value = "";
+  };
+  const moveTo = (fromKey: string, toKey: string) => {
+    if (fromKey === toKey) return;
+    const from = slots.findIndex((s) => s.key === fromKey);
+    const to = slots.findIndex((s) => s.key === toKey);
+    if (from < 0 || to < 0) return;
+    const next = [...slots];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    onChange(next);
+  };
+  const move = (index: number, step: -1 | 1) => {
+    const target = index + step;
+    if (target < 0 || target >= slots.length) return;
+    moveTo(slots[index].key, slots[target].key);
+  };
+
+  return (
+    <div role="group" aria-label="서브 이미지" className="flex flex-col gap-[8px]">
+      <span className="text-[14px] font-medium text-erp-label">
+        서브 이미지 <span className="font-normal">{slots.length} / {SUB_IMAGE_MAX}</span>
+      </span>
+      <div className="flex flex-wrap items-center gap-[6px]">
+        {slots.map((slot, index) => {
+          const url = slot.kind === "new" ? slot.previewUrl : slot.url;
+          const name = slot.kind === "new" ? slot.file.name : slot.fileName;
+          return (
+            <div
+              key={slot.key}
+              draggable={!locked}
+              onDragStart={(e) => {
+                // Firefox 는 dataTransfer 에 값이 없으면 끌기를 시작하지 않는다
+                e.dataTransfer.setData("text/plain", slot.key);
+                e.dataTransfer.effectAllowed = "move";
+                setDragKey(slot.key);
+              }}
+              onDragEnd={() => setDragKey(null)}
+              onDragOver={(e) => {
+                if (dragKey) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragKey) moveTo(dragKey, slot.key);
+                setDragKey(null);
+              }}
+              onKeyDown={(e) => {
+                // 끌기를 못 쓰는 사람을 위해 방향키로도 옮긴다
+                if (locked) return;
+                if (e.key === "ArrowLeft") move(index, -1);
+                if (e.key === "ArrowRight") move(index, 1);
+              }}
+              tabIndex={locked ? -1 : 0}
+              aria-label={`서브 이미지 ${index + 1} — ${name}. 좌우 방향키로 순서를 바꿉니다.`}
+              title={name}
+              className={`relative grid size-[72px] shrink-0 place-items-center overflow-hidden rounded-[8px] bg-erp-thead-bg text-erp-label outline-none focus-visible:ring-2 focus-visible:ring-erp-brand ${locked ? "" : "cursor-grab"} ${dragKey === slot.key ? "opacity-40" : ""}`}
+            >
+              {url ? (
+                // eslint-disable-next-line @next/next/no-img-element -- 서명 주소 · 미리보기(blob:) 라 next/image 최적화를 쓸 수 없다
+                <img src={url} alt="" className="size-full object-cover" draggable={false} />
+              ) : (
+                <span className="text-[12px]">미리보기 없음</span>
+              )}
+              <span className="absolute top-[4px] left-[4px] rounded-[2px] bg-white/90 px-[4px] text-[11px] font-semibold text-erp-ink">{index + 1}</span>
+              {!locked && (
+                <button
+                  type="button"
+                  aria-label={`서브 이미지 ${index + 1} 빼기`}
+                  onClick={() => onChange(slots.filter((s) => s.key !== slot.key))}
+                  className="absolute top-[4px] right-[4px] grid size-[18px] place-items-center rounded-full bg-white/90 text-[12px] leading-none text-erp-ink"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {slots.length < SUB_IMAGE_MAX && (
+          <Button variant="soft" onClick={() => input.current?.click()} disabled={locked}>
+            이미지 올리기
+          </Button>
+        )}
+      </div>
+      {error && (
+        <p id={`${idPrefix}-sub-images`} role="alert" className="text-[13px] leading-[1.5] whitespace-pre-line text-erp-off">
+          {error}
+        </p>
+      )}
+      <Note>
+        {imageTypes.length
+          ? `대표 이미지 다음에 이 순서로 픽업오더 앱에 보입니다. 끌어서 순서를 바꿀 수 있습니다. (${storeImageTypesText(imageTypes)}, 5MB까지, 최대 ${SUB_IMAGE_MAX}장)`
+          : "올릴 수 있는 형식을 불러오지 못해 지금은 이미지를 바꿀 수 없습니다."}
+        <br />
+        이미지를 고른 뒤 화면 상단 ‘저장’ 버튼을 눌러야 적용됩니다.
+      </Note>
+      <input ref={input} type="file" hidden multiple accept={storeImageAccept(imageTypes)} onChange={(e) => handlePick(e.target.files)} aria-label="서브 이미지 파일" />
+    </div>
+  );
+}
