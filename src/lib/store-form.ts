@@ -34,7 +34,7 @@ export type StoreForm = {
   storeTypeCode: StoreType | "";
   /** 수정에서만 쓴다 */
   storeStatus: StoreStatus;
-  /** 저장된 점포상태 · 주소 · 연락처가 있었는지 — 운영 조건(주소 · 연락처는 미운영 → 운영 때만)과 「운영 중인 점포의 주소 · 연락처는 지울 수 없다」를 가른다 */
+  /** 저장된 점포상태와 좌표 · 주소 · 연락처가 있었는지 — 운영 조건(주소 · 연락처는 미운영 → 운영 때만)과 「운영 중인 점포의 좌표 · 주소 · 연락처는 지울 수 없다」를 가른다 */
   savedStoreStatus: StoreStatus;
   savedHasAddress: boolean;
   savedHasPhone: boolean;
@@ -80,7 +80,7 @@ export type StoreFormField =
   | "storeStatus"
   | "name"
   | "phone"
-  /** 기본주소 — 운영 중인 점포의 주소를 지우려 할 때 */
+  /** 기본주소 — 운영 중인 점포의 주소를 지우려 할 때 · api 「주소는 지울 수 없」 문구. 화면은 따로 칸이 없어 상세주소 칸 아래(detailError)에 보인다 */
   | "address"
   | "addressDetail"
   | "latitude"
@@ -331,7 +331,7 @@ export function validateStoreForm(f: StoreForm, mode: "create" | "edit", require
   );
   if (badFloor) errors.floors = "층수는 1 이상의 정수, 매장평수는 소수 1자리, 전용면적은 소수 2자리, 좌석수는 0 이상의 정수입니다.";
 
-  // 운영은 사업자정보 인증 · 좌표가 있어야 한다(S-MNRZOM). 서버도 다시 본다. 모자란 것을 한 문장에 모아
+  // 운영은 사업자정보 인증 · 좌표(미운영 → 운영이면 주소 · 연락처도)가 있어야 한다(S-MNRZOM). 서버도 다시 본다. 모자란 것을 한 문장에 모아
   // 보인다 — 상태 변경 팝업(store-detail-actions.tsx 의 운영 조건 체크리스트)과 같은 라벨 출처(getEnum)를
   // 쓴다. 보여주는 모양은 다르다 — 여기는 한 문장, 팝업은 체크리스트다(2026-10-19 점검 — 실사용자 확인).
   // 라벨 한글은 naming.md 규칙대로 getEnum 출처를 쓰고 front 에 대응표를 두지 않는다 — requirementLabels 가
