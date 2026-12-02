@@ -213,16 +213,26 @@ export function StoreFormView(props: Props) {
   }
   // 서브 이미지 저장은 점포 updatedAt 을 바꾸지 않는다 — 다시 받은 목록(fileId · 순서)이 바뀌면 그것으로 칸을 다시 채운다
   const savedSubKey = props.mode === "edit" ? (props.store.subImages ?? []).map((i) => `${i.fileId}:${i.displayOrder}`).join(",") : "";
+  /**
+   * 이 화면이 이미 보낸 서브 이미지 결과 — 다시 받은 목록이 오기 전에 다시 저장해도 올린 파일을 또 올리거나 지운 것을 또 지우지 않게.
+   * ids 는 지금 서버 목록(순서대로), uploaded 는 올린 칸 key → fileId. null 이면 받은 목록 그대로다
+   */
+  const [subSent, setSubSent] = useState<{ ids: number[]; uploaded: ReadonlyMap<string, number> } | null>(null);
   const [subFilledFor, setSubFilledFor] = useState(savedSubKey);
   if (subFilledFor !== savedSubKey) {
     setSubFilledFor(savedSubKey);
     setSubSlots(initialSubSlots());
+    setSubSent(null);
   }
 
   const store = props.mode === "edit" ? props.store : null;
-  /** 저장된 서브 이미지 fileId(순서대로) · 칸이 그것과 다른가(뺌 · 새로 고름 · 순서) */
-  const savedSubIds = store ? savedSubImageSlots(store.subImages).flatMap((s) => (s.kind === "saved" ? [s.fileId] : [])) : [];
-  const subPlan = planSubImages(savedSubIds, subSlots);
+  /** 저장된 서브 이미지 fileId(순서대로) · 칸이 그것과 다른가(뺌 · 새로 고름 · 순서). 이미 올린 새 칸은 저장된 칸으로 본다 */
+  const savedSubIds = subSent?.ids ?? (store ? savedSubImageSlots(store.subImages).flatMap((s) => (s.kind === "saved" ? [s.fileId] : [])) : []);
+  const planSlots = subSlots.map((s) => {
+    const fileId = s.kind === "new" ? subSent?.uploaded.get(s.key) : undefined;
+    return fileId === undefined ? s : { kind: "saved" as const, fileId };
+  });
+  const subPlan = planSubImages(savedSubIds, planSlots);
   const hasSubImageChange = subPlan.changed;
   /** 수정 뒤 돌아갈 상세(목록 쿼리를 싣는다) */
   const detailHref = store ? withBack(`/stores/${store.storeId}`, backHref) : "";
@@ -438,22 +448,37 @@ export function StoreFormView(props: Props) {
   const applySubImages = async (storeId: number) => {
     if (!subPlan.changed) return null;
     const newIds = new Map<string, number>();
+    // 성공한 지우기 · 올리기를 그때그때 적어 둔다 — 중간에 실패해 다시 저장해도 이미 반영된 것은 다시 보내지 않는다
+    let ids = [...savedSubIds];
+    const uploaded = new Map(subSent?.uploaded);
+    const record = () => setSubSent({ ids, uploaded });
     for (const fileId of subPlan.removed) {
       const result = await deleteStoreSubImage(storeId, fileId).catch(unknownResult("서브 이미지 삭제"));
-      if (!result.ok) return result;
+      if (!result.ok) {
+        record();
+        return result;
+      }
+      ids = ids.filter((id) => id !== fileId);
     }
-    for (const slot of subSlots) {
+    for (const slot of planSlots) {
       if (slot.kind !== "new") continue;
       const data = new FormData();
       data.append("file", slot.file, slot.file.name);
       const result = await addStoreSubImage(storeId, data).catch(unknownResult("서브 이미지 저장"));
-      if (!result.ok) return result;
+      if (!result.ok) {
+        record();
+        return result;
+      }
       newIds.set(slot.key, result.fileId);
+      uploaded.set(slot.key, result.fileId);
+      ids = [...ids, result.fileId];
     }
     // 올린 것은 맨 뒤에 붙었다 — 지금 순서(남긴 것 + 올린 순서)가 칸 순서와 다를 때만 순서를 보낸다
     const order = subPlan.orderAfter(newIds);
-    if (order) return reorderStoreSubImages(storeId, order).catch(unknownResult("서브 이미지 순서 저장"));
-    return { ok: true as const };
+    const result = order ? await reorderStoreSubImages(storeId, order).catch(unknownResult("서브 이미지 순서 저장")) : ({ ok: true } as const);
+    if (order && result.ok) ids = order;
+    record();
+    return result;
   };
 
   /**
