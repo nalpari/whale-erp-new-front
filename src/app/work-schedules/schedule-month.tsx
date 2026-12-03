@@ -15,7 +15,8 @@ const ICON_BUTTON =
   "grid size-[34px] shrink-0 place-items-center rounded-[2px] border border-erp-button-line bg-white transition-[border-color] duration-150 ease-out hover:border-erp-brand";
 
 
-/** hrefBase · readOnly 는 로그인 후 홈 점포 하나 화면(WHALEERP-342)이 쓴다 — readOnly 면 왼쪽 목록에 그날 근무가 있는 직원만(휴무 행 없음) */
+/** hrefBase · readOnly 는 로그인 후 홈 점포 하나 화면(WHALEERP-342)이 쓴다 — readOnly 면 왼쪽 목록에 그날 근무가 있는 직원만(휴무 행 없음)이고
+ * 시간은 글자만이다. 아니면 시간을 누르면 「근무스케줄 수정」 패널(WHALEERP-790) — 그래서 SchedulePanel 안에서만 쓴다 */
 export function ScheduleMonth({
   data,
   query,
@@ -108,10 +109,10 @@ export function ScheduleMonth({
                 readOnly ? (
                   <span className="shrink-0 text-right text-[13px] text-erp-muted">{shifts.map(shiftLabel).join(", ")}</span>
                 ) : (
-                  // 시간은 주간 막대와 같은 모양 + 연필 — 누를 수 있다는 것이 안내 없이도 보이게(2026-12-03 사용자 지정). 누르면 수정 패널이 열리는 동작은 WHALEERP-790
+                  // 시간은 주간 막대와 같은 모양 + 연필 — 누를 수 있다는 것이 안내 없이도 보이게(2026-12-03 사용자 지정). 누르면 주간 막대와 같은 수정 패널(WHALEERP-790), 쪼갠 근무는 시간마다 따로
                   <span className="flex shrink-0 flex-col items-end gap-[4px]">
                     {shifts.map((it) => (
-                      <ShiftButton key={it.workScheduleId} label={shiftLabel(it)} staffName={s.name ?? ""} />
+                      <ShiftButton key={it.workScheduleId} item={it} staffName={s.name ?? ""} />
                     ))}
                   </span>
                 )

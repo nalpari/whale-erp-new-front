@@ -39,7 +39,7 @@ import {
   type RangeLine,
   type ShiftInput,
 } from "./schedule-form-model";
-import { OVERLAP_MESSAGE, OVERLAP_SHORT, scheduleBlockOf, withStaffName } from "./work-schedule-view";
+import { OVERLAP_MESSAGE, OVERLAP_SHORT, scheduleBlockOf, shiftLabel, withStaffName } from "./work-schedule-view";
 
 // 근무스케줄 등록 · 수정 패널(#203). 칸과 문구는 데모 schedForm · bulkPane 이다. 근무지는 화면에서 고른 점포이고, 근무일은 하루 하나다.
 // 여는 곳은 도구 줄 「근무스케줄 등록」 · 막대(수정) · 공백 줄 「이 시간대에 배정」이다. 여닫음은 화면 안 상태로 둔다 — 주소에 두면
@@ -151,16 +151,24 @@ export function PencilIcon() {
 
 // 월간 보기 날짜 상자의 시간 버튼 — 주간 근무 막대와 같은 모양(연회청 바탕 · 흰 글자 · 연필). 회청 테두리 버튼은 너무 튀었다(2026-12-03 사용자 지정)
 const SHIFT_BUTTON =
-  "inline-flex h-[26px] shrink-0 cursor-pointer items-center rounded-[2px] bg-erp-brand-soft px-[10px] text-[13px] whitespace-nowrap text-white hover:brightness-95";
+  "inline-flex h-[26px] shrink-0 cursor-pointer items-center rounded-[2px] bg-erp-brand-soft px-[10px] text-[13px] whitespace-nowrap text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-erp-brand";
 
 /**
- * 월간 보기 날짜 상자의 근무 시간 — 수정 권한이 있으면 주간 막대와 같은 버튼(연필)이고, 없으면 회색 글자만(ScheduleBar 와 같은 규칙).
- * 누르면 수정 패널을 여는 동작은 WHALEERP-790 에서 붙인다
+ * 월간 보기 날짜 상자의 근무 시간 — 수정 권한이 있으면 주간 막대와 같은 버튼(연필)이고 누르면 주간 막대처럼 수정 패널을 연다(WHALEERP-790).
+ * 권한이 없으면 회색 글자만(ScheduleBar 와 같은 규칙)
  */
-export function ShiftButton({ label, staffName }: { label: string; staffName: string }) {
+export function ShiftButton({ item, staffName }: { item: WorkSchedule; staffName: string }) {
+  const { open } = useSchedulePanel();
+  const label = shiftLabel(item);
   if (!usePagePermission().update) return <span className="shrink-0 text-right text-[13px] text-erp-muted">{label}</span>;
   return (
-    <button type="button" aria-label={`${staffName} ${label} 수정`} className={SHIFT_BUTTON}>
+    <button
+      type="button"
+      aria-controls="schedule-form"
+      aria-label={`${staffName} ${label} 수정`}
+      className={SHIFT_BUTTON}
+      onClick={() => open({ kind: "edit", item, staffName })}
+    >
       <PencilIcon />
       {label}
     </button>
