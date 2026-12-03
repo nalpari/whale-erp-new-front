@@ -41,6 +41,7 @@ import {
   toBody,
   weeklyHolidayOf,
   weeklyHours,
+  hasDayDifference,
   type ContractDetail,
   type ContractForm,
   type ProblemField,
@@ -95,6 +96,18 @@ test("휴대전화번호는 칠 때 하이픈을 넣는다", () => {
 test("처음 값은 데모와 같은 주 40시간이다", () => {
   assert.equal(weeklyHours(initialForm()), 40);
   assert.equal(weeklyHours({ ...initialForm(), days: ["TUE", "THU", "SAT"] }), 24);
+});
+
+test("요일마다 다른 시간 — 파트타이머 표에서 위 칸과 다르게 고친 요일이 있을 때만", () => {
+  const f = { ...initialForm(), employmentType: "PART_TIME" as const, days: ["MON", "SAT"] as ("MON" | "SAT")[] };
+  assert.equal(hasDayDifference(f), false);
+  const sat = { work: { start: { hour: "11", minute: "30" as const }, end: { hour: "19", minute: "30" as const } }, rest: f.rest };
+  assert.equal(hasDayDifference({ ...f, dayTimes: { SAT: sat } }), true);
+  // 위 칸과 같은 값으로 고쳤거나 그 요일을 뺐으면 다르지 않다
+  assert.equal(hasDayDifference({ ...f, dayTimes: { SAT: { work: f.work, rest: f.rest } } }), false);
+  assert.equal(hasDayDifference({ ...f, days: ["MON"], dayTimes: { SAT: sat } }), false);
+  // 정직원은 표에서 요일별로 고치지 않는다 — dayTimes 가 남아 있어도 보지 않는다
+  assert.equal(hasDayDifference({ ...f, employmentType: "FULL_TIME", dayTimes: { SAT: sat } }), false);
 });
 
 test("급여액 입력은 숫자만 남기고 쉼표를 찍는다", () => {

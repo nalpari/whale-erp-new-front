@@ -39,6 +39,7 @@ import {
   toBody,
   weeklyHolidayOf,
   weeklyHours,
+  hasDayDifference,
   WEEKDAYS,
   withEmploymentType,
   withStore,
@@ -671,6 +672,7 @@ export function ContractForm({
   const partPay = partTimePay(form);
   const wageNumber = Number(form.wage.replace(/\D/g, "")) || 0;
   const partTime = form.employmentType === "PART_TIME";
+  const dayDifferent = hasDayDifference(form);
 
   // 소정근로시간 표. 파트타이머면 같은 표에 근무시간 · 시급 · 소계 열과 주휴수당 · 주급 · 월급여 줄을 붙이고,
   // 근무하는 요일의 근무 시작 · 근무 종료 · 휴게는 위 근무시간과 같은 시 · 분 상자로 요일마다 고친다(데모 확인 2026-10-15).
@@ -943,6 +945,15 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
             </Group>
             <Group label="근무시간" errors={errs.work}>
               <SpanPick label="근무시간" value={form.work} onChange={(v) => setTop("work", v)} />
+              {/* 표에서 요일마다 다르게 고쳤으면 위 칸은 일부 요일 값뿐이다 — 위 칸만 보고 모든 요일이 같다고 읽지 않게(2026-12-03 사용자 지정) */}
+              {dayDifferent && (
+                <span className={`flex items-start gap-[6px] break-keep ${HELP}`}>
+                  <span className="mt-[2px] flex">
+                    <GuideIcon />
+                  </span>
+                  <span>요일마다 시간이 다릅니다. 아래 소정근로시간 표를 확인해 주세요.</span>
+                </span>
+              )}
             </Group>
             <Group label="휴게시간" errors={errs.rest}>
               <SpanPick label="휴게시간" value={form.rest} onChange={(v) => setTop("rest", v)} />
@@ -957,7 +968,8 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
               </span>
             </Group>
             {/* 넷째 칸 — 고른 근무요일 · 시간의 주 합계. 아래 주급 · 월급처럼 자동으로 셈해 읽기 전용 칸에 둔다(2026-11-19 사용자 지정) */}
-            <Item label="주 소정근로시간" formula help="근무요일 × (근무시간 − 휴게시간)">
+            {/* 식은 요일마다 시간이 같든 다르든 맞게 「요일별 … 의 합」 — 「근무요일 × (근무시간 − 휴게시간)」은 표에서 요일마다 고치면 칸 값과 어긋났다(2026-12-03 사용자 지정) */}
+            <Item label="주 소정근로시간" formula help="요일별 (근무시간 − 휴게시간)의 합">
               {(id) => <TextField id={id} readOnly value={`${Number(weeklyHours(form).toFixed(1))} 시간`} />}
             </Item>
           </div>

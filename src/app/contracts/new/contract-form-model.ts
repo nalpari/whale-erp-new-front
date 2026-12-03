@@ -426,6 +426,15 @@ export function timesOf(f: Omit<Schedule, "days">, d: Weekday): DayTimes {
   return (f.employmentType === "PART_TIME" && f.dayTimes?.[d]) || { work: f.work, rest: f.rest };
 }
 
+/**
+ * 근무요일 중 위 근무시간 · 휴게시간과 다른 요일이 있는가 — 파트타이머가 소정근로시간 표에서 요일마다 고친 경우. 그러면 위 칸은
+ * 표의 일부 요일 값일 뿐이라 근무시간 칸 아래에 알린다(2026-12-03 사용자 지정)
+ */
+export function hasDayDifference(f: Schedule): boolean {
+  const top = JSON.stringify({ work: f.work, rest: f.rest });
+  return f.days.some((d) => JSON.stringify(timesOf(f, d)) !== top);
+}
+
 /** 주 소정근로시간(시간). 근무 요일마다 종업 - 시업 - 휴게를 더한다 */
 export function weeklyHours(f: Schedule): number {
   return f.days.reduce((sum, d) => sum + dailyHours(timesOf(f, d)), 0);
