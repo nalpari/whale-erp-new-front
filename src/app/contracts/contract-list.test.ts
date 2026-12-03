@@ -268,6 +268,8 @@ test("발송 대기에 가입 · 초대 안내가 없을 때 — 초안 직원 �
 
 test("listAfterNewDraft — 새 계약 임시저장 뒤 목록: 걸어 둔 점포 안이면 유지, 밖이거나 점포를 걸지 않았으면 「전체」", () => {
   assert.equal(listAfterNewDraft("/contracts?storeIds=3", 3), "/contracts?storeIds=3");
+  // 2쪽을 보다 들어왔어도 1쪽으로 — 새 계약은 1쪽 맨 위다
+  assert.equal(listAfterNewDraft("/contracts?page=2&storeIds=3", 3), "/contracts?storeIds=3");
   assert.equal(listAfterNewDraft("/contracts?storeIds=3,7", 7), "/contracts?storeIds=3,7");
   assert.equal(listAfterNewDraft("/contracts?storeIds=3,7", 9), "/contracts?storeIds=");
   assert.equal(listAfterNewDraft("/contracts?scope=STORE%3A3", 3), "/contracts?scope=STORE%3A3");

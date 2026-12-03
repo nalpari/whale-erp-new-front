@@ -182,7 +182,10 @@ export function listAfterSave(back: string | string[] | undefined, savedStoreId:
 export function listAfterNewDraft(back: string | string[] | undefined, savedStoreId: number | null): string {
   const list = backHrefOf(back);
   const picked = pickedIdsOf(readListQuery(Object.fromEntries(new URLSearchParams(list.split("?")[1] ?? ""))));
-  return listAfterSave(list, picked.length ? savedStoreId : null);
+  const next = listAfterSave(list, picked.length ? savedStoreId : null);
+  // 조건을 둘 때도 쪽 번호는 뺀다 — 새 계약은 1쪽 맨 위(등록 최신순)라, 2쪽을 보다 들어왔으면 그대로 돌아가 안 보였다(리뷰)
+  // 다른 조건의 글자는 그대로 둔다 — URLSearchParams 로 다시 쓰면 storeIds=3,7 의 쉼표가 %2C 로 바뀐다
+  return next.replace(/([?&])page=[^&]*(&|$)/, (_, lead: string, tail: string) => (tail ? lead : "")).replace(/\?$/, "");
 }
 
 /** 상태 「모두 끔」을 「전체」로 푼 목록 주소 */
