@@ -577,6 +577,8 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
       {/* 패널(SlidePanel)이 이미 안쪽 24px · 칸 사이 16px 를 준다 — 출퇴근 대신 등록 패널과 같게(2026-11-05 사용자 지정, 3팀 확인 필요) */}
       <h2 className="text-[18px] font-semibold text-erp-ink">{edit ? "근무스케줄 수정" : "근무스케줄 등록"}</h2>
       {/* 묶음 제목은 「근무스케줄 정보」, 칸 순서는 근무일 → 직원 → 시간, 「1명 · 여러 명」은 맨 위 「등록 인원」 칸(2026-11-05 사용자 지정, 3팀 확인 필요 — 전엔 「근무」, 라디오 「한 명 · 여러 명 일괄」은 제목 아래) */}
+      {/* 저장 중에는 입력을 막는다 — 응답 전에 입력이 바뀌면 보낸 요청과 어긋나 결과(shownResult)가 숨고 잠금이 풀린다(WHALEERP-789 리뷰) */}
+      <fieldset disabled={saving} className="contents">
       <FormGroup title="근무스케줄 정보">
         {/* 근무일 · 직원 · 시간 묶음 사이는 24 — 묶음 상자 기본 18 이면 칸들이 다닥다닥 붙어 보였다(2026-11-05 사용자 지적, 3팀 확인 필요).
             근무일이 먼저다 — 직원 목록이 근무일마다 달라(STAFF-29) 근무일을 바꾸면 고른 직원을 비운다 */}
@@ -723,6 +725,7 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
           </>
         )}
       </FormGroup>
+      </fieldset>
 
       {/* 직원 칸에는 상태(없음 · 불러오는 중)만 두고, 규칙은 이 안내 박스에 모은다 — 회색 세 줄이 칸 아래 몰려 어수선했다(2026-11-05 사용자 지적, 3팀 확인 필요) */}
       <GuideBand
