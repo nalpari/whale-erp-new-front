@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Button, GuideNote } from "@/components/common";
-import { PencilIcon } from "./schedule-form";
+import { Button } from "@/components/common";
+import { ShiftButton, ShiftEditHint } from "./schedule-form";
 import type { WorkScheduleList } from "@/lib/work-schedules-api";
 import { addDays, addMonths, monthCells, moved, toScheduleSearch, type ScheduleQuery } from "./work-schedule-query";
 import { shiftLabel } from "./work-schedule-view";
@@ -14,9 +14,6 @@ const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
 const ICON_BUTTON =
   "grid size-[34px] shrink-0 place-items-center rounded-[2px] border border-erp-button-line bg-white transition-[border-color] duration-150 ease-out hover:border-erp-brand";
 
-// 시간 버튼 — 주간 보기 근무 막대와 같은 모양(연회청 바탕 · 흰 글자 · 연필)이라 「누르면 주간처럼 수정이 열린다」가 바로 읽힌다. 회청 테두리 버튼은 너무 튀었다(2026-12-03 사용자 지정)
-const SHIFT_BUTTON =
-  "inline-flex h-[26px] shrink-0 cursor-pointer items-center rounded-[2px] bg-erp-brand-soft px-[10px] text-[13px] whitespace-nowrap text-white hover:brightness-95";
 
 /** hrefBase · readOnly 는 로그인 후 홈 점포 하나 화면(WHALEERP-342)이 쓴다 — readOnly 면 왼쪽 목록에 그날 근무가 있는 직원만(휴무 행 없음) */
 export function ScheduleMonth({
@@ -114,10 +111,7 @@ export function ScheduleMonth({
                   // 시간은 주간 막대와 같은 모양 + 연필 — 누를 수 있다는 것이 안내 없이도 보이게(2026-12-03 사용자 지정). 누르면 수정 패널이 열리는 동작은 WHALEERP-790
                   <span className="flex shrink-0 flex-col items-end gap-[4px]">
                     {shifts.map((it) => (
-                      <button type="button" key={it.workScheduleId} aria-label={`${s.name ?? ""} ${shiftLabel(it)} 수정`} className={SHIFT_BUTTON}>
-                        <PencilIcon />
-                        {shiftLabel(it)}
-                      </button>
+                      <ShiftButton key={it.workScheduleId} label={shiftLabel(it)} staffName={s.name ?? ""} />
                     ))}
                   </span>
                 )
@@ -131,11 +125,7 @@ export function ScheduleMonth({
           {rows.length === 0 && hidden <= 0 && <li className="text-[14px] text-erp-label">{readOnly ? "근무 없음" : "근무 가능한 직원이 없습니다."}</li>}
         </ul>
         {/* 상자 맨 아래 — 목록이 스크롤해도 늘 보인다(2026-12-03 사용자 지정) */}
-        {!readOnly && rows.some((r) => r.shifts.length > 0) && (
-          <div className="mt-auto">
-            <GuideNote>시간을 눌러 수정 · 삭제하세요.</GuideNote>
-          </div>
-        )}
+        {!readOnly && rows.some((r) => r.shifts.length > 0) && <ShiftEditHint />}
       </section>
       </div>
       <div>

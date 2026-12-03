@@ -6,7 +6,7 @@ import { AssignGapButton, ScheduleBar } from "./schedule-form";
 import { barOf, carryOver, coverTone, durationLabel, gapsOf, hourCells, readOnlyRows } from "./work-schedule-view";
 
 // 주간 보기(#202 · #343, STAFF-26). 데모 schedWeek — 요일 칩 7개 → 고른 요일의 시간축 24칸(00~23시) · 직원 줄 · 근무 인원 줄 · 공백.
-// 공백 줄은 근무 인원 줄 바로 아래, 범례는 맨 아래다(데모 순서). 직원 줄은 그날 받을 수 있는 직원만(휴무 포함, STAFF-29). 본사에게 가려진 직원은 줄은 두되 이름 · 막대를 비운다(STAFF-39).
+// 공백 줄은 근무 인원 줄 바로 아래, 범례는 「근무자 수」 옆 도움말 툴팁 안이다(2026-12-03). 직원 줄은 그날 받을 수 있는 직원만(휴무 포함, STAFF-29). 본사에게 가려진 직원은 줄은 두되 이름 · 막대를 비운다(STAFF-39).
 
 const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"];
 // 근무 인원 칸 — 색은 바탕에만, 숫자는 모두 먹색. 숫자가 이미 인원을 말해 글자색까지 바꾸면 줄이 어지러웠다(2026-12-03 사용자 지정, 전엔 0 빨강 · 2 파랑 글자)
@@ -16,7 +16,7 @@ const HOURS = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, "0"));
 // 근무자 수 칸 · 범례 색 칸의 테두리 — 같은 계열 옅은 선. 옅은 바탕만으로는 칸이 흰 바탕에서 잘 갈리지 않아 칸마다 두르고, 범례도 실제 칸과 똑같이 둔다(2026-12-03 사용자 지정)
 const CELL_LINE = { empty: "border-erp-off/40", alone: "border-erp-button-line", many: "border-erp-on/40" } as const;
 
-export function CoverLegend() {
+function CoverLegend() {
   const swatch = (tone: keyof typeof COVER, label: string) => (
     <span className="flex items-center gap-[6px]">
       <span className={`size-[16px] rounded-[2px] border ${COVER[tone]} ${CELL_LINE[tone]}`} aria-hidden />
@@ -24,7 +24,7 @@ export function CoverLegend() {
     </span>
   );
   return (
-    // 근무 인원 줄 숫자 색의 설명 — 칸 숫자(0 · 1 · 2)와 같은 말로(2026-12-03 사용자 지정, 전엔 「아무도 없음 · 혼자 근무 · 휴게 불가 · 2명 이상」). 「근무 인원」 도움말 툴팁 안에 둔다
+    // 근무자 수 칸 바탕색의 설명 — 칸 숫자(0 · 1 · 2)와 같은 말로(2026-12-03 사용자 지정, 전엔 「아무도 없음 · 혼자 근무 · 휴게 불가 · 2명 이상」). 「근무자 수」 도움말 툴팁 안에 둔다
     <span className="flex items-center gap-[14px] whitespace-nowrap">
       {swatch("empty", "0명")}
       {swatch("alone", "1명")}
@@ -160,7 +160,7 @@ export function ScheduleWeek({
             ))}
           </div>
         </div>
-        {/* 공백 줄 — 표 아래 12px, 왼쪽 10px 로 「근무 인원」 글자와 시작선을 맞춘다. 「이 시간대에 배정」은 공백 문구 바로 뒤 26px 버튼(2026-12-03 사용자 지정) */}
+        {/* 공백 줄 — 표 아래 12px, 왼쪽 10px 로 「근무자 수」 글자와 시작선을 맞춘다. 「이 시간대에 배정」은 공백 문구 바로 뒤 26px 버튼(2026-12-03 사용자 지정) */}
         {!readOnly && day && day.headcount > 0 && (
           <div className="flex min-h-[26px] items-center gap-[6px] pt-[12px] pl-[10px]">
             {/* 근무 인원 줄에서 이어진 풀이라는 뜻의 둥근 꺾은선 — 근로계약 계산식 · 퇴직 기간 안내와 같은 모양(2026-12-03 사용자 지정) */}

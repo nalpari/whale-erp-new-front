@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, use, useEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
-import { Button, Checkbox, ConfirmDialog, DateField, Field, FormGroup, FormRow, GuideBand, Radio, RequiredMark, RoundButton, Select, SlidePanel, TextField, useAction, useBackdropActive, useToast } from "@/components/common";
+import { Button, Checkbox, ConfirmDialog, GuideNote, DateField, Field, FormGroup, FormRow, GuideBand, Radio, RequiredMark, RoundButton, Select, SlidePanel, TextField, useAction, useBackdropActive, useToast } from "@/components/common";
 import { useAccount, usePagePermission, useStores } from "@/components/site/session-gate";
 import { isPlatformRole } from "@/lib/auth-routes";
 import type { ScheduleDefaults, ScheduleStaff, WorkSchedule } from "@/lib/work-schedules-api";
@@ -149,6 +149,34 @@ export function PencilIcon() {
   );
 }
 
+// 월간 보기 날짜 상자의 시간 버튼 — 주간 근무 막대와 같은 모양(연회청 바탕 · 흰 글자 · 연필). 회청 테두리 버튼은 너무 튀었다(2026-12-03 사용자 지정)
+const SHIFT_BUTTON =
+  "inline-flex h-[26px] shrink-0 cursor-pointer items-center rounded-[2px] bg-erp-brand-soft px-[10px] text-[13px] whitespace-nowrap text-white hover:brightness-95";
+
+/**
+ * 월간 보기 날짜 상자의 근무 시간 — 수정 권한이 있으면 주간 막대와 같은 버튼(연필)이고, 없으면 회색 글자만(ScheduleBar 와 같은 규칙).
+ * 누르면 수정 패널을 여는 동작은 WHALEERP-790 에서 붙인다
+ */
+export function ShiftButton({ label, staffName }: { label: string; staffName: string }) {
+  if (!usePagePermission().update) return <span className="shrink-0 text-right text-[13px] text-erp-muted">{label}</span>;
+  return (
+    <button type="button" aria-label={`${staffName} ${label} 수정`} className={SHIFT_BUTTON}>
+      <PencilIcon />
+      {label}
+    </button>
+  );
+}
+
+/** 월간 보기 날짜 상자 맨 아래 안내 — 수정 권한이 있을 때만(시간 버튼과 같은 조건) */
+export function ShiftEditHint() {
+  if (!usePagePermission().update) return null;
+  return (
+    <div className="mt-auto">
+      <GuideNote>시간을 눌러 수정 · 삭제하세요.</GuideNote>
+    </div>
+  );
+}
+
 /** 막대 — 수정 권한이 있으면 연필을 붙이고 눌러 수정을 연다. 없으면 글자만 */
 export function ScheduleBar({
   item,
@@ -183,7 +211,8 @@ export function ScheduleBar({
       onClick={() => open({ kind: "edit", item, staffName })}
     >
       <PencilIcon />
-      {children}
+      {/* 좁은 막대에서도 말줄임표가 보이게 글자만 감싼다(리뷰) */}
+      <span className="min-w-0 truncate">{children}</span>
     </button>
   );
 }

@@ -158,7 +158,7 @@ export function DaySection({
   );
 }
 
-/** 근태 요약 줄 앞 14px 색 칸 — 표 상태 꼬리표와 같은 뜻(정상 파랑 · 지각 노랑 · 미기록 빨강), 근무스케줄 범례(CoverLegend)와 같은 모양(옅은 바탕 + 같은 계열 테두리).
+/** 근태 요약 줄 앞 14px 색 칸 — 표 상태 꼬리표와 같은 뜻(정상 파랑 · 지각 노랑 · 미기록 빨강), 근무스케줄 범례(CoverLegend, 16px · 툴팁 안)와 같은 계열(옅은 바탕 + 같은 계열 테두리).
  * 노랑은 토큰이 없어 급여명세서 경고 바탕(#fff6e5) · #e8a33d 를 적는다(2026-11-05 사용자 지정, 3팀 확인 필요 — 전엔 8px 진한 점) */
 const DOT = { ok: "bg-erp-on-bg border-erp-on/40", warn: "bg-[#fff6e5] border-[#e8a33d]/50", risk: "bg-erp-off-bg border-erp-off/40" } as const;
 
