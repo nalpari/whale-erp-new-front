@@ -19,6 +19,7 @@ import {
 import {
   countProblem,
   countText,
+  rangeResultText,
   EMPTY_SHIFT,
   END_TIMES,
   endOptionLabel,
@@ -445,6 +446,8 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
   // 저장한 건이 있고 지금 입력이 그때 보낸 요청과 같으면 [저장]을 막는다 — 같은 요청을 다시 보내면 저장한 건이 모두 겹침으로 건너뛴 날에
   // 섞여 처음 저장한 것까지 실패로 보인다. 체크를 껐다 켜 값이 그대로면 계속 막고, 하나도 저장하지 못했으면 막지 않는다(재영 리뷰)
   const rangeLocked = !!rangeResult && rangeResult.created > 0 && rangeResult.sent === rangeRequest;
+  // 결과는 그때 보낸 요청과 입력이 같을 때만 보인다 — 직원 · 기간 · 요일 · 시간을 바꾸면 내려가고 미리보기가 다시 보인다(WHALEERP-789)
+  const shownResult = rangeResult && rangeResult.sent === rangeRequest ? rangeResult : null;
   const noDate = edit ? "근무일을 선택해 주세요." : "근무 시작일을 선택해 주세요.";
   // 기간 오류는 근무일 칸 아래에만 보인다 — 직원 칸 · 직원 상자에 같은 문장을 다시 띄우지 않는다(리뷰 반영)
   const oneProblem = !workDate ? noDate : staffId === null ? "직원을 선택해 주세요." : range ? linesProblem(linesFor(staffId)) : shiftProblem(shift);
@@ -574,6 +577,8 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
       {/* 패널(SlidePanel)이 이미 안쪽 24px · 칸 사이 16px 를 준다 — 출퇴근 대신 등록 패널과 같게(2026-11-05 사용자 지정, 3팀 확인 필요) */}
       <h2 className="text-[18px] font-semibold text-erp-ink">{edit ? "근무스케줄 수정" : "근무스케줄 등록"}</h2>
       {/* 묶음 제목은 「근무스케줄 정보」, 칸 순서는 근무일 → 직원 → 시간, 「1명 · 여러 명」은 맨 위 「등록 인원」 칸(2026-11-05 사용자 지정, 3팀 확인 필요 — 전엔 「근무」, 라디오 「한 명 · 여러 명 일괄」은 제목 아래) */}
+      {/* 저장 중에는 입력을 막는다 — 응답 전에 입력이 바뀌면 보낸 요청과 어긋나 결과(shownResult)가 숨고 잠금이 풀린다(WHALEERP-789 리뷰) */}
+      <fieldset disabled={saving} className="contents">
       <FormGroup title="근무스케줄 정보">
         {/* 근무일 · 직원 · 시간 묶음 사이는 24 — 묶음 상자 기본 18 이면 칸들이 다닥다닥 붙어 보였다(2026-11-05 사용자 지적, 3팀 확인 필요).
             근무일이 먼저다 — 직원 목록이 근무일마다 달라(STAFF-29) 근무일을 바꾸면 고른 직원을 비운다 */}
@@ -720,6 +725,7 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
           </>
         )}
       </FormGroup>
+      </fieldset>
 
       {/* 직원 칸에는 상태(없음 · 불러오는 중)만 두고, 규칙은 이 안내 박스에 모은다 — 회색 세 줄이 칸 아래 몰려 어수선했다(2026-11-05 사용자 지적, 3팀 확인 필요) */}
       <GuideBand
@@ -750,17 +756,16 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
           {partialNotice}
         </p>
       )}
-      {rangeResult && (
-        // 기간 등록 결과 — 요약과 건너뛴 날(근무일 · 직원 · 사유). 저장한 건이 있으면 [저장]을 막는다(rangeLocked)
+      {shownResult && (
+        // 기간 등록 결과 — 요약 · 사유별 건수와 건너뛴 날(근무일 · 직원 · 사유). 저장한 건이 있으면 [저장]을 막는다(rangeLocked)
         <p role="alert" className={ERROR}>
-          {rangeResult.created > 0
-            ? `${rangeResult.created}건은 등록했고 ${rangeResult.skipped.length}건은 건너뛰었습니다. 등록한 건은 반영됐으니 패널을 닫고 사유를 확인해 주세요.`
-            : `${rangeResult.skipped.length}건을 모두 등록하지 못했습니다. 사유를 확인해 주세요.`}
+          {rangeResultText(shownResult.created, shownResult.skipped.map((f) => f.message))}
         </p>
       )}
-      {rangeResult && (
-        <ul aria-label="건너뛴 날" className="flex max-h-[200px] flex-col gap-[4px] overflow-y-auto text-[13px] text-erp-label">
-          {rangeResult.skipped.map((f, i) => (
+      {shownResult && (
+        // shrink-0 — 패널이 세로 flex 라 없으면 높이 0으로 줄어 목록이 안 보인다(WHALEERP-789)
+        <ul aria-label="건너뛴 날" className="flex max-h-[200px] shrink-0 flex-col gap-[4px] overflow-y-auto text-[13px] text-erp-label">
+          {shownResult.skipped.map((f, i) => (
             <li key={`${f.workDate}-${f.name}-${i}`}>
               {/* 기간 등록 목록은 줄이 여럿이라 겹침 사유를 짧게(2026-11-23 사용자 지정) */}
               {dayText(f.workDate)} · {f.name} — {f.message === OVERLAP_MESSAGE ? OVERLAP_SHORT : f.message}
@@ -774,9 +779,10 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
         </p>
       )}
       {/* 기간 등록 합계 — 직원별 날 수와 총 건수, 막히면 그 이유(WHALEERP-787) */}
-      {range && !rangeError && rangeIds.length > 0 && (
+      {/* 저장 결과가 보이는 동안은 숨긴다 — 「못 했다」와 「한다」가 같이 보이지 않게(WHALEERP-789) */}
+      {range && !rangeError && rangeIds.length > 0 && !shownResult && (
         <p aria-live="polite" className={rangeCountError ? ERROR : STATUS}>
-          {rangeCountError ?? countText(perStaff)}
+          {rangeCountError ?? countText(perStaff, rangeIds.map(nameOf))}
         </p>
       )}
       {/* [취소] [삭제] [저장]은 패널 가운데 — 출퇴근 대신 등록 패널 · 1팀 패널과 같다(2026-11-05 사용자 지정, 3팀 확인 필요 — 전엔 삭제 왼쪽 끝 · 나머지 오른쪽 끝) */}
