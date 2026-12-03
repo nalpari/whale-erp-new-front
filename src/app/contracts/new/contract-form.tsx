@@ -19,8 +19,6 @@ import {
   formatWage,
   fullTimePay,
   initialForm,
-  inProgressPeriod,
-  otherNameOf,
   replaceOutcome,
   stillCorrecting,
   replaceConfirmBody,
@@ -55,6 +53,9 @@ import {
   type Weekday,
 } from "./contract-form-model";
 import { PAY_SUMMARY_KEYS } from "../[contractId]/detail-format";
+import { DeleteDraftButton } from "../[contractId]/delete-button";
+import { ContractPermission } from "../contract-permission";
+import { InProgressBoxes, OtherNameNote } from "./in-progress-boxes";
 
 export interface ContractFormLabels {
   employmentType: EnumValue[];
@@ -481,6 +482,10 @@ export function ContractForm({
   // 저장을 한 번 누른 뒤부터 막는 이유를 보인다. 처음부터 빨간 줄을 띄우지 않는다.
   const router = useRouter();
   const toast = useToast();
+  // 새 계약을 처음 임시저장하면 받은 ID — 화면을 다시 그리지 않고(종이 계약 파일 · 스크롤 · 숨긴 칸 값이 그대로) 이 ID 로 이어 쓰기가 된다.
+  // 주소만 이어 쓰기로 바꿔(history.replaceState) 새로고침하면 이어 쓰기 화면으로 열린다(2026-12-02 사용자 지정 ①안)
+  const [savedId, setSavedId] = useState<number | undefined>(undefined);
+  const draftId = contractId ?? savedId;
   // 화면 주소 · 종이 계약 창구는 탭 BP 를 붙인다 — proxy 가 그 BP 를 api 에 싣는다. back 은 옛 경로(목록 쿼리)다
   const bp = useCurrentBp().bpCodeId;
   const at = (path: string) => bpPath(bp, path);
@@ -558,21 +563,21 @@ export function ContractForm({
     }
     // 종이 계약 등록은 날인본과 함께 보낸다. 임시저장은 종이 계약이어도 파일 없이 JSON 으로 둔다.
     // 직전 계약은 처음 저장(POST)에만 싣는다 — 이어 쓰기(PUT)는 계약에 남은 직전 계약을 api 가 그대로 쓴다(front #135 code-review)
-    const body = (b: CreateContractBody): CreateContractBody => (previousContractId && !contractId ? { ...b, previousContractId } : b);
+    const body = (b: CreateContractBody): CreateContractBody => (previousContractId && !draftId ? { ...b, previousContractId } : b);
     if (paper && !temporary) sendPaper(body(toBody(form)));
     else send(body(toBody(form, temporary)));
   };
 
   const send = (body: CreateContractBody) =>
     startSaving(async () => {
-      // 성공하면 액션이 목록으로 보낸다. 돌아왔다면 실패다.
+      // 임시저장은 결과(draftSaved)로 돌아오고, 그 밖에 성공하면 액션이 그 계약 상세로 보낸다 — 그 밖에 돌아왔다면 실패다.
       // 액션의 redirect(성공 · 보내기 실패)는 callSave 가 다시 던져 그 목적지로 간다
-      const result = await callSave(() => (contractId ? update(contractId, body, back) : create(body, back)), unstable_rethrow);
+      const result = await callSave(() => (draftId ? update(draftId, body, back) : create(body, back)), unstable_rethrow);
       if (result === SAVE_CALL_LOST) {
         // 서버 액션 호출 자체가 끊겼다(앞단 504 · 배포 중 재시작 · 네트워크) — 저장 = 발송이라 이미 저장 · 발송됐을 수 있다.
         // 이어 쓰기는 상세로 옮겨 알리고, 새 계약은 같은 폼으로 다시 저장하지 못하게 막는다(front #50 재리뷰).
-        if (contractId) {
-          router.replace(at(withBack(`/contracts/${contractId}?send=unknown`, back)));
+        if (draftId) {
+          router.replace(at(withBack(`/contracts/${draftId}?send=unknown`, back)));
           return;
         }
         setLocked(true);
@@ -583,7 +588,11 @@ export function ContractForm({
       if (result.draftSaved) {
         setReplace(null);
         toast("임시저장되었습니다.");
-        if (!contractId) router.replace(at(withBack(`/contracts/${result.draftSaved.contractId}/edit`, back)), { scroll: false });
+        if (!draftId) {
+          setSavedId(result.draftSaved.contractId);
+          // [목록]이 돌아갈 목록은 새 계약이 보이게 점포 조건을 「전체」로 비운다(저장 뒤 목록과 같다 — listAfterSave)
+          window.history.replaceState(null, "", at(withBack(`/contracts/${result.draftSaved.contractId}/edit`, listAfterSave(back, null))));
+        }
         return;
       }
       if (result.inProgress) {
@@ -603,7 +612,7 @@ export function ContractForm({
       data.set("data", JSON.stringify(body));
       if (files.employment) data.set("employmentContract", files.employment);
       if (files.wage) data.set("wageContract", files.wage);
-      if (contractId) data.set("contractId", String(contractId));
+      if (draftId) data.set("contractId", String(draftId));
       let result: SaveResult & { ok?: boolean; contractId?: number | null; status?: string | null; draftAction?: string | null };
       try {
         const res = await postPaper(data);
@@ -616,7 +625,7 @@ export function ContractForm({
         const kind = savedKindOf(result);
         if (kind) document.cookie = `${savedCookieOf(bp)}=${kind}; path=/; max-age=${SAVED_COOKIE_MAX_AGE}; samesite=lax`;
         // 등록한 계약 상세로(2026-12-02 사용자 지정, 전엔 목록). 계약 ID 를 받지 못한 옛 응답이면 목록으로
-        const list = listAfterSave(back, contractId ? body.storeId : null);
+        const list = listAfterSave(back, draftId ? body.storeId : null);
         router.push(at(result.contractId ? withBack(`/contracts/${result.contractId}`, list) : list));
         return;
       }
@@ -733,7 +742,12 @@ export function ContractForm({
       <Button variant="off" onClick={() => setLeaving(true)}>
         목록
       </Button>
-      {deleteButton}
+      {/* 처음 임시저장한 새 계약도 그 자리에서 [삭제]가 생긴다 — 이어 쓰기 화면과 같은 권한 · 버튼 */}
+      {deleteButton ?? (savedId !== undefined && (
+        <ContractPermission action="delete">
+          <DeleteDraftButton contractId={savedId} back={listAfterSave(back, null)} />
+        </ContractPermission>
+      ))}
       {saveButtons}
     </>
   );
@@ -949,7 +963,8 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                 흐리게 막아 마우스를 올리면 이유를 띄운다(막힌 버튼 규칙 — 드롭다운 안의 막힌 줄은 눌러도 왜 안 되는지 보이지 않았다, 2026-12-02 사용자 지정).
                 주 15시간 미만이면 주휴일이 없어 모두 막는다 */}
             <Group label="주휴일" required={holiday !== null} errors={errs.weeklyHoliday}>
-              <span className="flex gap-[6px]">
+              {/* 하나만 고르는 칸이라 radiogroup · radio(aria-checked) — 화면 낭독기가 「7개 중 하나 선택」으로 읽는다(리뷰 반영) */}
+              <span role="radiogroup" aria-label="주휴일" className="flex gap-[6px]">
                 {WEEKDAYS.map((d) => {
                   const reason = holiday === null ? "주 15시간 미만이면 주휴일이 없습니다." : form.days.includes(d) ? "근무요일은 주휴일로 선택할 수 없습니다." : undefined;
                   const picked = holiday === d;
@@ -957,10 +972,11 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                     <Blocked key={d} reason={reason} floating place="bottom">
                       <button
                         type="button"
-                        aria-pressed={picked}
+                        role="radio"
+                        aria-checked={picked}
                         disabled={reason !== undefined}
                         onClick={() => set("weeklyHoliday", d)}
-                        className="relative grid size-[34px] shrink-0 place-items-center rounded-[4px] border border-erp-panel-line bg-white text-[14px] text-erp-ink transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-erp-brand disabled:pointer-events-none disabled:opacity-40 aria-pressed:border-erp-brand aria-pressed:bg-erp-thead-bg aria-pressed:font-medium"
+                        className="relative grid size-[34px] shrink-0 place-items-center rounded-[4px] border border-erp-panel-line bg-white text-[14px] text-erp-ink transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-erp-brand disabled:pointer-events-none disabled:opacity-40 aria-checked:border-erp-brand aria-checked:bg-erp-thead-bg aria-checked:font-medium"
                       >
                         {dayLabel(d)}
                         {picked && (
@@ -1058,7 +1074,8 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
           {/* 수습(노무사 확인 2026-10-14, 질문 19): 정직원만, 시급 · 월급 · 연봉 줄 바로 아래(수습 중 시급이 시급에서 셈해진다). 필수는 아니지만 수습 대상이면 계약서에 적는다.
               계약 기간이 1년 이상(또는 기간의 정함 없음)일 때만, 기간은 최대 3개월, 감액해도 최저임금의 90% 이상. 급여명세서는 수습 기간이면 그렇다고 표기한다. */}
           {!partTime && (
-            <>
+            <div className="flex flex-col gap-[24px]">
+              {/* 수습 여부 · 수습 기간 줄은 한 묶음 — 근로 조건 줄 가로선(divided)이 둘 사이를 가르지 않게 감싼다(리뷰 반영) */}
               {/* 고용 형태 · 계약 방식과 같은 큰 선택 카드, 폭은 왼쪽 반 칸(2026-11-16 사용자 지정) */}
               <div className="grid grid-cols-4 gap-[18px]">
                 <div className="col-span-2 flex min-w-px">
@@ -1109,7 +1126,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                   </div>
                 </div>
               )}
-            </>
+            </div>
           )}
           <div className="flex flex-col gap-[8px]">
             <div className="flex items-center gap-[8px]">
@@ -1263,7 +1280,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
         <p>
           {correction
             ? "수정한 내용은 저장되지 않습니다."
-            : contractId
+            : draftId
               ? "마지막 임시저장 이후 입력하거나 수정한 내용은 저장되지 않습니다."
               : "입력한 내용은 저장되지 않습니다."}
         </p>
@@ -1305,24 +1322,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
         </p>
         {/* 기존 계약은 둥근 정보 상자(8px, 이름 56px 13px 회색 · 값 14px 500)에 줄마다. 흰 확인창 안이라 테두리 대신 옅은 바탕(erp-thead-bg)으로 가른다(2026-12-02 사용자 지정).
             한 줄 글자(「김알바 · 2026-12-01 ~ · 직원 서명 대기 · 계약 94」)는 읽기 어려웠고 내부 번호가 보였다(2026-12-02 사용자 지정) */}
-        <div className="mt-[12px] flex flex-col gap-[6px]">
-          {replace?.list.map((c) => (
-            <dl key={c.contractId} className="flex flex-col gap-[6px] rounded-[8px] bg-erp-thead-bg px-[16px] py-[12px] text-[14px]">
-              {(
-                [
-                  ["직원", c.name ?? "-"],
-                  ["계약 기간", inProgressPeriod(c)],
-                  ["상태", labelOf(labels.contractStatus, c.status)],
-                ] as const
-              ).map(([label, value]) => (
-                <div key={label} className="flex min-w-0 items-center gap-[12px]">
-                  <dt className="w-[56px] shrink-0 text-[13px] font-medium text-erp-label">{label}</dt>
-                  <dd className="min-w-0 font-medium text-erp-ink">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          ))}
-        </div>
+        {replace && <InProgressBoxes list={replace.list} statusLabel={(v) => labelOf(labels.contractStatus, v)} />}
         {replace?.correcting ? (
           <p className="mt-[12px]">
             같은 계약서를 다시 올렸다면 등록하지 않아도 됩니다. 재계약이면 기존 계약 상세의 [재계약]으로 작성해 주세요. 잘못 올린 계약이면 바로잡기로 위 근로계약을 종료하고 이 계약서로 등록합니다.
@@ -1331,13 +1331,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
           <p className="mt-[12px]">{replace ? replaceOutcome(replace.list) : null}</p>
         )}
         {/* 지금 입력한 이름과 다르면 번호를 잘못 넣었을 수 있다 — 빨간 느낌표로, 누르기 직전 버튼 바로 위에(2026-12-02 사용자 지정) */}
-        {replace && otherNameOf(replace.list, form.name) && (
-          <div className="mt-[12px]">
-            <GuideNote risk>
-              이름이 다릅니다({otherNameOf(replace.list, form.name)} · {form.name.trim()}). 휴대전화번호를 다시 확인해 주세요.
-            </GuideNote>
-          </div>
-        )}
+        {replace && <OtherNameNote list={replace.list} name={form.name} />}
       </ConfirmDialog>
     </div>
   );

@@ -135,12 +135,6 @@ function contractsOf(body: unknown, code: string): InProgressContract[] | undefi
   return list.length ? list : undefined;
 }
 
-/** 확인창의 한 줄 — 「남도현 · 2026-09-01 ~ 2026-10-01 · 체결 완료 · 계약 5」. 이름 · 기간이 없으면 뺀다 */
-export function inProgressLine(c: InProgressContract, statusLabel: string): string {
-  const period = c.startDate || c.endDate ? `${c.startDate ?? ""} ~ ${c.endDate ?? ""}`.trim() : null;
-  return [c.name, period, statusLabel, `계약 ${c.contractId}`].filter(Boolean).join(" · ");
-}
-
 /** 대체 확인창 정보 상자의 계약 기간 — 「2026-12-01 ~ 기간의 정함 없음」. 시작일이 없으면 「-」(근로계약 상세 계약 기간과 같은 글자) */
 export function inProgressPeriod(c: Pick<InProgressContract, "startDate" | "endDate">): string {
   return c.startDate ? `${c.startDate} ~ ${c.endDate ?? "기간의 정함 없음"}` : "-";

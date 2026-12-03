@@ -283,12 +283,13 @@ export function statusNotes(
  * 처음 연 문서가 목록으로 옮겨 와도 Chrome 의 document.cookie 에 그 쿠키가 보이지 않아 안내가 뜨지 않았다(WHALEERP-697).
  */
 export const savedCookieOf = (bpCodeId: number | string) => `contract-saved-${bpCodeId}`;
-/** 쿠키가 사는 시간(초) — 저장 뒤 목록을 그릴 동안만. 목록이 그리면 SavedNotice 가 지운다 */
+/** 쿠키가 사는 시간(초) — 저장 뒤 옮겨 간 화면(그 계약 상세, 계약 ID 를 모르면 목록)을 그릴 동안만. 그 화면의 SavedNotice 가 지운다 */
 export const SAVED_COOKIE_MAX_AGE = 60;
 
 // 저장 뒤 그 계약 상세에서 보이는 결과 알림(2026-12-02 사용자 지정 — 전엔 목록 위 띠, 개발 말투 · 줄표). 직원 확인을 기다려 계약이 바로 진행되지 않는 것
 // (가입 초대 · 소속 추가 확인 · 복귀 확인)만 띠로 남기고, 나머지는 토스트다(SAVED_TOASTS)
 const SAVED_NOTICES: Record<string, string> = {
+  // 임시저장은 보통 작성 화면에 머물고 토스트로 알린다 — 응답에 계약 ID 가 없어 목록으로 갈 때만 이 쿠키를 쓴다
   DRAFT: "임시저장되었습니다.",
   PAPER: "종이 계약이 등록되었습니다.",
   SIGNUP_INVITE: "직원에게 가입 초대 알림톡을 보냈습니다. 직원이 가입하면 서명을 요청합니다.",

@@ -4,7 +4,8 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button, Checkbox, ConfirmDialog, DateField, Field, FieldMessage, FormGroup, TextField, useAction, useToast, RequiredMark } from "@/components/common";
 import { labelOf, type EnumValue } from "@/lib/enums";
-import { formatPhone, GENDERS, inProgressLine, shownProblems, type InProgressContract } from "../../new/contract-form-model";
+import { formatPhone, GENDERS, replaceOutcome, shownProblems, type InProgressContract } from "../../new/contract-form-model";
+import { InProgressBoxes, OtherNameNote } from "../../new/in-progress-boxes";
 import { useInvalid } from "../../field-errors";
 import { withBack } from "../../contract-list";
 import { useCurrentBp } from "@/components/site/session-gate";
@@ -166,6 +167,7 @@ export function WorkerForm({
             <span className="text-[14px] font-medium text-erp-label">
               생년월일
               <RequiredMark />
+              <span className="sr-only">(필수)</span>
             </span>
             <DateField aria-label="생년월일" autoHyphen value={form.birthDate} onChange={(v) => set("birthDate", v)} />
             <FieldMessage id={ids.birthDate} message={errs.birthDate} />
@@ -180,6 +182,7 @@ export function WorkerForm({
             <span className="text-[14px] font-medium text-erp-label">
               성별
               <RequiredMark />
+              <span className="sr-only">(필수)</span>
             </span>
             {/* 남 · 여는 근로계약서 작성과 같은 64px 카드 모양 선택, 외국인은 18px 뒤(2026-11-19 사용자 지정) */}
             <div className="flex min-h-[34px] items-center gap-[18px]">
@@ -220,20 +223,18 @@ export function WorkerForm({
 
       <ConfirmDialog
         open={replace !== null}
-        title="기존 근로계약을 대체하시겠습니까?"
-        confirmLabel={saving ? "저장 중" : "대체하고 저장"}
+        // 근로계약서 작성의 대체 확인창과 같은 모양 · 말(2026-12-02 사용자 지정, 리뷰 반영 — 전엔 한 줄 글자에 내부 번호)
+        title={replace && replace.every((c) => c.status === "DRAFT") ? "기존 근로계약을 삭제하고 새로 저장하시겠습니까?" : "기존 근로계약을 종료하고 새로 저장하시겠습니까?"}
+        confirmLabel={saving ? "저장 중" : "저장"}
         busy={saving}
         wide
         onCancel={() => setReplace(null)}
         onConfirm={() => replace && send(replace.map((c) => c.contractId))}
       >
         <p>새 번호로 이 점포에 진행 중인 근로계약이 있습니다.</p>
-        <ul className="mt-[6px] list-disc pl-[18px]">
-          {replace?.map((c) => (
-            <li key={c.contractId}>{inProgressLine(c, labelOf(labels.contractStatus, c.status))}</li>
-          ))}
-        </ul>
-        <p className="mt-[6px]">대체하면 작성 중인 계약은 지우고, 서명 요청 전 · 직원 서명 대기 · 직원 수정 요청 계약은 종료합니다.</p>
+        {replace && <InProgressBoxes list={replace} statusLabel={(v) => labelOf(labels.contractStatus, v)} />}
+        <p className="mt-[12px]">{replace ? replaceOutcome(replace) : null}</p>
+        {replace && <OtherNameNote list={replace} name={form.name} />}
       </ConfirmDialog>
     </div>
   );
