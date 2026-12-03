@@ -10639,6 +10639,24 @@ export interface components {
             /** @description 필터를 건 건수(페이지 수 계산용). 본사에게 가려진 직원의 이력은 세지 않는다 */
             total: number;
         };
+        WorkScheduleContractDayDto: {
+            /** @description 0(일) ~ 6(토) */
+            weekday: number;
+            /** @description 시작 HH:mm */
+            startTime: string;
+            /** @description 종료 HH:mm */
+            endTime: string;
+            /** @description 휴게(분) */
+            breakMinutes: number;
+        };
+        WorkScheduleContractSpanDto: {
+            /** @description 구간 시작일 YYYY-MM-DD(기간 안으로 자름) */
+            fromDate: string;
+            /** @description 구간 종료일 YYYY-MM-DD(기간 안으로 자름) */
+            toDate: string;
+            /** @description 계약 근무일(요일순). 계약에 근무일이 없으면 빈 목록 */
+            workDays: components["schemas"]["WorkScheduleContractDayDto"][];
+        };
         WorkScheduleStaffItemDto: {
             staffMemberId: number;
             name: string;
@@ -10646,6 +10664,11 @@ export interface components {
             phoneLast4: string;
             /** @description 직무(예: 바리스타) */
             jobTitle: string;
+            /**
+             * @description 근무일(기간이면 기간 안 날마다)을 덮는 체결 완료 근로계약의 구간 — 날짜순. 계약이 바뀌면 바뀐 날부터 새 구간이고, 퇴직일 뒤 ·
+             *     계약이 없는 날은 들지 않는다(WHALEERP-787, 2026-12-03 재영)
+             */
+            contracts: components["schemas"]["WorkScheduleContractSpanDto"][];
         };
         WorkScheduleStaffResponseDto: {
             items: components["schemas"]["WorkScheduleStaffItemDto"][];
@@ -10694,7 +10717,7 @@ export interface components {
             created: components["schemas"]["WorkScheduleDto"][];
             failed: components["schemas"]["BulkWorkScheduleFailureDto"][];
         };
-        RangeCreateWorkSchedulesDto: {
+        RangeWorkScheduleRowDto: {
             /**
              * @description 넣을 요일 — 0(일) ~ 6(토), 1~7개
              * @example [
@@ -10706,12 +10729,22 @@ export interface components {
              *     ]
              */
             weekdays: number[];
+            /** @description 줄의 구간 시작일 YYYY-MM-DD(선택) — 기간 안. 없으면 기간 시작일 */
+            fromDate?: string;
+            /** @description 줄의 구간 종료일 YYYY-MM-DD(선택) — 기간 안. 없으면 기간 종료일 */
+            toDate?: string;
+            staffMemberId: number;
+            startTime: string;
+            endTime: string;
+            breakMinutes: number;
+        };
+        RangeCreateWorkSchedulesDto: {
             /** @description 시작일 YYYY-MM-DD */
             fromDate: string;
             /** @description 종료일 YYYY-MM-DD — 시작일과 같거나 뒤, 시작일부터 92일 안 */
             toDate: string;
-            /** @description 직원별 줄. 1~100줄. 같은 직원이 여러 줄이면 쪼갠 근무다 */
-            rows: components["schemas"]["BulkWorkScheduleRowDto"][];
+            /** @description 직원별 줄. 1~100줄. 같은 직원이 여러 줄이면 요일 · 구간이 다른 줄이다(같은 날이 겹치면 400) */
+            rows: components["schemas"]["RangeWorkScheduleRowDto"][];
         };
         RangeWorkScheduleFailureDto: {
             /** @description 요청 rows 의 순번(0부터) */
@@ -24285,8 +24318,13 @@ export interface operations {
             query: {
                 /** @description 근무지 점포. 업무 범위 밖이면 404 */
                 storeId: number;
-                /** @description 근무일 YYYY-MM-DD */
+                /** @description 근무일 YYYY-MM-DD. 기간 등록이면 시작일 */
                 workDate: string;
+                /**
+                 * @description 기간 등록의 종료일 YYYY-MM-DD(선택, WHALEERP-787). 주면 기간 안 하루라도 받을 수 있는 직원이고, 직원마다 계약 구간을 기간
+                 *     안으로 잘라 싣는다. 근무일과 같거나 뒤, 92일 안
+                 */
+                toDate?: string;
             };
             header?: {
                 /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */

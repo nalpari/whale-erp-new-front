@@ -87,3 +87,13 @@
 
 - 쿼리와 `?back=` 은 옛 경로로 두고, 링크 · 이동에서만 탭 BP 를 씌운다 — 서버 화면은 `screenPath()`, 클라이언트는 `bpPath`, 서버 액션의 이동은 `bpHref`.
 - api 의 거절(BP 를 고르지 않은 플랫폼 계정 400 · 다른 BP · 권한 403 · 없는 BP 404)은 오류 화면 대신 그 문장으로 보인다(`deniedMessageOf`).
+
+## 기간 등록 요일 · 시간을 직원마다 계약 값으로 (WHALEERP-787, 2026-12-03 재영)
+
+작업 위치: 워크트리 `~/.whale-erp-worktrees/whale-erp-new-front/machu-picchu`, 브랜치 `kyogre`. api 같은 이름 워크트리와 한 묶음이다. 기준은 명세 「여러 명 일괄 등록과 지난 주 복사」(커밋 0922629).
+
+- 공통 요일 줄 · `weekdays` 상태를 없애고 직원 상자 안 줄마다 요일 · 날 수 · 시간(`RangeLineFields`). 직원별 줄은 `Record<staffMemberId, RangeLine[]>`.
+- 기간이면 직원 목록을 `toDate` 와 함께 받고, 직원을 고르면 `contracts`(계약 구간)로 줄을 채운다(`linesOf`). 계약이 바뀌면 구간 머리, 요일마다 시간이 다르면 줄을 나눈다.
+- 막는 것: 기간(종료일 · 92일, `rangeProblem`) · 줄(요일 없음 · 같은 구간 요일 겹침 · 시간, `linesProblem`) · 건수(500건 · 100줄, `countProblem`). 합계 문구 `countText` 는 버튼 위.
+- 종료일을 바꾸면 고른 직원을 비운다. 하루 등록은 그대로.
+- 확인: `node --test` · tsc · eslint, 로컬 api(일회용 DB)로 평일 · 주말 · 요일별 시간 · 기간 중 계약 변경 직원 네 명을 함께 넣어 65건이 직원마다 계약 요일 · 시간으로 들어가는 것을 봤다.
