@@ -10,7 +10,7 @@ import { bpPath } from "@/lib/bp-path";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { branchStores, storeOptionLabel } from "@/lib/store-scope";
 import { callSave, SAVE_CALL_LOST, SAVE_UNKNOWN_NEW } from "../[contractId]/send-model";
-import { SAVED_COOKIE_MAX_AGE, backHrefOf, listAfterNewDraft, listAfterSave, savedCookieOf, savedKindOf, withBack } from "../contract-list";
+import { SAVED_COOKIE_MAX_AGE, backHrefOf, listAfterNewContract, listAfterSave, savedCookieOf, savedKindOf, withBack } from "../contract-list";
 import { createContract, updateContract } from "./actions";
 import {
   formatHours,
@@ -604,7 +604,7 @@ export function ContractForm({
         toast("임시저장되었습니다.");
         const saved = form.storeId ? Number(form.storeId) : null;
         // 새 계약은 점포를 걸지 않은 목록(헤더 · 직영 · 가맹 범위)이면 늘 「전체」로 푼다 — 이어 쓰기는 지금처럼 listAfterSave
-        const list = contractId ? listAfterSave(initialBack, saved) : listAfterNewDraft(initialBack, saved);
+        const list = contractId ? listAfterSave(initialBack, saved) : listAfterNewContract(initialBack, saved);
         setBack(list);
         if (!contractId) {
           setSavedId(result.draftSaved.contractId);
@@ -642,7 +642,7 @@ export function ContractForm({
         const kind = savedKindOf(result);
         if (kind) document.cookie = `${savedCookieOf(bp)}=${kind}; path=/; max-age=${SAVED_COOKIE_MAX_AGE}; samesite=lax`;
         // 등록한 계약 상세로(2026-12-02 사용자 지정, 전엔 목록). 계약 ID 를 받지 못한 옛 응답이면 목록으로
-        const list = listAfterSave(back, draftId ? body.storeId : null);
+        const list = draftId ? listAfterSave(back, body.storeId) : listAfterNewContract(back, body.storeId);
         router.push(at(result.contractId ? withBack(`/contracts/${result.contractId}`, list) : list));
         return;
       }

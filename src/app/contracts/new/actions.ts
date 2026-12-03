@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ApiError, bpHeader, bpHref, expiredFailureOf, send } from "@/lib/api";
 import { SAVE_UNKNOWN_NEW, saveFailureOf } from "../[contractId]/send-model";
-import { SAVED_COOKIE_MAX_AGE, listAfterSave, savedCookieOf, savedKindOf, withBack } from "../contract-list";
+import { SAVED_COOKIE_MAX_AGE, listAfterNewContract, listAfterSave, savedCookieOf, savedKindOf, withBack } from "../contract-list";
 import { type CreateContractBody, type SavedContract, type SaveResult } from "./contract-form-model";
 
 // 경로에 넣는 id — 1..2147483647 정수만. 서버 액션은 누구나 직접 부를 수 있어 TS 타입이 막아 주지 않는다.
@@ -50,7 +50,7 @@ async function save(path: string, method: "POST" | "PUT", body: CreateContractBo
     if (e instanceof ApiError) {
       const failure = saveFailureOf(e, { feature: "근로계약", contractId });
       // 저장은 됐다 — 성공과 같이 새 계약이면 점포 조건을 「전체」로 비운 목록을 넘긴다(#109 리뷰)
-      if (failure.kind === "sendFailed") redirect(await bpHref(withBack(failure.target, listAfterSave(back, contractId === null ? null : body.storeId))));
+      if (failure.kind === "sendFailed") redirect(await bpHref(withBack(failure.target, (contractId === null ? listAfterNewContract(back, body.storeId) : listAfterSave(back, body.storeId)))));
       if (failure.kind === "unknown") return await unknownOutcome(contractId, back);
       return failure.inProgress ? { error: failure.error, inProgress: failure.inProgress } : { error: failure.error };
     }
@@ -67,7 +67,8 @@ async function save(path: string, method: "POST" | "PUT", body: CreateContractBo
   const bp = (await bpHeader())["X-Bp-Code-Id"];
   if (kind && bp) (await cookies()).set(savedCookieOf(bp), kind, { path: "/", maxAge: SAVED_COOKIE_MAX_AGE, sameSite: "lax" });
   // 저장(서명 요청 · 수정 저장) 뒤에는 그 계약 상세로 — 보낸 직후 궁금한 「잘 갔나 · 서명 기한」이 상세의 발송 · 서명 정보에 있다(2026-12-02 사용자 지정,
-  // 전엔 목록). 상세의 [목록]은 원래 보던 목록으로 돌아간다(새 계약이면 점포 조건을 「전체」로 비운 목록 — listAfterSave)
-  const list = listAfterSave(back, contractId === null ? null : body.storeId);
+  // 전엔 목록). 상세의 [목록]은 원래 보던 목록으로 돌아간다 — 새 계약은 걸어 둔 점포 안이면 유지, 밖이거나 범위로만 걸었으면 점포 조건을 「전체」로
+  // (listAfterNewContract — 임시저장과 같은 규칙, 2026-12-03 사용자 지정), 이어 쓰기 · 수정은 listAfterSave)
+  const list = contractId === null ? listAfterNewContract(back, body.storeId) : listAfterSave(back, body.storeId);
   redirect(await bpHref(savedId !== null ? withBack(`/contracts/${savedId}`, list) : list));
 }
