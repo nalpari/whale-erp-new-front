@@ -491,8 +491,9 @@ export function ContractForm({
   // 주소만 이어 쓰기로 바꿔(history.replaceState) 새로고침하면 이어 쓰기 화면으로 열린다(2026-12-02 사용자 지정 ①안)
   const [savedId, setSavedId] = useState<number | undefined>(undefined);
   const draftId = contractId ?? savedId;
-  // 돌아갈 목록 — 처음 임시저장하면 점포 조건을 「전체」로 비운 목록으로 바꾼다(새 계약의 점포가 고른 점포 밖일 수 있다, 전엔 임시저장 뒤 그 목록으로 이동).
-  // 주소만 바꾸면 이어서 [서명 요청] · 종이 계약 · [목록] · [삭제]가 처음 목록 조건을 그대로 써 방금 계약이 목록에 안 보였다(ip-code-review)
+  // 돌아갈 목록 — 임시저장할 때마다 저장한 근무지로 다시 정한다: 걸어 둔 점포(여럿이어도) 안이면 그대로, 밖이면 점포 조건을 「전체」로 푼다
+  // (listAfterSave — 이어 쓰기 · 수정 저장과 같은 규칙, 2026-12-03 사용자 지정). 화면 상태로 두어야 이어서 [서명 요청] · 종이 계약 · [목록] ·
+  // [삭제]가 같은 목록으로 간다 — 주소만 바꾸면 처음 목록 조건을 그대로 써 방금 계약이 목록에 안 보였다(ip-code-review)
   const [back, setBack] = useState(initialBack);
   // 처음 임시저장 뒤 주소만 이어 쓰기로 바꿨으므로, 다른 화면에 갔다가 브라우저 뒤로 오면 Next 가 그때의 새 작성 화면을 그 주소에 다시 그릴 수 있다 —
   // 그대로 두면 빈 새 작성으로 다시 저장해 방금 임시저장을 대체 · 삭제하게 된다. 새 작성 화면인데 주소가 이어 쓰기면 그 주소로 다시 불러온다(리뷰 반영)
@@ -601,11 +602,11 @@ export function ContractForm({
       if (result.draftSaved) {
         setReplace(null);
         toast("임시저장되었습니다.");
-        if (!draftId) {
-          const cleared = listAfterSave(back, null);
+        const list = listAfterSave(initialBack, form.storeId ? Number(form.storeId) : null);
+        setBack(list);
+        if (!contractId) {
           setSavedId(result.draftSaved.contractId);
-          setBack(cleared);
-          window.history.replaceState(null, "", at(withBack(`/contracts/${result.draftSaved.contractId}/edit`, cleared)));
+          window.history.replaceState(null, "", at(withBack(`/contracts/${result.draftSaved.contractId}/edit`, list)));
         }
         return;
       }
@@ -1299,7 +1300,8 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
         cancelLabel={correction ? "계속 수정" : "계속 작성"}
         confirmLabel="목록으로 이동"
         onCancel={() => setLeaving(false)}
-        onConfirm={() => router.push(at(cancelHref ?? backHrefOf(back)))}
+        // 임시저장한 뒤에는 들어온 화면(cancelHref — 재계약 · 직원 화면)이 아니라 근로계약 목록으로 — 이어 쓰기 중인 계약이고, 새로고침한 이어 쓰기 화면도 그렇다(2026-12-03 사용자 지정)
+        onConfirm={() => router.push(at((draftId === undefined ? cancelHref : undefined) ?? backHrefOf(back)))}
       >
         {/* 이어 쓰기(임시저장한 계약)는 나가도 앞서 임시저장한 내용이 남는다 — 사라지는 것은 마지막 임시저장 뒤에 입력 · 수정한 것뿐(2026-12-02 사용자 지정) */}
         <p>
