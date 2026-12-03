@@ -2880,6 +2880,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/sub-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 서브 이미지 올리기 — 맨 뒤 순서로 붙인다(점포당 9장까지). multipart 의 `file` 한 개, 대표 이미지와 같은 JPG · PNG 5MB 이하.
+         *     등록 화면은 점포를 등록한 뒤 이 경로로 올린다. 수정 권한이 있어야 한다.
+         */
+        post: operations["StoresController_addSubImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/sub-images/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 서브 이미지 순서 바꾸기. 지금 서브 이미지 전체의 fileId 를 새 순서로 보낸다 — 그 사이 누가 올리거나 지워 목록이 다르면
+         *     409(다시 불러온 뒤 정한다). 바뀐 순서의 서브 이미지 전체를 돌려준다.
+         */
+        put: operations["StoresController_reorderSubImages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/sub-images/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 서브 이미지 하나 지우기. 뒤의 것이 한 칸씩 당겨진다. 이 점포의 이미 지운 서브 이미지면 204(두 번 눌러도 같다), 이 점포의 서브
+         *     이미지가 아닌 id(대표 이미지 · 다른 점포 · 없는 id)는 404.
+         */
+        delete: operations["StoresController_removeSubImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/facilities": {
         parameters: {
             query?: never;
@@ -8853,6 +8913,11 @@ export interface components {
             /** @description 인증됨 · 확인 불가(국세청 정보와 다름) · 번호 중복(미운영 · 운영 점포나 소속 BP 가 아닌 고객 BP 가 쓰는 번호 — 누가 쓰는지는 알리지 않는다, PL-OCJOFP) */
             result: components["schemas"]["StoreBusinessVerificationResult"];
         };
+        /**
+         * @description 편의시설 — 목록 순서(GET /enums/StoreAmenity 의 순서)
+         * @enum {string}
+         */
+        StoreAmenity: "PARKING" | "VALET_PARKING" | "WIFI" | "RESTROOM" | "SEPARATE_RESTROOMS" | "POWER_OUTLET" | "GROUP_SEATING" | "OUTDOOR_SEATING" | "HIGH_CHAIR" | "PET_FRIENDLY" | "NO_KIDS_ZONE" | "WHEELCHAIR_ACCESSIBLE" | "DELIVERY" | "DRIVE_THROUGH" | "RESERVATION" | "CORKAGE" | "PRIVATE_ROOM_RENTAL";
         StoreBusinessResponseDto: {
             /** @description 인증 완료 — 사업자등록번호가 있으면 인증된 것이다 */
             isVerified: boolean;
@@ -8884,6 +8949,39 @@ export interface components {
             /** @description 보여 줄 주소(서명, 5분 동안 유효). 저장소를 쓸 수 없으면 null. */
             url: string | null;
         };
+        StoreSubImageResponseDto: {
+            fileType: components["schemas"]["StoreImageFileType"];
+            fileId: number;
+            /** @description 올린 원래 파일 이름 */
+            fileName: string;
+            sizeBytes: number;
+            /** @description 보여 줄 주소(서명, 5분 동안 유효). 저장소를 쓸 수 없으면 null. */
+            url: string | null;
+            /** @description 순서 1~9 */
+            displayOrder: number;
+        };
+        StoreBusinessHourResponseDto: {
+            dayOfWeek: components["schemas"]["Weekday"];
+            /** @description 정기 휴무 — 휴무 요일도 시각을 가질 수 있다 */
+            isRegularHoliday: boolean;
+            openTime: string | null;
+            closeTime: string | null;
+            /** @description 이 요일에 저장된 브레이크 타임. 저장은 묶음(평일 · 주말) 값을 요일마다 넣은 것이다. */
+            breakStartTime: string | null;
+            breakEndTime: string | null;
+        };
+        StoreBreakTimeResponseDto: {
+            /** @description HH:MM */
+            startTime: string;
+            /** @description HH:MM */
+            endTime: string;
+        };
+        StoreBreakTimesResponseDto: {
+            /** @description 평일(월~금) */
+            weekday: components["schemas"]["StoreBreakTimeResponseDto"] | null;
+            /** @description 주말(토 · 일) */
+            weekend: components["schemas"]["StoreBreakTimeResponseDto"] | null;
+        };
         StoreFloorResponseDto: {
             /** @enum {string|null} */
             floorTypeCode: "GROUND" | "BASEMENT" | null;
@@ -8897,7 +8995,7 @@ export interface components {
          * @description 운영으로 바꾸는 데 모자란 것. 비어 있으면 운영할 수 있다. 한글은 GET /enums/StoreOperationRequirement.
          * @enum {string}
          */
-        StoreOperationRequirement: "BUSINESS_VERIFICATION" | "COORDINATES" | "BP_INACTIVE";
+        StoreOperationRequirement: "BUSINESS_VERIFICATION" | "COORDINATES" | "ADDRESS" | "PHONE" | "BP_INACTIVE";
         StoreTransitionCheckResponseDto: {
             /** @description 운영으로 바꾸는 데 모자란 것. 비어 있으면 운영할 수 있다. 한글은 GET /enums/StoreOperationRequirement. */
             missingForOperation: components["schemas"]["StoreOperationRequirement"][];
@@ -8920,6 +9018,8 @@ export interface components {
             storeTypeCode: "DIRECT" | "FRANCHISE";
             /** @enum {string} */
             storeStatusCode: "NOT_OPERATING" | "OPERATING" | "CLOSED";
+            /** @description 편의시설 — 목록 순서(GET /enums/StoreAmenity 의 순서) */
+            amenities: components["schemas"]["StoreAmenity"][];
             storeId: number;
             storeCode: string;
             name: string;
@@ -8946,6 +9046,13 @@ export interface components {
             business: components["schemas"]["StoreBusinessResponseDto"];
             /** @description 대표 이미지. 없으면 null. */
             image: components["schemas"]["StoreImageResponseDto"] | null;
+            /** @description 서브 이미지 — 순서대로, 없으면 빈 목록 */
+            subImages: components["schemas"]["StoreSubImageResponseDto"][];
+            /** @description 점포 소개(줄바꿈 그대로). 없으면 null. */
+            introduction: string | null;
+            /** @description 영업시간 — 월~일 7행, 영업시간이 없으면 빈 목록 */
+            businessHours: components["schemas"]["StoreBusinessHourResponseDto"][];
+            breakTimes: components["schemas"]["StoreBreakTimesResponseDto"];
             floors: components["schemas"]["StoreFloorResponseDto"][];
             transitions: components["schemas"]["StoreTransitionCheckResponseDto"];
             /** Format: date-time */
@@ -9006,6 +9113,37 @@ export interface components {
             /** @description 종목 — 50자 */
             item?: string | null;
         };
+        StoreBusinessHourInputDto: {
+            dayOfWeek: components["schemas"]["Weekday"];
+            /** @description 정기 휴무 */
+            isRegularHoliday: boolean;
+            /**
+             * @description 영업 시작 — 10분 단위 HH:MM.
+             * @example 09:00
+             */
+            openTime?: string | null;
+            /**
+             * @description 영업 끝 — 10분 단위 HH:MM.
+             * @example 18:00
+             */
+            closeTime?: string | null;
+        };
+        StoreBreakTimeInputDto: {
+            /**
+             * @description 10분 단위 HH:MM.
+             * @example 15:00
+             */
+            startTime: string;
+            /**
+             * @description 10분 단위 HH:MM, 시작보다 뒤.
+             * @example 16:30
+             */
+            endTime: string;
+        };
+        StoreBreakTimesInputDto: {
+            weekday?: components["schemas"]["StoreBreakTimeInputDto"] | null;
+            weekend?: components["schemas"]["StoreBreakTimeInputDto"] | null;
+        };
         BusinessIdentityInputDto: {
             /**
              * @description 사업자등록번호 — 하이픈은 빼고 숫자 10자리로 저장한다.
@@ -9021,6 +9159,11 @@ export interface components {
             openDate: string;
         };
         CreateStoreDto: {
+            /**
+             * @description 편의시설 — 고른 것 전체(바꿔치기). 한글은 GET /enums/StoreAmenity. 서로 맞지 않는 값도 막지 않는다.
+             * @default []
+             */
+            amenities: components["schemas"]["StoreAmenity"][];
             /**
              * @description 점포 유형 — 등록 뒤 바꾸지 않는다
              * @enum {string}
@@ -9062,6 +9205,19 @@ export interface components {
              * @default {}
              */
             business: components["schemas"]["StoreBusinessInputDto"];
+            /** @description 점포 소개 — 500자, 줄바꿈은 그대로 둔다(앞뒤 공백만 뺀다). 운영 조건이 아니다. */
+            introduction?: string | null;
+            /**
+             * @description 영업시간 — 비우거나(빈 목록, 기본) 월~일 일곱 요일을 함께 보낸다. 보낸 목록이 저장된 영업시간 전체가 된다(빼면 비운다).
+             *     저장된 것과 같으면 다시 쓰지 않고 이력도 남지 않는다. 운영 조건이 아니다.
+             * @default []
+             */
+            businessHours: components["schemas"]["StoreBusinessHourInputDto"][];
+            /**
+             * @description 브레이크 타임 — 평일 · 주말. 영업시간 행에 함께 저장한다.
+             * @default {}
+             */
+            breakTimes: components["schemas"]["StoreBreakTimesInputDto"];
             /**
              * @description 사업자 인증. 인증한 화면에서만 보낸다 — 서버가 다시 확인하고 맞으면 사업자등록번호 · 대표자명 · 개업일자를
              *     저장한다. 이미 번호가 있는 점포는 재인증이라 번호 · 개업일자가 저장된 값과 같아야 한다.
@@ -9073,6 +9229,11 @@ export interface components {
             storeCode: string;
         };
         UpdateStoreDto: {
+            /**
+             * @description 편의시설 — 고른 것 전체(바꿔치기). 한글은 GET /enums/StoreAmenity. 서로 맞지 않는 값도 막지 않는다.
+             * @default []
+             */
+            amenities: components["schemas"]["StoreAmenity"][];
             /** @description 상세에서 받은 updatedAt 그대로 — 그 사이 누가 고쳤으면 409. */
             updatedAt: string;
             /**
@@ -9109,6 +9270,19 @@ export interface components {
              * @default {}
              */
             business: components["schemas"]["StoreBusinessInputDto"];
+            /** @description 점포 소개 — 500자, 줄바꿈은 그대로 둔다(앞뒤 공백만 뺀다). 운영 조건이 아니다. */
+            introduction?: string | null;
+            /**
+             * @description 영업시간 — 비우거나(빈 목록, 기본) 월~일 일곱 요일을 함께 보낸다. 보낸 목록이 저장된 영업시간 전체가 된다(빼면 비운다).
+             *     저장된 것과 같으면 다시 쓰지 않고 이력도 남지 않는다. 운영 조건이 아니다.
+             * @default []
+             */
+            businessHours: components["schemas"]["StoreBusinessHourInputDto"][];
+            /**
+             * @description 브레이크 타임 — 평일 · 주말. 영업시간 행에 함께 저장한다.
+             * @default {}
+             */
+            breakTimes: components["schemas"]["StoreBreakTimesInputDto"];
             /**
              * @description 사업자 인증. 인증한 화면에서만 보낸다 — 서버가 다시 확인하고 맞으면 사업자등록번호 · 대표자명 · 개업일자를
              *     저장한다. 이미 번호가 있는 점포는 재인증이라 번호 · 개업일자가 저장된 값과 같아야 한다.
@@ -9162,6 +9336,17 @@ export interface components {
         };
         UpdateStoreResponseDto: {
             closing: components["schemas"]["StoreClosingResultResponseDto"] | null;
+        };
+        ReorderStoreSubImagesDto: {
+            /**
+             * @description 서브 이미지 fileId 를 보일 순서대로.
+             * @example [
+             *       83,
+             *       81,
+             *       82
+             *     ]
+             */
+            fileIds: number[];
         };
         /**
          * @description 그룹 — STORE_FACILITY(점포 시설물) · STORE_EQUIPMENT(점포 장비)
@@ -10627,7 +10812,7 @@ export interface components {
         CheckInBlockDto: {
             /** @enum {string} */
             reason: "STORE_CLOSED" | "CONTRACT_PENDING_SIGNATURE" | "NO_CONTRACT";
-            /** @description 서명 대기 계약 — 「계약서 보기」로 연다. 그 밖에는 null */
+            /** @description 체결할 계약(직원 서명 대기 · 직원 수정 요청 중 가장 최근, ATT-08 · CTR-27) — 「계약서 보기」로 연다. 그 밖에는 null */
             contractId: number | null;
         };
         OpenCheckInDto: {
@@ -20726,6 +20911,179 @@ export interface operations {
             };
         };
     };
+    StoresController_addSubImage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreSubImageResponseDto"];
+                };
+            };
+            /** @description 파일 없음 · JPG · PNG 가 아님 · 5MB 초과 · 파일 2개 이상 · 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 · 가맹 계정의 등록 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 볼 수 없는 점포(대상 BP 밖 포함) · 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 서브 이미지가 이미 9장 · 폐점한 점포 · 소속 BP 미사용 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 첨부파일 저장소가 설정되지 않았거나 올리기에 실패함 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoresController_reorderSubImages: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderStoreSubImagesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreSubImageResponseDto"][];
+                };
+            };
+            /** @description 입력 형식 · 같은 fileId 가 두 번 · 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 · 가맹 계정의 등록 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 볼 수 없는 점포(대상 BP 밖 포함) · 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 목록이 지금 서브 이미지와 다름 · 폐점한 점포 · 소속 BP 미사용 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoresController_removeSubImage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 · 가맹 계정의 등록 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 볼 수 없는 점포(대상 BP 밖 포함) · 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) · 이 점포의 서브 이미지가 아닌 fileId(대표 이미지 · 다른 점포 · 없는 id) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 폐점한 점포 · 소속 BP 미사용 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     FacilitiesController_list: {
         parameters: {
             query: {
@@ -24503,7 +24861,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description STORE_CLOSED — 폐점한 근무지 / CONTRACT_PENDING_SIGNATURE — 직원 서명 대기 계약(contractId) / NO_CONTRACT — 오늘이 서명 완료 근로계약 기간 밖이거나 퇴직일이 지남 (ATT-12) */
+            /** @description STORE_CLOSED — 폐점한 근무지 / CONTRACT_PENDING_SIGNATURE — 직원 서명 대기 · 직원 수정 요청 계약(contractId, ATT-08 · CTR-27) / NO_CONTRACT — 오늘이 서명 완료 근로계약 기간 밖이거나 퇴직일이 지남 (ATT-12) */
             422: {
                 headers: {
                     [name: string]: unknown;

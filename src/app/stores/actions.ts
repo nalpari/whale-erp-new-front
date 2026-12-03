@@ -14,7 +14,10 @@ import type {
   UpdateStoreInput,
 } from "@/lib/store-types";
 import {
+  addStoreSubImage,
   createStore,
+  deleteStoreSubImage,
+  reorderStoreSubImages,
   deleteStore,
   deleteStoreImage,
   getStoreHistories,
@@ -127,6 +130,50 @@ export async function deleteStoreImageAction(id: number): Promise<ActionResult> 
     return { ok: true };
   } catch (error) {
     return failureOf(error, "대표 이미지 삭제");
+  }
+}
+
+/** 서브 이미지 한 장 올리기 — 맨 뒤에 붙는다. 브라우저가 FormData(`file`)로 보낸다. 9장이 차 있으면 409 */
+export async function addStoreSubImageAction(id: number, data: FormData): Promise<ActionResult<{ fileId: number }>> {
+  if (!validId(id)) return NOT_FOUND;
+  const file = data instanceof FormData ? data.get("file") : null;
+  if (!(file instanceof File) || file.size === 0) return { ok: false, status: 400, message: "서브 이미지 파일을 선택해 주세요." };
+  try {
+    const saved = await addStoreSubImage(id, file);
+    refresh();
+    // 순서 저장에 이 id 가 필요하다 — 응답 모양이 다르면(빈 본문 등) 올라갔는지 모르는 것으로 돌려준다
+    if (!Number.isInteger(saved?.fileId)) {
+      console.error("서브 이미지 저장 응답에 fileId 가 없습니다", id);
+      return { ok: false, message: "서브 이미지 저장 결과를 확인하지 못했습니다." };
+    }
+    return { ok: true, fileId: saved.fileId };
+  } catch (error) {
+    return failureOf(error, "서브 이미지 저장");
+  }
+}
+
+/** 서브 이미지 순서 바꾸기 — 지금 서브 이미지 전체를 새 순서로. 그 사이 바뀌었으면 409 */
+export async function reorderStoreSubImagesAction(id: number, fileIds: number[]): Promise<ActionResult> {
+  if (!validId(id)) return NOT_FOUND;
+  if (!Array.isArray(fileIds) || fileIds.length > 9 || !fileIds.every(validId)) return { ok: false, status: 400, message: "서브 이미지 순서를 확인해 주세요." };
+  try {
+    await reorderStoreSubImages(id, fileIds);
+    refresh();
+    return { ok: true };
+  } catch (error) {
+    return failureOf(error, "서브 이미지 순서 저장");
+  }
+}
+
+/** 서브 이미지 한 장 지우기 — 없어도 성공이다 */
+export async function deleteStoreSubImageAction(id: number, fileId: number): Promise<ActionResult> {
+  if (!validId(id) || !validId(fileId)) return NOT_FOUND;
+  try {
+    await deleteStoreSubImage(id, fileId);
+    refresh();
+    return { ok: true };
+  } catch (error) {
+    return failureOf(error, "서브 이미지 삭제");
   }
 }
 

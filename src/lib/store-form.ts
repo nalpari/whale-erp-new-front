@@ -4,6 +4,7 @@
 import { BIZ_MESSAGE, isBizVerificationExpired } from "./biz-verification-rules.ts";
 import { labelOf, type EnumValue } from "./enums.ts";
 import { finalJosa, hasStoreCoordinates } from "./store-view.ts";
+import { EMPTY_OPERATION_FORM, operationFormOf, toOperationInput, validateOperation, type OperationForm } from "./store-operation.ts";
 import type {
   CreateStoreInput,
   FloorType,
@@ -33,6 +34,11 @@ export type StoreForm = {
   storeTypeCode: StoreType | "";
   /** 수정에서만 쓴다 */
   storeStatus: StoreStatus;
+  /** 저장된 점포상태와 좌표 · 주소 · 연락처가 있었는지 — 운영 조건(주소 · 연락처는 미운영 → 운영 때만)과 「운영 중인 점포의 좌표 · 주소 · 연락처는 지울 수 없다」를 가른다 */
+  savedStoreStatus: StoreStatus;
+  savedHasAddress: boolean;
+  savedHasPhone: boolean;
+  savedHasCoordinates: boolean;
   name: string;
   phone: PhoneParts;
   zipCode: string;
@@ -65,6 +71,8 @@ export type StoreForm = {
   bizCategory: string;
   bizItem: string;
   floors: FloorRow[];
+  /** 점포 운영정보(픽업오더 앱이 읽는 값) — 점포 소개 · 정기 휴무 · 영업시간 · 브레이크 · 편의시설 */
+  operation: OperationForm;
 };
 
 export type StoreFormField =
@@ -72,6 +80,8 @@ export type StoreFormField =
   | "storeStatus"
   | "name"
   | "phone"
+  /** 기본주소 — 운영 중인 점포의 주소를 지우려 할 때 · api 「주소는 지울 수 없」 문구. 화면은 따로 칸이 없어 상세주소 칸 아래(detailError)에 보인다 */
+  | "address"
   | "addressDetail"
   | "latitude"
   | "longitude"
@@ -85,7 +95,11 @@ export type StoreFormField =
   | "bizAddressDetail"
   | "bizCategory"
   | "bizItem"
-  | "floors";
+  | "floors"
+  | "introduction"
+  | "hours"
+  | "breakWeekday"
+  | "breakWeekend";
 
 export type StoreFormErrors = Partial<Record<StoreFormField, string>>;
 
@@ -104,6 +118,10 @@ export const newFloorRow = (): FloorRow => ({
 export const EMPTY_STORE_FORM: StoreForm = {
   storeTypeCode: "",
   storeStatus: "NOT_OPERATING",
+  savedStoreStatus: "NOT_OPERATING",
+  savedHasAddress: false,
+  savedHasPhone: false,
+  savedHasCoordinates: false,
   name: "",
   phone: ["", "", ""],
   zipCode: "",
@@ -129,6 +147,7 @@ export const EMPTY_STORE_FORM: StoreForm = {
   bizCategory: "",
   bizItem: "",
   floors: [],
+  operation: EMPTY_OPERATION_FORM,
 };
 
 /**
@@ -171,6 +190,10 @@ export function formOfStore(d: StoreDetail): StoreForm {
   return {
     storeTypeCode: d.storeTypeCode,
     storeStatus: d.storeStatusCode,
+    savedStoreStatus: d.storeStatusCode,
+    savedHasAddress: Boolean(d.address?.trim()),
+    savedHasPhone: Boolean(d.phone?.trim()),
+    savedHasCoordinates: hasStoreCoordinates(d.latitude, d.longitude),
     name: d.name,
     phone: splitPhone(d.phone),
     zipCode: text(d.zipCode),
@@ -206,6 +229,7 @@ export function formOfStore(d: StoreDetail): StoreForm {
       seatCount: numText(f.seatCount),
       isSaved: true,
     })),
+    operation: operationFormOf(d),
   };
 }
 
@@ -307,15 +331,20 @@ export function validateStoreForm(f: StoreForm, mode: "create" | "edit", require
   );
   if (badFloor) errors.floors = "층수는 1 이상의 정수, 매장평수는 소수 1자리, 전용면적은 소수 2자리, 좌석수는 0 이상의 정수입니다.";
 
-  // 운영은 사업자정보 인증 · 좌표가 있어야 한다(S-MNRZOM). 서버도 다시 본다. 모자란 것을 한 문장에 모아
+  // 운영은 사업자정보 인증 · 좌표(미운영 → 운영이면 주소 · 연락처도)가 있어야 한다(S-MNRZOM). 서버도 다시 본다. 모자란 것을 한 문장에 모아
   // 보인다 — 상태 변경 팝업(store-detail-actions.tsx 의 운영 조건 체크리스트)과 같은 라벨 출처(getEnum)를
   // 쓴다. 보여주는 모양은 다르다 — 여기는 한 문장, 팝업은 체크리스트다(2026-10-19 점검 — 실사용자 확인).
   // 라벨 한글은 naming.md 규칙대로 getEnum 출처를 쓰고 front 에 대응표를 두지 않는다 — requirementLabels 가
   // 비어 있으면(못 받았거나 테스트) 값 코드를 그대로 보인다.
+  // 점포 주소 · 연락처는 미운영 → 운영으로 바꿀 때만 본다 — 이미 운영 중인데 비어 있는 점포는 그대로 저장되고, 있던 값을 지우는 것만 막는다
+  // (2026-12-02 api · STORE-2 변경). 주소는 기본주소를 본다
   if (mode === "edit" && f.storeStatus === "OPERATING") {
+    const becomingOperating = f.savedStoreStatus !== "OPERATING";
     const missing = [
       !isBusinessVerified(f) && labelOf(requirementLabels, "BUSINESS_VERIFICATION"),
       (!lat || !lng) && labelOf(requirementLabels, "COORDINATES"),
+      becomingOperating && !f.address.trim() && labelOf(requirementLabels, "ADDRESS"),
+      becomingOperating && !phone && labelOf(requirementLabels, "PHONE"),
     ].filter((v): v is string => Boolean(v));
     if (missing.length) {
       const text = missing.join(" · ");
@@ -323,7 +352,14 @@ export function validateStoreForm(f: StoreForm, mode: "create" | "edit", require
       if (!lat || !lng) errors.latitude ??= "운영 점포는 위도 · 경도가 있어야 합니다.";
     }
   }
-  return errors;
+  // 운영 중인 점포는 고를 상태와 상관없이(폐점으로 저장할 때도) 있던 좌표 · 주소 · 연락처를 지울 수 없다 — api 가 저장된 상태로 막는다.
+  // 폐점을 고르면 주소 [지우기]가 보이므로, 막지 않으면 폐점 확인 → 이미지 먼저 저장 → 400 순서로 떨어졌다(코드 리뷰)
+  if (mode === "edit" && f.savedStoreStatus === "OPERATING") {
+    if (f.savedHasCoordinates && (!lat || !lng)) errors.latitude ??= "운영 중인 점포의 좌표는 지울 수 없습니다.";
+    if (f.savedHasAddress && !f.address.trim()) errors.address = "운영 중인 점포의 주소는 지울 수 없습니다.";
+    if (f.savedHasPhone && !phone) errors.phone ??= "운영 중인 점포의 연락처는 지울 수 없습니다.";
+  }
+  return { ...errors, ...validateOperation(f.operation) };
 }
 
 /** 선택 칸 — 비우면 null 로 보내 지운다 */
@@ -366,6 +402,7 @@ function bodyOf(f: StoreForm) {
         seatCount: optionalNumber(r.seatCount),
       })),
     business: businessOf(f),
+    ...toOperationInput(f.operation),
     // 이번 화면에서 지금 칸 값으로 진위확인을 통과한 값만 보낸다 — 서버가 저장할 때 국세청에 다시 확인한다
     ...verificationBodyOf(f),
   };
@@ -402,6 +439,12 @@ export function storeServerErrorField(status: number | undefined, message: strin
   if (status === 400 && message.includes("운영으로 바꾸려면")) return "storeStatus";
   if ((status === 400 || status === 503) && (message.includes("국세청") || message.includes("진위확인"))) return "bizVerify";
   if (status !== 400 && status !== 409) return null;
+  if (message.includes("주소는 지울 수 없")) return "address";
+  if (message.includes("연락처는 지울 수 없")) return "phone";
+  if (message.includes("점포 소개")) return "introduction";
+  if (message.includes("브레이크")) return message.includes("주말") ? "breakWeekend" : "breakWeekday";
+  // 「영업 시작 · 끝 시각은 …」 · 「영업 끝 시각은 …」처럼 「영업시간」이란 말이 없는 문구도 영업시간 칸이다. 「시각은 10분 단위 …」는 어느 칸인지 몰라 영업시간에 붙인다
+  if (message.includes("영업시간") || message.startsWith("영업 ") || message.includes("10분 단위")) return "hours";
   if (message.includes("사업자등록번호")) return "bizNumber";
   if (message.includes("대표자명")) return "ceoName";
   if (message.includes("개업일자")) return "openDate";

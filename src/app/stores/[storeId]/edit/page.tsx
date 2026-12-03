@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { NoticeBand } from "@/components/common";
 import { getEnum } from "@/lib/api";
-import { getStore, getStoreImageTypes } from "@/lib/stores";
+import { getStore, getStoreAmenityLabels, getStoreImageTypes } from "@/lib/stores";
 import { StoreCardBody, StoreDenied, StoreFrame, storeDenied } from "../../store-frame";
 import { StoreFormView } from "../../store-form-view";
 import { StorePermission } from "../../store-permission";
@@ -14,9 +14,10 @@ export default async function EditStorePage({ params, searchParams }: PageProps<
   const storeId = /^\d{1,9}$/.test(raw) ? Number(raw) : 0;
   if (storeId < 1) notFound();
 
-  const [store, imageTypes, requirementLabels] = await Promise.all([
+  const [store, imageTypes, amenityLabels, requirementLabels] = await Promise.all([
     getStore(storeId).catch(storeDenied(storeId)),
     getStoreImageTypes(),
+    getStoreAmenityLabels(),
     // 운영 조건 한글(GET /enums/StoreOperationRequirement) — 못 받아도 화면은 연다, 문구가 값 그대로 보일 뿐이다
     getEnum("StoreOperationRequirement").catch((error: unknown) => {
       console.error("운영 조건 한글 조회 실패", storeId, error);
@@ -29,7 +30,7 @@ export default async function EditStorePage({ params, searchParams }: PageProps<
     <StoreFrame>
       <StoreCardBody>
         <StorePermission action="update" fallback={<NoticeBand title="점포를 수정할 권한이 없습니다." />}>
-          <StoreFormView mode="edit" store={store} backHref={backHrefOf(search.back)} imageTypes={imageTypes} requirementLabels={requirementLabels} />
+          <StoreFormView mode="edit" store={store} backHref={backHrefOf(search.back)} imageTypes={imageTypes} amenityLabels={amenityLabels} requirementLabels={requirementLabels} />
         </StorePermission>
       </StoreCardBody>
     </StoreFrame>
