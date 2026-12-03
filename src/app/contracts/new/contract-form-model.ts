@@ -81,7 +81,8 @@ export const HOUR_FIELDS = ["baseHours", "monthlyOvertimeHours", "baseNightHours
 export type HourField = (typeof HOUR_FIELDS)[number];
 
 /** 조항 기본 문구. DB 가 아니라 작성 화면이 채우고 관리자가 고친다(2026-10-12 재영) */
-export const DEFAULT_ANNUAL_LEAVE_TERMS = "근로기준법 제50조에 의거하여 연차휴가를 제공함";
+// 연차유급휴가는 근로기준법 제60조다 — 전엔 「제50조(근로시간)에 의거하여 연차휴가를 제공함」으로 조항이 틀렸다(2026-12-03 통합테스트)
+export const DEFAULT_ANNUAL_LEAVE_TERMS = "근로기준법 제60조에 따라 연차유급휴가를 부여함";
 export const DEFAULT_SEVERANCE_PAY_TERMS = "계속근로기간 1년에 대하여 30일분의 퇴직금을 지급함";
 
 /** POST · PUT /contracts 본문. api 의 openapi.json 에서 만든 타입을 쓴다(pnpm openapi:types). 임시저장이면 계약 칸은 비워 보낼 수 있다 */

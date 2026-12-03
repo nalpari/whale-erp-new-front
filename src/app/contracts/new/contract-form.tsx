@@ -2,7 +2,7 @@
 
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { Blocked, Button, Checkbox, ConfirmDialog, DataTable, DateField, FieldMessage, FormGroup, FormRow, GuideIcon, GuideNote, Select, Textarea, TextField, useAction, useToast } from "@/components/common";
+import { Blocked, Button, Checkbox, ConfirmDialog, DataTable, DateField, FieldMessage, FormGroup, FormRow, GuideIcon, GuideNote, HelpTip, Select, Textarea, TextField, useAction, useToast } from "@/components/common";
 import { FieldErrors, useInvalid } from "../field-errors";
 import { useCurrentBp } from "@/components/site/session-gate";
 import { fetchSameOrigin } from "@/lib/bff";
@@ -177,6 +177,25 @@ function Hint({ children, mark = false }: { children: ReactNode; mark?: boolean 
   return <span className="min-w-px break-keep text-[12px] leading-[18px] text-erp-muted">{children}</span>;
 }
 
+// 도움말 툴팁 안 내용 — 제목(600) · 아래 선, 가운뎃점 항목(둘째 줄은 글자 시작선에 맞춤), 맨 아래 근거 조항(회색 · 위 선). 문단으로 늘어놓으면
+// 읽기 불편했다(연차휴가 · 퇴직금, 2026-12-03 사용자 지정 — GuideBand 의 가운뎃점 줄과 같은 생각)
+function TipBody({ title, items, source }: { title: string; items: string[]; source: string }) {
+  return (
+    <span className="flex flex-col gap-[8px] font-normal">
+      <span className="border-b border-erp-thead-line pb-[6px] font-semibold">{title}</span>
+      <span className="flex flex-col gap-[6px]">
+        {items.map((item) => (
+          <span key={item} className="flex gap-[6px]">
+            <span aria-hidden>·</span>
+            <span>{item}</span>
+          </span>
+        ))}
+      </span>
+      <span className="border-t border-erp-thead-line pt-[6px] text-[13px] text-erp-label">{source}</span>
+    </span>
+  );
+}
+
 // 라벨 · 입력 · 도움말 한 칸. 공통 Field 는 라벨이 글자뿐이라 필수 표시(*)를 달 수 없어 여기서 묶는다.
 // 필수 표시 색 #e93737 은 DESIGN.md 의 「위험」 한 번 쓰는 색이다(데모 biz-form REQ 와 같다).
 function Item({
@@ -186,6 +205,8 @@ function Item({
   hintMark,
   help,
   helpIcon,
+  tip,
+  note,
   formula,
   width,
   errors,
@@ -199,6 +220,10 @@ function Item({
   help?: string;
   /** 칸 아래 안내 앞에 느낌표(GuideIcon) — 놓치면 저장이 막히거나 계약 내용이 바뀌는 안내(2026-11-16 사용자 지정) */
   helpIcon?: boolean;
+  /** 칸 이름 옆 도움말 i(HelpTip floating) — 마우스를 올리면 뜨는 설명(연차휴가 · 퇴직금을 줘야 하는 경우, 2026-12-03 사용자 지정) */
+  tip?: ReactNode;
+  /** 칸 아래 둥근 꺾은선 + 안내 — 위 칸에서 이어진 설명(비워 두면 계약서에 들어가는 문장, 2026-12-03 사용자 지정). 계산식(formula)과 모양은 같고 색은 안내 색 */
+  note?: string;
   /** 칸 아래 안내가 그 칸 값의 계산식이다 — 앞에 둥근 꺾은선을 붙여 위 칸에서 이어진 설명으로 보인다(2026-11-19 사용자 지정) */
   formula?: boolean;
   width?: string;
@@ -226,10 +251,18 @@ function Item({
             </>
           )}
         </label>
+        {tip && <HelpTip label={`${label} 도움말`} text={tip} floating />}
         {hint && <Hint mark={hintMark}>{hint}</Hint>}
       </span>
       {children(id)}
       <FieldErrors id={`${id}-errors`} errors={errors} />
+      {note && (
+        <span className={`flex items-start gap-[4px] break-keep ${HELP}`}>
+          {/* 부드러운 꺾은선 — 계산식 줄과 같은 모양(왼쪽 · 아래 1px, 아래 왼쪽 모서리만 둥글게), 색은 안내 글자색 */}
+          <span aria-hidden className="mt-[2px] ml-[4px] size-[7px] shrink-0 rounded-bl-[4px] border-b border-l border-current" />
+          {note}
+        </span>
+      )}
       {help &&
         (formula ? (
           // 계산식 글자 · 꺾은선은 진한 황토색(#956013) — 전에 계산식에 쓰던 노란 형광펜의 글자색이라 「계산식」 뜻이 이어진다. 토큰이 없어 쓰는 자리에 적는다(2026-11-19 사용자 지정)
@@ -1235,11 +1268,43 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
         <FormGroup roomy title="계약서 조항">
           {/* 연차휴가 · 퇴직금은 4등분 두 칸씩(사이 18px) — 위 계약 조건 줄과 세로선을 맞춘다(2026-11-19 사용자 지정, 전엔 FormRow 6px) */}
           <div className="grid grid-cols-2 gap-[18px]">
-            <Item label="연차휴가">
-              {(id) => <Textarea id={id} rows={2} maxLength={1000} value={form.annualLeaveTerms} onChange={(e) => set("annualLeaveTerms", e.target.value)} />}
+            {/* 입력칸은 한 줄 칸과 같은 34px 에서 시작해 Enter 로 줄을 더하면 4줄까지 늘어난다(Textarea grow — BP 휴일 설명과 같다, 전엔 2줄 높이). 칸 이름 옆 도움말 i — 언제 줘야 하는지(법 조항 근거), 칸 아래 둥근 꺾은선 안내 — 비워 두면 계약서에 무엇이 들어가는지(api contract-template 의 문장, 2026-12-03 사용자 지정) */}
+            <Item
+              label="연차휴가"
+              tip={
+                // 사용자가 준 문구(2026-12-03) — 근로기준법 제11조(5인 이상 적용) · 제18조 ③(4주 평균 주 15시간 미만 제외) · 제60조(연차)와 맞는지 확인했다
+                <TipBody
+                  title="연차휴가 부여 기준"
+                  items={[
+                    "상시근로자 5인 이상 사업장에서 4주 평균 주 15시간 이상 근무하기로 계약한 직원에게 부여해야 합니다.",
+                    "상시근로자 수에는 정규직, 계약직, 아르바이트 직원 등이 포함됩니다.",
+                    "단시간 근로자의 연차휴가는 근로시간에 비례하여 산정합니다.",
+                    "상시근로자 5인 미만 사업장이거나 4주 평균 주 15시간 미만 근무하는 직원은 의무 부여 대상이 아닙니다.",
+                  ]}
+                  source="※ 근로기준법 제11조, 제18조, 제60조"
+                />
+              }
+              note="입력하지 않으면 ‘근로기준법에서 정한 바에 따라 연차유급휴가를 준다.’ 문구가 계약서에 자동으로 반영됩니다."
+            >
+              {(id) => <Textarea id={id} grow={4} maxLength={1000} value={form.annualLeaveTerms} onChange={(e) => set("annualLeaveTerms", e.target.value)} />}
             </Item>
-            <Item label="퇴직금">
-              {(id) => <Textarea id={id} rows={2} maxLength={1000} value={form.severancePayTerms} onChange={(e) => set("severancePayTerms", e.target.value)} />}
+            <Item
+              label="퇴직금"
+              tip={
+                // 사용자가 준 문구(2026-12-03) — 근로자퇴직급여 보장법 제4조(1년 미만 · 4주 평균 주 15시간 미만 제외) · 제8조(퇴직금)와 맞는지 확인했다
+                <TipBody
+                  title="퇴직금 지급 기준"
+                  items={[
+                    "사업장 규모와 관계없이 4주 평균 주 15시간 이상 근무하기로 계약하고, 1년 이상 계속 근무한 직원에게 퇴직 시 지급해야 합니다.",
+                    "정규직, 계약직, 아르바이트 등 고용형태와 관계없이 지급 조건을 충족하면 지급해야 합니다.",
+                    "계속근로기간이 1년 미만이거나 4주 평균 주 15시간 미만인 직원은 의무 지급 대상이 아닙니다.",
+                  ]}
+                  source="※ 근로자퇴직급여 보장법 제4조, 제8조"
+                />
+              }
+              note="입력하지 않으면 계약서에 퇴직금 관련 내용이 기재되지 않으나, 법정 지급 요건을 충족하는 경우 퇴직금을 지급해야 합니다."
+            >
+              {(id) => <Textarea id={id} grow={4} maxLength={1000} value={form.severancePayTerms} onChange={(e) => set("severancePayTerms", e.target.value)} />}
             </Item>
           </div>
         </FormGroup>
