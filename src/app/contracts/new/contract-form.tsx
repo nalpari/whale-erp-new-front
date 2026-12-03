@@ -446,7 +446,7 @@ export function ContractForm({
   previousContractId,
   previousStartDate,
   minimumWage,
-  back = "/contracts",
+  back: initialBack = "/contracts",
   cancelHref,
 }: {
   stores: { storeId: number; name: string; isHq?: boolean }[];
@@ -487,6 +487,9 @@ export function ContractForm({
   // 주소만 이어 쓰기로 바꿔(history.replaceState) 새로고침하면 이어 쓰기 화면으로 열린다(2026-12-02 사용자 지정 ①안)
   const [savedId, setSavedId] = useState<number | undefined>(undefined);
   const draftId = contractId ?? savedId;
+  // 돌아갈 목록 — 처음 임시저장하면 점포 조건을 「전체」로 비운 목록으로 바꾼다(새 계약의 점포가 고른 점포 밖일 수 있다, 전엔 임시저장 뒤 그 목록으로 이동).
+  // 주소만 바꾸면 이어서 [서명 요청] · 종이 계약 · [목록] · [삭제]가 처음 목록 조건을 그대로 써 방금 계약이 목록에 안 보였다(ip-code-review)
+  const [back, setBack] = useState(initialBack);
   // 처음 임시저장 뒤 주소만 이어 쓰기로 바꿨으므로, 다른 화면에 갔다가 브라우저 뒤로 오면 Next 가 그때의 새 작성 화면을 그 주소에 다시 그릴 수 있다 —
   // 그대로 두면 빈 새 작성으로 다시 저장해 방금 임시저장을 대체 · 삭제하게 된다. 새 작성 화면인데 주소가 이어 쓰기면 그 주소로 다시 불러온다(리뷰 반영)
   useEffect(() => {
@@ -595,9 +598,10 @@ export function ContractForm({
         setReplace(null);
         toast("임시저장되었습니다.");
         if (!draftId) {
+          const cleared = listAfterSave(back, null);
           setSavedId(result.draftSaved.contractId);
-          // [목록]이 돌아갈 목록은 새 계약이 보이게 점포 조건을 「전체」로 비운다(저장 뒤 목록과 같다 — listAfterSave)
-          window.history.replaceState(null, "", at(withBack(`/contracts/${result.draftSaved.contractId}/edit`, listAfterSave(back, null))));
+          setBack(cleared);
+          window.history.replaceState(null, "", at(withBack(`/contracts/${result.draftSaved.contractId}/edit`, cleared)));
         }
         return;
       }
@@ -752,7 +756,7 @@ export function ContractForm({
       {/* 처음 임시저장한 새 계약도 그 자리에서 [삭제]가 생긴다 — 이어 쓰기 화면과 같은 권한 · 버튼 */}
       {deleteButton ?? (savedId !== undefined && (
         <ContractPermission action="delete">
-          <DeleteDraftButton contractId={savedId} back={listAfterSave(back, null)} cancelLabel="계속 작성" />
+          <DeleteDraftButton contractId={savedId} back={back} cancelLabel="계속 작성" />
         </ContractPermission>
       ))}
       {saveButtons}
