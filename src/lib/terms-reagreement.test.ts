@@ -2,7 +2,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { LoginInfoAccount } from "./session.ts";
-import { reagreementKeyOf, reagreementOutcomeOf, reagreementTermsOf } from "./terms-reagreement.ts";
+import {
+  REAGREEMENT_RETRY_MESSAGE,
+  reagreementFailureOf,
+  reagreementKeyOf,
+  reagreementOutcomeOf,
+  reagreementTermsOf,
+  validReagreementIds,
+} from "./terms-reagreement.ts";
 
 const TERMS = [
   { termsVersionId: 12, termsTypeCode: "TERMS_SERVICE", version: "v1.1", title: "웨일ERP 서비스 이용약관" },
@@ -40,13 +47,32 @@ test("reagreementKeyOf — 약관 버전 id 묶음", () => {
   assert.equal(reagreementKeyOf([]), "");
 });
 
-test("reagreementOutcomeOf — 결과마다 할 일", () => {
-  assert.equal(reagreementOutcomeOf({ ok: true }), "done");
-  assert.equal(reagreementOutcomeOf({ ok: false, status: 409, code: "TERMS_ALREADY_AGREED" }), "closed");
-  assert.equal(reagreementOutcomeOf({ ok: false, status: 409, code: "TERMS_CHANGED" }), "changed");
-  assert.equal(reagreementOutcomeOf({ ok: false, status: 403 }), "signout");
-  assert.equal(reagreementOutcomeOf({ ok: false, status: 401, expired: true }), "expired");
-  assert.equal(reagreementOutcomeOf({ ok: false, status: 400 }), "error");
-  assert.equal(reagreementOutcomeOf({ ok: false, status: 409 }), "error");
-  assert.equal(reagreementOutcomeOf({ ok: false }), "error");
+test("reagreementOutcomeOf — 결과마다 할 일, 문구를 보일 경우만 문구를 싣는다", () => {
+  const fail = (extra: { status?: number; code?: string; expired?: true }) => ({ ok: false as const, message: "api 문구", ...extra });
+  assert.deepEqual(reagreementOutcomeOf({ ok: true }), { kind: "done" });
+  assert.deepEqual(reagreementOutcomeOf(fail({ status: 409, code: "TERMS_ALREADY_AGREED" })), { kind: "closed" });
+  assert.deepEqual(reagreementOutcomeOf(fail({ status: 409, code: "TERMS_CHANGED" })), { kind: "changed", message: "api 문구" });
+  assert.deepEqual(reagreementOutcomeOf(fail({ status: 403 })), { kind: "signout" });
+  assert.deepEqual(reagreementOutcomeOf(fail({ status: 401, expired: true })), { kind: "expired" });
+  assert.deepEqual(reagreementOutcomeOf(fail({ status: 400 })), { kind: "error", message: "api 문구" });
+  assert.deepEqual(reagreementOutcomeOf(fail({ status: 409 })), { kind: "error", message: "api 문구" });
+  assert.deepEqual(reagreementOutcomeOf(fail({})), { kind: "error", message: "api 문구" });
+});
+
+test("validReagreementIds — 비지 않은 int4 양의 정수 목록만", () => {
+  assert.equal(validReagreementIds([12, 15]), true);
+  assert.equal(validReagreementIds([2_147_483_647]), true);
+  for (const bad of [[], [0], [-1], [1.5], [2_147_483_648], ["12"], "x", null, undefined, [Number.NaN]])
+    assert.equal(validReagreementIds(bad), false, JSON.stringify(bad));
+});
+
+test("reagreementFailureOf — api 가 알린 실패는 code · 문구 그대로, 결과 모름만 다시 누르라는 문구", () => {
+  const changed = { ok: false as const, status: 409, code: "TERMS_CHANGED", message: "그사이 약관이 바뀌었습니다.", messages: ["그사이 약관이 바뀌었습니다."] };
+  assert.deepEqual(reagreementFailureOf(changed), changed);
+  const unavailable = { ok: false as const, status: 403, message: "사용할 수 없는 계정입니다.", messages: ["사용할 수 없는 계정입니다."] };
+  assert.deepEqual(reagreementFailureOf(unavailable), unavailable);
+  const unknown = { ok: false as const, message: "약관 동의 결과를 확인하지 못했습니다. 목록이나 상세에서 다시 확인해 주세요.", messages: ["…"] };
+  assert.deepEqual(reagreementFailureOf(unknown), { ok: false, message: REAGREEMENT_RETRY_MESSAGE, messages: [REAGREEMENT_RETRY_MESSAGE] });
+  // 결과 모름이어도 판정은 error — 다시 누를 수 있게 팝업에 남는다
+  assert.equal(reagreementOutcomeOf(reagreementFailureOf(unknown)).kind, "error");
 });

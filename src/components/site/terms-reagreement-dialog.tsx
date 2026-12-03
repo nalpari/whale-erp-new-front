@@ -5,7 +5,7 @@ import { Button, Checkbox, ConfirmDialog, useAction } from "@/components/common"
 import { agreeTermsReagreement, logout, logoutForAccountChange } from "@/app/actions";
 import { signOut } from "@/lib/bff";
 import type { ReagreementTerm } from "@/lib/session";
-import { reagreementKeyOf, reagreementOutcomeOf } from "@/lib/terms-reagreement";
+import { REAGREEMENT_RETRY_MESSAGE, reagreementKeyOf, reagreementOutcomeOf } from "@/lib/terms-reagreement";
 import { TermsLink } from "./terms-link";
 
 // 관리자 약관 재동의 팝업. login-info 의 account.reagreementTerms 가 비어 있지 않으면 뜬다 — 재동의를 켠 새 버전이 시행됐거나,
@@ -22,8 +22,8 @@ export function TermsReagreementDialog({
   terms: ReagreementTerm[];
   /** 동의했거나 이미 동의한 상태다 — 팝업을 내린다 */
   onAgreed: () => void;
-  /** 그사이 약관이 바뀌었다(409 TERMS_CHANGED) — login-info 를 다시 받아 팝업을 다시 그린다 */
-  onChanged: () => Promise<void>;
+  /** 그사이 약관이 바뀌었다(409 TERMS_CHANGED) — login-info 를 다시 받아 팝업을 다시 그린다. 받지 못했으면 false */
+  onChanged: () => Promise<boolean>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [checked, setChecked] = useState<ReadonlySet<number>>(() => new Set());
@@ -57,26 +57,29 @@ export function TermsReagreementDialog({
     setPending(true);
     setError(null);
     try {
-      const result = await agree(terms.map((t) => t.termsVersionId));
-      switch (reagreementOutcomeOf(result)) {
+      const outcome = reagreementOutcomeOf(await agree(terms.map((t) => t.termsVersionId)));
+      switch (outcome.kind) {
         case "done":
         case "closed":
           return onAgreed();
         case "changed":
-          // 바뀐 약관을 다시 받는다 — 묶음이 바뀌면 위에서 체크를 비운다
-          setNotice(result.ok ? null : result.message);
-          return await onChanged();
+          // 바뀐 약관을 다시 받는다 — 묶음이 바뀌면 위에서 체크를 비운다. 받지 못하면 옛 약관이 남아 다시 눌러도 같은 409 라 팝업 안에 알린다
+          setNotice(outcome.message);
+          if (!(await onChanged())) setError("변경된 약관을 불러오지 못했습니다. 새로고침한 뒤 다시 확인해 주세요.");
+          return;
         case "signout":
-          return void signOut(logoutForAccountChange);
+          // 로그아웃 이동이 끝날 때까지 [동의]를 잠가 둔다(finally 가 바로 풀지 않게 기다린다)
+          await signOut(logoutForAccountChange);
+          return;
         case "expired":
-          return; // 방어용 — useAction 은 만료면 끝나지 않는 Promise 를 돌려줘 실제로는 닿지 않는다(「로그인 만료」 팝업이 뜬다)
+          return; // 방어용 — 실제로는 닿지 않는다(reagreementOutcomeOf)
         case "error":
-          return setError(result.ok ? null : result.message);
+          return setError(outcome.message);
       }
     } catch (e) {
-      // 서버 액션이 서버에 닿지 못했다(연결 끊김 · 배포로 액션이 바뀜) — 팝업 안에 알리고 다시 누를 수 있게 둔다
-      console.error("약관 재동의 요청이 서버에 닿지 못했습니다", e);
-      setError("서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
+      // 서버 액션 호출이 예외로 끝났다(연결 끊김 · 배포로 액션이 바뀜 · 처리 뒤 응답만 끊김) — 결과를 모르지만 다시 보내도 안전하다
+      console.error("약관 재동의 요청 결과를 알 수 없습니다", e);
+      setError(REAGREEMENT_RETRY_MESSAGE);
     } finally {
       setPending(false);
     }

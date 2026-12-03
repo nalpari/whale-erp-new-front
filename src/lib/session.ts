@@ -1,4 +1,5 @@
 // next/* 를 import 하지 않는다 — proxy 도 이 파일을 쓴다. api.ts 가 다시 export 한다.
+import type { components } from "./api-types.generated";
 
 export const SESSION_COOKIE = "session";
 
@@ -80,13 +81,8 @@ export interface LoginInfoAccount {
   reagreementTerms?: ReagreementTerm[];
 }
 
-/** login-info account.reagreementTerms 의 한 줄(api AdminReagreementTermsDto) */
-export interface ReagreementTerm {
-  termsVersionId: number;
-  termsTypeCode: string;
-  version: string;
-  title: string;
-}
+/** login-info account.reagreementTerms 의 한 줄 — api openapi 의 AdminReagreementTermsDto 그대로(칸이 바뀌면 컴파일이 알린다) */
+export type ReagreementTerm = components["schemas"]["AdminReagreementTermsDto"];
 
 export interface AdminMenu {
   /** MN+6자리. 업무 API 의 메뉴 권한 판정도 이 코드로 한다. */

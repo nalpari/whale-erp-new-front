@@ -611,27 +611,35 @@ function Ready({
   // 약관 재동의(reagreementTerms) — 비밀번호 강제 변경 · 첫 로그인 동의가 끝난 뒤에 뜬다(reagreementTermsOf).
   // 고친 로그인 정보는 저장값에 써서 다른 탭도 storage 이벤트로 따라온다(이름 · 이메일 고침과 같다).
   const reagreementTerms = reagreementTermsOf(value.account);
-  const applyAccount = (account: LoginInfoAccount, menus: AdminMenu[] = value.menus) => {
-    writeLoginInfo({ loginKey: value.loginKey, account, menus });
+  // 동의 요청을 기다리는 사이 맞추기가 메뉴 · 계정을 바꿨을 수 있어 렌더 때의 값이 아니라 마지막 값(latest)에서 고친다
+  const applyAccount = (account: LoginInfoAccount, menus: AdminMenu[] = latest.current.menus) => {
+    writeLoginInfo({ loginKey: latest.current.loginKey, account, menus });
     onChange((v) => ({ ...v, account, menus }));
   };
   const reagreed = () => {
-    applyAccount({ ...value.account, reagreementTerms: [] });
+    applyAccount({ ...latest.current.account, reagreementTerms: [] });
     // 동의 전에 떠난 로그인 정보 맞추기 응답이 늦게 오면 동의 전 값으로 팝업을 다시 띄운다 — 끝난 뒤 한 번 더 맞추게 한다
     if (infoSync.current.running) infoSync.current.again = true;
   };
-  // 그사이 약관이 바뀌었다(409 TERMS_CHANGED) — login-info 를 다시 받아 팝업을 다시 그린다. 못 받으면 지금 팝업을 두고 다시 누르게 한다.
+  // 그사이 약관이 바뀌었다(409 TERMS_CHANGED) — login-info 를 다시 받아 팝업을 다시 그린다. 받지 못했으면 false — 팝업이 그 사실을 알린다.
   // 다시 받은 목록이 비면(다른 탭에서 먼저 동의) 팝업이 안내 확인창과 함께 내려간다 — 할 일이 없으니 그대로 둔다.
-  const reloadReagreement = async () => {
+  const reloadReagreement = async (): Promise<boolean> => {
     try {
       const { account, menus } = await bff<LoginInfo>("/auth/admin/login-info");
       const before = latest.current.menus;
       applyAccount(account, menus);
       // 메뉴가 바뀌었으면 로그인 정보 맞추기와 같은 토스트
       if (!sameMenus(before, menus)) toast(LOGIN_INFO_CHANGED_MESSAGE);
+      return true;
     } catch (e) {
-      if (isAccountUnavailable(e)) return void signOut(logoutForAccountChange);
-      if (!isSessionExpired(e)) console.warn("약관 재동의 — 로그인 정보를 다시 받지 못함, 지금 팝업을 둔다", e);
+      if (isAccountUnavailable(e)) {
+        await signOut(logoutForAccountChange);
+        return true; // 로그아웃으로 넘어간다 — 팝업에 실패를 덧붙이지 않는다
+      }
+      // 로그인 만료는 bff() 가 「로그인 만료」 팝업을 띄웠다
+      if (isSessionExpired(e)) return true;
+      console.warn("약관 재동의 — 로그인 정보를 다시 받지 못함, 지금 팝업을 둔다", e);
+      return false;
     }
   };
   const passwordChanged = () => {
