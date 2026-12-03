@@ -42,6 +42,7 @@ import {
   weeklyHolidayOf,
   weeklyHours,
   hasDayDifference,
+  initialStoreIdOf,
   type ContractDetail,
   type ContractForm,
   type ProblemField,
@@ -108,6 +109,15 @@ test("요일마다 다른 시간 — 파트타이머 표에서 위 칸과 다르
   assert.equal(hasDayDifference({ ...f, days: ["MON"], dayTimes: { SAT: sat } }), false);
   // 정직원은 표에서 요일별로 고치지 않는다 — dayTimes 가 남아 있어도 보지 않는다
   assert.equal(hasDayDifference({ ...f, employmentType: "FULL_TIME", dayTimes: { SAT: sat } }), false);
+});
+
+test("처음 근무지 — 근무지가 하나면 그 점포, 아니면 목록에서 하나만 걸어 둔 점포", () => {
+  const stores = [{ storeId: 1 }, { storeId: 2 }, { storeId: 9 }];
+  assert.equal(initialStoreIdOf([{ storeId: 1 }], stores, 2), "1");
+  assert.equal(initialStoreIdOf([{ storeId: 1 }, { storeId: 2 }], stores, 2), "2");
+  // 선택지에 없는 점포(운영 중이 아님 · 맡지 않음)는 채우지 않는다
+  assert.equal(initialStoreIdOf([{ storeId: 1 }, { storeId: 2 }], stores, 7), "");
+  assert.equal(initialStoreIdOf([{ storeId: 1 }, { storeId: 2 }], stores), "");
 });
 
 test("급여액 입력은 숫자만 남기고 쉼표를 찍는다", () => {
