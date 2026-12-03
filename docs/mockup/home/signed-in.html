@@ -594,8 +594,8 @@
                       <span class="tl__cell" data-n="1">1</span>
                     </div>
                     <div class="tl__legend">
-                      <b><span class="tl__swatch tl__swatch--0"></span>아무도 없음</b>
-                      <b><span class="tl__swatch tl__swatch--1"></span>혼자 근무 · 휴게 불가</b>
+                      <b><span class="tl__swatch tl__swatch--0"></span>0명</b>
+                      <b><span class="tl__swatch tl__swatch--1"></span>1명</b>
                       <b><span class="tl__swatch tl__swatch--ok"></span>2명 이상</b>
                       <span class="right">아래 줄은 그 시간에 점포에 있는 인원 수다 · 그날 첫 근무 시작부터 마지막 근무 종료 사이만 센다 · 근무스케줄 관리와 같다</span>
                     </div>
@@ -693,7 +693,7 @@
           cur = key;
           pane.querySelector("[data-daytitle]").textContent = (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + WD[d.getDay()] + ")";
           var list = HOLIDAY[key] ? [] : STAFF.filter(function (s) { return s[3].indexOf(d.getDay()) >= 0; });
-          pane.querySelector("[data-daysum]").innerHTML = HOLIDAY[key] ? "추석 연휴 · 점포 휴무" : "근무 <b>" + list.length + "명</b>" + (key === TODAY ? " · 오늘" : key < TODAY ? " · 지난 날" : " · 예정");
+          pane.querySelector("[data-daysum]").innerHTML = HOLIDAY[key] ? "추석 연휴 · 점포 휴무" : "근무 <b>" + list.length + "명</b>" + (key === TODAY ? " · 오늘" : "");
           pane.querySelector("[data-daylist]").innerHTML = list.length ? list.map(function (s) {
             return '<div class="row" style="padding: 8px 0"><span style="width: 8px; height: 8px; border-radius: 2px; background: var(--surface-dark)"></span>' +
               '<div class="rowmain__text"><b>' + s[0] + '</b><span>' + s[1] + '</span></div>' +

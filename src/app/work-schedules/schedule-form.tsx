@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, use, useEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
-import { Button, Checkbox, ConfirmDialog, DateField, Field, FormGroup, FormRow, GuideBand, Radio, RequiredMark, Select, SlidePanel, TextField, useAction, useBackdropActive, useToast } from "@/components/common";
+import { Button, Checkbox, ConfirmDialog, GuideNote, DateField, Field, FormGroup, FormRow, GuideBand, Radio, RequiredMark, RoundButton, Select, SlidePanel, TextField, useAction, useBackdropActive, useToast } from "@/components/common";
 import { useAccount, usePagePermission, useStores } from "@/components/site/session-gate";
 import { isPlatformRole } from "@/lib/auth-routes";
 import type { ScheduleDefaults, ScheduleStaff, WorkSchedule } from "@/lib/work-schedules-api";
@@ -39,7 +39,7 @@ import {
   type RangeLine,
   type ShiftInput,
 } from "./schedule-form-model";
-import { OVERLAP_MESSAGE, OVERLAP_SHORT, scheduleBlockOf, withStaffName } from "./work-schedule-view";
+import { OVERLAP_MESSAGE, OVERLAP_SHORT, scheduleBlockOf, shiftLabel, withStaffName } from "./work-schedule-view";
 
 // 근무스케줄 등록 · 수정 패널(#203). 칸과 문구는 데모 schedForm · bulkPane 이다. 근무지는 화면에서 고른 점포이고, 근무일은 하루 하나다.
 // 여는 곳은 도구 줄 「근무스케줄 등록」 · 막대(수정) · 공백 줄 「이 시간대에 배정」이다. 여닫음은 화면 안 상태로 둔다 — 주소에 두면
@@ -124,18 +124,68 @@ export function NewScheduleButton({ workDate }: { workDate: string }) {
   );
 }
 
-/** 공백 줄 「이 시간대에 배정」(데모 soft 버튼) — 그 근무일 · 공백 시작 · 끝으로 등록을 연다. 공백이 여럿이면 글자에 시각을 적는다(label) */
+/** 공백 줄 「이 시간대에 배정」 — 그 근무일 · 공백 시작 · 끝으로 등록을 연다. 공백이 여럿이면 글자에 시각을 적는다(label).
+ *  공백 문구 바로 뒤의 점선 알약(RoundButton 26px) — 34px soft 는 줄을 밀어 높였고, 문장 끝에 붙는 가벼운 할 일이라 상세 화면의 점선 알약을 쓴다(2026-12-03 사용자 지정) */
 export function AssignGapButton({ workDate, startTime, endTime, label }: { workDate: string; startTime: string; endTime: string; label: string }) {
   const { open, blocked } = useSchedulePanel();
   if (!usePagePermission().create || blocked) return null;
   return (
-    <Button variant="soft" aria-controls="schedule-form" aria-label={`${startTime}-${endTime} 에 배정`} onClick={() => open({ kind: "new", workDate, startTime, endTime })}>
+    <RoundButton aria-controls="schedule-form" aria-label={`${startTime}-${endTime} 에 직원 배정`} onClick={() => open({ kind: "new", workDate, startTime, endTime })}>
       {label}
-    </Button>
+      {/* 패널로 넘어간다는 뜻의 꺾쇠 — RoundLink 와 같은 12px(2026-12-03 사용자 지정) */}
+      <svg aria-hidden viewBox="0 0 12 12" className="size-[12px]">
+        <path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </RoundButton>
   );
 }
 
-/** 막대 — 수정 권한이 있으면 눌러 수정을 연다. 없으면 글자만 */
+/** 고칠 수 있는 근무 막대 · 시간 앞 연필(12px, 글자색) — 주간 막대와 월간 시간 버튼이 같이 쓴다. 누르면 수정 패널이 열린다는 것을 모양으로 알린다(2026-12-03 사용자 지정) */
+export function PencilIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="mr-[5px] shrink-0">
+      <path d="M8.2 1.6l2.2 2.2-6.3 6.3H1.9V7.9z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// 월간 보기 날짜 상자의 시간 버튼 — 주간 근무 막대와 같은 모양(연회청 바탕 · 흰 글자 · 연필). 회청 테두리 버튼은 너무 튀었다(2026-12-03 사용자 지정)
+const SHIFT_BUTTON =
+  "inline-flex h-[26px] shrink-0 cursor-pointer items-center rounded-[2px] bg-erp-brand-soft px-[10px] text-[13px] whitespace-nowrap text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-erp-brand";
+
+/**
+ * 월간 보기 날짜 상자의 근무 시간 — 수정 권한이 있으면 주간 막대와 같은 버튼(연필)이고 누르면 주간 막대처럼 수정 패널을 연다(WHALEERP-790).
+ * 권한이 없으면 회색 글자만(ScheduleBar 와 같은 규칙)
+ */
+export function ShiftButton({ item, staffName }: { item: WorkSchedule; staffName: string }) {
+  const { open } = useSchedulePanel();
+  const label = shiftLabel(item);
+  if (!usePagePermission().update) return <span className="shrink-0 text-right text-[13px] text-erp-muted">{label}</span>;
+  return (
+    <button
+      type="button"
+      aria-controls="schedule-form"
+      aria-label={`${staffName} ${label} 수정`}
+      className={SHIFT_BUTTON}
+      onClick={() => open({ kind: "edit", item, staffName })}
+    >
+      <PencilIcon />
+      {label}
+    </button>
+  );
+}
+
+/** 월간 보기 날짜 상자 맨 아래 안내 — 수정 권한이 있을 때만(시간 버튼과 같은 조건) */
+export function ShiftEditHint() {
+  if (!usePagePermission().update) return null;
+  return (
+    <div className="mt-auto">
+      <GuideNote>시간을 눌러 수정 · 삭제하세요.</GuideNote>
+    </div>
+  );
+}
+
+/** 막대 — 수정 권한이 있으면 연필을 붙이고 눌러 수정을 연다. 없으면 글자만 */
 export function ScheduleBar({
   item,
   staffName,
@@ -168,7 +218,9 @@ export function ScheduleBar({
       style={style}
       onClick={() => open({ kind: "edit", item, staffName })}
     >
-      {children}
+      <PencilIcon />
+      {/* 좁은 막대에서도 말줄임표가 보이게 글자만 감싼다(리뷰) */}
+      <span className="min-w-0 truncate">{children}</span>
     </button>
   );
 }
