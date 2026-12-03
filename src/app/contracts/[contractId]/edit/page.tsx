@@ -108,7 +108,11 @@ export default async function EditContractPage({ params, searchParams }: PagePro
                   previousContractId={detail.previousContractId ?? undefined}
                   previousStartDate={previousStartDate}
                   back={back}
-                  deleteButton={deleteDraft}
+                  deleteButton={
+                    <ContractPermission action="delete">
+                      <DeleteDraftButton contractId={contractId} back={back} cancelLabel="계속 작성" />
+                    </ContractPermission>
+                  }
                 />
               )}
             </ContractPermission>

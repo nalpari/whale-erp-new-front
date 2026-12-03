@@ -24,13 +24,13 @@ test("documentRowsOf — 체결된 전자계약은 처리 완료본(서명 확�
     documents: [doc(3, "SENT_ORIGINAL", "a.pdf"), doc(5, "SIGNED_COPY"), doc(4, "SENT_ORIGINAL", "b.pdf"), doc(6, "SIGNATURE")],
   });
   assert.deepEqual(rows, [
-    { label: "처리 완료본", documents: [doc(5, "SIGNED_COPY")], withKind: false },
-    { label: "보낸 원본", documents: [doc(4, "SENT_ORIGINAL", "b.pdf"), doc(3, "SENT_ORIGINAL", "a.pdf")], withKind: false },
+    { label: "서명 완료본", documents: [doc(5, "SIGNED_COPY")], withKind: false },
+    { label: "서명 요청본", documents: [doc(4, "SENT_ORIGINAL", "b.pdf"), doc(3, "SENT_ORIGINAL", "a.pdf")], withKind: false },
   ]);
 });
 
 test("documentRowsOf — 체결됐는데 처리 완료본이 없으면 「아직 없음」 안내 — 체결 완료 · 체결 완료에서 종료 · 이력 없는 옛 종료(api 와 같은 기준)", () => {
-  const empty = [{ label: "처리 완료본", documents: [], withKind: false, empty: NO_SIGNED_COPY }];
+  const empty = [{ label: "서명 완료본", documents: [], withKind: false, empty: NO_SIGNED_COPY }];
   for (const [status, histories] of [
     ["SIGNED", signedHistory],
     ["ENDED", [...signedHistory, { fromStatus: "SIGNED", toStatus: "ENDED" }]],
@@ -48,7 +48,7 @@ test("documentRowsOf — 체결 없이 종료 · 서명 대기 · 거부는 보�
     ["REJECTED", []],
   ] as const)
     assert.deepEqual(documentRowsOf({ contractMethod: "ELECTRONIC", status, histories, documents: [doc(3, "SENT_ORIGINAL")] }), [
-      { label: "보낸 원본", documents: [doc(3, "SENT_ORIGINAL")], withKind: false },
+      { label: "서명 요청본", documents: [doc(3, "SENT_ORIGINAL")], withKind: false },
     ]);
 });
 
@@ -62,13 +62,13 @@ test("documentRowsOf — 줄은 파일 종류로 나눈다: 계약 방식이 빈
     }),
     [
       { label: "서명본", documents: [doc(1, "PAPER_EMPLOYMENT_CONTRACT")], withKind: true },
-      { label: "처리 완료본", documents: [doc(5, "SIGNED_COPY")], withKind: false },
+      { label: "서명 완료본", documents: [doc(5, "SIGNED_COPY")], withKind: false },
       { label: "기타 파일", documents: [doc(7, "NEW_KIND")], withKind: true },
     ],
   );
   assert.deepEqual(
     documentRowsOf({ contractMethod: "PAPER", status: "SIGNED", histories: [], documents: [doc(3, "SENT_ORIGINAL")] }),
-    [{ label: "보낸 원본", documents: [doc(3, "SENT_ORIGINAL")], withKind: false }],
+    [{ label: "서명 요청본", documents: [doc(3, "SENT_ORIGINAL")], withKind: false }],
   );
 });
 
@@ -86,15 +86,15 @@ test("documentRowsOf — 마지막 발송의 보낸 원본이 아직 없으면 �
   const old = doc(3, "SENT_ORIGINAL", "근로계약서-보낸원본-7-202611120900.pdf");
   const last = doc(4, "SENT_ORIGINAL", "근로계약서-보낸원본-7-202611131159.pdf");
   // 재발송 직후 — 앞 발송 원본만 있다
-  assert.deepEqual(documentRowsOf({ ...base, documents: [old] }), [{ label: "보낸 원본", documents: [old], withKind: false, note: SENT_ORIGINAL_PENDING }]);
+  assert.deepEqual(documentRowsOf({ ...base, documents: [old] }), [{ label: "서명 요청본", documents: [old], withKind: false, note: SENT_ORIGINAL_PENDING }]);
   // 첫 발송 직후 — 원본이 아직 없다
-  assert.deepEqual(documentRowsOf({ ...base, documents: [] }), [{ label: "보낸 원본", documents: [], withKind: false, empty: SENT_ORIGINAL_PENDING }]);
+  assert.deepEqual(documentRowsOf({ ...base, documents: [] }), [{ label: "서명 요청본", documents: [], withKind: false, empty: SENT_ORIGINAL_PENDING }]);
   // 마지막 발송 원본이 있으면 앞 발송 원본이 빠졌어도(옛 계약 · 원본 전에 다시 보냄) 안내하지 않는다
-  assert.deepEqual(documentRowsOf({ ...base, documents: [last] }), [{ label: "보낸 원본", documents: [last], withKind: false }]);
+  assert.deepEqual(documentRowsOf({ ...base, documents: [last] }), [{ label: "서명 요청본", documents: [last], withKind: false }]);
   // 보낸 적 없거나, 마지막 발송이 하루를 넘었거나(api 가 다시 만들지 않는다), 종이 계약이면 안내하지 않는다
   assert.deepEqual(documentRowsOf({ ...base, lastSentAt: null, documents: [] }), []);
   assert.deepEqual(documentRowsOf({ ...base, lastSentAt: "2026-11-12T02:59:00Z", documents: [] }), []);
   assert.deepEqual(documentRowsOf({ ...base, contractMethod: "PAPER", documents: [] }), []);
   // 계약 방식이 빈 옛 전자계약도 안내한다
-  assert.deepEqual(documentRowsOf({ ...base, contractMethod: null, documents: [] }), [{ label: "보낸 원본", documents: [], withKind: false, empty: SENT_ORIGINAL_PENDING }]);
+  assert.deepEqual(documentRowsOf({ ...base, contractMethod: null, documents: [] }), [{ label: "서명 요청본", documents: [], withKind: false, empty: SENT_ORIGINAL_PENDING }]);
 });

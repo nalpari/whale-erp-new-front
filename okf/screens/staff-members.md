@@ -44,7 +44,7 @@ sources:
     last_modified: 2026-10-15T10:00:00Z
   - id: resend-invitation-button
     resource: ../../src/app/staff-members/resend-invitation-button.tsx
-    title: 가입 초대 재발송 버튼 · 확인창(WHALEERP-138) — 근로계약 관리 수정 권한(MN000006)으로 가린다 확인창 본문 줄 사이는 띄우지 않는다(2026-12-02).
+    title: 가입 초대 재발송 버튼 · 확인창(WHALEERP-138) — 근로계약 관리 수정 권한(MN000006)으로 가린다. 확인창 본문 줄 사이는 띄우지 않는다(2026-12-02).
     last_modified: 2026-12-02T02:35:00Z
   - id: staff-table
     resource: ../../src/app/staff-members/staff-table.tsx

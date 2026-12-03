@@ -5,7 +5,7 @@ import { useToast } from "@/components/common";
 import { useCurrentBp } from "@/components/site/session-gate";
 import { SAVED_TOASTS, savedCookieOf, savedNoticeOf } from "./contract-list";
 
-// 저장 뒤 목록 위 안내(쿠키 savedCookieOf, WHALEERP-132). 쿠키는 화면이 읽는다 — 서버가 문장을 그려 두면 목록 → 상세 → [뒤로] 때 Next 가
+// 저장 뒤 옮겨 간 화면(그 계약 상세, 계약 ID 를 모르면 목록)의 결과 알림(쿠키 savedCookieOf, WHALEERP-132). 직원 확인을 기다리는 결과만 띠, 나머지는 토스트(SAVED_TOASTS, 2026-12-02). 쿠키는 화면이 읽는다 — 서버가 문장을 그려 두면 목록 → 상세 → [뒤로] 때 Next 가
 // 기억한 화면을 다시 써 안내가 또 뜬다(front #127 리뷰). 처음 그릴 때 쿠키를 읽어 문장을 쥐고 곧바로 지운다 — 다시 그려지거나 뒤로
 // 돌아와도 쿠키가 없어 뜨지 않는다. 주소는 건드리지 않아 필터의 헤더 범위 채우기와 겹치지 않는다. 다른 화면으로 가면 사라진다.
 export function SavedNotice() {

@@ -454,7 +454,7 @@ export function ContractForm({
   /** 있으면 임시저장 이어 쓰기 — PUT 으로 저장한다 */
   contractId?: number;
   initial?: Form;
-  /** 이어 쓰기 화면의 임시저장 삭제. 취소와 임시저장 사이에 선다 */
+  /** 이어 쓰기 화면의 임시저장 삭제. [목록]과 [임시저장] 사이에 선다 */
   deleteButton?: ReactNode;
   /**
    * 직원이 수정을 요청한 계약(수정 요청, WHALEERP-125 · 126)을 고친다. 임시저장 · 종이 계약은 없고, 저장하면 곧바로 서명
@@ -486,6 +486,11 @@ export function ContractForm({
   // 주소만 이어 쓰기로 바꿔(history.replaceState) 새로고침하면 이어 쓰기 화면으로 열린다(2026-12-02 사용자 지정 ①안)
   const [savedId, setSavedId] = useState<number | undefined>(undefined);
   const draftId = contractId ?? savedId;
+  // 처음 임시저장 뒤 주소만 이어 쓰기로 바꿨으므로, 다른 화면에 갔다가 브라우저 뒤로 오면 Next 가 그때의 새 작성 화면을 그 주소에 다시 그릴 수 있다 —
+  // 그대로 두면 빈 새 작성으로 다시 저장해 방금 임시저장을 대체 · 삭제하게 된다. 새 작성 화면인데 주소가 이어 쓰기면 그 주소로 다시 불러온다(리뷰 반영)
+  useEffect(() => {
+    if (contractId === undefined && /\/contracts\/\d+\/edit$/.test(window.location.pathname)) window.location.reload();
+  }, [contractId]);
   // 화면 주소 · 종이 계약 창구는 탭 BP 를 붙인다 — proxy 가 그 BP 를 api 에 싣는다. back 은 옛 경로(목록 쿼리)다
   const bp = useCurrentBp().bpCodeId;
   const at = (path: string) => bpPath(bp, path);
@@ -517,7 +522,7 @@ export function ContractForm({
     setServerError(message);
     setFailures((n) => n + 1);
   };
-  /** [취소] 확인창 — 누르면 저장하지 않고 나간다고 한 번 알린다(WHALEERP-674) */
+  /** [목록] 확인창 — 누르면 저장하지 않고 나간다고 한 번 알린다(WHALEERP-674) */
   const [leaving, setLeaving] = useState(false);
   // 같은 점포에 진행 중 계약이 있어 저장하지 못했을 때 — 대체를 확인받아 같은 본문에 그 목록을 실어 다시 보낸다.
   // paper 면 종이 계약 등록(날인본과 함께)이었다. correcting 이면 종이 계약이 기간이 겹치는 체결 완료와 부딪혀(SIGNED_CONTRACT_OVERLAP)
@@ -745,7 +750,7 @@ export function ContractForm({
       {/* 처음 임시저장한 새 계약도 그 자리에서 [삭제]가 생긴다 — 이어 쓰기 화면과 같은 권한 · 버튼 */}
       {deleteButton ?? (savedId !== undefined && (
         <ContractPermission action="delete">
-          <DeleteDraftButton contractId={savedId} back={listAfterSave(back, null)} />
+          <DeleteDraftButton contractId={savedId} back={listAfterSave(back, null)} cancelLabel="계속 작성" />
         </ContractPermission>
       ))}
       {saveButtons}

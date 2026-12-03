@@ -155,16 +155,16 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
           const list = (docs: typeof row.documents) => docs.map((d) => <span key={d.contractDocumentId} className="flex min-w-0">{link(d)}</span>);
           // 보낸 원본은 맨 위(가장 최근)만 「보낸 원본」 줄에 두고 옆에 회색 「(최근 발송)」, 앞서 보낸 것은 따로 「이전 원본」 줄에서 「N장」을
           // 눌러 펼친다 — 「보낸 원본」 줄 안의 「이전 원본 N장」은 무엇인지 헷갈렸다(2026-11-23 사용자 지정, 전엔 2026-11-19 같은 줄 접기)
-          const [latest, ...older] = row.label === "보낸 원본" ? row.documents : [];
+          const [latest, ...older] = row.label === "서명 요청본" ? row.documents : [];
           const main = {
             label: row.label,
-            multiline: (row.label === "보낸 원본" ? 1 : row.documents.length) > 1 || !!row.note,
+            multiline: (row.label === "서명 요청본" ? 1 : row.documents.length) > 1 || !!row.note,
             labelTop: true,
             value: row.empty ? (
               <span className="text-erp-sub">{row.empty}</span>
             ) : (
               <span className="flex min-w-0 flex-col gap-[8px]">
-                {row.label !== "보낸 원본" ? (
+                {row.label !== "서명 요청본" ? (
                   list(row.documents)
                 ) : (
                   latest && (
