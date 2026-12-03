@@ -14,6 +14,7 @@ import {
   updateSchedule,
   type BulkResult,
   type RangeResult,
+  type RangeRow,
   type ScheduleDefaults,
   type ScheduleFields,
   type ScheduleStaff,
@@ -60,12 +61,13 @@ function refresh() {
   }
 }
 
-export async function getScheduleStaffAction(storeId: unknown, workDate: unknown): Promise<ActionResult<{ staff: ScheduleStaff[] }>> {
-  if (!validId(storeId) || !validDate(workDate)) return BAD_INPUT;
+/** 직원 목록 — 종료일(toDate)을 주면 기간 안 하루라도 받을 수 있는 직원과 계약 구간(WHALEERP-787) */
+export async function getScheduleStaffAction(storeId: unknown, workDate: unknown, toDate?: unknown): Promise<ActionResult<{ staff: ScheduleStaff[] }>> {
+  if (!validId(storeId) || !validDate(workDate) || (toDate !== undefined && !validDate(toDate))) return BAD_INPUT;
   try {
-    return { ok: true, staff: await getScheduleStaff(storeId, workDate) };
+    return { ok: true, staff: await getScheduleStaff(storeId, workDate, toDate) };
   } catch (error) {
-    return failureOf(error, "직원 목록 조회", { storeId, workDate });
+    return failureOf(error, "직원 목록 조회", { storeId, workDate, toDate });
   }
 }
 
@@ -108,26 +110,21 @@ export async function bulkCreateSchedulesAction(
   }
 }
 
-/** 기간 등록(WHALEERP-730) — 시작일 ~ 종료일의 고른 요일마다. 넣을 수 없는 날은 failed 로 돌려주고 나머지는 저장된다 */
-export async function rangeCreateSchedulesAction(
-  fromDate: unknown,
-  toDate: unknown,
-  weekdays: unknown,
-  rows: { staffMemberId: number; startTime: string; endTime: string; breakMinutes: number }[],
-): Promise<ActionResult<{ result: RangeResult }>> {
+const validWeekdays = (w: unknown) => Array.isArray(w) && w.length > 0 && w.every((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+
+/** 기간 등록(WHALEERP-730) — 시작일 ~ 종료일 안에서 줄마다 그 줄의 요일 · 구간의 날. 넣을 수 없는 날은 failed 로 돌려주고 나머지는 저장된다 */
+export async function rangeCreateSchedulesAction(fromDate: unknown, toDate: unknown, rows: RangeRow[]): Promise<ActionResult<{ result: RangeResult }>> {
   if (
     !validDate(fromDate) ||
     !validDate(toDate) ||
-    !Array.isArray(weekdays) ||
-    !weekdays.every((w) => Number.isInteger(w) && w >= 0 && w <= 6) ||
     !Array.isArray(rows) ||
     rows.length === 0 ||
     // 인자는 브라우저가 마음대로 보낼 수 있다 — 줄이 객체가 아니면 try 밖에서 터지지 않게 먼저 거른다(PR Agent 지적)
-    !rows.every((r: unknown) => !!r && typeof r === "object" && validId((r as { staffMemberId?: unknown }).staffMemberId))
+    !rows.every((r: unknown) => !!r && typeof r === "object" && validId((r as { staffMemberId?: unknown }).staffMemberId) && validWeekdays((r as { weekdays?: unknown }).weekdays))
   )
     return BAD_INPUT;
   try {
-    const result = withMessages(await rangeCreateSchedules({ fromDate, toDate, weekdays: weekdays as number[], rows }));
+    const result = withMessages(await rangeCreateSchedules({ fromDate, toDate, rows }));
     refresh();
     return { ok: true, result };
   } catch (error) {

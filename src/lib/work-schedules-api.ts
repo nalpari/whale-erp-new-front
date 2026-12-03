@@ -8,6 +8,9 @@ export type WorkScheduleList = Schemas["WorkScheduleListResponseDto"];
 export type WorkScheduleHistoryList = Schemas["WorkScheduleHistoryListResponseDto"];
 export type WorkSchedule = Schemas["WorkScheduleDto"];
 export type ScheduleStaff = Schemas["WorkScheduleStaffItemDto"];
+export type ScheduleContractSpan = Schemas["WorkScheduleContractSpanDto"];
+/** 기간 등록 한 줄 — 줄마다 요일 · 선택 구간(WHALEERP-787) */
+export type RangeRow = Schemas["RangeWorkScheduleRowDto"];
 export type ScheduleDefaults = Schemas["WorkScheduleDefaultsDto"];
 export type ScheduleFields = Schemas["UpdateWorkScheduleDto"];
 export type BulkResult = Schemas["BulkCreateWorkSchedulesResponseDto"];
@@ -41,9 +44,13 @@ export async function getWorkScheduleHistories(search: string): Promise<WorkSche
   }
 }
 
-/** GET /work-schedules/assignable-staff — 그 근무일에 받을 수 있는 직원(체결 완료 계약 · 가입 · 퇴직일 전, STAFF-29). 본사에게 가려진 직원은 빠진다 */
-export async function getScheduleStaff(storeId: number, workDate: string): Promise<ScheduleStaff[]> {
-  const res = await request<Schemas["WorkScheduleStaffResponseDto"]>(`/work-schedules/assignable-staff?${new URLSearchParams({ storeId: String(storeId), workDate })}`, await get());
+/**
+ * GET /work-schedules/assignable-staff — 그 근무일(종료일을 주면 기간 안 하루라도)에 받을 수 있는 직원(체결 완료 계약 · 가입 · 퇴직일 전,
+ * STAFF-29). 직원마다 날마다 덮는 계약의 구간 · 근무일(contracts, WHALEERP-787)이 실린다. 본사에게 가려진 직원은 빠진다
+ */
+export async function getScheduleStaff(storeId: number, workDate: string, toDate?: string): Promise<ScheduleStaff[]> {
+  const query = new URLSearchParams({ storeId: String(storeId), workDate, ...(toDate ? { toDate } : {}) });
+  const res = await request<Schemas["WorkScheduleStaffResponseDto"]>(`/work-schedules/assignable-staff?${query}`, await get());
   return res.items;
 }
 
