@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/common";
 import type { WorkScheduleList } from "@/lib/work-schedules-api";
+import { ScheduleBar } from "./schedule-form";
 import { addDays, addMonths, monthCells, moved, toScheduleSearch, type ScheduleQuery } from "./work-schedule-query";
 import { shiftLabel } from "./work-schedule-view";
 
@@ -14,7 +15,8 @@ const ICON_BUTTON =
   "grid size-[34px] shrink-0 place-items-center rounded-[2px] border border-erp-button-line bg-white transition-[border-color] duration-150 ease-out hover:border-erp-brand";
 const DAY_BUTTON = "grid size-[28px] place-items-center rounded-[2px] border border-erp-button-line";
 
-/** hrefBase · readOnly 는 로그인 후 홈 점포 하나 화면(WHALEERP-342)이 쓴다 — readOnly 면 왼쪽 목록에 그날 근무가 있는 직원만(휴무 행 없음) */
+/** hrefBase · readOnly 는 로그인 후 홈 점포 하나 화면(WHALEERP-342)이 쓴다 — readOnly 면 왼쪽 목록에 그날 근무가 있는 직원만(휴무 행 없음)이고
+ * 시간은 글자만이다. 아니면 시간을 누르면 「근무스케줄 수정」 패널(WHALEERP-790) — 그래서 SchedulePanel 안에서만 쓴다 */
 export function ScheduleMonth({
   data,
   query,
@@ -91,7 +93,23 @@ export function ScheduleMonth({
               <span className="flex-1">
                 {s.name} <span className="text-erp-muted">{s.jobTitle}</span>
               </span>
-              <span className="text-right text-[13px] text-erp-muted">{shifts.length ? shifts.map(shiftLabel).join(", ") : "휴무"}</span>
+              <span className="text-right text-[13px] text-erp-muted">
+                {shifts.length
+                  ? shifts.map((it, i) => (
+                      <span key={it.workScheduleId}>
+                        {i > 0 && ", "}
+                        {readOnly ? (
+                          shiftLabel(it)
+                        ) : (
+                          // 시간마다 주간 보기 막대와 같은 수정 패널(WHALEERP-790) — 쪼갠 근무는 따로 열린다. 수정 권한이 없으면 글자만(ScheduleBar)
+                          <ScheduleBar item={it} staffName={s.name ?? ""} className="rounded-[2px] focus-visible:outline-2 focus-visible:outline-erp-brand" style={{}} title={shiftLabel(it)}>
+                            {shiftLabel(it)}
+                          </ScheduleBar>
+                        )}
+                      </span>
+                    ))
+                  : "휴무"}
+              </span>
             </li>
           ))}
           {hidden > 0 && <li className="pt-[10px] text-[14px] text-erp-label">그 밖에 {hidden}명(본사에 정보제공 미동의)</li>}
