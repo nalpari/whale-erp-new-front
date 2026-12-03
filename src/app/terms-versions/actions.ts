@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { actionFailure, type ActionResult } from "@/lib/api";
 import { historyPageSizeOf } from "@/lib/history-paging";
+import { agreementQueryOf } from "@/lib/terms-version-view";
 import {
   createTermsVersion,
   deleteTermsVersion,
   getTermsAgreements,
   updateTermsVersion,
   type CreateTermsVersionInput,
-  type TermsAgreementChannel,
   type TermsAgreementList,
   type UpdateTermsVersionInput,
 } from "@/lib/terms-versions";
@@ -19,8 +19,6 @@ import {
 
 const PATH = "/terms-versions";
 const FEATURE = { feature: "약관 버전" };
-const CHANNELS: readonly TermsAgreementChannel[] = ["SIGNUP", "FIRST_LOGIN", "REAGREEMENT", "TERMS_CHANGED"];
-const KEYWORD_MAX = 50;
 
 const validId = (id: number) => Number.isInteger(id) && id >= 1 && id <= 2_147_483_647;
 const NOT_FOUND = { ok: false as const, status: 404, message: "약관 버전을 찾을 수 없습니다.", messages: ["약관 버전을 찾을 수 없습니다."] };
@@ -65,23 +63,14 @@ export async function deleteTermsVersionAction(id: number): Promise<ActionResult
   }
 }
 
-/** 동의 이력 한 쪽. 쪽 크기는 20 · 50 만, 경로는 enum 값만, 검색어는 50자까지 — 그 밖은 기본값으로 바꿔 보낸다 */
+/** 동의 이력 한 쪽. 쪽 크기는 20 · 50 만, 경로는 enum 값만, 검색어는 50자까지 — 그 밖은 기본값으로 바꿔 보낸다(agreementQueryOf) */
 export async function getTermsAgreementsAction(
   id: number,
   query: { page: number; pageSize: number; keyword: string; channel: string },
 ): Promise<ActionResult<TermsAgreementList>> {
   if (!validId(id)) return NOT_FOUND;
-  const channel = CHANNELS.find((c) => c === query.channel);
   try {
-    return {
-      ok: true,
-      ...(await getTermsAgreements(id, {
-        page: Number.isInteger(query.page) && query.page >= 1 ? query.page : 1,
-        pageSize: historyPageSizeOf(query.pageSize),
-        keyword: query.keyword.trim().slice(0, KEYWORD_MAX) || undefined,
-        channel,
-      })),
-    };
+    return { ok: true, ...(await getTermsAgreements(id, { ...agreementQueryOf(query ?? {}), pageSize: historyPageSizeOf(query?.pageSize) })) };
   } catch (error) {
     return actionFailure(error, "동의 이력 조회", { ...FEATURE, id });
   }

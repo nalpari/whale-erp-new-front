@@ -1,5 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
-import { getEnum } from "@/lib/api";
+import { deniedMessageOf, getEnum } from "@/lib/api";
 import { kstToday } from "@/lib/staff-members";
 import { getTermsTypes, getTermsVersion, getTermsVersions } from "@/lib/terms-versions";
 import { idParam, pickType, pickVersion } from "@/lib/terms-version-view";
@@ -15,11 +15,14 @@ export default async function TermsVersionsPage({ searchParams }: PageProps<"/te
   const type = pickType(types.items, params.type);
   const versions = type ? await getTermsVersions(type.termsTypeCode) : { items: [], total: 0 };
   const selected = pickVersion(versions.items, idParam(params.id));
-  // 고른 버전의 본문만 못 불러오면 화면 전체를 오류로 넘기지 않는다 — 목록은 그대로 그리고 아래 칸만 실패를 보인다(공통코드 관리와 같다)
+  // 고른 버전의 본문만 못 불러오면 화면 전체를 오류로 넘기지 않는다 — 목록은 그대로 그리고 아래 칸만 실패를 보인다(공통코드 관리와 같다).
+  // 다시 해도 같은 거절(404 그사이 지워짐 · 403 권한 빠짐)은 api 문구를, 그 밖(5xx · 끊김)은 「잠시 후 다시」를 보인다.
+  let detailError: string | null = null;
   const detail = selected
     ? await getTermsVersion(selected.termsVersionId).catch((error: unknown) => {
         unstable_rethrow(error); // 로그인 만료 이동(request())은 삼키지 않는다
         console.error("약관 버전 상세 조회 실패", selected.termsVersionId, error);
+        detailError = deniedMessageOf(error) ?? "약관 본문을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.";
         return null;
       })
     : null;
@@ -34,6 +37,7 @@ export default async function TermsVersionsPage({ searchParams }: PageProps<"/te
       versions={versions.items}
       selected={selected}
       detail={detail}
+      detailError={detailError}
       states={states}
       channels={channels}
     />

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   addDays,
   agreementKindOf,
+  agreementQueryOf,
   agreementPlan,
   daysBetween,
   defaultEffectiveDate,
@@ -18,7 +19,9 @@ import {
   scheduleLine,
   supersededVersion,
   termsHref,
+  TERMS_FORM_FIELDS,
   typeVersionText,
+  unknownResultOf,
   validateTermsForm,
   type TermsForm,
 } from "./terms-version-view.ts";
@@ -105,26 +108,43 @@ test("validateTermsForm — 통과", () => {
   assert.deepEqual(validateTermsForm(FORM, { today: TODAY, versions: LIST }), {});
 });
 
-test("validateTermsForm — api 와 같은 문구", () => {
+test("validateTermsForm — 빈 칸은 api 와 같은 문구", () => {
   const errors = validateTermsForm({ version: "", title: " ", effectiveDate: "", content: "  ", isReagreementRequired: false }, { today: TODAY, versions: LIST });
   assert.deepEqual(errors, { version: "버전을 입력해 주세요.", title: "제목을 입력해 주세요.", effectiveDate: "시행일을 선택해 주세요.", content: "본문을 입력해 주세요." });
-  assert.equal(validateTermsForm({ ...FORM, version: "1.2" }, { today: TODAY, versions: LIST }).version, "v1.1 처럼 입력해 주세요.");
-  assert.equal(validateTermsForm({ ...FORM, version: "v1.1" }, { today: TODAY, versions: LIST }).version, "이미 있는 버전입니다.");
+});
+
+test("validateTermsForm — 버전: 모양 · 같은 번호 · 다음 번호 하한", () => {
+  const check = (v: string, nextVersion?: string, versions = LIST) => validateTermsForm({ ...FORM, version: v }, { today: TODAY, versions, nextVersion }).version;
+  assert.equal(check("1.2"), "v1.1 처럼 입력해 주세요.");
+  assert.equal(check("v1.1"), "이미 있는 버전입니다.");
   // 하한은 api 가 준 다음 번호 — 지운 v1.5 가 있으면 다음 번호는 v1.6 이고, 목록에 없는 번호를 말하지 않는다
-  assert.equal(validateTermsForm({ ...FORM, version: "v1.3" }, { today: TODAY, versions: LIST, nextVersion: "v1.6" }).version, "버전은 v1.6 이상으로 입력해 주세요.");
-  assert.equal(validateTermsForm({ ...FORM, version: "v1.6" }, { today: TODAY, versions: LIST, nextVersion: "v1.6" }).version, undefined);
-  assert.equal(validateTermsForm({ ...FORM, version: "v1.10" }, { today: TODAY, versions: LIST, nextVersion: "v1.6" }).version, undefined);
-  assert.equal(validateTermsForm({ ...FORM, version: "v1.0" }, { today: TODAY, versions: [LIST[0]], nextVersion: "v1.2" }).version, "버전은 v1.2 이상으로 입력해 주세요.");
+  assert.equal(check("v1.3", "v1.6"), "버전은 v1.6 이상으로 입력해 주세요.");
+  assert.equal(check("v1.6", "v1.6"), undefined);
+  assert.equal(check("v1.10", "v1.6"), undefined);
+  assert.equal(check("v1.0", "v1.2", [LIST[0]]), "버전은 v1.2 이상으로 입력해 주세요.");
+  // 뒷자리가 9999 면 api 가 앞자리를 올려 준다 — v1.9999 는 v2.0 보다 낮다
+  assert.equal(check("v1.9999", "v2.0"), "버전은 v2.0 이상으로 입력해 주세요.");
   // 목록에 보이는 번호면 같은 번호 문구가 먼저다
-  assert.equal(validateTermsForm({ ...FORM, version: "v1.1" }, { today: TODAY, versions: LIST, nextVersion: "v1.6" }).version, "이미 있는 버전입니다.");
+  assert.equal(check("v1.1", "v1.6"), "이미 있는 버전입니다.");
+});
+
+test("validateTermsForm — 제목 · 본문 길이", () => {
   assert.equal(validateTermsForm({ ...FORM, title: "가".repeat(101) }, { today: TODAY, versions: LIST }).title, "제목은 100자까지 입력할 수 있습니다.");
   assert.equal(validateTermsForm({ ...FORM, content: "가".repeat(100_001) }, { today: TODAY, versions: LIST }).content, "본문은 100,000자까지 입력할 수 있습니다.");
   assert.equal(validateTermsForm({ ...FORM, content: ` ${"가".repeat(100_000)} ` }, { today: TODAY, versions: LIST }).content, undefined);
-  assert.equal(validateTermsForm({ ...FORM, effectiveDate: TODAY },{ today: TODAY, versions: LIST }).effectiveDate, "시행일은 내일 이후로 선택해 주세요.");
-  assert.equal(
-    validateTermsForm({ ...FORM, effectiveDate: "2026-12-20" }, { today: TODAY, versions: LIST }).effectiveDate,
-    "시행일은 v1.1 시행일(2026-12-20) 뒤로 선택해 주세요.",
-  );
+});
+
+test("validateTermsForm — 시행일: 내일 이후 · 다른 버전보다 뒤(가장 늦은 것을 문구에)", () => {
+  const check = (effectiveDate: string, versions = LIST, editingId?: number) =>
+    validateTermsForm({ ...FORM, effectiveDate }, { today: TODAY, versions, editingId }).effectiveDate;
+  assert.equal(check(TODAY), "시행일은 내일 이후로 선택해 주세요.");
+  assert.equal(check("2026-12-20"), "시행일은 v1.1 시행일(2026-12-20) 뒤로 선택해 주세요.");
+  // 늦은 버전이 여럿이면 가장 늦은 것(api 와 같다)
+  const many = [version(3, "v1.2", "2027-02-01", "SCHEDULED"), ...LIST];
+  assert.equal(check("2027-01-10", many), "시행일은 v1.2 시행일(2027-02-01) 뒤로 선택해 주세요.");
+  // 수정도 자기 말고 다른 모든 버전보다 뒤여야 한다 — 뒤에 시행 예정 버전(v1.2)이 있으면 그보다 앞 날짜로는 고칠 수 없다(api 와 같다)
+  assert.equal(check("2027-01-20", many, 2), "시행일은 v1.2 시행일(2027-02-01) 뒤로 선택해 주세요.");
+  assert.equal(check("2027-02-05", many, 2), undefined);
 });
 
 test("validateTermsForm — 수정은 버전을 보지 않고 자기 시행일은 빼고 본다", () => {
@@ -132,16 +152,42 @@ test("validateTermsForm — 수정은 버전을 보지 않고 자기 시행일�
   assert.deepEqual(validateTermsForm(edit, { today: TODAY, versions: LIST, editingId: 2 }), {});
 });
 
-test("fieldOfMessage — api 문구를 칸으로", () => {
+test("TERMS_FORM_FIELDS — 화면 위→아래 순서", () => {
+  assert.deepEqual(TERMS_FORM_FIELDS, ["version", "title", "effectiveDate", "content"]);
+});
+
+test("fieldOfMessage — api 문구를 칸으로, 칸에 묶이지 않는 문구는 띠로(null)", () => {
   assert.equal(fieldOfMessage("이미 있는 버전입니다."), "version");
   assert.equal(fieldOfMessage("v1.1 처럼 입력해 주세요."), "version");
   assert.equal(fieldOfMessage("버전은 v1.1 보다 높게 입력해 주세요."), "version");
-  assert.equal(fieldOfMessage("위치정보 약관은 새 버전이 시행되면 모든 직원에게 다시 동의받습니다 — 재동의를 켜 주세요."), null);
   assert.equal(fieldOfMessage("제목은 100자까지 입력할 수 있습니다."), "title");
   assert.equal(fieldOfMessage("시행일은 v1.1 시행일(2026-12-20) 뒤로 선택해 주세요."), "effectiveDate");
   assert.equal(fieldOfMessage("본문을 입력해 주세요."), "content");
-  assert.equal(fieldOfMessage("약관 유형을 찾을 수 없습니다."), null);
-  assert.equal(fieldOfMessage("시행 예정 버전만 고칠 수 있습니다."), null);
+  for (const message of [
+    "위치정보 약관은 새 버전이 시행되면 모든 직원에게 다시 동의받습니다 — 재동의를 켜 주세요.",
+    "약관 유형을 찾을 수 없습니다.",
+    "약관 유형을 골라 주세요.",
+    "재동의 여부를 보내 주세요.",
+    "쓸 수 없는 문자가 있습니다.",
+    "시행 예정 버전만 고칠 수 있습니다.",
+  ])
+    assert.equal(fieldOfMessage(message), null, message);
+});
+
+test("unknownResultOf — 결과 모름 문구", () => {
+  assert.equal(unknownResultOf("삭제"), "삭제 결과를 확인하지 못했습니다. 목록을 새로 불러왔으니 다시 확인해 주세요.");
+});
+
+test("agreementQueryOf — 동의 이력 조회 조건 정리", () => {
+  assert.deepEqual(agreementQueryOf({ page: 3, keyword: "  kim  ", channel: "SIGNUP" }), { page: 3, keyword: "kim", channel: "SIGNUP" });
+  for (const page of [0, -1, 1.5, "2", undefined]) assert.equal(agreementQueryOf({ page }).page, 1, String(page));
+  assert.equal(agreementQueryOf({ channel: "BOGUS" }).channel, undefined);
+  assert.equal(agreementQueryOf({ channel: "" }).channel, undefined);
+  assert.equal(agreementQueryOf({ keyword: "가".repeat(51) }).keyword, "가".repeat(50));
+  assert.equal(agreementQueryOf({ keyword: "   " }).keyword, undefined);
+  // 공개 엔드포인트라 글자가 아닌 값도 올 수 있다 — 던지지 않고 뺀다
+  assert.equal(agreementQueryOf({ keyword: 42 }).keyword, undefined);
+  assert.equal(agreementQueryOf({ keyword: null }).keyword, undefined);
 });
 
 test("isStaleStateMessage — 409 상태 문구", () => {
@@ -162,6 +208,8 @@ test("agreementKindOf — 관리자 · 직원 · 위치정보", () => {
 test("scheduleLine · agreementPlan — 시행 예정 안내", () => {
   assert.equal(scheduleLine(TODAY, "2026-12-15", "v1.0"), "2026-12-15 0시 · 12일 뒤 · v1.0 버전은 지난 버전이 됩니다");
   assert.equal(scheduleLine(TODAY, "2026-12-15", undefined), "2026-12-15 0시 · 12일 뒤");
+  assert.equal(scheduleLine(TODAY, TODAY, undefined), `${TODAY} 0시 · 오늘`);
+  assert.equal(scheduleLine(TODAY, "2026-12-01", undefined), "2026-12-01 0시 · 2일 지남");
   assert.equal(agreementPlan(false).name, "간주 동의");
   assert.equal(agreementPlan(true).name, "재동의");
 });

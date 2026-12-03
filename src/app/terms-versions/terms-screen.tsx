@@ -23,7 +23,7 @@ import { TermsMarkdown } from "@/components/site/terms-markdown";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { formatDateTime } from "@/lib/format";
 import type { ManagedTermsVersion, ManagedTermsVersionDetail, TermsTypeSummary, TermsVersionState } from "@/lib/terms-versions";
-import { agreementPlan, isStaleStateMessage, scheduledTagText, scheduleLine, supersededVersion, termsHref, typeVersionText } from "@/lib/terms-version-view";
+import { agreementPlan, isStaleStateMessage, scheduledTagText, scheduleLine, supersededVersion, termsHref, typeVersionText, unknownResultOf } from "@/lib/terms-version-view";
 import { deleteTermsVersionAction } from "./actions";
 import { AgreementsDialog } from "./agreements-dialog";
 import { VersionFormDialog, type FormMode } from "./version-form-dialog";
@@ -32,7 +32,6 @@ import { VersionFormDialog, type FormMode } from "./version-form-dialog";
 // 고치기 · 지우기는 시행 예정(state === "SCHEDULED")만 — 적용 중 · 지난 버전은 동의 이력이 가리켜 읽기만 한다(Q④). 버튼은 메뉴 권한(등록 · 수정 · 삭제)으로도 가른다.
 // 409(시행 예정 버전만 …)는 0시를 넘겨 이미 적용됐을 수 있어 목록을 다시 받는다.
 
-const UNREACHABLE = "요청을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.";
 const NIL = <span className="text-erp-muted">-</span>;
 
 /**
@@ -74,6 +73,7 @@ export function TermsScreen({
   versions,
   selected,
   detail,
+  detailError,
   states,
   channels,
 }: {
@@ -85,6 +85,8 @@ export function TermsScreen({
   selected: ManagedTermsVersion | undefined;
   /** 고른 버전의 본문 — 못 받았으면 null */
   detail: ManagedTermsVersionDetail | null;
+  /** 본문을 못 받은 이유 — detail 이 null 일 때만 */
+  detailError: string | null;
   states: EnumValue[];
   channels: EnumValue[];
 }) {
@@ -107,10 +109,15 @@ export function TermsScreen({
     startBusy(async () => {
       const result = await deleteTermsVersion(selected.termsVersionId).catch((error: unknown) => {
         console.error("약관 버전 삭제 요청 실패", selected.termsVersionId, error);
-        return { ok: false as const, message: UNREACHABLE, status: undefined };
+        return { ok: false as const, message: unknownResultOf("삭제"), status: undefined };
       });
       setDeleting(false);
       if (!result.ok) {
+        // 결과 모름(5xx · 끊김 · 호출 예외) — 지워졌을 수도 있어 목록을 새로 받는다. 지워졌으면 고른 버전이 바뀌어 화면이 새로 그려지므로 토스트로 알린다
+        if (result.status === undefined) {
+          toast(result.message);
+          return router.refresh();
+        }
         // 그 사이 지워졌다(404) — 다시 받으면 고른 버전이 바뀌어 화면이 새로 그려지므로(띠가 사라진다) 토스트로 알린다
         if (result.status === 404) {
           toast(result.message);
@@ -306,7 +313,7 @@ export function TermsScreen({
                   <TermsMarkdown content={detail.content} />
                 </div>
               ) : (
-                <FailedBand message="약관 본문을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." />
+                <FailedBand message={detailError ?? "약관 본문을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."} />
               )}
             </Panel>
           )}
@@ -318,6 +325,7 @@ export function TermsScreen({
           mode={form}
           type={type}
           versions={versions}
+          canCreate={permission.create}
           today={today}
           onClose={() => setForm(null)}
           onCreated={(id) => {

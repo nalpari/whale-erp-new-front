@@ -14,7 +14,7 @@ export const CONTENT_MAX = 100_000;
 /** 시행일까지 이보다 적게 남으면 경고만 한다 — 표준안 제3조 「적용일 7일 전부터 공지」(막지 않는다, 법무 확인 전) */
 export const NOTICE_DAYS = 7;
 
-/** 화면 주소 — ?type=유형&id=버전. 유형이 없으면 첫 유형, 버전이 없으면 적용 중(없으면 맨 위) 버전을 고른다 */
+/** 화면 주소 — ?type=유형&id=버전. 빈 값은 싣지 않는다(빠진 값을 어떻게 고르는지는 pickType · pickVersion) */
 export function termsHref({ type, id }: { type?: string; id?: number }): string {
   const query = new URLSearchParams();
   if (type) query.set("type", type);
@@ -65,7 +65,6 @@ function compareVersion(a: [number, number], b: [number, number]): number {
   return a[0] - b[0] || a[1] - b[1];
 }
 
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 const utc = (date: string) => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
 
@@ -98,12 +97,15 @@ export function noticeWarning(today: string, effectiveDate: string): string | nu
 }
 
 export type TermsForm = { version: string; title: string; effectiveDate: string; content: string; isReagreementRequired: boolean };
-export type TermsFormField = "version" | "title" | "effectiveDate" | "content";
+/** 검사하는 칸 — 화면 위→아래 순서(첫 오류 칸으로 옮길 때 이 순서로 찾는다) */
+export const TERMS_FORM_FIELDS = ["version", "title", "effectiveDate", "content"] as const satisfies readonly (keyof TermsForm)[];
+export type TermsFormField = (typeof TERMS_FORM_FIELDS)[number];
 export type TermsFormErrors = Partial<Record<TermsFormField, string>>;
 
 /**
  * 저장 전 검사 — api 와 같은 문구로 먼저 막는다(최종 판단은 api). 수정(editingId)은 버전을 보내지 않아 버전을 보지 않고,
- * 시행일 순서는 고치는 버전 자신을 빼고 본다. 같은 번호는 지금 목록만 본다 — 지운 번호는 api 가 409 로 알린다.
+ * 시행일 순서는 고치는 버전 자신을 빼고 본다. 같은 번호는 지금 목록만 본다 — 지운 번호는 목록에 없지만 늘 nextVersion 보다 낮아
+ * 아래 하한 검사에 걸린다(nextVersion 을 넘기지 않으면 api 가 409 「이미 있는 버전입니다.」로 알린다).
  * nextVersion 은 유형의 다음 번호(api types 의 nextVersion — 지운 버전까지 포함한 가장 높은 번호의 다음)로, 번호의 하한이다.
  */
 export function validateTermsForm(
@@ -159,6 +161,32 @@ export function fieldOfMessage(message: string): TermsFormField | null {
 
 /** 시행 예정 버전만 고치고 지울 수 있다(api 409 「시행 예정 버전만 …」). 그 문구면 목록을 다시 받는다 — 0시를 넘겨 이미 적용됐을 수 있다 */
 export const isStaleStateMessage = (message: string) => message.startsWith("시행 예정 버전만");
+
+/**
+ * 서버 액션 호출 자체가 예외로 끝났을 때의 문구 — 요청이 서버에 닿지 못했을 수도, 처리한 뒤 응답만 끊겼을 수도 있어 「결과 모름」이다.
+ * 부르는 쪽은 목록을 새로 받는다(그래서 「새로 불러왔으니」).
+ */
+export const unknownResultOf = (what: string) => `${what} 결과를 확인하지 못했습니다. 목록을 새로 불러왔으니 다시 확인해 주세요.`;
+
+/** 동의 이력 검색어 최대 길이 */
+export const AGREEMENT_KEYWORD_MAX = 50;
+type AgreementChannel = Schemas["TermsAgreementChannel"];
+const AGREEMENT_CHANNELS: readonly AgreementChannel[] = ["SIGNUP", "FIRST_LOGIN", "REAGREEMENT", "TERMS_CHANGED"];
+
+/**
+ * 동의 이력 조회 조건 정리 — 서버 액션은 공개 엔드포인트라 어떤 값이든 올 수 있다. 쪽은 양의 정수(아니면 1), 경로는 enum 값만,
+ * 검색어는 앞뒤 공백을 빼고 50자까지(비거나 글자가 아니면 뺀다). 쪽 크기는 historyPageSizeOf 가 본다.
+ */
+export function agreementQueryOf(query: { page?: unknown; keyword?: unknown; channel?: unknown }): {
+  page: number;
+  keyword?: string;
+  channel?: AgreementChannel;
+} {
+  const page = typeof query.page === "number" && Number.isInteger(query.page) && query.page >= 1 ? query.page : 1;
+  const keyword = typeof query.keyword === "string" ? query.keyword.trim().slice(0, AGREEMENT_KEYWORD_MAX) || undefined : undefined;
+  const channel = AGREEMENT_CHANNELS.find((c) => c === query.channel);
+  return { page, keyword, channel };
+}
 
 /**
  * 동의 이력 표의 모양 — 관리자 약관(BP 회원가입용 둘)은 아이디 · 권한, 직원 약관은 로그인 이메일 · 근무지.

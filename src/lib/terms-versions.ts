@@ -8,7 +8,6 @@ import { authHeaders, request, send } from "./api";
 type Schemas = components["schemas"];
 export type TermsTypeSummary = Schemas["TermsTypeSummaryResponseDto"];
 export type TermsTypeList = Schemas["TermsTypeListResponseDto"];
-export type TermsVersionBrief = Schemas["TermsVersionBriefResponseDto"];
 export type ManagedTermsVersion = Schemas["ManagedTermsVersionResponseDto"];
 export type ManagedTermsVersionList = Schemas["ManagedTermsVersionListResponseDto"];
 export type ManagedTermsVersionDetail = Schemas["ManagedTermsVersionDetailResponseDto"];

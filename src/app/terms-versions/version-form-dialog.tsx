@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { Button, Checkbox, DateField, FailedBand, FieldMessage, GuideNote, RequiredMark, Tag, TextField, Textarea, useAction, useToast } from "@/components/common";
 import { TermsMarkdown } from "@/components/site/terms-markdown";
 import { WideDialog } from "@/components/site/wide-dialog";
@@ -12,7 +12,9 @@ import {
   isReagreementLocked,
   isStaleStateMessage,
   noticeWarning,
+  TERMS_FORM_FIELDS,
   TITLE_MAX,
+  unknownResultOf,
   validateTermsForm,
   type TermsForm,
   type TermsFormErrors,
@@ -23,15 +25,16 @@ import { createTermsVersionAction, updateTermsVersionAction } from "./actions";
 // 새 버전 등록 · 시행 예정 버전 수정 팝업(목업 #pop-tm-ver). 수정은 버전 번호 · 유형을 바꾸지 못해 읽기만 하는 칸으로 둔다.
 // [새 버전으로 복사]는 그 버전의 제목 · 본문을 담아 등록 창을 연다 — 재동의 여부는 개정마다 따로 정하므로 담지 않는다(목업과 같다).
 // 위치정보는 재동의를 끌 수 없어(api reagreementError) 켠 채로 잠근다.
-// 검사는 api 와 같은 문구로 먼저 하고(validateTermsForm), api 가 준 칸 문구(400 · 409)는 그 칸 아래에, 그 밖은 띠로 보인다.
+// 검사는 api 와 같은 문구로 먼저 하고(validateTermsForm), api 가 준 칸 문구(400 · 409)는 그 칸 아래에(수정은 버전 칸이 읽기 전용이라
+// 버전 문구도 띠로), 그 밖은 띠로 보인다.
+// 수정 중 0시를 넘겨 이미 적용됐거나 그사이 지워졌으면 다시 눌러도 같은 실패다 — 고친 본문을 버리지 않게 창은 두고 띠로 알리며,
+// 등록 권한이 있으면 [이 내용으로 새 버전 등록]으로 같은 내용을 새 버전 등록으로 잇는다. 목록은 창을 닫을 때 새로 받는다.
 // 시행일까지 7일이 안 남으면 경고만 하고 막지 않는다(표준안 제3조, 화면에서만 판단).
 
 export type FormMode =
   | { kind: "create" }
   | { kind: "copy"; source: ManagedTermsVersionDetail }
   | { kind: "edit"; version: ManagedTermsVersionDetail };
-
-const UNREACHABLE = "요청을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.";
 
 function initialForm(mode: FormMode, type: TermsTypeSummary, versions: ManagedTermsVersion[], today: string): TermsForm {
   if (mode.kind === "edit") {
@@ -54,6 +57,7 @@ export function VersionFormDialog({
   type,
   versions,
   today,
+  canCreate,
   onClose,
   onCreated,
 }: {
@@ -61,6 +65,8 @@ export function VersionFormDialog({
   type: TermsTypeSummary;
   versions: ManagedTermsVersion[];
   today: string;
+  /** 등록 권한 — 수정이 막혔을 때 같은 내용으로 새 버전 등록을 권할지 */
+  canCreate: boolean;
   onClose: () => void;
   /** 등록했으면 새 버전으로 옮긴다 */
   onCreated: (termsVersionId: number) => void;
@@ -68,8 +74,14 @@ export function VersionFormDialog({
   const router = useRouter();
   const toast = useToast();
   const id = useId();
-  const editing = mode.kind === "edit" ? mode.version : null;
+  // 수정이 막혀 새 버전 등록으로 넘어가면 바뀐다
+  const [current, setCurrent] = useState(mode);
+  const editing = current.kind === "edit" ? current.version : null;
   const [form, setForm] = useState(() => initialForm(mode, type, versions, today));
+  /** 수정이 이미 적용 · 삭제로 막혔다 — [저장]을 막고 새 버전 등록을 권한다 */
+  const [blocked, setBlocked] = useState(false);
+  /** 닫을 때 목록을 새로 받는다 — 막힌 수정은 창을 둔 채라 그 자리에서 받지 않는다(받으면 고른 버전이 바뀌어 창째 사라질 수 있다) */
+  const refreshOnClose = useRef(false);
   const [errors, setErrors] = useState<TermsFormErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [tab, setTab] = useState<"write" | "preview">("write");
@@ -90,7 +102,7 @@ export function VersionFormDialog({
       });
   };
   const focusFirst = (found: TermsFormErrors) => {
-    const first = (["version", "title", "effectiveDate", "content"] as const).find((f) => found[f]);
+    const first = TERMS_FORM_FIELDS.find((f) => found[f]);
     if (first === "content") setTab("write");
     // 시행일은 공통 DateField 가 id 를 받지 않아 감싼 상자에 id 를 두고 그 안의 입력칸으로 옮긴다
     if (first)
@@ -101,6 +113,19 @@ export function VersionFormDialog({
   };
   const warning = noticeWarning(today, form.effectiveDate);
   const reagreementLocked = isReagreementLocked(type.termsTypeCode);
+
+  const close = () => {
+    onClose();
+    if (refreshOnClose.current) router.refresh();
+  };
+  // 막힌 수정의 내용(제목 · 시행일 · 본문 · 재동의)을 그대로 두고 새 버전 등록으로 바꾼다 — 번호는 다음 번호로
+  const continueAsNew = () => {
+    setCurrent({ kind: "create" });
+    setForm((f) => ({ ...f, version: type.nextVersion }));
+    setBlocked(false);
+    setFailure(null);
+    setErrors({});
+  };
 
   const handleSave = () => {
     setFailure(null);
@@ -114,7 +139,8 @@ export function VersionFormDialog({
         : createTermsVersion({ ...body, termsTypeCode: type.termsTypeCode, version: form.version.trim() })
       ).catch((error: unknown) => {
         console.error("약관 버전 저장 요청 실패", error);
-        return { ok: false as const, message: UNREACHABLE, messages: [UNREACHABLE], status: undefined };
+        const message = unknownResultOf(editing ? "수정" : "등록");
+        return { ok: false as const, message, messages: [message], status: undefined };
       });
       if (result.ok) {
         if (!result.refreshed) router.refresh();
@@ -132,13 +158,15 @@ export function VersionFormDialog({
         setErrors(next);
         return focusFirst(next);
       }
-      // 0시를 넘겨 이미 적용됐거나 그 사이 지워졌다 — 다시 눌러도 같은 실패라 창을 닫고 토스트로 알린 뒤 최신 목록을 받는다
-      if (isStaleStateMessage(result.message) || result.status === 404) {
-        toast(result.message);
-        onClose();
-        return router.refresh();
+      // 0시를 넘겨 이미 적용됐거나 그 사이 지워졌다 — 다시 눌러도 같은 실패다. 고친 내용을 버리지 않게 창은 두고 띠로 알린다
+      if (editing && (isStaleStateMessage(result.message) || result.status === 404)) {
+        setBlocked(true);
+        refreshOnClose.current = true;
+        return setFailure(result.message);
       }
       setFailure(result.message);
+      // 결과 모름(5xx · 끊김 · 호출 예외) — 저장됐을 수도 있어 뒤의 목록을 새로 받는다(창은 그대로)
+      if (result.status === undefined) router.refresh();
     });
   };
 
@@ -154,13 +182,13 @@ export function VersionFormDialog({
           <Tag>{type.label}</Tag>
         </span>
       }
-      onClose={() => !saving && onClose()}
+      onClose={() => !saving && close()}
       footer={
         <>
-          <Button variant="off" onClick={onClose} disabled={saving}>
+          <Button variant="off" onClick={close} disabled={saving}>
             취소
           </Button>
-          <Button onClick={handleSave} disabled={saving}>
+          <Button onClick={handleSave} disabled={saving || blocked}>
             {editing ? "저장" : "등록"}
           </Button>
         </>
@@ -175,6 +203,14 @@ export function VersionFormDialog({
         }}
       >
         {failure && <FailedBand message={failure} />}
+        {blocked && canCreate && (
+          <div className="flex items-center justify-between gap-[12px]">
+            <GuideNote inline>고친 내용은 그대로 두었습니다. 같은 내용으로 새 버전을 등록할 수 있습니다.</GuideNote>
+            <Button variant="outline" onClick={continueAsNew}>
+              이 내용으로 새 버전 등록
+            </Button>
+          </div>
+        )}
         <div className="grid grid-cols-[160px_minmax(0,1fr)_180px] items-start gap-[18px]">
           <div className="flex flex-col gap-[8px]">
             <label htmlFor={fieldId("version")} className="text-[14px] font-medium text-erp-label">

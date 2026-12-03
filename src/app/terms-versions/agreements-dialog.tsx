@@ -52,7 +52,11 @@ export function AgreementsDialog({
         return { ok: false as const, message: "동의 이력을 받지 못했습니다. 잠시 후 다시 시도해 주세요." };
       });
       if (mine !== requestNumber.current) return;
-      if (!result.ok) return setFailure(result.message);
+      if (!result.ok) {
+        // 표는 앞 조건 그대로다 — 경로 Select 도 앞 조건으로 돌려 보이는 값과 쪽 이동 · 빈 문구의 조건이 같게 한다
+        setChannel(applied.channel);
+        return setFailure(result.message);
+      }
       setFailure(null);
       setPage(query.page);
       setPageSize(query.pageSize);
@@ -134,7 +138,7 @@ export function AgreementsDialog({
             </Select>
           </div>
         )}
-        {/* 고른 경로를 함께 보낸다 — 경로 조회가 실패했어도 Select 에 보이는 값과 실제 조건이 같게 */}
+        {/* 입력한 검색어와 Select 에 보이는 경로로 조회한다 */}
         <Button variant="soft" onClick={() => load({ page: 1, keyword, channel })} disabled={loading}>
           검색
         </Button>
