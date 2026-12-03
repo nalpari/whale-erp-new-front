@@ -4,7 +4,7 @@ title: 근무스케줄 관리 화면 (구현)
 description: /work-schedules 주간 · 월간 보기, 근무표 아래 변경이력, 등록 · 수정 · 삭제 패널(한 명 · 여러 명 일괄), 지난 주 복사 미리보기. 데이터는 근무스케줄 api 다.
 tags: [staff, work-schedule, screen]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-03T05:21:10Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-03T05:56:12Z }
 sources:
   - id: page
     resource: ../../src/app/work-schedules/page.tsx
@@ -25,7 +25,7 @@ sources:
   - id: month
     resource: ../../src/app/work-schedules/schedule-month.tsx
     title: 월간 보기
-    last_modified: 2026-10-22T08:57:19Z
+    last_modified: 2026-12-03T05:56:12Z
   - id: controls
     resource: ../../src/app/work-schedules/schedule-controls.tsx
     title: 근무지 고르기 · 날짜로 주 고르기 · 변경이력 표
@@ -110,6 +110,7 @@ sources:
 * 달력 6주(그 달 1일이 든 주의 월요일부터 42일)를 한 번에 읽고(api 상한 42일), 그리기는 그 달이 걸친 주만(4~6주, `monthCells`, 데모 initDayPlan). 칸에는 `headcount` 만, 그 달 밖의 날은 흐린 칸.
 * 달 이동 ‹ 「2026년 11월」 › · 「이번 달」(outline)은 도구 줄 둘째 줄에 둔다 — 달력 위 달 이동은 이 화면에서 끈다(`showMonthNav={false}`, 홈은 그대로, 2026-11-05 사용자 지정, 3팀 확인 필요). 달을 옮기면 그 달 1일, 이번 달이면 오늘을 고른다.
 * 왼쪽: 고른 날 「10월 22일 (수)」 · ‹ › 날 이동 · 「근무 n명 · 오늘 / 지난 날 / 예정」 · 그날 받을 수 있는 직원 전원(이름 · 직무, 오른쪽에 시간 또는 「휴무」 — 데모 all). 아무도 없으면 「근무 가능한 직원이 없습니다.」(보기 전용이면 「근무 없음」). 고른 날 상자는 안쪽 18 · 줄 사이 12 · 목록 줄 위아래 10, 날짜 줄 아래만 18, 첫 줄 위 · 끝 줄 아래 여백 없이 위아래 같게, 근무 수 · 빈 문구 14px 회색(전엔 14 · 8 · 8, 13px). 상자는 달력 높이에 맞추고 직원 목록만 상자 안에서 스크롤한다(`fitList`, 이 화면만, 2026-11-05 사용자 지정, 3팀 확인 필요). 본사에게 가려진 직원은 이름 없이 「그 밖에 n명(본사에 정보제공 미동의)」으로만 센다(이 글자와 복사 제외 사유는 2026-11-05 사용자 지정, 3팀 확인 필요 — 전엔 「본사 제공 동의 없음」).
+* 고른 날 상자의 시간(근무 한 건)을 누르면 주간 보기 막대와 같은 「근무스케줄 수정」 패널이 열린다(`ScheduleBar` · `open({ kind: "edit" })`, WHALEERP-790, 2026-12-03 재영). 쪼갠 근무는 시간마다 따로 열리고, 이름 등 줄의 나머지는 누르는 곳이 아니다. 수정 권한이 없으면 글자만(`ScheduleBar`), 보기 전용(`readOnly`)도 글자만, 본사에게 가려진 직원은 목록에 없어 누를 수 없다. 폐점 · 미운영 점포 규칙은 주간 보기와 같다. 저장 · 삭제하면 `router.refresh` 로 달력 인원 · 상자가 바로 바뀐다. 모양(회청 테두리 · 연필 · 안내 문구 · 줄 순서 · 오늘 표시)은 디자인 쪽 PR 몫이라 이 변경은 버튼 요소와 포커스 표시만 붙였다. `readOnly` 가 아니면 `SchedulePanel` 안에서만 쓴다.
 
 # 변경이력
 
