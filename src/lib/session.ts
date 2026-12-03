@@ -72,6 +72,20 @@ export interface LoginInfoAccount {
   isPasswordChangeRequired: boolean;
   temporaryPasswordExpiresAt: string | null;
   isTermsAgreementRequired: boolean;
+  /**
+   * 다시 동의할 약관(이용약관 · 개인정보 수집·이용 순) — 동의한 버전이 지금 적용 중인 버전과 다른 것. 비어 있지 않으면 재동의 팝업을 띄운다
+   * (TermsReagreementDialog). 첫 로그인 동의 대상(isTermsAgreementRequired)이면 api 가 늘 [] 를 준다.
+   * 이 칸이 생기기 전에 저장한 로그인 정보(브라우저 저장소)에는 없어 선택 칸으로 둔다 — 없으면 [] 로 읽는다(reagreementTermsOf).
+   */
+  reagreementTerms?: ReagreementTerm[];
+}
+
+/** login-info account.reagreementTerms 의 한 줄(api AdminReagreementTermsDto) */
+export interface ReagreementTerm {
+  termsVersionId: number;
+  termsTypeCode: string;
+  version: string;
+  title: string;
 }
 
 export interface AdminMenu {
