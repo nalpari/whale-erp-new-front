@@ -174,6 +174,17 @@ export function listAfterSave(back: string | string[] | undefined, savedStoreId:
   return picked.length && !picked.includes(savedStoreId) ? withoutStoreSearch(list) : list;
 }
 
+/**
+ * 새 계약을 임시저장한 뒤 돌아갈 목록. 목록에서 점포를 걸어 두었으면(여럿이어도) 저장한 근무지가 그 안일 때만 조건을 두고, 밖이면 「전체」로 푼다.
+ * 점포를 걸지 않은 목록(헤더 범위 · 직영 · 가맹 범위)이면 늘 푼다 — 점포 유형을 몰라 범위 안인지 알 수 없고, 그대로 두면 범위 밖 점포로 쓴 새 계약이
+ * 안 보인다(바로 [서명 요청]한 새 계약도 「전체」로 푼다 — 같게, 2026-12-03 사용자 지정 · 리뷰 반영)
+ */
+export function listAfterNewDraft(back: string | string[] | undefined, savedStoreId: number | null): string {
+  const list = backHrefOf(back);
+  const picked = pickedIdsOf(readListQuery(Object.fromEntries(new URLSearchParams(list.split("?")[1] ?? ""))));
+  return listAfterSave(list, picked.length ? savedStoreId : null);
+}
+
 /** 상태 「모두 끔」을 「전체」로 푼 목록 주소 */
 function withoutStatusNone(list: string): string {
   const at = list.indexOf("?");

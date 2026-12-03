@@ -10,7 +10,7 @@ import { bpPath } from "@/lib/bp-path";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { branchStores, storeOptionLabel } from "@/lib/store-scope";
 import { callSave, SAVE_CALL_LOST, SAVE_UNKNOWN_NEW } from "../[contractId]/send-model";
-import { SAVED_COOKIE_MAX_AGE, backHrefOf, listAfterSave, savedCookieOf, savedKindOf, withBack } from "../contract-list";
+import { SAVED_COOKIE_MAX_AGE, backHrefOf, listAfterNewDraft, listAfterSave, savedCookieOf, savedKindOf, withBack } from "../contract-list";
 import { createContract, updateContract } from "./actions";
 import {
   formatHours,
@@ -602,7 +602,9 @@ export function ContractForm({
       if (result.draftSaved) {
         setReplace(null);
         toast("임시저장되었습니다.");
-        const list = listAfterSave(initialBack, form.storeId ? Number(form.storeId) : null);
+        const saved = form.storeId ? Number(form.storeId) : null;
+        // 새 계약은 점포를 걸지 않은 목록(헤더 · 직영 · 가맹 범위)이면 늘 「전체」로 푼다 — 이어 쓰기는 지금처럼 listAfterSave
+        const list = contractId ? listAfterSave(initialBack, saved) : listAfterNewDraft(initialBack, saved);
         setBack(list);
         if (!contractId) {
           setSavedId(result.draftSaved.contractId);

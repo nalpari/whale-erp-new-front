@@ -7,6 +7,7 @@ import {
   deadlineNote,
   fillScopeOf,
   listAfterSave,
+  listAfterNewDraft,
   periodText,
   pickedIdsOf,
   readListQuery,
@@ -263,4 +264,14 @@ test("발송 대기에 가입 · 초대 안내가 없을 때 — 초안 직원 �
   // @ts-expect-error — 가입 상태가 null 로 온 응답
   assert.deepEqual(statusNotes({ ...row, staffJoinState: null }, now, () => "가입 초대"), ["가입 초대"]);
   assert.deepEqual(statusNotes({ ...row, status: "PENDING_SIGNATURE", staffJoinState: "LINK_HOLD" }, now), []);
+});
+
+test("listAfterNewDraft — 새 계약 임시저장 뒤 목록: 걸어 둔 점포 안이면 유지, 밖이거나 점포를 걸지 않았으면 「전체」", () => {
+  assert.equal(listAfterNewDraft("/contracts?storeIds=3", 3), "/contracts?storeIds=3");
+  assert.equal(listAfterNewDraft("/contracts?storeIds=3,7", 7), "/contracts?storeIds=3,7");
+  assert.equal(listAfterNewDraft("/contracts?storeIds=3,7", 9), "/contracts?storeIds=");
+  assert.equal(listAfterNewDraft("/contracts?scope=STORE%3A3", 3), "/contracts?scope=STORE%3A3");
+  // 직영 · 가맹 범위나 점포 조건이 없는 목록 — 범위 안인지 알 수 없어 푼다
+  assert.equal(listAfterNewDraft("/contracts?scope=DIRECT", 3), "/contracts?storeIds=");
+  assert.equal(listAfterNewDraft("/contracts", 3), "/contracts?storeIds=");
 });

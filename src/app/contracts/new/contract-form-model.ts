@@ -228,10 +228,6 @@ export function initialForm(storeId = ""): ContractForm {
 }
 
 /**
- * 소속 근무지를 고른다. 근무 장소가 비었거나 앞 근무지명 그대로면 새 근무지명으로 채운다 — 관리자가 고쳐 쓴 장소는 그대로 둔다.
- * 근무지를 비우면 채워 둔 근무지명도 비운다.
- */
-/**
  * 처음 근무지 — 근무지(본사 뺀 점포)가 하나뿐이면 그 점포, 아니면 근로계약 목록에서 점포를 하나만 걸어 두고 들어왔을 때 그 점포(선택지에 있을 때만).
  * 그 점포만 보던 관리자는 대개 그 점포 계약을 쓴다 — 한 번 덜 고르게(2026-12-03 사용자 지정). 둘 다 아니면 빈칸
  */
@@ -240,6 +236,10 @@ export function initialStoreIdOf(branches: readonly { storeId: number }[], store
   return listStoreId !== undefined && stores.some((s) => s.storeId === listStoreId) ? String(listStoreId) : "";
 }
 
+/**
+ * 소속 근무지를 고른다. 근무 장소가 비었거나 앞 근무지명 그대로면 새 근무지명으로 채운다 — 관리자가 고쳐 쓴 장소는 그대로 둔다.
+ * 근무지를 비우면 채워 둔 근무지명도 비운다.
+ */
 export function withStore(f: ContractForm, storeId: string, stores: readonly { storeId: number; name: string }[]): ContractForm {
   const nameOf = (id: string) => stores.find((s) => String(s.storeId) === id)?.name ?? "";
   const edited = f.workLocation.trim() !== "" && f.workLocation !== nameOf(f.storeId);
