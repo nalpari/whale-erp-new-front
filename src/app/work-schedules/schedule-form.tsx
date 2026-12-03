@@ -435,7 +435,8 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
   const linesFor = (id: number) => lines[id] ?? [];
   const perStaff = rangeIds.map((id) => linesFor(id).reduce((n, line) => n + lineDays(line), 0));
   const rangeLines = rangeIds.flatMap((id) =>
-    linesFor(id).map((line) => ({ staffMemberId: id, weekdays: [...line.weekdays].sort(), fromDate: line.fromDate, toDate: line.toDate, ...shiftBody(line.shift) })),
+    // 날이 0일인 줄은 화면에만 두고 요청 · 줄 수에서 뺀다 — api 는 날 없는 줄을 400 으로 막는다(요일을 모두 끈 줄은 linesProblem 이 먼저 막는다)
+    linesFor(id).filter((line) => lineDays(line) > 0).map((line) => ({ staffMemberId: id, weekdays: [...line.weekdays].sort(), fromDate: line.fromDate, toDate: line.toDate, ...shiftBody(line.shift) })),
   );
   // 건수를 막는 이유 — 버튼 위 합계 자리에 보인다(500건 · 100줄 한도를 저장 전에 바로, 리뷰 반영)
   const rangeCountError = range && rangeIds.length > 0 ? countProblem(perStaff.reduce((a, b) => a + b, 0), rangeLines.length) : null;
