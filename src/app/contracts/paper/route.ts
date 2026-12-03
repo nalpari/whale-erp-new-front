@@ -43,8 +43,9 @@ export async function POST(req: NextRequest) {
   }
   // 저장 응답(status · draftAction)을 넘겨 화면이 저장 뒤 안내를 고른다(savedKindOf, WHALEERP-132)
   if (response.ok) {
-    const saved = (await response.json().catch(() => null)) as { status?: unknown; draftAction?: unknown } | null;
-    return NextResponse.json({ ok: true, status: saved?.status ?? null, draftAction: saved?.draftAction ?? null });
+    const saved = (await response.json().catch(() => null)) as { contractId?: unknown; status?: unknown; draftAction?: unknown } | null;
+    // contractId — 등록한 계약 상세로 옮겨 가려고(2026-12-02 사용자 지정, 전엔 목록)
+    return NextResponse.json({ ok: true, contractId: typeof saved?.contractId === "number" ? saved.contractId : null, status: saved?.status ?? null, draftAction: saved?.draftAction ?? null });
   }
 
   const body: unknown = await response.json().catch(() => null);

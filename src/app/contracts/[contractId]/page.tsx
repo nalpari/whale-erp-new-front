@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { Button, DataTable, DetailTable, DetailValues, PageBar, RoundBox, RoundEmpty, RoundRows, SummaryStrip } from "@/components/common";
+import { Button, DataTable, DetailTable, DetailValues, PageBar, RoundBox, RoundEmpty, RoundLink, RoundRows, SummaryStrip } from "@/components/common";
 import { ApiError, authHeaders, deniedMessageOf, getEnum, request, screenPath } from "@/lib/api";
 import { labelOf } from "@/lib/enums";
 import { StatusBadge } from "../columns";
@@ -13,6 +13,7 @@ import { EndContractButton } from "./end-button";
 import { SendContractButton } from "./send-button";
 import { canShowResend, sendNoticeOf } from "./send-model";
 import { insuranceText, kstDateTime, PAY_SUMMARY_KEYS, partTimeRows, payDayText, probationText, processRows, TAX_PROFILE_UNAVAILABLE, taxProfileAccountDigits, taxProfileTexts, weeklyHoursOf, type PartTimeRow } from "./detail-format";
+import { SavedNotice } from "../saved-notice";
 import { PayrollAccountValue } from "../../staff-members/[id]/payroll-account-value";
 import { StoreNameWithType } from "@/components/site/store-type-tag";
 import { WithIcon } from "../../platform-admins/admin-table";
@@ -93,14 +94,6 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
             </Button>
           </ContractPermission>
         )}
-        {/* 날인 전 당사자 정보(이름 · 번호 · 생년월일 · 성별 · 외국인 여부) — 본인 대조 값. 저장하면 다시 보낸다 */}
-        {(status === "PENDING_SEND" || status === "PENDING_SIGNATURE") && (
-          <ContractPermission action="update">
-            <Button variant="soft" href={at(withBack(`/contracts/${contractId}/worker`, query.back))}>
-              수정
-            </Button>
-          </ContractPermission>
-        )}
         {/* 채용을 접을 때 — 종료로 닫고 나간 초대를 무효로 한다(WHALEERP-327) */}
         {status === "PENDING_SEND" && (
           <ContractPermission action="update">
@@ -162,16 +155,16 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
           const list = (docs: typeof row.documents) => docs.map((d) => <span key={d.contractDocumentId} className="flex min-w-0">{link(d)}</span>);
           // 보낸 원본은 맨 위(가장 최근)만 「보낸 원본」 줄에 두고 옆에 회색 「(최근 발송)」, 앞서 보낸 것은 따로 「이전 원본」 줄에서 「N장」을
           // 눌러 펼친다 — 「보낸 원본」 줄 안의 「이전 원본 N장」은 무엇인지 헷갈렸다(2026-11-23 사용자 지정, 전엔 2026-11-19 같은 줄 접기)
-          const [latest, ...older] = row.label === "보낸 원본" ? row.documents : [];
+          const [latest, ...older] = row.label === "서명 요청본" ? row.documents : [];
           const main = {
             label: row.label,
-            multiline: (row.label === "보낸 원본" ? 1 : row.documents.length) > 1 || !!row.note,
+            multiline: (row.label === "서명 요청본" ? 1 : row.documents.length) > 1 || !!row.note,
             labelTop: true,
             value: row.empty ? (
               <span className="text-erp-sub">{row.empty}</span>
             ) : (
               <span className="flex min-w-0 flex-col gap-[8px]">
-                {row.label !== "보낸 원본" ? (
+                {row.label !== "서명 요청본" ? (
                   list(row.documents)
                 ) : (
                   latest && (
@@ -279,6 +272,8 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
                   {
                     header: "요일",
                     width: "w-[80px]", // 「주휴수당」(굵게)이 들어가는 만큼만 — 상세는 두 칸 배치라 시각 네 열은 폭을 고정하지 않고 남는 폭을 나눈다
+                    // 합계 줄은 요일 ~ 휴게 종료 다섯 칸을 합쳐 제목을 가운데에 — 작성 · 이어 쓰기 화면과 같다(2026-12-02 사용자 지정)
+                    span: (r: PartTimeRow) => (PAY_SUMMARY_KEYS.has(r.key) ? 5 : undefined),
 
                     cell: (r: PartTimeRow) => (PAY_SUMMARY_KEYS.has(r.key) ? <span className="font-semibold">{r.label}</span> : r.label),
                   },
@@ -333,6 +328,8 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
       <PageBar title="근로계약 관리" />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-[24px]">
         <div className="flex flex-1 flex-col gap-[24px] rounded-[4px] border border-erp-panel-line bg-white p-[24px]">
+          {/* 저장 뒤 이 상세로 온 결과 알림 — 직원 확인을 기다리는 것만 띠, 나머지는 토스트(2026-12-02 사용자 지정, 전엔 목록 위 띠) */}
+          <SavedNotice />
           <div className="flex flex-col gap-[12px]">
             {/* 제목 줄은 「근로계약 상세」와 버튼만. 성명 · 고용형태 · 계약 방식 · 근무지 · 계약 기간 · 상태는 아래 둥근 요약 띠에 — 급여명세서 상세와 같은
                 모양(8px · #c9d1de, 칸마다 이름 13px 회색 위 · 값 15px 600 아래, 2026-11-19 사용자 지정 — 전엔 제목 아래 「계약 방식 ┃ 상태」 한 줄) */}
@@ -382,7 +379,20 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
             <div className="grid grid-cols-1 items-start gap-[24px] min-[1440px]:grid-cols-5">
               <div className="min-w-0 min-[1440px]:col-span-3">
                 <div className="flex flex-col gap-[24px]">
-                  <DetailTable title="직원 정보" rows={staffRows} />
+                  <DetailTable
+                    title="직원 정보"
+                    rows={staffRows}
+                    // 날인 전 당사자 정보(이름 · 번호 · 생년월일 · 성별 · 외국인 여부 — 본인 대조 값)는 이 표 제목 줄에서 고친다. 저장하면 다시 보낸다.
+                    // 고치는 범위가 바로 아래 칸들이라 위 제목 줄(계약 전체 동작)이 아니라 여기 — 직원 상세 「직원 정보」 [생년월일 수정]과 같은 자리(2026-12-02 사용자 지정).
+                    // 다른 화면으로 옮겨 가는 동작이라 점선 알약 링크(RoundLink). 수정 요청의 [수정](계약서 전체)과 헷갈리지 않게 이름은 「직원 정보 수정」
+                    action={
+                      (status === "PENDING_SEND" || status === "PENDING_SIGNATURE") && (
+                        <ContractPermission action="update">
+                          <RoundLink href={at(withBack(`/contracts/${contractId}/worker`, query.back))}>직원 정보 수정</RoundLink>
+                        </ContractPermission>
+                      )
+                    }
+                  />
                   <DetailTable title="근로 정보" rows={rows} />
                 </div>
               </div>
@@ -426,6 +436,12 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
               </div>
             </div>
           )}
+          {/* 맨 아래에도 위 제목 줄과 같은 버튼 묶음 — 소정근로시간 표 · 계약서 파일 · 이력까지 길어 끝까지 읽고 다시 올라가야 했다. 긴 상세만(근로계약 ·
+              급여명세서) 둔다 — 근로계약서 작성의 「길면 위아래 둘 다」와 같은 기준(2026-12-02 사용자 지정) */}
+          <div className="flex items-center justify-end gap-[6px]">
+            {buttons}
+            <Button href={at(backHrefOf(query.back))}>목록</Button>
+          </div>
         </div>
       </div>
     </>

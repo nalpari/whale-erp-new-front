@@ -174,6 +174,20 @@ export function listAfterSave(back: string | string[] | undefined, savedStoreId:
   return picked.length && !picked.includes(savedStoreId) ? withoutStoreSearch(list) : list;
 }
 
+/**
+ * 새 계약을 저장한 뒤(임시저장 · 서명 요청 · 종이 계약 등록) 돌아갈 목록. 목록에서 점포를 걸어 두었으면(여럿이어도) 저장한 근무지가 그 안일 때만 조건을 두고, 밖이면 「전체」로 푼다.
+ * 점포를 걸지 않은 목록(헤더 범위 · 직영 · 가맹 범위)이면 늘 푼다 — 점포 유형을 몰라 범위 안인지 알 수 없고, 그대로 두면 범위 밖 점포로 쓴 새 계약이
+ * 안 보인다(2026-12-03 사용자 지정 · 리뷰 반영)
+ */
+export function listAfterNewContract(back: string | string[] | undefined, savedStoreId: number | null): string {
+  const list = backHrefOf(back);
+  const picked = pickedIdsOf(readListQuery(Object.fromEntries(new URLSearchParams(list.split("?")[1] ?? ""))));
+  const next = listAfterSave(list, picked.length ? savedStoreId : null);
+  // 조건을 둘 때도 쪽 번호는 뺀다 — 새 계약은 1쪽 맨 위(등록 최신순)라, 2쪽을 보다 들어왔으면 그대로 돌아가 안 보였다(리뷰)
+  // 다른 조건의 글자는 그대로 둔다 — URLSearchParams 로 다시 쓰면 storeIds=3,7 의 쉼표가 %2C 로 바뀐다
+  return next.replace(/([?&])page=[^&]*(&|$)/, (_, lead: string, tail: string) => (tail ? lead : "")).replace(/\?$/, "");
+}
+
 /** 상태 「모두 끔」을 「전체」로 푼 목록 주소 */
 function withoutStatusNone(list: string): string {
   const at = list.indexOf("?");
@@ -283,17 +297,23 @@ export function statusNotes(
  * 처음 연 문서가 목록으로 옮겨 와도 Chrome 의 document.cookie 에 그 쿠키가 보이지 않아 안내가 뜨지 않았다(WHALEERP-697).
  */
 export const savedCookieOf = (bpCodeId: number | string) => `contract-saved-${bpCodeId}`;
-/** 쿠키가 사는 시간(초) — 저장 뒤 목록을 그릴 동안만. 목록이 그리면 SavedNotice 가 지운다 */
+/** 쿠키가 사는 시간(초) — 저장 뒤 옮겨 간 화면(그 계약 상세, 계약 ID 를 모르면 목록)을 그릴 동안만. 그 화면의 SavedNotice 가 지운다 */
 export const SAVED_COOKIE_MAX_AGE = 60;
 
+// 저장 뒤 그 계약 상세에서 보이는 결과 알림(2026-12-02 사용자 지정 — 전엔 목록 위 띠, 개발 말투 · 줄표). 직원 확인을 기다려 계약이 바로 진행되지 않는 것
+// (가입 초대 · 소속 추가 확인 · 복귀 확인)만 띠로 남기고, 나머지는 토스트다(SAVED_TOASTS)
 const SAVED_NOTICES: Record<string, string> = {
-  DRAFT: "임시저장했습니다. 직원 이름을 눌러 이어 쓸 수 있습니다.",
-  PAPER: "종이 계약을 등록했습니다. 발송 · 전자서명 없이 바로 서명 완료입니다.",
-  SIGNUP_INVITE: "근로계약서를 저장하고 직원 휴대전화로 가입 초대 알림톡을 보냈습니다. 직원이 가입하면 직원 서명 대기로 넘어갑니다.",
-  IMMEDIATE_SEND: "근로계약서를 저장하고 직원 앱으로 보냈습니다. 직원이 서명하면 서명 완료입니다.",
-  AFFILIATION_CONFIRM: "근로계약서를 저장했습니다. 이 번호로 가입한 계정이 있어 소속 추가 확인을 기다립니다 — 직원이 이 점포 소속을 확인하면 앱에서 계약서를 봅니다.",
-  RETURN_CONFIRM: "근로계약서를 저장했습니다. 이 점포에서 퇴직한 직원의 계정이라 복귀 확인을 기다립니다 — 직원이 복귀를 확인하면 앱에서 계약서를 봅니다.",
+  // 임시저장은 보통 작성 화면에 머물고 토스트로 알린다 — 응답에 계약 ID 가 없어 목록으로 갈 때만 이 쿠키를 쓴다
+  DRAFT: "임시저장되었습니다.",
+  PAPER: "종이 계약이 등록되었습니다.",
+  SIGNUP_INVITE: "직원에게 가입 초대 알림톡을 보냈습니다. 직원이 가입하면 서명을 요청합니다.",
+  IMMEDIATE_SEND: "직원에게 서명을 요청했습니다.",
+  AFFILIATION_CONFIRM: "이미 가입한 직원이라 소속 추가 확인을 기다립니다. 직원이 확인하면 서명을 요청합니다.",
+  RETURN_CONFIRM: "이 점포에서 퇴직한 직원이라 복귀 확인을 기다립니다. 직원이 확인하면 서명을 요청합니다.",
 };
+
+/** 띠가 아니라 토스트로 알리는 결과 — 계약이 바로 진행된 것(임시저장 · 종이 계약 등록 · 앱으로 바로 보냄) */
+export const SAVED_TOASTS: ReadonlySet<string> = new Set(["DRAFT", "PAPER", "IMMEDIATE_SEND"]);
 
 /**
  * 저장 응답 → 안내 종류. 임시저장 · 종이 계약 등록은 상태로, 보낸 저장은 api 가 싣는 「시스템이 실제로 한 처리」(draftAction —

@@ -19948,7 +19948,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description CONTRACT_STATUS_CONFLICT — 처리 완료본(SIGNED_COPY)인데 서명 완료된 계약이 아님(직원 서명 대기 · 직원 수정 요청 · 서명 거절 · 계약 기간 만료, 서명 완료를 거치지 않은 종료). 본문 status 에 지금 상태 */
+            /** @description CONTRACT_STATUS_CONFLICT — 서명 완료본(SIGNED_COPY)인데 서명 완료된 계약이 아님(직원 서명 대기 · 직원 수정 요청 · 서명 거절 · 계약 기간 만료, 서명 완료를 거치지 않은 종료). 본문 status 에 지금 상태 */
             409: {
                 headers: {
                     [name: string]: unknown;

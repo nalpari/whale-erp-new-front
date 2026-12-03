@@ -19,7 +19,9 @@ import {
   initialForm,
   withStore,
   storesWithCurrent,
-  inProgressLine,
+  inProgressPeriod,
+  otherNameOf,
+  replaceOutcome,
   stillCorrecting,
   replaceConfirmBody,
   inProgressOf,
@@ -39,6 +41,8 @@ import {
   toBody,
   weeklyHolidayOf,
   weeklyHours,
+  hasDayDifference,
+  initialStoreIdOf,
   type ContractDetail,
   type ContractForm,
   type ProblemField,
@@ -93,6 +97,27 @@ test("휴대전화번호는 칠 때 하이픈을 넣는다", () => {
 test("처음 값은 데모와 같은 주 40시간이다", () => {
   assert.equal(weeklyHours(initialForm()), 40);
   assert.equal(weeklyHours({ ...initialForm(), days: ["TUE", "THU", "SAT"] }), 24);
+});
+
+test("요일마다 다른 시간 — 파트타이머 표에서 위 칸과 다르게 고친 요일이 있을 때만", () => {
+  const f = { ...initialForm(), employmentType: "PART_TIME" as const, days: ["MON", "SAT"] as ("MON" | "SAT")[] };
+  assert.equal(hasDayDifference(f), false);
+  const sat = { work: { start: { hour: "11", minute: "30" as const }, end: { hour: "19", minute: "30" as const } }, rest: f.rest };
+  assert.equal(hasDayDifference({ ...f, dayTimes: { SAT: sat } }), true);
+  // 위 칸과 같은 값으로 고쳤거나 그 요일을 뺐으면 다르지 않다
+  assert.equal(hasDayDifference({ ...f, dayTimes: { SAT: { work: f.work, rest: f.rest } } }), false);
+  assert.equal(hasDayDifference({ ...f, days: ["MON"], dayTimes: { SAT: sat } }), false);
+  // 정직원은 표에서 요일별로 고치지 않는다 — dayTimes 가 남아 있어도 보지 않는다
+  assert.equal(hasDayDifference({ ...f, employmentType: "FULL_TIME", dayTimes: { SAT: sat } }), false);
+});
+
+test("처음 근무지 — 근무지가 하나면 그 점포, 아니면 목록에서 하나만 걸어 둔 점포", () => {
+  const stores = [{ storeId: 1 }, { storeId: 2 }, { storeId: 9 }];
+  assert.equal(initialStoreIdOf([{ storeId: 1 }], stores, 2), "1");
+  assert.equal(initialStoreIdOf([{ storeId: 1 }, { storeId: 2 }], stores, 2), "2");
+  // 선택지에 없는 점포(운영 중이 아님 · 맡지 않음)는 채우지 않는다
+  assert.equal(initialStoreIdOf([{ storeId: 1 }, { storeId: 2 }], stores, 7), "");
+  assert.equal(initialStoreIdOf([{ storeId: 1 }, { storeId: 2 }], stores), "");
 });
 
 test("급여액 입력은 숫자만 남기고 쉼표를 찍는다", () => {
@@ -424,11 +449,22 @@ test("종이 계약 서명본 파일: 형식은 enum 값으로, 10MB 까지", ()
   assert.equal(paperFileError({ name: "a.jpg", type: "image/jpeg", size: PAPER_FILE_MAX_BYTES + 1 }, types), "파일은 10MB까지 올릴 수 있습니다.");
 });
 
-test("확인창 한 줄 — 누구 계약인지 이름 · 기간을 앞에 둔다", () => {
-  const c = { contractId: 5, status: "SIGNED", name: "남도연", startDate: "2026-09-01", endDate: "2026-10-01" };
-  assert.equal(inProgressLine(c, "서명 완료"), "남도연 · 2026-09-01 ~ 2026-10-01 · 서명 완료 · 계약 5");
-  assert.equal(inProgressLine({ ...c, endDate: null }, "서명 완료"), "남도연 · 2026-09-01 ~ · 서명 완료 · 계약 5");
-  assert.equal(inProgressLine({ ...c, name: null, startDate: null, endDate: null }, "작성 중"), "작성 중 · 계약 5");
+test("대체 확인창 정보 상자의 계약 기간 — 종료일이 없으면 「기간의 정함 없음」, 시작일이 없으면 「-」(내부 번호는 보이지 않는다)", () => {
+  assert.equal(inProgressPeriod({ startDate: "2026-09-01", endDate: "2026-10-01" }), "2026-09-01 ~ 2026-10-01");
+  assert.equal(inProgressPeriod({ startDate: "2026-12-01", endDate: null }), "2026-12-01 ~ 기간의 정함 없음");
+  assert.equal(inProgressPeriod({ startDate: null, endDate: null }), "-");
+});
+
+test("대체하면 기존 계약에 일어나는 일 — 작성 중만이면 삭제, 없으면 종료, 섞이면 둘 다(2026-12-02)", () => {
+  assert.equal(replaceOutcome([{ status: "DRAFT" }]), "기존 근로계약은 삭제됩니다.");
+  assert.equal(replaceOutcome([{ status: "PENDING_SIGNATURE" }, { status: "CORRECTION_REQUESTED" }]), "기존 근로계약은 종료됩니다.");
+  assert.equal(replaceOutcome([{ status: "DRAFT" }, { status: "PENDING_SEND" }]), "작성 중인 근로계약은 삭제되고, 나머지 근로계약은 종료됩니다.");
+});
+
+test("기존 계약의 이름이 지금 입력한 이름과 다르면 그 이름 — 앞뒤 공백은 보지 않고, 이름 없는 계약은 건너뛴다", () => {
+  assert.equal(otherNameOf([{ name: "김알바" }], "김지영"), "김알바");
+  assert.equal(otherNameOf([{ name: "김알바" }], " 김알바 "), null);
+  assert.equal(otherNameOf([{ name: null }, { name: "김알바" }], "김알바"), null);
 });
 
 test("성별 · 외국인 여부 — 서명 요청은 성별을 골라야 하고, 본문에 실린다(WHALEERP-125 본인 대조)", () => {

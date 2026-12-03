@@ -4,7 +4,7 @@ title: 급여명세서 관리 화면 (구현)
 description: /payslips 목록(급여명세서 작성 팝업 포함)과 /payslips/[payslipId] 검토 화면. 데이터는 급여명세서 api(GET /payslips · GET /payslips/:id · GET /payslips/candidates · POST /payslips · POST /payslips/bulk)이고, api 에 칸이 없어 뺀 것과 아직 동작이 없는 버튼.
 tags: [staff, payroll, screen]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-11-30T05:00:00Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-02T02:34:50Z }
 sources:
   - id: payslips-lib
     resource: ../../src/lib/payslips.ts
@@ -132,6 +132,8 @@ sources:
   고용형태와 상관없이 시급이라(2026-10-12) 「급여 산정 기준」 「통상시급 N 원」으로 보인다(2026-11-19 사용자 지정 — 전엔 「계약급여 N 원 / 시간」) — 월 기본시간 · 월간 연장은 api 응답에 칸이 없어 보이지 않는다. 근로계약 상태가 null 이면 「-」.
 
 * 상세 「급여 산정 기준」 맨 아래 「급여 계좌」 줄(2026-11-30 사용자 지정) — 급여를 보내는 화면에서 바로 복사하게. api 상세의 `canViewPayrollAccount` · `payrollAccount` · `payrollAccountUnavailable` 을 직원 상세 근로계약 칸과 같은 `payrollAccountRows` · `PayrollAccountValue` 로 그린다 — 볼 수 없으면(본사 역할의 가맹 직원) 줄이 없고, 풀 수 없으면 회색 안내, 계좌가 보이면 뒤에 복사 아이콘(숫자만).
+
+* 상세 맨 아래에도 위 제목 줄과 같은 버튼 묶음(2026-12-02 사용자 지정 — 지급 · 공제 · 이력까지 길어 다시 올라가야 했다, 근로계약 상세와 같다). 결과를 확인하지 못했을 때 문구는 「화면을 새로고침해 확인해 주세요.」.
 
 # 목록 「확정 N건 발송」 (WHALEERP-231 · 237)
 

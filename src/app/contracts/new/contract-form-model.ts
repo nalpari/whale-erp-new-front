@@ -94,7 +94,7 @@ export type SavedContract = components["schemas"]["CreatedContractResponseDto"];
 // 이름 · 기간은 확인창에서 누구 계약인지 보이려고 api 가 싣는다(api #49) — 번호를 넘겨받은 다른 사람의 계약일 수 있다.
 export type InProgressContract = { contractId: number; status: string; name: string | null; startDate: string | null; endDate: string | null };
 
-/** 저장 서버 액션의 실패 결과. 작성 · 이어 쓰기는 성공하면 액션이 목록으로 보내 돌아왔다면 실패다 — 근로자 정보 수정은 성공도 돌려준다(WorkerSaved, WHALEERP-681) */
+/** 저장 서버 액션의 실패 결과. 작성 · 이어 쓰기는 임시저장이면 성공(draftSaved)도 돌아오고, 그 밖에 성공하면 액션이 그 계약 상세로 보낸다 — 근로자 정보 수정은 성공도 돌려준다(WorkerSaved, WHALEERP-681) */
 export interface SaveResult {
   error: string;
   /** 로그인 만료 — useAction 이 「로그인 만료」 팝업을 띄우고 화면에 넘기지 않는다(expiredFailureOf) */
@@ -108,6 +108,11 @@ export interface SaveResult {
   signedOverlap?: InProgressContract[];
   /** 저장 요청의 결과를 받지 못했다(저장 · 발송됐을 수 있음) — 같은 폼으로 다시 저장하지 못하게 막는다 */
   locked?: boolean;
+  /**
+   * 임시저장에 성공했다 — 목록으로 가지 않고 작성 화면에 머문다(2026-12-02 사용자 지정, 전엔 목록 + 「임시저장했습니다」 띠). 새 계약이면 화면이 이 ID 의
+   * 이어 쓰기 주소로 바꿔 다음 임시저장이 같은 계약을 고친다. 성공이라 error 는 빈 글자다
+   */
+  draftSaved?: { contractId: number };
 }
 
 /**
@@ -130,11 +135,25 @@ function contractsOf(body: unknown, code: string): InProgressContract[] | undefi
   return list.length ? list : undefined;
 }
 
-/** 확인창의 한 줄 — 「남도현 · 2026-09-01 ~ 2026-10-01 · 체결 완료 · 계약 5」. 이름 · 기간이 없으면 뺀다 */
-export function inProgressLine(c: InProgressContract, statusLabel: string): string {
-  const period = c.startDate || c.endDate ? `${c.startDate ?? ""} ~ ${c.endDate ?? ""}`.trim() : null;
-  return [c.name, period, statusLabel, `계약 ${c.contractId}`].filter(Boolean).join(" · ");
+/** 대체 확인창 정보 상자의 계약 기간 — 「2026-12-01 ~ 기간의 정함 없음」. 시작일이 없으면 「-」(근로계약 상세 계약 기간과 같은 글자) */
+export function inProgressPeriod(c: Pick<InProgressContract, "startDate" | "endDate">): string {
+  return c.startDate ? `${c.startDate} ~ ${c.endDate ?? "기간의 정함 없음"}` : "-";
 }
+
+/**
+ * 대체하면 기존 계약에 일어나는 일 한 문장 — 그 계약들의 상태에 맞는 것만(2026-12-02 사용자 지정, 전엔 모든 상태를 늘어놓았다). 작성 중은 지우고,
+ * 그 밖(서명 요청 전 · 직원 서명 대기 · 직원 수정 요청)은 종료한다
+ */
+export function replaceOutcome(list: Pick<InProgressContract, "status">[]): string {
+  const drafts = list.filter((c) => c.status === "DRAFT").length;
+  if (drafts === list.length) return "기존 근로계약은 삭제됩니다.";
+  if (drafts === 0) return "기존 근로계약은 종료됩니다.";
+  return "작성 중인 근로계약은 삭제되고, 나머지 근로계약은 종료됩니다.";
+}
+
+/** 기존 계약의 이름이 지금 입력한 이름과 다른가 — 번호를 잘못 넣었을 수 있다. 이름이 없는 계약은 보지 않는다 */
+export const otherNameOf = (list: Pick<InProgressContract, "name">[], name: string): string | null =>
+  list.find((c) => c.name && c.name.trim() !== name.trim())?.name ?? null;
 
 /** 바로잡기로 다시 보낸 뒤 진행 중 목록(CONTRACT_IN_PROGRESS)으로 다시 물을 때 — 바로잡기 문구는 목록에 체결 완료가 있을 때만 */
 export const stillCorrecting = (body: CreateContractBody, list: InProgressContract[]): boolean =>
@@ -206,6 +225,15 @@ export function initialForm(storeId = ""): ContractForm {
     probationMonths: "3",
     probationRate: "10",
   };
+}
+
+/**
+ * 처음 근무지 — 근무지(본사 뺀 점포)가 하나뿐이면 그 점포, 아니면 근로계약 목록에서 점포를 하나만 걸어 두고 들어왔을 때 그 점포(선택지에 있을 때만).
+ * 그 점포만 보던 관리자는 대개 그 점포 계약을 쓴다 — 한 번 덜 고르게(2026-12-03 사용자 지정). 둘 다 아니면 빈칸
+ */
+export function initialStoreIdOf(branches: readonly { storeId: number }[], stores: readonly { storeId: number }[], listStoreId?: number): string {
+  if (branches.length === 1) return String(branches[0].storeId);
+  return listStoreId !== undefined && stores.some((s) => s.storeId === listStoreId) ? String(listStoreId) : "";
 }
 
 /**
@@ -405,6 +433,15 @@ type Schedule = Pick<ContractForm, "days" | "work" | "rest"> & Partial<Pick<Cont
 /** 그 요일의 시간. 파트타이머가 표에서 고친 요일이면 그 값, 아니면 위 근무시간 · 휴게시간 */
 export function timesOf(f: Omit<Schedule, "days">, d: Weekday): DayTimes {
   return (f.employmentType === "PART_TIME" && f.dayTimes?.[d]) || { work: f.work, rest: f.rest };
+}
+
+/**
+ * 근무요일 중 위 근무시간 · 휴게시간과 다른 요일이 있는가 — 파트타이머가 소정근로시간 표에서 요일마다 고친 경우. 그러면 위 칸은
+ * 표의 일부 요일 값일 뿐이라 근무시간 칸 아래에 알린다(2026-12-03 사용자 지정)
+ */
+export function hasDayDifference(f: Schedule): boolean {
+  const top = JSON.stringify({ work: f.work, rest: f.rest });
+  return f.days.some((d) => JSON.stringify(timesOf(f, d)) !== top);
 }
 
 /** 주 소정근로시간(시간). 근무 요일마다 종업 - 시업 - 휴게를 더한다 */

@@ -548,6 +548,37 @@ export function PayslipReview({
     </p>
   );
 
+  // 제목 줄 · 맨 아래 줄이 같은 버튼 묶음 — 맨 아래는 지급 · 공제 · 이력까지 길어 끝까지 보고 다시 올라가야 했다(2026-12-02 사용자 지정, 근로계약 상세와 같다)
+  const actionGroup = (
+    <span className="flex gap-[6px]">
+        {editable && (
+          <>
+            <Button variant="soft" onClick={() => open("save")}>
+              임시저장
+            </Button>
+            <Button disabled={blockedUntil !== null} onClick={() => open("confirm")}>
+              확정
+            </Button>
+          </>
+        )}
+        {canUpdate && (payslip.status === "CONFIRMED" || payslip.status === "SENT") && (
+          <>
+            <Button variant="soft" onClick={() => open("cancel")}>
+              확정 취소
+            </Button>
+            {payslip.status === "CONFIRMED" ? (
+              <Button onClick={() => open("send")}>발송</Button>
+            ) : (
+              <Button onClick={() => open("resend")}>재발송</Button>
+            )}
+          </>
+        )}
+        <Button href={listHref}>
+          목록
+        </Button>
+    </span>
+  );
+
   return (
     <>
       <div className="flex flex-col gap-[12px]">
@@ -558,33 +589,7 @@ export function PayslipReview({
         >
           {/* 버튼은 한 덩어리로 모은다 — 전엔 임시저장과 확정 사이에 회색 글자가 끼어 버튼이 떨어져 보였다(2026-11-19 사용자 지정). 확정을 막는 이유는
               요약 띠 「상태」 칸에 둔다 — 버튼 묶음 안에 두니 제목이 버튼보다 내려앉고 글자가 요약 띠에 겹쳤다 */}
-          <span className="flex gap-[6px]">
-              {editable && (
-                <>
-                  <Button variant="soft" onClick={() => open("save")}>
-                    임시저장
-                  </Button>
-                  <Button disabled={blockedUntil !== null} onClick={() => open("confirm")}>
-                    확정
-                  </Button>
-                </>
-              )}
-              {canUpdate && (payslip.status === "CONFIRMED" || payslip.status === "SENT") && (
-                <>
-                  <Button variant="soft" onClick={() => open("cancel")}>
-                    확정 취소
-                  </Button>
-                  {payslip.status === "CONFIRMED" ? (
-                    <Button onClick={() => open("send")}>발송</Button>
-                  ) : (
-                    <Button onClick={() => open("resend")}>재발송</Button>
-                  )}
-                </>
-              )}
-              <Button href={listHref}>
-                목록
-              </Button>
-          </span>
+          {actionGroup}
         </SectionHead>
         <SummaryStrip cells={[
             // 세무사 사무실 급여명세서의 인적사항 줄처럼 「성명」(2026-11-19 사용자 지정, 통상시급은 오른쪽 「급여 산정 기준」에 둔다). 근로일수 · 근로시간(법정 기재 사항, 근로기준법 시행령
@@ -770,6 +775,8 @@ export function PayslipReview({
         </section>
         <div className="flex min-w-0 flex-col gap-[24px]">{aside}</div>
       </div>
+      {/* 맨 아래에도 위 제목 줄과 같은 버튼 묶음(2026-12-02 사용자 지정) */}
+      <div className="mt-[24px] flex justify-end">{actionGroup}</div>
 
       <ConfirmDialog open={dialog === "save"} title="급여명세서를 임시저장하시겠습니까?" confirmLabel="임시저장" busy={busy} onConfirm={save} onCancel={close}>
         급여명세서의 상태는 변경되지 않으며, 수정한 내용은 처리내역에 기록됩니다.
@@ -923,6 +930,6 @@ async function callAction<T extends { ok: boolean }>(call: () => Promise<T>): Pr
   } catch (error) {
     unstable_rethrow(error); // redirect 같은 Next 제어 흐름은 그대로 넘긴다
     console.error("급여명세서 action 호출이 끊겼습니다", error);
-    return { ok: false, unknown: true, message: "결과를 확인하지 못했습니다. 화면을 새로 고쳐 확인해 주세요." };
+    return { ok: false, unknown: true, message: "결과를 확인하지 못했습니다. 화면을 새로고침해 확인해 주세요." };
   }
 }

@@ -74,7 +74,7 @@ export const WORKER_UNCHANGED = "변경된 내용이 없습니다. 동일한 내
  * 저장이 끝났을 때의 토스트(WHALEERP-681 — 전에는 말없이 상세로 갔다). 다시 보냈는지는 번호(가입 초대 · 소속 추가 확인 · 가입한 직원)에
  * 따라 달라 저장만 말한다 — 보내기가 실패했으면 이 토스트 없이 상세의 실패 안내로 간다
  */
-export const WORKER_SAVED = "근로자 정보를 저장했습니다.";
+export const WORKER_SAVED = "직원 정보를 저장했습니다.";
 
 /**
  * 저장하면 어떻게 되는지(2026-10-19 재영). 저장하면 늘 다시 보내고 앞서 보낸 초대는 무효다(api updateWorker → 보내기 prepare).
