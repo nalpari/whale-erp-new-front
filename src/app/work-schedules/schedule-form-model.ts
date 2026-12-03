@@ -1,7 +1,7 @@
 // 근무스케줄 등록 · 수정 패널의 입력 규칙(#203). 화면에서 먼저 막는 것은 빈 칸 · 24시간 · 휴게만이고, 계약 · 퇴직일 · 겹침 · 가입 전 ·
 // 가림은 api 문장을 그대로 보인다(계획 문서 화면 5). 시각은 30분 단위이고 종료가 시작보다 이르면 다음 날이다(STAFF-33).
 // node --test 가 이 파일을 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
-import { endLabel } from "./work-schedule-view.ts";
+import { endLabel, OVERLAP_MESSAGE } from "./work-schedule-view.ts";
 
 const hh = (n: number) => String(n).padStart(2, "0");
 const slot = (i: number) => `${hh(Math.floor(i / 2))}:${i % 2 ? "30" : "00"}`;
@@ -169,9 +169,24 @@ export function countProblem(total: number, rows: number): string | null {
 }
 
 /** 버튼 위 합계 — 1명이면 「총 21일의 …」, 여러 명이면 「21일 + 8일, 총 29건의 …」 */
-export function countText(perStaff: readonly number[]): string {
+export function countText(perStaff: readonly number[], names: readonly string[]): string {
   const total = perStaff.reduce((a, b) => a + b, 0);
-  return perStaff.length > 1 ? `${perStaff.map((n) => `${n}일`).join(" + ")}, 총 ${total}건의 근무스케줄을 등록합니다.` : `총 ${total}일의 근무스케줄을 등록합니다.`;
+  // 여러 명이면 누구의 날 수인지 이름을 붙인다 — 직원 상자 순서(WHALEERP-789)
+  return perStaff.length > 1
+    ? `${perStaff.map((n, i) => `${names[i]} ${n}일`).join(" · ")}, 총 ${total}건의 근무스케줄을 등록합니다.`
+    : `총 ${total}일의 근무스케줄을 등록합니다.`;
+}
+
+/**
+ * 기간 등록 결과 요약 — 건수와 사유별 건수(WHALEERP-789). 사실만 적고 지시 말투는 쓰지 않는다(2026-12-03 재영).
+ * 「52건을 등록하지 못했습니다. 이미 등록된 근무스케줄과 시간이 겹치는 날 52건」
+ */
+export function rangeResultText(created: number, messages: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const m of messages) counts.set(m, (counts.get(m) ?? 0) + 1);
+  const reasons = [...counts].map(([m, n]) => `${m === OVERLAP_MESSAGE ? "이미 등록된 근무스케줄과 시간이 겹치는 날" : m} ${n}건`).join(" · ");
+  const head = created > 0 ? `${created}건을 등록했고 ${messages.length}건은 건너뛰었습니다.` : `${messages.length}건을 등록하지 못했습니다.`;
+  return `${head} ${reasons}`;
 }
 
 /**

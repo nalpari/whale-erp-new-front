@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { OVERLAP_MESSAGE } from "./work-schedule-view.ts";
 import {
   EMPTY_SHIFT,
   END_TIMES,
@@ -15,6 +16,7 @@ import {
   linesProblem,
   countProblem,
   countText,
+  rangeResultText,
   shiftBody,
   shiftOf,
   shiftOfDefaults,
@@ -114,8 +116,8 @@ test("건수 — 날 없음 · 100줄 · 500건 초과를 막고, 합계 문구�
   assert.match(countProblem(10, 101) ?? "", /100줄까지/);
   assert.match(countProblem(501, 6) ?? "", /500건까지/);
   assert.equal(countProblem(500, 6), null);
-  assert.equal(countText([21]), "총 21일의 근무스케줄을 등록합니다.");
-  assert.equal(countText([21, 8]), "21일 + 8일, 총 29건의 근무스케줄을 등록합니다.");
+  assert.equal(countText([21], ["김알바"]), "총 21일의 근무스케줄을 등록합니다.");
+  assert.equal(countText([22, 22, 8], ["김알바", "김미들", "김주말"]), "김알바 22일 · 김미들 22일 · 김주말 8일, 총 52건의 근무스케줄을 등록합니다.");
 });
 
 test("시작일을 바꿀 때 종료일 — 하루 등록이면 따라가고, 기간이면 두되 앞서게 되면 시작일로 당긴다", () => {
@@ -124,4 +126,14 @@ test("시작일을 바꿀 때 종료일 — 하루 등록이면 따라가고, �
   assert.equal(nextToDate("2026-11-16", "2026-11-30", "2026-12-05"), "2026-12-05");
   assert.equal(nextToDate("2026-11-16", "2026-11-30", ""), "2026-11-30");
   assert.equal(dayText("2026-11-17"), "11월 17일(화)");
+});
+
+test("기간 등록 결과 요약 — 건수와 사유별 건수, 지시 말투 없이(WHALEERP-789)", () => {
+  const overlap = Array<string>(52).fill(OVERLAP_MESSAGE);
+  assert.equal(rangeResultText(0, overlap), "52건을 등록하지 못했습니다. 이미 등록된 근무스케줄과 시간이 겹치는 날 52건");
+  assert.equal(rangeResultText(31, overlap.slice(0, 21)), "31건을 등록했고 21건은 건너뛰었습니다. 이미 등록된 근무스케줄과 시간이 겹치는 날 21건");
+  assert.equal(
+    rangeResultText(0, [OVERLAP_MESSAGE, "계약 기간이 아닙니다.", "계약 기간이 아닙니다."]),
+    "3건을 등록하지 못했습니다. 이미 등록된 근무스케줄과 시간이 겹치는 날 1건 · 계약 기간이 아닙니다. 2건",
+  );
 });
