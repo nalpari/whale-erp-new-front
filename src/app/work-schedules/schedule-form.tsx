@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, use, useEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
-import { Button, Checkbox, ConfirmDialog, DateField, Field, FormGroup, FormRow, GuideBand, Radio, RequiredMark, Select, SlidePanel, TextField, useAction, useBackdropActive, useToast } from "@/components/common";
+import { Button, Checkbox, ConfirmDialog, DateField, Field, FormGroup, FormRow, GuideBand, Radio, RequiredMark, RoundButton, Select, SlidePanel, TextField, useAction, useBackdropActive, useToast } from "@/components/common";
 import { useAccount, usePagePermission, useStores } from "@/components/site/session-gate";
 import { isPlatformRole } from "@/lib/auth-routes";
 import type { ScheduleDefaults, ScheduleStaff, WorkSchedule } from "@/lib/work-schedules-api";
@@ -124,18 +124,32 @@ export function NewScheduleButton({ workDate }: { workDate: string }) {
   );
 }
 
-/** 공백 줄 「이 시간대에 배정」(데모 soft 버튼) — 그 근무일 · 공백 시작 · 끝으로 등록을 연다. 공백이 여럿이면 글자에 시각을 적는다(label) */
+/** 공백 줄 「이 시간대에 배정」 — 그 근무일 · 공백 시작 · 끝으로 등록을 연다. 공백이 여럿이면 글자에 시각을 적는다(label).
+ *  공백 문구 바로 뒤의 점선 알약(RoundButton 26px) — 34px soft 는 줄을 밀어 높였고, 문장 끝에 붙는 가벼운 할 일이라 상세 화면의 점선 알약을 쓴다(2026-12-03 사용자 지정) */
 export function AssignGapButton({ workDate, startTime, endTime, label }: { workDate: string; startTime: string; endTime: string; label: string }) {
   const { open, blocked } = useSchedulePanel();
   if (!usePagePermission().create || blocked) return null;
   return (
-    <Button variant="soft" aria-controls="schedule-form" aria-label={`${startTime}-${endTime} 에 배정`} onClick={() => open({ kind: "new", workDate, startTime, endTime })}>
+    <RoundButton aria-controls="schedule-form" aria-label={`${startTime}-${endTime} 에 직원 배정`} onClick={() => open({ kind: "new", workDate, startTime, endTime })}>
       {label}
-    </Button>
+      {/* 패널로 넘어간다는 뜻의 꺾쇠 — RoundLink 와 같은 12px(2026-12-03 사용자 지정) */}
+      <svg aria-hidden viewBox="0 0 12 12" className="size-[12px]">
+        <path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </RoundButton>
   );
 }
 
-/** 막대 — 수정 권한이 있으면 눌러 수정을 연다. 없으면 글자만 */
+/** 고칠 수 있는 근무 막대 · 시간 앞 연필(12px, 글자색) — 주간 막대와 월간 시간 버튼이 같이 쓴다. 누르면 수정 패널이 열린다는 것을 모양으로 알린다(2026-12-03 사용자 지정) */
+export function PencilIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="mr-[5px] shrink-0">
+      <path d="M8.2 1.6l2.2 2.2-6.3 6.3H1.9V7.9z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 막대 — 수정 권한이 있으면 연필을 붙이고 눌러 수정을 연다. 없으면 글자만 */
 export function ScheduleBar({
   item,
   staffName,
@@ -168,6 +182,7 @@ export function ScheduleBar({
       style={style}
       onClick={() => open({ kind: "edit", item, staffName })}
     >
+      <PencilIcon />
       {children}
     </button>
   );
