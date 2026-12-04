@@ -457,14 +457,14 @@ export const monthlyHours = (f: Schedule) => weeklyHours(f) * WEEKS_PER_MONTH;
 const wageOf = (f: Pick<ContractForm, "wage">) => Number(digits(f.wage)) || 0;
 const wonOf = (text: string) => Number(digits(text)) || 0;
 
-/** 정직원 급여항목의 시급 배율 — 기본시간 1, 연장 1.5, 야간 0.5(가산분) */
+/** 정직원 급여 항목의 시급 배율 — 기본시간 1, 연장 1.5, 야간 0.5(가산분) */
 export const PAY_RATES: Record<HourField, number> = {
   baseHours: 1,
   monthlyOvertimeHours: 1.5,
   baseNightHours: 0.5,
 };
 
-/** 정직원 급여. 월급여 = 급여항목 합계 + 비과세 합계, 연봉 = 월급여 × 12. 칸이 비었거나 틀리면 그 줄은 0 원 */
+/** 정직원 급여. 월급여 = 급여 항목 합계 + 비과세 합계, 연봉 = 월급여 × 12. 칸이 비었거나 틀리면 그 줄은 0 원 */
 export function fullTimePay(f: ContractForm) {
   const wage = wageOf(f);
   const items = HOUR_FIELDS.map((key) => {
@@ -574,7 +574,7 @@ export const isMinor = (f: Pick<ContractForm, "birthDate" | "startDate">) =>
 
 /**
  * 오류를 보일 입력 칸 — 저장 때 찾은 유효성 오류는 그 칸 바로 아래에 보인다(WHALEERP-631, 2026-10-29 재영 공지 1번).
- * schedule 은 요일별 소정근로시간 표, hours 는 급여항목 표(월 근로시간), allowances 는 비과세 항목 표다.
+ * schedule 은 요일별 소정근로시간 표, hours 는 급여 항목 표(월 근로시간), allowances 는 비과세 항목 표다.
  */
 export type ProblemField =
   | "name" | "phone" | "birthDate" | "gender" | "storeId" | "jobTitle" | "employmentFile" | "startDate" | "endDate"
