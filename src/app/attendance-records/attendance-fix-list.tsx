@@ -189,6 +189,8 @@ export function FixList({
   // 일괄 보정 선택 — 줄 키(직원-날짜)로 들고, 주소(기간 · 필터 · 날짜 · 전체 기록 보기)가 바뀌면 비운다. 목록을 새로 받아 빠진 줄 · 고를 수 없게 된 줄은 세지 않는다
   const searchKey = useSearchParams().toString();
   const [pick, setPick] = useState<{ at: string; keys: ReadonlySet<string> }>({ at: searchKey, keys: new Set() });
+  // 주소가 바뀌면 선택을 실제로 비운다 — 비교만 하면 A → B → A 로 돌아왔을 때 A 의 선택이 되살아난다(렌더 중 갱신, React 「이전 렌더 값과 비교」 방식)
+  if (pick.at !== searchKey) setPick({ at: searchKey, keys: new Set() });
   const pickable = permission.update ? rows.filter((r) => bulkPickable(r, editableFrom).ok) : [];
   const picked = pick.at === searchKey ? pickable.filter((r) => pick.keys.has(rowKeyOf(r))) : [];
   const setPicked = (list: FixRow[]) => setPick({ at: searchKey, keys: new Set(list.map(rowKeyOf)) });
@@ -642,7 +644,7 @@ function FixForm({ fix, onPick, onClose, onDone }: { fix: Fix; onPick: (i: numbe
 
 // 출퇴근 기록 일괄 보정 패널(WHALEERP-792, 2026-12-04 사용자 결정). 「맞출 시각」(출근 · 퇴근, 하나 이상)과 사유 하나를 고른 줄 모두에 쓰고, 아래 체크 목록에서
 // 줄마다 보정 전 → 보정 후(fixPoints 로 api 가 저장할 순간과 같게 — bulkPreviewOf)를 보며 빼거나 [시각 고치기]로 그 줄만 다른 시각을 넣는다. 바뀐 값이 없는 줄 ·
-// 아직 오지 않은 시각인 줄은 저장에서 빠진다. 저장은 되는 줄만 되고, 걸린 줄은 사유와 함께 남아 고쳐서 다시 저장한다.
+// 아직 오지 않은 시각인 줄 · 원래 퇴근보다 늦은 출근만 넣은 줄은 저장에서 빠진다. 저장은 되는 줄만 되고, 걸린 줄은 사유와 함께 남아 고쳐서 다시 저장한다.
 
 /** 체크 목록 한 줄 — 짝은 저장 결과가 돌려준 지금 값으로 갈아 끼운다 */
 type BulkLine = {
@@ -659,6 +661,8 @@ type BulkLine = {
 };
 
 const BULK_FUTURE = "아직 오지 않은 시각은 등록할 수 없습니다.";
+/** 원래 같은 날 퇴근인 짝에 그 퇴근보다 늦거나 같은 출근만 넣은 줄(계약 「원래 퇴근보다 늦은 출근」) */
+const BULK_OUT_BEFORE_IN = "원래 퇴근 시각이 새 출근 시각보다 이르거나 같습니다. 퇴근 시각도 입력해 주세요.";
 const BULK_PAYSLIP_TOAST = "급여명세서가 확정된 기간의 기록이 있습니다. 고치면 급여에 영향이 갈 수 있습니다.";
 const BULK_RECALC = "급여명세서는 「출퇴근으로 다시 계산」을 눌러야 반영됩니다.";
 /** 결과를 모르는 실패 — actions.ts SAVE_UNKNOWN 과 같은 문장(서버 액션 호출 자체가 끊긴 때) */
@@ -707,7 +711,7 @@ function BulkFixForm({
     const preview = bulkPreviewOf(row, inTime, outTime);
     const locked = line.result?.kind === "done" || line.result?.kind === "unchanged" || (line.result?.kind === "failed" && line.result.locked);
     const ownInvalid = !!line.own && [line.own.checkIn, line.own.checkOut].some((t) => t && !TIME.test(t));
-    const skipped = !!preview && (preview.unchanged || preview.future);
+    const skipped = !!preview && (preview.unchanged || preview.future || preview.outBeforeIn);
     const item: BulkCorrectAttendanceItem | null = locked || !line.on || !preview || skipped ? null : bulkItemOf(row, inTime, outTime);
     return { line, preview, locked, skipped, ownInvalid, item };
   });
@@ -821,7 +825,7 @@ function BulkFixForm({
         <FormGroup title={`보정할 기록 ${targets.length}건`}>
           {/* 줄이 많아도(최대 100) 아래 안내 · 버튼이 멀어지지 않게 목록만 스크롤한다 */}
           <ul className="flex max-h-[420px] flex-col overflow-y-auto rounded-[2px] border border-erp-thead-line">
-            {view.map(({ line, preview, locked, skipped, item }) => {
+            {view.map(({ line, preview, locked, skipped }) => {
               const failed = line.result?.kind === "failed" ? line.result : null;
               // 실패 줄을 다시 받아 보니 맞출 값과 같으면(500 이었지만 저장됨 등) 빨간 실패 대신 「이미 반영되어 있습니다.」
               const already = !!failed && !failed.locked && !!preview?.unchanged;
@@ -832,7 +836,7 @@ function BulkFixForm({
                     <Checkbox
                       label=""
                       aria-label={`${line.row.name} ${shortDay(line.row.date)} 이번 보정에 넣기`}
-                      checked={!!item || (line.on && !locked && !skipped && !preview && !line.own)}
+                      checked={line.on && !locked && !skipped}
                       disabled={locked || skipped}
                       onChange={(e) => patch(line.key, { on: e.target.checked })}
                     />
@@ -851,9 +855,11 @@ function BulkFixForm({
                   {line.result?.kind === "done" ? (
                     <BulkTimesLine before={line.result.before} after={line.result.after} />
                   ) : (
-                    <BulkTimesLine before={preview?.before ?? beforeOf(line)} after={preview?.after ?? null} />
+                    // 잠긴 줄(바뀐 값 없음 · 404)은 저장하지 않으므로 맞출 시각을 바꿔도 보정 후를 그리지 않는다
+                    <BulkTimesLine before={preview?.before ?? beforeOf(line)} after={locked ? null : (preview?.after ?? null)} />
                   )}
                   {!locked && preview?.future && <p className="text-[13px] text-erp-off">{BULK_FUTURE}</p>}
+                  {!locked && preview?.outBeforeIn && <p className="text-[13px] text-erp-off">{BULK_OUT_BEFORE_IN}</p>}
                   {failed && (already ? <p className="text-[13px] text-erp-label">{BULK_ALREADY}</p> : <p className="text-[13px] text-erp-off">{failed.message}</p>)}
                   {!locked && (
                     <div className="flex flex-col gap-[6px]">

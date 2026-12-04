@@ -399,14 +399,16 @@ export type BulkRow = { date: string; pairs: readonly { checkIn: BulkPunch | nul
 /**
  * 줄에 넣을 출근 · 퇴근 — 비운 쪽은 그 짝의 원래 값(2026-12-04 사용자 결정). 퇴근 날(계약 「줄 본문 만드는 규칙」, 2026-12-04 리뷰 판단):
  * 퇴근 시각을 새로 넣은 줄은 퇴근이 출근보다 이르거나 같을 때만 다음 날이고 원래 퇴근 날은 보지 않는다(원래 09:00 → 다음 날 10:00 인 짝에
- * 18:00 을 맞추면 33시간이 되지 않게). 퇴근을 비운 줄은 원래 퇴근 날을 그대로 둔다. 일괄 입력에는 「다음 날 퇴근」 체크가 없다
+ * 18:00 을 맞추면 33시간이 되지 않게). 퇴근을 비운 줄은 원래 퇴근 날만 보고 forcedNextDay 는 보지 않는다(ATT-38, 2026-12-04 리뷰 판단 2). 그래서 원래 같은 날 퇴근인 짝에 그 퇴근보다
+ * 늦거나 같은 출근만 넣은 줄(outBeforeIn)은 저장할 수 없다 — 화면이 저장에서 뺀다. 일괄 입력에는 「다음 날 퇴근」 체크가 없다
  */
 function bulkValuesOf(row: BulkRow, inTime: string, outTime: string) {
   const pair = row.pairs[0];
   const checkIn = inTime || pair.checkIn?.time || "";
   const checkOut = outTime || pair.checkOut?.time || "";
-  const nextDay = !!pair.checkIn && !!checkOut && (forcedNextDay(checkIn, checkOut) || (!outTime && initialNextDay(row.date, pair.checkOut)));
-  return { pair, checkIn, checkOut, nextDay };
+  const nextDay = !!pair.checkIn && !!checkOut && (outTime ? forcedNextDay(checkIn, checkOut) : initialNextDay(row.date, pair.checkOut));
+  const outBeforeIn = !!pair.checkIn && !!pair.checkOut && !outTime && !initialNextDay(row.date, pair.checkOut) && forcedNextDay(checkIn, checkOut);
+  return { pair, checkIn, checkOut, nextDay, outBeforeIn };
 }
 
 /**
@@ -435,6 +437,11 @@ export interface BulkPreview {
   unchanged: boolean;
   /** 저장할 순간이 아직 오지 않았다 — api 가 그 줄을 400 으로 거절한다 */
   future: boolean;
+  /**
+   * 원래 퇴근보다 늦거나 같은 출근만 넣었다(원래 같은 날 퇴근) — 원래 퇴근 날을 두면 퇴근이 출근보다 이르고, 다음 날로 옮기면 비운 쪽을 바꾸게 되어
+   * 저장에서 뺀다. 보정 후 퇴근은 보정 전 글자 그대로다(계약 「원래 퇴근보다 늦은 출근」)
+   */
+  outBeforeIn: boolean;
 }
 
 /**
@@ -443,22 +450,26 @@ export interface BulkPreview {
  */
 export function bulkPreviewOf(row: BulkRow, inTime: string, outTime: string, now = Date.now()): BulkPreview | null {
   if (!inTime && !outTime) return null;
-  const { pair, checkIn, checkOut, nextDay } = bulkValuesOf(row, inTime, outTime);
-  const [[inDay], [outDay]] = fixPoints(row.date, !!pair.checkIn, checkIn, checkOut, nextDay);
+  const { pair, checkIn, checkOut, nextDay, outBeforeIn } = bulkValuesOf(row, inTime, outTime);
+  const points = fixPoints(row.date, !!pair.checkIn, checkIn, checkOut, nextDay);
+  // 원래 퇴근보다 늦은 출근 — 퇴근은 원래 순간 그대로라 fixPoints 의 다음 날 강제를 쓰지 않는다
+  if (outBeforeIn) points[1] = [row.date, checkOut];
+  const [[inDay], [outDay]] = points;
   const before: BulkTimes = {
     checkIn: pair.checkIn?.time ?? null,
     checkOut: pair.checkOut ? pair.checkOut.time + laterDayMark(row.date, pair.checkOut.recordedAt) : null,
   };
   const after: BulkTimes = {
     checkIn: checkIn ? checkIn + (inDay < row.date ? "(전날)" : "") : null,
-    checkOut: checkOut ? checkOut + (outDay > row.date ? "(다음날)" : "") : null,
+    checkOut: outBeforeIn ? before.checkOut : checkOut ? checkOut + (outDay > row.date ? "(다음날)" : "") : null,
   };
   const hasReason = !!(pair.checkIn?.reviewReason || pair.checkOut?.reviewReason);
   return {
     before,
     after,
     unchanged: before.checkIn === after.checkIn && before.checkOut === after.checkOut && !hasReason,
-    future: hasFutureTime(fixPoints(row.date, !!pair.checkIn, checkIn, checkOut, nextDay), now),
+    future: hasFutureTime(points, now),
+    outBeforeIn,
   };
 }
 
@@ -507,7 +518,7 @@ const RELOADED = "최신 기록을 다시 불러왔습니다.";
 /**
  * 일괄 보정 응답을 체크 목록 줄에 붙인다. 응답의 index 는 보낸 순서(sentKeys[index])라 줄 키로 찾는다 — 보내지 않은 줄 · 응답에 없는 줄은 그대로.
  * 완료 줄은 짝을 응답 값으로 갈아 끼우고 보정 전(보낸 짝) → 보정 후(응답 짝)를 bulkTimesOf 로 둔다. 실패 줄은 bulkFailureAction 으로 —
- * REFRESH 는 돌려받은 짝으로 보정 전 · expected 를 갈아 끼우고, LOCK 은 체크를 끄고 잠그고, RETRY 는 지금 짝 그대로 둔다.
+ * REFRESH 는 돌려받은 짝으로 보정 전 · expected · 줄의 날을 갈아 끼우고, LOCK 은 체크를 끄고 잠그고, RETRY 는 지금 짝 그대로 둔다.
  * 짝을 받지 못한 줄은 「최신 기록을 다시 불러왔습니다.」를 문장에서 뺀다
  */
 export function applyBulkResult<L extends BulkResultLine>(
@@ -530,8 +541,12 @@ export function applyBulkResult<L extends BulkResultLine>(
     const action = bulkFailureAction(f);
     const message = action === "REFRESH" ? f.message : f.message.replace(RELOADED, "").trim();
     if (action === "LOCK") return { ...l, on: false, editing: false, result: { kind: "failed", message, locked: true } };
-    const pair = action === "REFRESH" && f.pair ? pairFrom(f.pair, l.pair) : l.pair;
-    return { ...l, pair, result: { kind: "failed", message, locked: false } };
+    if (action === "REFRESH" && f.pair) {
+      // 돌려받은 짝으로 줄의 날도 짝의 날(출근한 날, 출근이 없으면 퇴근한 날)로 갈아 끼운다 — 미리보기 · 저장 순간이 그 날로 계산되게(계약 「리뷰 판단 2」 ⑤)
+      const date = kstDateOf((f.pair.checkIn ?? f.pair.checkOut)!.recordedAt);
+      return { ...l, row: { ...l.row, date }, pair: pairFrom(f.pair, l.pair), result: { kind: "failed", message, locked: false } };
+    }
+    return { ...l, result: { kind: "failed", message, locked: false } };
   });
 }
 
