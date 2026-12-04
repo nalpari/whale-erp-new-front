@@ -516,7 +516,7 @@ test("재계약 — 직전 계약 값을 채우고 시작일은 종료일 다음
   assert.equal(canRenew({ status: "SIGNED", histories: [], renewedBy: null }), true);
   // 이미 이어지는 재계약이 있으면 띄우지 않는다
   assert.equal(canRenew({ status: "SIGNED", histories: [], renewedBy: 9 }), false);
-  const ended = (actor: "SYSTEM" | "ADMIN") => ({ fromStatus: "SIGNED" as const, toStatus: "ENDED" as const, actor, changedAt: "2027-01-01T00:00:00Z" });
+  const ended = (actor: "SYSTEM" | "ADMIN") => ({ fromStatus: "SIGNED" as const, toStatus: "ENDED" as const, actor, endReason: null, replacedByContractId: null, changedAt: "2027-01-01T00:00:00Z" });
   // 기간이 끝나 배치가 닫은 체결 완료는 재계약한다
   assert.equal(canRenew({ status: "ENDED", histories: [ended("SYSTEM")], renewedBy: null }), true);
   // 대체로 닫힌 체결 완료 · 체결 없이 종료(채용 접음)는 재계약하지 않는다

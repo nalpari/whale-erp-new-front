@@ -3966,6 +3966,28 @@ export interface paths {
         patch: operations["WorkSchedulesController_update"];
         trace?: never;
     };
+    "/work-schedules/{workScheduleId}/range": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 기간 수정 · 삭제의 대상 건수(WHALEERP-791) — 기준 근무스케줄의 직원에서 기간 · 요일에 드는 것. 500건을 넘어도 센다 */
+        get: operations["WorkSchedulesController_rangeCount"];
+        put?: never;
+        post?: never;
+        /** 기간 삭제(WHALEERP-791) — 대상을 모두 지운다(쪼갠 근무 날도). 알림은 한 번(기간 · 건수) */
+        delete: operations["WorkSchedulesController_rangeRemove"];
+        options?: never;
+        head?: never;
+        /**
+         * 기간 수정(WHALEERP-791) — 대상마다 근무일은 그대로 두고 시각 · 휴게를 바꾼다. 쪼갠 근무 날 · 바꿀 수 없는 날은 건너뛰어
+         *     `skipped` 로 돌려주고 나머지는 저장한다. 알림은 한 번(기간 · 건수)
+         */
+        patch: operations["WorkSchedulesController_rangeUpdate"];
+        trace?: never;
+    };
     "/me/work-schedules": {
         parameters: {
             query?: never;
@@ -8125,6 +8147,12 @@ export interface components {
          * @enum {string}
          */
         ContractDraftAction: "SIGNUP_INVITE" | "AFFILIATION_CONFIRM" | "RETURN_CONFIRM" | "IMMEDIATE_SEND";
+        /**
+         * @description 종료 이유(WHALEERP-786) — 계약 종료(ENDED)일 때 마지막 종료 이력의 이유. 새 계약으로 대체되면 REPLACED(상태 칸 「계약 종료 · 새 계약으로
+         *     대체」). 그 밖의 종료(퇴직 · 관리자 종료 · 재계약 시작 등) · 옛 종료 · 종료가 아닌 계약은 null. 한글은 `GET /enums/ContractEndReason`
+         * @enum {string}
+         */
+        ContractEndReason: "REPLACED";
         ContractListItemDto: {
             employmentType: components["schemas"]["EmploymentType"] | null;
             contractMethod: components["schemas"]["ContractMethod"] | null;
@@ -8160,6 +8188,11 @@ export interface components {
             renewalDate: string | null;
             /** @description 재계약이면 직전 계약 ID(WHALEERP-156) — 상태 칸에 「재계약」을 붙인다. 아니면 null */
             previousContractId: number | null;
+            /**
+             * @description 종료 이유(WHALEERP-786) — 계약 종료(ENDED)일 때 마지막 종료 이력의 이유. 새 계약으로 대체되면 REPLACED(상태 칸 「계약 종료 · 새 계약으로
+             *     대체」). 그 밖의 종료(퇴직 · 관리자 종료 · 재계약 시작 등) · 옛 종료 · 종료가 아닌 계약은 null. 한글은 `GET /enums/ContractEndReason`
+             */
+            endReason: components["schemas"]["ContractEndReason"] | null;
             contractId: number;
             staffMemberId: number;
             /** @description 직원 레코드의 이름(초안 입력값) */
@@ -8354,6 +8387,13 @@ export interface components {
             fromStatus: components["schemas"]["ContractStatus"] | null;
             toStatus: components["schemas"]["ContractStatus"];
             actor: components["schemas"]["StatusChangeActor"];
+            /**
+             * @description 종료 이유(WHALEERP-786) — 종료(ENDED)로 바꾼 줄에만. 새 계약으로 대체되면 REPLACED(「계약 종료(새 계약으로 대체)」). 그 밖의 줄 ·
+             *     대체가 아닌 종료 · 옛 이력은 null
+             */
+            endReason: components["schemas"]["ContractEndReason"] | null;
+            /** @description 대체한 새 계약 ID(WHALEERP-786) — 종료 이유가 대체일 때. 그 계약이 지워졌으면(임시저장 삭제 · 파기) null — 화면은 「새 계약 보기」를 두지 않는다 */
+            replacedByContractId: number | null;
             /** @description ISO 8601 */
             changedAt: string;
         };
@@ -10815,6 +10855,48 @@ export interface components {
         };
         WorkScheduleDeleteResponseDto: {
             workScheduleId: number;
+        };
+        WorkScheduleRangeCountDto: {
+            count: number;
+        };
+        RangeUpdateWorkSchedulesDto: {
+            /**
+             * @description 요일 — 0(일) ~ 6(토), 1~7개
+             * @example [
+             *       1,
+             *       2,
+             *       3,
+             *       4,
+             *       5
+             *     ]
+             */
+            weekdays: number[];
+            /** @description 시작일 YYYY-MM-DD */
+            fromDate: string;
+            /** @description 종료일 YYYY-MM-DD — 시작일과 같거나 뒤, 시작일부터 92일 안 */
+            toDate: string;
+            startTime: string;
+            endTime: string;
+            breakMinutes: number;
+        };
+        WorkScheduleRangeSkipDto: {
+            /** @description 건너뛴 근무일 YYYY-MM-DD */
+            workDate: string;
+            /** @description 한 건 수정이면 받았을 HTTP 상태 — 쪼갠 근무 날은 409 */
+            statusCode: number;
+            /** @description WORK_SCHEDULE_SPLIT_DAY · WORK_SCHEDULE_OVERLAP · WORK_SCHEDULE_NO_CONTRACT · WORK_SCHEDULE_AFTER_RETIREMENT · WORK_SCHEDULE_NOT_JOINED 등. 없으면 null */
+            code: string | null;
+            message: string;
+        };
+        RangeUpdateWorkSchedulesResponseDto: {
+            /** @description 바꾼 근무스케줄(근무일 순) */
+            updated: components["schemas"]["WorkScheduleDto"][];
+            /** @description 건너뛴 날(근무일 순) */
+            skipped: components["schemas"]["WorkScheduleRangeSkipDto"][];
+        };
+        RangeDeleteWorkSchedulesResponseDto: {
+            /** @description 지운 근무스케줄 ID(근무일 순) */
+            deleted: number[];
         };
         MyWorkScheduleListResponseDto: {
             /** @description 시작 일시순 */
@@ -24711,6 +24793,159 @@ export interface operations {
             };
             /** @description WORK_SCHEDULE_OVERLAP(같은 직원 근무스케줄과 겹침) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkSchedulesController_rangeCount: {
+        parameters: {
+            query: {
+                /** @description 요일 — 0(일) ~ 6(토), 1~7개 */
+                weekdays: number[];
+                /** @description 시작일 YYYY-MM-DD */
+                fromDate: string;
+                /** @description 종료일 YYYY-MM-DD — 시작일과 같거나 뒤, 시작일부터 92일 안 */
+                toDate: string;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                workScheduleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkScheduleRangeCountDto"];
+                };
+            };
+            /** @description 입력 오류 · 종료일이 시작일보다 앞섬 · 기간 92일 초과 · 요일 없음 · 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 근무스케줄 관리 권한 없음 · 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 근무스케줄 · 지움 · 업무 범위 밖 · 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkSchedulesController_rangeRemove: {
+        parameters: {
+            query: {
+                /** @description 요일 — 0(일) ~ 6(토), 1~7개 */
+                weekdays: number[];
+                /** @description 시작일 YYYY-MM-DD */
+                fromDate: string;
+                /** @description 종료일 YYYY-MM-DD — 시작일과 같거나 뒤, 시작일부터 92일 안 */
+                toDate: string;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                workScheduleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RangeDeleteWorkSchedulesResponseDto"];
+                };
+            };
+            /** @description 입력 오류 · 종료일이 시작일보다 앞섬 · 기간 92일 초과 · 요일 없음 · WORK_SCHEDULE_RANGE_TOO_MANY(대상 500건 초과) — 이때는 아무것도 지우지 않는다 · 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 근무스케줄 관리 권한 없음 · 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 근무스케줄 · 지움 · 업무 범위 밖 · 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkSchedulesController_rangeUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                workScheduleId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RangeUpdateWorkSchedulesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RangeUpdateWorkSchedulesResponseDto"];
+                };
+            };
+            /** @description 입력 오류 · 24시간짜리 · 휴게가 근무시간 이상 · 종료일이 시작일보다 앞섬 · 기간 92일 초과 · 요일 없음 · WORK_SCHEDULE_RANGE_TOO_MANY(대상 500건 초과) — 이때는 아무것도 저장하지 않는다 · 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 근무스케줄 관리 권한 없음 · 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 근무스케줄 · 지움 · 업무 범위 밖 · 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
