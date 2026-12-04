@@ -187,11 +187,11 @@ export function withSchedule(f: ContractForm, patch: Partial<Pick<ContractForm, 
 }
 
 /**
- * 고용 형태를 바꾼다. 정직원으로 바꿀 때 월 기본시간이 비어 있으면(파트타이머로 임시저장한 계약 등) 근무로 계산한 값을 채운다 —
+ * 고용 형태를 바꾼다. 정직원으로 바꿀 때 월 기본시간이 비었거나 1 미만이면(파트타이머로 임시저장한 계약 등) 근무로 계산한 값을 채운다 —
  * 숨어 있던 칸이 빈 채로 필수 검사에 걸리지 않게. 파트타이머는 이 칸을 보내지 않으므로 그대로 둔다.
  */
 export function withEmploymentType(f: ContractForm, employmentType: EmploymentType): ContractForm {
-  return { ...f, employmentType, baseHours: employmentType === "FULL_TIME" && !f.baseHours.trim() ? baseHoursOf(f) : f.baseHours };
+  return { ...f, employmentType, baseHours: employmentType === "FULL_TIME" ? baseHoursOrComputed(f) : f.baseHours };
 }
 
 /** 처음 열었을 때의 값. 정직원 · 월~금 09~18 · 휴게 12~13 · 익월 10일(데모와 같다), 월 기본시간은 그 근무로 계산한 209. 주휴일은 근무로 정해진다 */

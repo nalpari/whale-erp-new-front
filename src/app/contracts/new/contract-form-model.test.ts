@@ -497,19 +497,19 @@ test("월 기본시간 — 재계약은 비어 있으면 근무로 계산한 값
 });
 
 test("월 기본시간 계산 — (주 시간 + 주휴시간) × 4.345 를 정수로 반올림, 주휴는 주 15시간 이상일 때만 주 시간 ÷ 5(8시간까지)", () => {
-  const sp = (sh: string, eh: string) => ({ start: { hour: sh, minute: "00" as const }, end: { hour: eh, minute: "00" as const } });
+  const span = (sh: string, eh: string) => ({ start: { hour: sh, minute: "00" as const }, end: { hour: eh, minute: "00" as const } });
   // 월~금 09~18, 휴게 1시간 — 주 40 + 주휴 8 = 48 × 4.345 = 208.56
   assert.equal(baseHoursOf(filled()), "209");
   // 월~목 — 주 32 + 주휴 6.4 = 38.4 × 4.345 = 166.848
   assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED", "THU"] })), "167");
   // 주 15시간 — 주휴 3 → 18 × 4.345 = 78.21
-  assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED"], work: sp("09", "14"), rest: sp("00", "00") })), "78");
+  assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED"], work: span("09", "14"), rest: span("00", "00") })), "78");
   // 주 14시간 — 주휴 없음 → 14 × 4.345 = 60.83
-  assert.equal(baseHoursOf(filled({ days: ["MON", "TUE"], work: sp("09", "16"), rest: sp("00", "00") })), "61");
+  assert.equal(baseHoursOf(filled({ days: ["MON", "TUE"], work: span("09", "16"), rest: span("00", "00") })), "61");
   // 주휴는 8시간까지 — 월~토 주 48 + 8 = 56 × 4.345 = 243.32
   assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED", "THU", "FRI", "SAT"] })), "243");
   // 정직원만 쓰는 칸이라 파트타이머 요일별 시간표는 세지 않는다 — 정직원 근무(위 칸, 월~금 8시간)로 209
-  assert.equal(baseHoursOf(filled({ employmentType: "PART_TIME", dayTimes: { MON: { work: sp("09", "13"), rest: sp("12", "13") } } })), "209");
+  assert.equal(baseHoursOf(filled({ employmentType: "PART_TIME", dayTimes: { MON: { work: span("09", "13"), rest: span("12", "13") } } })), "209");
   // 근무 요일이 없으면 비운다 — "0" 이면 1 이상 검사가 임시저장까지 막는다
   assert.equal(baseHoursOf(filled({ days: [] })), "");
   assert.deepEqual(problems(filled({ days: [], baseHours: baseHoursOf(filled({ days: [] })) }), true), []);
@@ -530,6 +530,8 @@ test("근무 요일 · 시간을 바꾸면 월 기본시간을 다시 계산하�
 
 test("고용 형태 — 정직원으로 바꿀 때 월 기본시간이 비어 있으면 근무로 계산한 값을 채운다", () => {
   const draft = fromDetail(detailOf({ employmentType: "PART_TIME", baseHours: null }));
+  // 0 으로 임시저장한 계약도 계산값으로 채운다
+  assert.equal(withEmploymentType({ ...filled({ employmentType: "PART_TIME" }), baseHours: "0" }, "FULL_TIME").baseHours, "209");
   // 요일이 없는 임시저장은 빈 칸 그대로(0 을 넣지 않는다)
   assert.equal(withEmploymentType(draft, "FULL_TIME").baseHours, "");
   // 월~목 09~18 근무가 있으면 주 32 + 6.4 → 167
@@ -538,9 +540,9 @@ test("고용 형태 — 정직원으로 바꿀 때 월 기본시간이 비어 �
   })) as unknown as ContractDetail["workDays"];
   assert.equal(withEmploymentType(fromDetail(detailOf({ employmentType: "PART_TIME", baseHours: null, workDays })), "FULL_TIME").baseHours, "167");
   // 파트타이머 요일별 시간이 달라도 정직원 근무(위 칸)로 센다 — 월 09~13 으로 고친 표가 칸에 남지 않는다
-  const sp = (sh: string, eh: string) => ({ start: { hour: sh, minute: "00" as const }, end: { hour: eh, minute: "00" as const } });
-  const pt = { ...filled({ employmentType: "PART_TIME" }), baseHours: "", dayTimes: { MON: { work: sp("09", "13"), rest: sp("12", "13") } } };
-  assert.equal(withEmploymentType(pt, "FULL_TIME").baseHours, "209");
+  const span = (sh: string, eh: string) => ({ start: { hour: sh, minute: "00" as const }, end: { hour: eh, minute: "00" as const } });
+  const partTime = { ...filled({ employmentType: "PART_TIME" }), baseHours: "", dayTimes: { MON: { work: span("09", "13"), rest: span("12", "13") } } };
+  assert.equal(withEmploymentType(partTime, "FULL_TIME").baseHours, "209");
   assert.equal(withEmploymentType({ ...draft, baseHours: "174" }, "FULL_TIME").baseHours, "174");
   assert.equal(withEmploymentType(draft, "PART_TIME").baseHours, "");
   assert.equal(withEmploymentType(draft, "FULL_TIME").employmentType, "FULL_TIME");
