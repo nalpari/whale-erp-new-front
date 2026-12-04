@@ -44,6 +44,7 @@ import {
   WEEKDAYS,
   withEmploymentType,
   withSchedule,
+  weeklyHoursOverLimit,
   withStore,
   type ContractForm as Form,
   type CreateContractBody,
@@ -715,6 +716,7 @@ export function ContractForm({
   // 월급은 저장하지 않고 고용 형태별 급여 표로 셈해 보인다(현업 엑셀 견본, 2026-10-13).
   const monthly = monthlyWage(form);
   const fullPay = fullTimePay(form);
+  const overLimit = weeklyHoursOverLimit(form);
   const partPay = partTimePay(form);
   const wageNumber = Number(form.wage.replace(/\D/g, "")) || 0;
   const partTime = form.employmentType === "PART_TIME";
@@ -1259,6 +1261,15 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                     rows={payRows}
                     rowKey={(r) => r.key}
                   />
+                  {/* 월 기본시간은 주 40시간까지만 센다(WHALEERP-799) — 넘는 시간은 월간 연장근무 칸에 넣으라고 알린다 */}
+                  {overLimit > 0 && (
+                    <span className={`mt-[6px] flex items-start gap-[6px] break-keep ${HELP}`}>
+                      <span className="mt-[2px] flex">
+                        <GuideIcon />
+                      </span>
+                      <span>{`주 ${Number(weeklyHours(form).toFixed(1))}시간 중 40시간을 넘는 ${Number(overLimit.toFixed(1))}시간은 월 기본시간에 넣지 않았습니다. 월간 연장근무에 입력해 주세요.`}</span>
+                    </span>
+                  )}
                 </PayTable>
               </FormRow>
             </>

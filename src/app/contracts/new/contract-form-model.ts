@@ -473,6 +473,9 @@ export const weeklyHolidayHours = (weekly: number) => (weekly >= 15 ? Math.min(8
  * "0" 이면 1 이상 검사가 임시저장까지 막는다. 주 소정근로시간은 법정 상한 40시간까지만 센다 — 넘는 시간은 월간 연장근무 칸 몫이라
  * 두 번 들어가지 않게(2026-12-04 사용자 결정, 월 기본시간은 최대 209).
  */
+/** 정직원 주 근무 중 40시간을 넘어 월 기본시간에 넣지 않은 시간 — 0 이면 없음. 화면이 월간 연장근무 칸에 넣으라고 안내한다 */
+export const weeklyHoursOverLimit = (f: Schedule) => Math.max(0, weeklyHours({ ...f, employmentType: "FULL_TIME" }) - MAX_WEEKLY_HOURS);
+
 export function baseHoursOf(f: Schedule): string {
   const weekly = Math.min(MAX_WEEKLY_HOURS, weeklyHours({ ...f, employmentType: "FULL_TIME" }));
   const hours = Math.round((weekly + weeklyHolidayHours(weekly)) * WEEKS_PER_MONTH);
