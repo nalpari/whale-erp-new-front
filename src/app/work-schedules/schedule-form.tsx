@@ -552,7 +552,8 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
   const shownResult = rangeResult && rangeResult.sent === request ? rangeResult : null;
   const noDate = edit ? "근무일을 선택해 주세요." : "근무 시작일을 선택해 주세요.";
   // 기간 오류는 근무일 칸 아래에만 보인다 — 직원 칸 · 직원 상자에 같은 문장을 다시 띄우지 않는다(리뷰 반영)
-  const oneProblem = !workDate ? noDate : staffId === null ? "직원을 선택해 주세요." : range ? linesProblem(linesFor(staffId)) : shiftProblem(shift);
+  // 기간 수정은 「이 날만」의 근무일 칸을 쓰지 않는다 — 그 칸을 비웠다가 기간으로 바꿔도 저장된다(기간 칸은 editRangeError 가 본다, api #337 리뷰)
+  const oneProblem = !workDate && !editRange ? noDate : staffId === null ? "직원을 선택해 주세요." : range ? linesProblem(linesFor(staffId)) : shiftProblem(shift);
   const bulkProblems = Object.fromEntries(picked.map((id) => [id, range ? linesProblem(linesFor(id)) : shiftProblem(rows[id] ?? EMPTY_SHIFT)]));
   const bulkProblem = !workDate ? noDate : picked.length === 0 ? "직원을 한 명 이상 선택해 주세요." : null;
   // 일괄 저장을 막는 이유 — 직원 칸 아래, 직원 목록을 불러오는 중 · 실패 문구 아래 같은 자리에 쓴다

@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-04
+* **Update**: [근무스케줄](/screens/work-schedules.md) — 기간 수정의 저장 판정이 「이 날만」 근무일 칸을 보지 않게(WHALEERP-791 후속, api #337 리뷰): 그 칸을 비웠다가 기간으로 바꾸면 저장되지 않던 것.
 * **Update**: [근무스케줄](/screens/work-schedules.md) — 수정 패널 기간 수정 · 삭제(WHALEERP-791, 2026-12-03 재영): 근무일 「이 날만 · 기간」, 기간이면 시작일 · 종료일 · 요일과 대상 건수, 건너뛴 날은 기간 등록 결과와 같은 자리, 삭제 확인창에 기간 · 건수. 타입 재생성으로 계약 상태 이력 시험 고정값에 `endReason` · `replacedByContractId` 를 채웠다.
 
 ## 2026-12-03
