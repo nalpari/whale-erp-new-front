@@ -181,12 +181,22 @@ export function countText(perStaff: readonly number[], names: readonly string[])
  * 기간 등록 결과 요약 — 건수와 사유별 건수(WHALEERP-789). 사실만 적고 지시 말투는 쓰지 않는다(2026-12-03 재영).
  * 「52건을 등록하지 못했습니다. 이미 등록된 근무스케줄과 시간이 겹치는 날 52건」
  */
-export function rangeResultText(created: number, messages: readonly string[]): string {
+export function rangeResultText(created: number, messages: readonly string[], verb: "등록" | "수정" = "등록"): string {
   const counts = new Map<string, number>();
   for (const m of messages) counts.set(m, (counts.get(m) ?? 0) + 1);
   const reasons = [...counts].map(([m, n]) => `${m === OVERLAP_MESSAGE ? "이미 등록된 근무스케줄과 시간이 겹치는 날" : m} ${n}건`).join(" · ");
-  const head = created > 0 ? `${created}건을 등록했고 ${messages.length}건은 건너뛰었습니다.` : `${messages.length}건을 등록하지 못했습니다.`;
+  const head = created > 0 ? `${created}건을 ${verb}했고 ${messages.length}건은 건너뛰었습니다.` : `${messages.length}건을 ${verb}하지 못했습니다.`;
   return `${head} ${reasons}`;
+}
+
+/**
+ * 기간 수정 · 삭제(WHALEERP-791)의 대상 건수 문구와 막는 이유 — 0건 · 500건 초과면 problem 이 있다(api 와 같은 한도). 사실만 적는다
+ */
+export function rangeTargetText(count: number): { text: string; problem: boolean } {
+  if (count === 0) return { text: "기간 안 고른 요일에 근무스케줄이 없습니다.", problem: true };
+  if (count > RANGE_MAX_ITEMS)
+    return { text: `대상 근무스케줄이 ${count}건입니다. 한 번에 ${RANGE_MAX_ITEMS}건까지 바꿀 수 있어, 기간을 나누면 저장됩니다.`, problem: true };
+  return { text: `대상 근무스케줄 ${count}건 — 바꿀 수 없는 날은 건너뛰고 나머지만 저장됩니다.`, problem: false };
 }
 
 /**
