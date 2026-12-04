@@ -1262,13 +1262,13 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                     rows={payRows}
                     rowKey={(r) => r.key}
                   />
-                  {/* 월 기본시간은 주 40시간까지만 센다(WHALEERP-799) — 넘는 시간은 월간 연장근무 칸에 넣으라고 알린다. 월 환산은 그 칸과 같은 30분 단위 */}
+                  {/* 월 기본시간은 하루 8시간 · 주 40시간까지만 센다(WHALEERP-799) — 넘는 시간은 월간 연장근무 칸에 넣으라고 알린다. 월 환산은 그 칸과 같은 30분 단위 */}
                   {overLimit > 0 && (
                     <span className={`mt-[6px] flex items-start gap-[6px] break-keep ${HELP}`}>
                       <span className="mt-[2px] flex">
                         <GuideIcon />
                       </span>
-                      <span>{`월 기본시간 자동 계산은 주 40시간까지만 넣습니다. 넘는 주 ${Number(overLimit.toFixed(1))}시간(월 약 ${Math.round(overLimit * WEEKS_PER_MONTH * 2) / 2}시간)은 월간 연장근무에 입력해 주세요.`}</span>
+                      <span>{`월 기본시간 자동 계산은 하루 8시간 · 주 40시간까지만 넣습니다. 넘는 주 ${Number(overLimit.toFixed(1))}시간(월 약 ${Math.round(overLimit * WEEKS_PER_MONTH * 2) / 2}시간)은 월간 연장근무에 입력해 주세요.`}</span>
                     </span>
                   )}
                 </PayTable>

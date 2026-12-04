@@ -511,6 +511,12 @@ test("월 기본시간 계산 — (주 시간 + 주휴시간) × 4.345 를 정�
   assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED", "THU", "FRI", "SAT"] })), "209");
   assert.equal(weeklyHoursOverLimit(filled({ days: ["MON", "TUE", "WED", "THU", "FRI", "SAT"] })), 8);
   assert.equal(weeklyHoursOverLimit(filled()), 0);
+  // 하루 8시간을 넘는 시간도 연장근로다 — 월~목 08~19(휴게 1시간) 하루 10시간 → 8 × 4 = 32 + 6.4 = 38.4 × 4.345 → 167, 넘는 주 8시간
+  assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED", "THU"], work: span("08", "19") })), "167");
+  assert.equal(weeklyHoursOverLimit(filled({ days: ["MON", "TUE", "WED", "THU"], work: span("08", "19") })), 8);
+  // 하루 · 주 상한에 함께 걸리는 시간은 한 번만 — 월~토 08~19 하루 10시간: 8 × 6 = 48 → 40, 넘는 시간 60 - 40 = 20
+  assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED", "THU", "FRI", "SAT"], work: span("08", "19") })), "209");
+  assert.equal(weeklyHoursOverLimit(filled({ days: ["MON", "TUE", "WED", "THU", "FRI", "SAT"], work: span("08", "19") })), 20);
   // 정직원만 쓰는 칸이라 파트타이머 요일별 시간표는 세지 않는다 — 정직원 근무(위 칸, 월~금 8시간)로 209
   assert.equal(baseHoursOf(filled({ employmentType: "PART_TIME", dayTimes: { MON: { work: span("09", "13"), rest: span("12", "13") } } })), "209");
   // 근무 요일이 없으면 비운다 — "0" 이면 1 이상 검사가 임시저장까지 막는다
