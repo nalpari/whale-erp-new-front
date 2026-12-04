@@ -416,9 +416,10 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
         {
           label: "연차휴가",
           multiline: true,
-          value: c.annualLeaveTerms || <span className="text-erp-label">근로기준법에서 정한 바에 따라 연차유급휴가를 준다. (입력하지 않아 기본 문장)</span>,
+          // 종이 계약은 api 가 계약서를 만들지 않아(올린 파일이 계약서다) 대체 문장 · 「계약서에 넣지 않음」을 쓰지 않고 「-」(리뷰)
+          value: c.annualLeaveTerms || (c.contractMethod === "PAPER" ? "-" : <span className="text-erp-label">근로기준법에서 정한 바에 따라 연차유급휴가를 준다. (입력하지 않아 기본 문장)</span>),
         },
-        { label: "퇴직금", multiline: true, value: c.severancePayTerms || <span className="text-erp-label">입력하지 않음 · 계약서에 넣지 않음</span> },
+        { label: "퇴직금", multiline: true, value: c.severancePayTerms || (c.contractMethod === "PAPER" ? "-" : <span className="text-erp-label">입력하지 않음 · 계약서에 넣지 않음</span>) },
       ]
     : [];
   const histories = c?.histories ?? [];

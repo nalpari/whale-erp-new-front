@@ -544,6 +544,11 @@ export function ContractForm({
   const [serverError, setServerError] = useState("");
   const [saving, startSaving] = useTransition();
   const mounted = useRef(true);
+  // 지금 폼 — 덮개 없는 임시저장 중에 칸을 고치면 그 값은 이번 저장에 들어가지 않는다. 끝났을 때 견줘 다시 저장하라고 알린다(리뷰)
+  const latestForm = useRef(form);
+  useEffect(() => {
+    latestForm.current = form;
+  }, [form]);
   // StrictMode 는 effect 를 한 번 걷었다 다시 붙이므로 붙을 때 true 로 되돌린다
   useEffect(() => {
     mounted.current = true;
@@ -633,8 +638,9 @@ export function ContractForm({
     else send(body(toBody(form, temporary)));
   };
 
-  const send = (body: CreateContractBody) =>
-    startSaving(async () => {
+  const send = (body: CreateContractBody) => {
+    const sentForm = form;
+    return startSaving(async () => {
       // 임시저장은 결과(draftSaved)로 돌아오고, 그 밖에 성공하면 액션이 그 계약 상세로 보낸다 — 그 밖에 돌아왔다면 실패다.
       // 액션의 redirect(성공 · 보내기 실패)는 callSave 가 다시 던져 그 목적지로 간다
       const quiet = body.isTemporarySave === true;
@@ -646,7 +652,8 @@ export function ContractForm({
         // 서버 액션 호출 자체가 끊겼다(앞단 504 · 배포 중 재시작 · 네트워크) — 저장 = 발송이라 이미 저장 · 발송됐을 수 있다.
         // 이어 쓰기는 상세로 옮겨 알리고, 새 계약은 같은 폼으로 다시 저장하지 못하게 막는다(front #50 재리뷰).
         if (draftId) {
-          router.replace(at(withBack(`/contracts/${draftId}?send=unknown`, back)));
+          // 덮개 없는 임시저장 중에 다른 화면으로 떠났으면 끌고 오지 않는다(리뷰)
+          if (mounted.current) router.replace(at(withBack(`/contracts/${draftId}?send=unknown`, back)));
           return;
         }
         setLocked(true);
@@ -656,7 +663,7 @@ export function ContractForm({
       // 임시저장은 이 화면에 머물고 토스트로 알린다. 새 계약이면 주소를 이어 쓰기로 바꿔 다음 임시저장이 같은 계약을 고친다(2026-12-02 사용자 지정)
       if (result.draftSaved) {
         setReplace(null);
-        toast("임시저장되었습니다.");
+        toast(latestForm.current === sentForm ? "임시저장되었습니다." : "임시저장되었습니다. 저장하는 동안 고친 내용은 한 번 더 저장해 주세요.");
         const saved = form.storeId ? Number(form.storeId) : null;
         // 새 계약은 점포를 걸지 않은 목록(헤더 · 직영 · 가맹 범위)이면 늘 「전체」로 푼다 — 이어 쓰기는 지금처럼 listAfterSave
         const list = contractId ? listAfterSave(initialBack, saved) : listAfterNewContract(initialBack, saved);
@@ -677,6 +684,7 @@ export function ContractForm({
       if (result.locked) setLocked(true);
       fail(result.error);
     });
+  };
 
   // 종이 계약 등록 — 날인본이 10MB 까지라 서버 액션(6MB 한도) 대신 라우트 핸들러(/contracts/paper)로 보낸다.
   const sendPaper = (body: CreateContractBody) =>
