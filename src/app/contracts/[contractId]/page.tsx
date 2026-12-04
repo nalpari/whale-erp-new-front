@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { Button, DataTable, DetailTable, DetailValues, PageBar, RoundBox, RoundEmpty, RoundLink, RoundRows, SummaryStrip } from "@/components/common";
+import { Button, DataTable, DetailTable, DetailValues, GuideNote, PageBar, RoundBox, RoundEmpty, RoundLink, RoundRows, SummaryStrip } from "@/components/common";
 import { ApiError, authHeaders, deniedMessageOf, getEnum, request, screenPath } from "@/lib/api";
 import { labelOf } from "@/lib/enums";
 import { StatusBadge } from "../columns";
 import { backHrefOf, withBack } from "../contract-list";
 import { ContractPermission } from "../contract-permission";
-import { canRenew, formatPhone, type ContractDetail } from "../new/contract-form-model";
+import { canRenew, formatPhone, fromDetail, fullTimePay, type ContractDetail } from "../new/contract-form-model";
 import { documentNoticeOf } from "./document-notice";
 import { documentRowsOf } from "./document-rows";
 import { EndContractButton } from "./end-button";
@@ -28,6 +28,96 @@ type Status = Parameters<typeof StatusBadge>[0]["status"];
 
 // 근로계약 상세. 데모 docs/demo/staff/contracts-detail 의 틀(제목 줄 + 계약 내용 + 상태 변경 이력).
 // 주휴일 · 급여 지급 방식 · 수습(정직원)도 보인다(데모 확인 2026-10-15).
+/** 예상 금액 안내 — 시급 · 계약 시간으로 셈한 값이라 실제 지급액은 출퇴근 기록으로 급여명세서에서 정해진다(2026-12-04 사용자 지정) */
+const ESTIMATE_NOTE = "예상 금액이며, 실제 지급액은 근로시간에 따라 달라질 수 있습니다.";
+
+const wonOrDash = (n: number | null) => (n === null ? "-" : `${n.toLocaleString("ko-KR")} 원`);
+const hoursOrDash = (n: number | null) => (n === null ? "-" : `${Number(n.toFixed(2))} h`);
+
+type PayTableRow = { key: string; label: string; hours?: string; amount: string };
+
+/**
+ * 정직원 급여 — 작성 화면과 같은 급여 항목 · 비과세 항목 표와 예상 월급 · 연봉. 셈한 값은 저장하지 않으므로(CTR-20) 저장된 시급 · 월 시간 세 칸 ·
+ * 비과세 세 칸으로 작성 화면과 같은 함수(fullTimePay)로 그 자리에서 셈한다 — 파트타이머 표의 주급 · 월급여와 같은 방식(2026-12-04 사용자 지정,
+ * 전엔 정직원 상세에 급여 묶음이 없었다)
+ */
+function fullTimePayRows(c: ContractDetail) {
+  const pay = fullTimePay(fromDetail(c));
+  const amountOf = (key: string) => (c.wageAmount === null ? null : (pay.items.find((i) => i.key === key)?.amount ?? 0));
+  const hourRows: PayTableRow[] = [
+    { key: "baseHours", label: "월 기본시간", hours: hoursOrDash(c.baseHours), amount: wonOrDash(c.baseHours === null ? null : amountOf("baseHours")) },
+    { key: "monthlyOvertimeHours", label: "월간 연장근무", hours: hoursOrDash(c.monthlyOvertimeHours), amount: wonOrDash(c.monthlyOvertimeHours === null ? null : amountOf("monthlyOvertimeHours")) },
+    { key: "baseNightHours", label: "기본시간 중 야간근무", hours: hoursOrDash(c.baseNightHours), amount: wonOrDash(c.baseNightHours === null ? null : amountOf("baseNightHours")) },
+    { key: "sum", label: "합계", amount: wonOrDash(c.wageAmount === null ? null : pay.payTotal) },
+  ];
+  const taxFreeRows: PayTableRow[] = [
+    { key: "meal", label: "식대", amount: wonOrDash(c.mealAllowanceAmount) },
+    { key: "car", label: "자가운전보조금", amount: wonOrDash(c.carAllowanceAmount) },
+    { key: "child", label: "육아수당", amount: wonOrDash(c.childcareAllowanceAmount) },
+    { key: "sum", label: "합계", amount: wonOrDash(pay.taxFree) },
+  ];
+  // 합계 줄은 작성 화면처럼 표 머리 바탕 · 굵은 이름
+  const label = (r: PayTableRow) => (r.key === "sum" ? <span className="font-semibold">{r.label}</span> : r.label);
+  const state = (r: PayTableRow) => (r.key === "sum" ? ("group" as const) : undefined);
+  const monthly = c.wageAmount === null ? null : pay.monthly;
+  return [
+    {
+      label: "급여 항목",
+      multiline: true,
+      value: (
+        <div className="w-full min-w-px py-[4px]">
+          <DataTable
+            columns={[
+              { header: "항목", align: "left", cell: label },
+              { header: "시간", width: "w-[110px]", align: "right", cell: (r: PayTableRow) => r.hours ?? "" },
+              { header: "금액", width: "w-[160px]", align: "right", cell: (r: PayTableRow) => r.amount },
+            ]}
+            rows={hourRows}
+            rowKey={(r) => r.key}
+            rowState={state}
+          />
+        </div>
+      ),
+    },
+    {
+      label: "비과세 항목",
+      multiline: true,
+      value: (
+        <div className="w-full min-w-px py-[4px]">
+          <DataTable
+            columns={[
+              { header: "항목", align: "left", cell: label },
+              { header: "금액", width: "w-[160px]", align: "right", cell: (r: PayTableRow) => r.amount },
+            ]}
+            rows={taxFreeRows}
+            rowKey={(r) => r.key}
+            rowState={state}
+          />
+        </div>
+      ),
+    },
+    {
+      label: "예상 월급 · 연봉",
+      multiline: true,
+      value: (
+        <span className="flex flex-col gap-[8px] py-[4px]">
+          <span className="flex flex-wrap items-center gap-[10px]">
+            <span>
+              월급 <b className="font-semibold">{wonOrDash(monthly)}</b>{" "}
+              <span className="text-erp-label">(급여 항목 {wonOrDash(c.wageAmount === null ? null : pay.payTotal)} + 비과세 항목 {wonOrDash(pay.taxFree)})</span>
+            </span>
+            <span aria-hidden className="h-[11px] w-px bg-[#d9d9d9]" />
+            <span>
+              연봉 <b className="font-semibold">{wonOrDash(monthly === null ? null : pay.annual)}</b>
+            </span>
+          </span>
+          <GuideNote>{ESTIMATE_NOTE}</GuideNote>
+        </span>
+      ),
+    },
+  ];
+}
+
 export default async function ContractDetailPage({ params, searchParams }: PageProps<"/contracts/[contractId]">) {
   const { contractId: raw } = await params;
   const query = await searchParams;
@@ -293,6 +383,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
                 // 요일 줄 아래 합계 줄(소계 · 주휴수당 · 주급 · 월급여)은 표 머리 바탕으로 가른다 — 작성 화면과 같다(2026-11-19 사용자 지정)
                 rowState={(r) => (PAY_SUMMARY_KEYS.has(r.key) ? "group" : undefined)}
               />
+              <GuideNote>{ESTIMATE_NOTE}</GuideNote>
             </div>
           ) : (
             // 정직원은 작성 화면의 정직원 표와 같은 요일 · 근무 시작 · 근무 종료 · 휴게 시작 · 휴게 종료(묶음 사이 세로줄), 쉬는 요일은 「-」(2026-11-19 사용자 지정 — 전엔 「월~금 09:00-18:00」 한 줄 글자)
@@ -315,10 +406,18 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
         { label: "주휴일", value: c.weeklyHoliday ? `${labelOf(weekdays, c.weeklyHoliday)}요일` : "-" },
         // 임금 묶음 — 시급 · 수습 · 임금지급일 · 급여 지급 방식 · 급여 계좌. 줄 순서는 「누가 → 어디서 · 무슨 일 → 언제 · 얼마나 → 얼마를 → 그 밖」(표준근로계약서 순서, 2026-11-19 사용자 지정)
         { label: "시급", value: c.wageAmount === null ? "-" : `${c.wageAmount.toLocaleString("ko-KR")} 원` },
+        ...(c.employmentType === "FULL_TIME" ? fullTimePayRows(c) : []),
         ...(c.employmentType === "FULL_TIME" ? [{ label: "수습", value: probationText(c.probationMonths, c.probationWageReductionRate, c.wageAmount) }] : []),
         { label: "임금지급일", value: payDayText(c.payMonth ? labelOf(payMonths, c.payMonth) : null, c.payDay) },
         { label: "급여 지급 방식", value: c.payMethod ? labelOf(payMethods, c.payMethod) : "-" },
         { label: "4대보험", value: insuranceText(c.isHealthPensionInsured, c.isEmploymentInjuryInsured) },
+        // 계약서 조항 — 작성 화면의 연차휴가 · 퇴직금 칸. 비워 둔 연차는 api 가 계약서에 넣는 기본 문장을 회색으로, 퇴직금은 계약서에 넣지 않는다(2026-12-04 사용자 지정)
+        {
+          label: "연차휴가",
+          multiline: true,
+          value: c.annualLeaveTerms || <span className="text-erp-label">근로기준법에서 정한 바에 따라 연차유급휴가를 준다. (입력하지 않아 기본 문장)</span>,
+        },
+        { label: "퇴직금", multiline: true, value: c.severancePayTerms || <span className="text-erp-label">입력하지 않음 · 계약서에 넣지 않음</span> },
       ]
     : [];
   const histories = c?.histories ?? [];

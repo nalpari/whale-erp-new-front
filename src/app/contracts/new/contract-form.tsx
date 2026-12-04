@@ -516,7 +516,11 @@ export function ContractForm({
   // 근무지가 하나뿐이면 미리 고르고(TO-DO 작성과 같다) 근무 장소도 그 근무지명으로 채운다. 본사 점포(권한 · 매칭이 있으면 선택지에 함께 오는 점포)는 세지 않는다 —
   // 매장이 하나뿐인 BP 도 본사 때문에 둘이 되어 미리 고르지 않게 되었다(본사 점포 설계, 2026-11-17)
   const branches = branchStores(stores);
-  const [form, setForm] = useState<Form>(() => initial ?? withStore(initialForm(), initialStoreIdOf(branches, stores, listStoreId), stores));
+  // 이어 쓰기 · 재계약 · 수정 요청도 근무 장소가 비어 있으면 소속 근무지 이름으로 채워 연다 — 저장된 계약은 근무 장소를 비워 둔 채라(api 가 발송 · 서명 때
+  // 점포명을 넣는다) 재계약 화면에서 빈 칸으로 보였다(2026-12-04 사용자 지정). 고쳐 쓴 장소는 그대로다(withStore 와 같은 규칙)
+  const [form, setForm] = useState<Form>(() =>
+    initial ? withStore(initial, initial.storeId, stores) : withStore(initialForm(), initialStoreIdOf(branches, stores, listStoreId), stores),
+  );
   // 저장을 한 번 누른 뒤부터 막는 이유를 보인다. 처음부터 빨간 줄을 띄우지 않는다.
   const router = useRouter();
   const toast = useToast();
@@ -541,6 +545,10 @@ export function ContractForm({
   // 저장 · 종이 계약 등록 요청은 화면 전체 딤으로 감싼다 — 고쳐 쓰기(correction)는 「수정중」, 새 계약 · 임시저장 이어 쓰기 · 종이 계약 등록은 「등록중」
   const create = useAction(createContract, { kind: "create" });
   const update = useAction(updateContract, { kind: correction ? "update" : "create" });
+  // 임시저장은 덮개(「등록중」) 없이 보낸다 — 화면에 머물러 이어 쓰는 저장이라 끝나면 토스트 「임시저장되었습니다.」만 띄운다(2026-12-04 사용자 지정).
+  // 저장하는 동안 버튼은 그대로 막힌다(saving)
+  const createDraft = useAction(createContract, { overlay: false });
+  const updateDraft = useAction(updateContract, { overlay: false });
   const postPaper = useAction(async (data: FormData) => {
     // 로그인 만료(401)면 fetchSameOrigin 이 「로그인 만료」 팝업을 띄우고 돌아오지 않는다
     const res = await fetchSameOrigin(at("/contracts/paper"), { method: "POST", body: data });
@@ -619,7 +627,11 @@ export function ContractForm({
     startSaving(async () => {
       // 임시저장은 결과(draftSaved)로 돌아오고, 그 밖에 성공하면 액션이 그 계약 상세로 보낸다 — 그 밖에 돌아왔다면 실패다.
       // 액션의 redirect(성공 · 보내기 실패)는 callSave 가 다시 던져 그 목적지로 간다
-      const result = await callSave(() => (draftId ? update(draftId, body, back) : create(body, back)), unstable_rethrow);
+      const quiet = body.isTemporarySave === true;
+      const result = await callSave(
+        () => (draftId ? (quiet ? updateDraft : update)(draftId, body, back) : (quiet ? createDraft : create)(body, back)),
+        unstable_rethrow,
+      );
       if (result === SAVE_CALL_LOST) {
         // 서버 액션 호출 자체가 끊겼다(앞단 504 · 배포 중 재시작 · 네트워크) — 저장 = 발송이라 이미 저장 · 발송됐을 수 있다.
         // 이어 쓰기는 상세로 옮겨 알리고, 새 계약은 같은 폼으로 다시 저장하지 못하게 막는다(front #50 재리뷰).
@@ -752,13 +764,21 @@ export function ContractForm({
       ]
     : hourRows;
   const cell = (i: number) => (r: PayRow) => r.cells?.[i];
-  const money = (key: "mealAllowance" | "carAllowance" | "childcareAllowance", label: string) => (
-    <TextField aria-label={label} value={form[key]} inputMode="numeric" placeholder="0" onChange={(e) => set(key, formatWage(e.target.value))} />
+  // 비과세 항목 · 급여항목 표의 합계 줄은 소정근로시간 표 합계 줄(소계 · 주휴수당 · 주급 · 월급여)과 같이 줄 바탕(group) · 굵은 이름으로 가른다(2026-12-04 사용자 지정)
+  const sumRowState = (r: PayRow) => (r.key === "sum" ? ("group" as const) : undefined);
+  const sumLabel = (r: PayRow) => (r.key === "sum" ? <span className="font-semibold">{r.label}</span> : r.label);
+  const money = (key: "mealAllowance" | "carAllowance" | "childcareAllowance", label: string, placeholder: string) => (
+    // 금액은 오른쪽 정렬 — 아래 합계 칸(Calc, 오른쪽 여백 10px)과 숫자 끝을 맞춘다(2026-12-04 사용자 지정). 공통 입력칸은 손대지 않고 감싸는 쪽이 정한다
+    <span className="block [&_input]:pr-[10px] [&_input]:text-right">
+      <TextField aria-label={label} value={form[key]} inputMode="numeric" placeholder={placeholder} onChange={(e) => set(key, formatWage(e.target.value))} />
+    </span>
   );
   const taxFreeRows: PayRow[] = [
-    { key: "meal", label: "식대", amount: money("mealAllowance", "식대") },
-    { key: "car", label: "자가운전보조금", amount: money("carAllowance", "자가운전보조금") },
-    { key: "child", label: "육아수당", amount: money("childcareAllowance", "육아수당") },
+    // 세 수당의 비과세 한도(월 20만 원)를 「예: 200,000」 플레이스홀더로 보인다(입력한 값처럼 보이지 않게 「예:」 — 직무 칸과 같다) — 값은 채우지 않는다(2026-12-04 사용자 지정). 식대는 소득세법 제12조 제3호 러목,
+    // 자가운전보조금은 시행령 제12조 제3호, 육아수당(6세 이하 자녀 보육수당)은 제12조 제3호 머목 — 2024년부터 월 10만 → 20만 원, 2026년부터 자녀 1명당 20만 원
+    { key: "meal", label: "식대", amount: money("mealAllowance", "식대", "예: 200,000") },
+    { key: "car", label: "자가운전보조금", amount: money("carAllowance", "자가운전보조금", "예: 200,000") },
+    { key: "child", label: "육아수당", amount: money("childcareAllowance", "육아수당", "예: 200,000") },
     { key: "sum", label: "합계", amount: <Calc strong>{won(fullPay.taxFree)}</Calc> },
   ];
   const payRows: PayRow[] = [
@@ -768,7 +788,7 @@ export function ContractForm({
       hours: <TextField aria-label={`${label} 시간`} value={form[key]} inputMode="decimal" placeholder="0" onChange={(e) => set(key, formatHours(e.target.value))} />,
       amount: <Calc>{won(fullPay.items[i].amount)}</Calc>,
     })),
-    { key: "sum", label: "합계(계산용)", amount: <Calc strong>{won(fullPay.payTotal)}</Calc> },
+    { key: "sum", label: "합계", amount: <Calc strong>{won(fullPay.payTotal)}</Calc> },
   ];
 
   const blocked = saving || !signedIn || minor || locked;
@@ -896,10 +916,18 @@ export function ContractForm({
             </Item>
             {/* 근무 장소는 소속 근무지 바로 옆 — 실제로 일하는 곳이 소속 근무지와 다를 때만 고치는 칸이라 둘을 나란히 본다. 순서는 표준근로계약서
                 「근무 장소 → 업무의 내용」과 같다(2026-12-02 사용자 지정, 전엔 근로 조건 맨 아래). 폭은 한 칸 — 두 칸은 너무 길었다(2026-12-02 사용자 지정).
-                칸 안 글자는 한 칸에 들어가게 짧게 — 언제 고치는지는 칸 아래 안내가 말한다 */}
+                칸 안 글자는 한 칸에 들어가게 짧게 — 언제 고치는지는 칸 아래 안내가 말한다.
+                플레이스홀더는 비워 두면 계약서에 들어갈 값 그대로 — 고른 소속 근무지 이름(api 가 발송 · 서명 때 점포명을 넣는다), 근무지를 고르기 전엔
+                「소속 근무지와 같음」(2026-12-04 사용자 지정 — 전엔 「비우면 소속 근무지명」이라 어색했다) */}
             <Item label="근무 장소" helpIcon help="실제 근무 장소가 소속 근무지와 다를 때만 입력합니다.">
               {(id) => (
-                <TextField id={id} value={form.workLocation} maxLength={200} placeholder="비우면 소속 근무지명" onChange={(e) => set("workLocation", e.target.value)} />
+                <TextField
+                  id={id}
+                  value={form.workLocation}
+                  maxLength={200}
+                  placeholder={stores.find((s) => String(s.storeId) === form.storeId)?.name ?? "소속 근무지와 같음"}
+                  onChange={(e) => set("workLocation", e.target.value)}
+                />
               )}
             </Item>
             <Item label="직무" required errors={errs.jobTitle}>
@@ -1121,7 +1149,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                 )}
               </Item>
             )}
-            <Item label="월급" formula help={partTime ? "주급 × 4.345주" : "급여항목 합계 + 비과세항목 합계"}>
+            <Item label="월급" formula help={partTime ? "주급 × 4.345주" : "급여 항목 합계 + 비과세 항목 합계"}>
               {(id) => (
                   <TextField id={id} readOnly value={monthly === null ? "" : won(monthly)} />
                 )}
@@ -1235,31 +1263,49 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
             )}
           </div>
           {!partTime && (
-            <>
+            // 표와 아래 월급 · 연봉 줄은 한 묶음 — 근로 조건 줄 가로선(divided)이 둘 사이를 가르지 않게 감싸고 칸 아래 안내처럼 8px 로 붙인다
+            <div className="flex flex-col gap-[8px]">
               <FormRow>
                 <PayTable title="비과세 항목" errors={errs.allowances}>
                   <DataTable
                     columns={[
-                      { header: "항목", align: "left", cell: (r: PayRow) => r.label },
+                      { header: "항목", align: "left", cell: sumLabel },
                       { header: "금액", cell: (r: PayRow) => r.amount },
                     ]}
                     rows={taxFreeRows}
                     rowKey={(r) => r.key}
+                    rowState={sumRowState}
                   />
                 </PayTable>
-                <PayTable title="급여항목" errors={errs.hours}>
+                <PayTable title="급여 항목" errors={errs.hours}>
                   <DataTable
                     columns={[
-                      { header: "항목", align: "left", cell: (r: PayRow) => r.label },
+                      { header: "항목", align: "left", cell: sumLabel },
                       { header: "시간", width: "w-[110px]", cell: (r: PayRow) => r.hours },
                       { header: "금액", cell: (r: PayRow) => r.amount },
                     ]}
                     rows={payRows}
                     rowKey={(r) => r.key}
+                    rowState={sumRowState}
                   />
                 </PayTable>
               </FormRow>
-            </>
+              {/* 두 표 바로 아래 월급 · 연봉 한 줄 — 표에서 값을 바꿀 때 위 시급 · 월급 · 연봉 줄이 화면 밖이라 바뀐 월급이 안 보였다(2026-12-04 사용자 지정).
+                  위 줄과 같은 값(셈만, 저장하지 않는다). 앞에 칸 아래 안내와 같은 둥근 꺾은선, 글자는 14px 회색에 금액만 먹색 600, 월급 · 연봉 사이는
+                  11px 세로선(#d9d9d9) — DetailTable 한 칸 여러 값과 같은 모양. 오른쪽 끝에 붙여 급여항목 표 금액 열 아래에 온다. 표 안 줄 · 황토 계산식 글자보다 이 모양을 골랐다(2026-12-04 사용자 지정) */}
+              <p className="flex items-center justify-end gap-[10px] text-[14px] text-erp-label">
+                <span className="flex items-center gap-[6px]">
+                  <span aria-hidden className="mb-[4px] ml-[4px] size-[7px] shrink-0 rounded-bl-[4px] border-b border-l border-current" />
+                  <span>
+                    월급 <b className="font-semibold text-erp-ink">{wonUnit(monthly)}</b> (급여 항목 {won(fullPay.payTotal)} + 비과세 항목 {won(fullPay.taxFree)})
+                  </span>
+                </span>
+                <span aria-hidden className="h-[11px] w-px bg-[#d9d9d9]" />
+                <span>
+                  연봉 <b className="font-semibold text-erp-ink">{wonUnit(monthly === null ? null : fullPay.annual)}</b>
+                </span>
+              </p>
+            </div>
           )}
           {/* 계산 기준(노무사 확인 2026-10-14, 질문 1 · 2 · 12 · 13): 주휴는 주 15시간 이상이고 그 주 소정근로일을 다 나온 주에만, 주휴시간 = 주 근로시간 ÷ 5.
               초과근무는 단시간근로자여도 1.5배(5인 미만 사업장은 1.0배 가능), 연장과 야간이 겹치면 2.0배, 계약하지 않은 요일 근무는 연장으로 1.5배. */}

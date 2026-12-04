@@ -607,6 +607,9 @@ test("소속 근무지를 고르면 근무 장소를 근무지명으로 채운�
   assert.equal(withStore(typed, "2", stores).workLocation, "서울 성동구 연무장길 18, 1층");
   assert.equal(withStore(typed, "", stores).workLocation, "서울 성동구 연무장길 18, 1층");
   assert.equal(withStore({ ...picked, workLocation: "  " }, "2", stores).workLocation, "강남점");
+  // 이어 쓰기 · 재계약을 열 때(같은 근무지로 다시 부름) — 비었으면 근무지명, 고쳐 쓴 장소는 그대로
+  assert.equal(withStore({ ...picked, workLocation: "" }, "1", stores).workLocation, "성수점");
+  assert.equal(withStore(typed, "1", stores).workLocation, "서울 성동구 연무장길 18, 1층");
 });
 
 test("storesWithCurrent — 선택지에 없는 지금 근무지(미운영)를 뒤에 더한다, 있으면 · 이름이 없으면 그대로", () => {
