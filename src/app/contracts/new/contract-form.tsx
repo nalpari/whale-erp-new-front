@@ -542,6 +542,14 @@ export function ContractForm({
   const at = (path: string) => bpPath(bp, path);
   const [serverError, setServerError] = useState("");
   const [saving, startSaving] = useTransition();
+  const mounted = useRef(true);
+  // StrictMode 는 effect 를 한 번 걷었다 다시 붙이므로 붙을 때 true 로 되돌린다
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   // 저장 · 종이 계약 등록 요청은 화면 전체 딤으로 감싼다 — 고쳐 쓰기(correction)는 「수정중」, 새 계약 · 임시저장 이어 쓰기 · 종이 계약 등록은 「등록중」
   const create = useAction(createContract, { kind: "create" });
   const update = useAction(updateContract, { kind: correction ? "update" : "create" });
@@ -653,7 +661,8 @@ export function ContractForm({
         setBack(list);
         if (!contractId) {
           setSavedId(result.draftSaved.contractId);
-          window.history.replaceState(null, "", at(withBack(`/contracts/${result.draftSaved.contractId}/edit`, list)));
+          // 저장하는 사이 뒤로 가기 등으로 이 화면을 떠났으면 주소를 건드리지 않는다 — 다른 화면 주소를 이어 쓰기로 바꿨다(리뷰)
+          if (mounted.current) window.history.replaceState(null, "", at(withBack(`/contracts/${result.draftSaved.contractId}/edit`, list)));
         }
         return;
       }
@@ -796,11 +805,12 @@ export function ContractForm({
     <>
       {!correction && (
         <Button variant="soft" onClick={() => save(true)} disabled={blocked}>
-          임시저장
+          {saving && lastTemporary ? "저장 중" : "임시저장"}
         </Button>
       )}
       <Button onClick={() => save(false)} disabled={blocked}>
-        {saving ? "저장 중" : correction ? "수정 저장" : paper ? "종이 계약 등록" : "서명 요청"}
+        {/* 누른 버튼만 「저장 중」 — 임시저장은 덮개가 없어 옆 [서명 요청] 글자가 바뀌면 그걸 누른 것처럼 보였다(리뷰) */}
+        {saving && !lastTemporary ? "저장 중" : correction ? "수정 저장" : paper ? "종이 계약 등록" : "서명 요청"}
       </Button>
     </>
   );
@@ -810,15 +820,19 @@ export function ContractForm({
     <>
       {/* 하는 일이 「작성 화면을 나가 목록으로」라 [목록] — 전엔 [취소]. 색은 옅은 회색(off): 이 화면에서 눈에 띌 버튼은 [서명 요청] 하나라
           「[목록]은 늘 Primary」 규칙의 예외로 둔다(2026-12-02 사용자 지정, DESIGN.md) */}
-      <Button variant="off" onClick={() => setLeaving(true)}>
+      {/* 저장하는 동안은 [목록] · [삭제]도 막는다 — 임시저장은 덮개가 없어(2026-12-04) 그 사이 화면을 떠나면 저장이 끝난 뒤 주소 바꾸기 ·
+          토스트가 다른 화면 위에서 돌고, 이어 쓰기는 저장과 삭제가 겹쳤다(리뷰) */}
+      <Button variant="off" onClick={() => setLeaving(true)} disabled={saving}>
         목록
       </Button>
-      {/* 처음 임시저장한 새 계약도 그 자리에서 [삭제]가 생긴다 — 이어 쓰기 화면과 같은 권한 · 버튼 */}
-      {deleteButton ?? (savedId !== undefined && (
-        <ContractPermission action="delete">
-          <DeleteDraftButton contractId={savedId} back={back} cancelLabel="계속 작성" />
-        </ContractPermission>
-      ))}
+      {/* 처음 임시저장한 새 계약도 그 자리에서 [삭제]가 생긴다 — 이어 쓰기 화면과 같은 권한 · 버튼. 바깥에서 받은 버튼이라 감싸서 막는다 */}
+      <span inert={saving} className={`flex ${saving ? "opacity-40" : ""}`}>
+        {deleteButton ?? (savedId !== undefined && (
+          <ContractPermission action="delete">
+            <DeleteDraftButton contractId={savedId} back={back} cancelLabel="계속 작성" />
+          </ContractPermission>
+        ))}
+      </span>
       {saveButtons}
     </>
   );
@@ -1297,7 +1311,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                 <span className="flex items-center gap-[6px]">
                   <span aria-hidden className="mb-[4px] ml-[4px] size-[7px] shrink-0 rounded-bl-[4px] border-b border-l border-current" />
                   <span>
-                    월급 <b className="font-semibold text-erp-ink">{wonUnit(monthly)}</b> (급여 항목 {won(fullPay.payTotal)} + 비과세 항목 {won(fullPay.taxFree)})
+                    월급 <b className="font-semibold text-erp-ink">{wonUnit(monthly)}</b> (급여 항목 {wonUnit(monthly === null ? null : fullPay.payTotal)} + 비과세 항목 {wonUnit(fullPay.taxFree)})
                   </span>
                 </span>
                 <span aria-hidden className="h-[11px] w-px bg-[#d9d9d9]" />
