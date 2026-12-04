@@ -3,17 +3,21 @@
 import { revalidatePath } from "next/cache";
 import { ApiError, expiredFailureOf } from "@/lib/api";
 import {
+  bulkCorrectAttendance,
   correctAttendance,
   getAttendanceHistory,
   getProxyStaff,
   proxyAttendance,
   reviewAttendance,
   type AttendanceHistory,
+  type BulkCorrectAttendance,
+  type BulkCorrectAttendanceResult,
   type CorrectAttendance,
   type ProxyAttendance,
   type ProxyStaff,
 } from "@/lib/attendance-records-api";
 import type { ActionFailure, ActionResult } from "../staff-members/[id]/actions";
+import { BULK_CORRECTION_MAX } from "./attendance-query";
 
 // 출퇴근 기록 보정 · 「이상 없음」 · 대신 등록 · 이력(WHALEERP-218 · 220). 메뉴 권한 · 업무 범위 · 규칙(3개월 · 동의 · 계약 · 충돌)은 api 가
 // 다시 본다. server action 은 공개 엔드포인트라 경로에 넣는 id 와 날짜 · 점포 조건 모양만 다시 본다. 실패 모양은 근무스케줄과 같다.
@@ -54,6 +58,25 @@ export async function correctAttendanceAction(recordId: unknown, body: CorrectAt
   } catch (error) {
     refresh();
     return failureOf(error, "보정", { recordId });
+  }
+}
+
+export type BulkEditResult = ActionResult<BulkCorrectAttendanceResult> & { code?: string };
+
+/** 일괄 보정(WHALEERP-792) — 줄 수(1~100) · 기록 ID · 중복만 다시 본다. 줄마다의 거절은 api 가 200 안 failed 로 돌려준다 */
+export async function bulkCorrectAttendanceAction(body: BulkCorrectAttendance): Promise<BulkEditResult> {
+  const items = Array.isArray(body?.items) ? body.items : [];
+  if (!items.length) return { ok: false, status: 400, message: "보정할 기록을 선택해 주세요." };
+  if (items.length > BULK_CORRECTION_MAX) return { ok: false, status: 400, message: "한 번에 100건까지 보정할 수 있습니다." };
+  const ids = items.map((i) => i?.recordId);
+  if (!ids.every(validId) || new Set(ids).size !== ids.length) return { ok: false, status: 400, message: "보정할 기록을 다시 선택해 주세요." };
+  try {
+    const result = await bulkCorrectAttendance(body);
+    refresh();
+    return { ok: true, ...result };
+  } catch (error) {
+    refresh();
+    return failureOf(error, "일괄 보정", { count: items.length });
   }
 }
 

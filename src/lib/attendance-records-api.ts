@@ -42,6 +42,18 @@ export async function correctAttendance(recordId: number, body: CorrectAttendanc
   return request(`/attendance-records/${recordId}/correction`, await send(body));
 }
 
+// 일괄 보정(WHALEERP-792) 요청 · 응답
+export type BulkCorrectAttendanceItem = Schemas["BulkCorrectAttendanceItemDto"];
+export type BulkCorrectAttendance = Schemas["BulkCorrectAttendanceDto"];
+export type BulkAttendancePunch = Schemas["BulkAttendancePunchDto"];
+export type BulkAttendancePair = Schemas["BulkAttendancePairDto"];
+export type BulkCorrectAttendanceResult = Schemas["BulkCorrectAttendanceResponseDto"];
+
+/** POST /attendance-records/corrections — 여러 짝을 같은 사유로 한 번에 보정. 되는 줄만 저장하고 줄마다 결과를 돌려준다(줄이 모두 실패해도 200) */
+export async function bulkCorrectAttendance(body: BulkCorrectAttendance): Promise<BulkCorrectAttendanceResult> {
+  return request("/attendance-records/corrections", await send(body));
+}
+
 /** POST /attendance-records/:id/review — 「이상 없음」(ATT-19) */
 export async function reviewAttendance(recordId: number): Promise<AttendanceEditResult> {
   return request(`/attendance-records/${recordId}/review`, await send());
