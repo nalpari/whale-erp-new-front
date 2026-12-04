@@ -1,16 +1,16 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createContext, use, useCallback, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { Button, Checkbox, ConfirmDialog, RowButton, DataTable, DetailTable, Field, FieldMessage, FormGroup, GuideBand, Select, SlidePanel, TextField, Textarea, TimeField, useAction, useToast, type Column } from "@/components/common";
+import { Blocked, Button, Checkbox, ConfirmDialog, RowButton, DataTable, DetailTable, Field, FieldMessage, FormGroup, GuideBand, Select, SlidePanel, TextField, Textarea, TimeField, useAction, useToast, type Column } from "@/components/common";
 import { usePagePermission } from "@/components/site/session-gate";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { BackdropInert } from "./backdrop-inert";
-import type { AttendanceHistory, ProxyStaff } from "@/lib/attendance-records-api";
+import type { AttendanceHistory, BulkCorrectAttendanceItem, ProxyStaff } from "@/lib/attendance-records-api";
 import { storeOptionLabel } from "@/lib/store-scope";
-import { correctAttendanceAction, getAttendanceHistoryAction, getProxyStaffAction, proxyAttendanceAction, reviewAttendanceAction, type EditResult } from "./actions";
+import { bulkCorrectAttendanceAction, correctAttendanceAction, getAttendanceHistoryAction, getProxyStaffAction, proxyAttendanceAction, reviewAttendanceAction, type EditResult } from "./actions";
 import { StoreNameWithType } from "@/components/site/store-type-tag";
-import { byLabel, editTail, fixPairIndex, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, leavesFixList, overnightNote, proxyPoints, shortDay, type DayRow, type FixRow } from "./attendance-query";
+import { applyBulkResult, BULK_CORRECTION_MAX, bulkItemOf, bulkPickable, bulkPreviewOf, byLabel, editTail, fixPairIndex, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, leavesFixList, overnightNote, proxyPoints, shortDay, sortForBulk, type BulkLineResult, type BulkPickBlock, type BulkRow, type BulkTimes, type DayRow, type FixRow } from "./attendance-query";
 
 // 보정이 필요한 기록의 표와 동작(데모 staff-sections.mjs fixList · fixForm · proxyForm · histDialog, WHALEERP-220). 기록이 있는 줄에는
 // 「보정」(정상 · 지각 · 보정됨 · 대신 등록한 기록도 다시 고친다 — 운영 정책 ATT-20 v283, WHALEERP-687), 확인 필요 사유가 남은 줄에는
@@ -19,6 +19,8 @@ import { byLabel, editTail, fixPairIndex, fixSaveNote, fixPoints, forcedNextDay,
 // 3개월이 지난 기록에는 보정 진입점을 두지 않는다(220). 수정 권한이 없으면 보정 · 이상 없음을, 등록 권한이 없으면 대신 등록을 두지 않는다.
 // 급여명세서가 확정된 기간이면 보정 패널 · 이상 없음 확인창 · 대신 등록 패널(고른 직원 · 날짜)에 경고를 보이고, 저장 결과도 같은 경고를
 // 토스트로 알린다(218 「급여에 영향이 갈 수 있다」).
+// 수정 권한이 있으면 줄 앞 체크박스로 여러 기록을 골라 같은 시각 · 같은 사유로 한 번에 보정한다(일괄 보정, WHALEERP-792) — 고를 수 있는 줄은 최근 3개월 ·
+// 짝 하나(bulkPickable), 한 번에 100건. 패널 안 체크 목록에서 줄마다 보정 전 → 후를 보고 빼거나 그 줄만 시각을 고치며, 되는 줄만 저장된다.
 
 const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 /** api 의 미래 시각 거절 문장 앞부분(attendance-edit.service assertNotFuture) — 이 거절만 출퇴근이 정상이 될 때까지 문장을 둔다. 코드가 없어 글자로 가른다 */
@@ -50,6 +52,14 @@ const hasReason = (r: FixRow) => punchesOf(r).some((p) => p?.reviewReason);
 const wasEdited = (r: FixRow) => punchesOf(r).some((p) => p && (p.isCorrected || p.entryMethod === "PROXY"));
 /** 짝 하나를 가리키는 기록 ID — 출근, 없으면 퇴근 */
 const anchorOf = (pair: FixRow["pairs"][number]) => (pair.checkIn ?? pair.checkOut)!.attendanceRecordId;
+const rowKeyOf = (r: Pick<FixRow, "staffMemberId" | "date">) => `${r.staffMemberId}-${r.date}`;
+
+const BULK_MAX_MESSAGE = `한 번에 ${BULK_CORRECTION_MAX}건까지 보정할 수 있습니다`;
+/** 일괄 보정에 고를 수 없는 줄의 말풍선(3개월 밖은 체크박스 자체가 없다) */
+const BULK_BLOCK_REASON: Record<Exclude<BulkPickBlock, "TOO_OLD">, string> = {
+  MANY_PAIRS: "출퇴근이 여러 번인 날은 [보정]으로 한 줄씩 고쳐 주세요",
+  NO_RECORD: "기록이 없는 날은 [출퇴근 대신 등록]으로 채워 주세요",
+};
 
 /**
  * 기록 보정 패널 · 보정 이력 창 제목 아래 대상 — 둥근 머리 정보 상자(8px · #c9d1de, 상세 화면 요약 띠와 같은 테두리) 안에 근무지 · 직원 · 날짜를 한 줄씩,
@@ -57,11 +67,19 @@ const anchorOf = (pair: FixRow["pairs"][number]) => (pair.checkIn ?? pair.checkO
  * 「김알바 · 11-18」라 무엇의 이름 · 날짜인지 이름표가 없었다)
  */
 function RecordTarget({ row }: { row: Pick<FixRow, "name" | "date" | "storeId" | "storeName" | "storeIsHq"> }) {
-  const rows: [string, ReactNode][] = [
-    ["근무지", <StoreNameWithType key="store" storeId={row.storeId} name={row.storeName} isHq={row.storeIsHq} />],
-    ["직원", row.name],
-    ["날짜", fullDay(row.date)],
-  ];
+  return (
+    <TargetBox
+      rows={[
+        ["근무지", <StoreNameWithType key="store" storeId={row.storeId} name={row.storeName} isHq={row.storeIsHq} />],
+        ["직원", row.name],
+        ["날짜", fullDay(row.date)],
+      ]}
+    />
+  );
+}
+
+/** 패널 제목 아래 둥근 정보 상자 — 기록 보정(RecordTarget) · 일괄 보정이 함께 쓴다 */
+function TargetBox({ rows }: { rows: [string, ReactNode][] }) {
   return (
     <dl className="flex flex-col gap-[6px] rounded-[8px] border border-[#c9d1de] bg-white px-[16px] py-[12px] text-[14px]">
       {rows.map(([label, value]) => (
@@ -168,6 +186,32 @@ export function FixList({
   const trigger = useRef<HTMLElement | null>(null);
   const manyStores = new Set(rows.map((r) => r.storeId)).size > 1;
 
+  // 일괄 보정 선택 — 줄 키(직원-날짜)로 들고, 주소(기간 · 필터 · 날짜 · 전체 기록 보기)가 바뀌면 비운다. 목록을 새로 받아 빠진 줄 · 고를 수 없게 된 줄은 세지 않는다
+  const searchKey = useSearchParams().toString();
+  const [pick, setPick] = useState<{ at: string; keys: ReadonlySet<string> }>({ at: searchKey, keys: new Set() });
+  const pickable = permission.update ? rows.filter((r) => bulkPickable(r, editableFrom).ok) : [];
+  const picked = pick.at === searchKey ? pickable.filter((r) => pick.keys.has(rowKeyOf(r))) : [];
+  const setPicked = (list: FixRow[]) => setPick({ at: searchKey, keys: new Set(list.map(rowKeyOf)) });
+  const togglePick = (row: FixRow, on: boolean) => {
+    if (!on) return setPicked(picked.filter((r) => r !== row));
+    if (picked.length >= BULK_CORRECTION_MAX) return toast(BULK_MAX_MESSAGE);
+    setPicked([...picked, row]);
+  };
+  const allPicked = pickable.length > 0 && picked.length === Math.min(pickable.length, BULK_CORRECTION_MAX);
+  const pickAll = (on: boolean) => {
+    if (!on) return setPicked([]);
+    // 100건을 넘으면 위에서부터 100건만 고른다
+    if (pickable.length > BULK_CORRECTION_MAX) toast(BULK_MAX_MESSAGE);
+    setPicked(pickable.slice(0, BULK_CORRECTION_MAX));
+  };
+  const [bulk, setBulk] = useState<FixRow[] | null>(null);
+  const bulkTrigger = useRef<HTMLDivElement>(null);
+  // 일괄 저장 중에는 패널을 닫지 않는다(바탕 · Esc · [취소]) — 닫으면 응답의 줄별 실패가 사라진다. 저장 transition 을 여기 두어 패널 onClose 가 본다
+  const [bulkBusy, startBulk] = useTransition();
+  const closeBulk = () => {
+    if (!bulkBusy) setBulk(null);
+  };
+
   const done = useEditDone();
   const openFix = (row: FixRow) => {
     trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -189,6 +233,31 @@ export function FixList({
     });
 
   const columns: Column<FixRow>[] = [
+    ...(permission.update
+      ? [
+          {
+            header: "선택",
+            width: "w-[56px]",
+            cell: (r: FixRow) => {
+              const can = bulkPickable(r, editableFrom);
+              const label = `${r.name} ${shortDay(r.date)} 선택`;
+              if (can.ok)
+                return (
+                  <span className="inline-flex">
+                    <Checkbox label="" aria-label={label} checked={picked.includes(r)} onChange={(e) => togglePick(r, e.target.checked)} />
+                  </span>
+                );
+              // 3개월 밖 줄은 체크박스를 두지 않는다([보정]도 없다). 짝이 여럿 · 기록이 없는 날은 막고 까닭을 말풍선으로(2026-12-04 사용자 결정)
+              if (can.reason === "TOO_OLD") return null;
+              return (
+                <Blocked floating reason={BULK_BLOCK_REASON[can.reason]}>
+                  <Checkbox label="" aria-label={label} checked={false} disabled />
+                </Blocked>
+              );
+            },
+          } satisfies Column<FixRow>,
+        ]
+      : []),
     {
       header: "직원",
       width: "w-[140px]",
@@ -236,8 +305,51 @@ export function FixList({
     <>
       {/* 비었을 때 열 이름 줄은 두고 그 아래 빈 칸이 본문 남는 높이를 채운다 — 기간이 늘 걸려 있어 문구는 하나다(직원 · 점포 목록과 같다, 2026-11-04 사용자 지정) */}
       <BackdropInert>
-        <DataTable columns={columns} rows={rows} rowKey={(r) => `${r.staffMemberId}-${r.date}`} empty={empty} fillEmpty />
+        {/* 일괄 보정 줄 — 전체 선택(보이는 줄 중 고를 수 있는 줄) · 고른 건수 · [일괄 보정]. 알림함의 전체 선택 줄과 같은 모양(한 줄 가운데 맞춤).
+            바깥 div 는 늘 그려 일괄 보정 패널을 닫을 때 포커스가 돌아올 자리로 쓴다 — 저장 뒤 선택이 비거나 줄이 목록에서 빠져 [일괄 보정]이 사라져도
+            포커스가 body 로 떨어지지 않게. 고를 줄이 없으면 높이 0 에 위 칸 간격(12px)을 되돌려 자리를 차지하지 않는다 */}
+        <div ref={bulkTrigger} tabIndex={-1} className={pickable.length > 0 ? "flex items-center gap-[12px] outline-none" : "-mt-[12px] outline-none"}>
+          {pickable.length > 0 && (
+            <>
+              <Checkbox label="전체 선택" checked={allPicked} indeterminate={picked.length > 0 && !allPicked} onChange={(e) => pickAll(e.target.checked)} />
+              {picked.length > 0 && (
+                <>
+                  <span className="text-[14px] text-erp-ink">
+                    <b className="font-semibold">{picked.length}</b>건 선택
+                  </span>
+                  <Button
+                    variant="soft"
+                    onClick={() => {
+                      setBulk(sortForBulk(picked));
+                      setRound((n) => n + 1);
+                    }}
+                  >
+                    일괄 보정
+                  </Button>
+                </>
+              )}
+            </>
+          )}
+        </div>
+        <DataTable columns={columns} rows={rows} rowKey={rowKeyOf} empty={empty} fillEmpty />
       </BackdropInert>
+      <SlidePanel id="attendance-bulk-fix" open={bulk !== null} onClose={closeBulk} label="출퇴근 기록 일괄 보정" trigger={bulkTrigger} closeOnBackdrop>
+        {bulk && (
+          <BulkFixForm
+            key={round}
+            rows={bulk}
+            manyStores={manyStores}
+            busy={bulkBusy}
+            startTransition={startBulk}
+            onClose={() => setBulk(null)}
+            onSaved={(allDone) => {
+              // 저장한 줄은 목록에서 「수정됨」으로 남는다 — 선택은 비우고 패널이 결과를 들고 있는다
+              setPicked([]);
+              if (allDone) setBulk(null);
+            }}
+          />
+        )}
+      </SlidePanel>
       {/* BP 마스터 등록처럼 바탕을 어둡게 깔고, 바탕을 누르면 닫는다(2026-11-05 사용자 지정, 3팀 확인 필요) */}
       <SlidePanel id="attendance-fix" open={fix !== null} onClose={() => setFix(null)} label="출퇴근 기록 보정" trigger={trigger} closeOnBackdrop>
         {fix && (
@@ -528,6 +640,316 @@ function FixForm({ fix, onPick, onClose, onDone }: { fix: Fix; onPick: (i: numbe
   );
 }
 
+// 출퇴근 기록 일괄 보정 패널(WHALEERP-792, 2026-12-04 사용자 결정). 「맞출 시각」(출근 · 퇴근, 하나 이상)과 사유 하나를 고른 줄 모두에 쓰고, 아래 체크 목록에서
+// 줄마다 보정 전 → 보정 후(fixPoints 로 api 가 저장할 순간과 같게 — bulkPreviewOf)를 보며 빼거나 [시각 고치기]로 그 줄만 다른 시각을 넣는다. 바뀐 값이 없는 줄 ·
+// 아직 오지 않은 시각인 줄은 저장에서 빠진다. 저장은 되는 줄만 되고, 걸린 줄은 사유와 함께 남아 고쳐서 다시 저장한다.
+
+/** 체크 목록 한 줄 — 짝은 저장 결과가 돌려준 지금 값으로 갈아 끼운다 */
+type BulkLine = {
+  key: string;
+  row: FixRow;
+  pair: BulkRow["pairs"][number];
+  /** 이번 저장에 넣나(사용자 체크) */
+  on: boolean;
+  /** [시각 고치기]로 넣은 그 줄만의 시각 — null 이면 「맞출 시각」 */
+  own: { checkIn: string; checkOut: string } | null;
+  editing: boolean;
+  /** 저장 결과(applyBulkResult) — 완료 · 바뀐 값 없음은 잠근다. 실패는 문장을 두고, 짝을 찾지 못한 줄(pair null · 404)만 잠근다 */
+  result: BulkLineResult | null;
+};
+
+const BULK_FUTURE = "아직 오지 않은 시각은 등록할 수 없습니다.";
+const BULK_PAYSLIP_TOAST = "급여명세서가 확정된 기간의 기록이 있습니다. 고치면 급여에 영향이 갈 수 있습니다.";
+const BULK_RECALC = "급여명세서는 「출퇴근으로 다시 계산」을 눌러야 반영됩니다.";
+/** 결과를 모르는 실패 — actions.ts SAVE_UNKNOWN 과 같은 문장(서버 액션 호출 자체가 끊긴 때) */
+const BULK_UNKNOWN = "저장 결과를 확인하지 못했습니다. 화면을 새로 불러왔으니 확인해 주세요.";
+/** 실패 줄을 다시 받아 보니 맞출 값과 같다 — 500 이었지만 실제로는 저장된 줄 등 */
+const BULK_ALREADY = "이미 반영되어 있습니다.";
+const validTime = (t: string) => (TIME.test(t) ? t : "");
+const dayWithWeek = (day: string) => `${shortDay(day)}(${"일월화수목금토"[new Date(`${day}T00:00:00Z`).getUTCDay()]})`;
+
+function BulkFixForm({
+  rows,
+  manyStores,
+  busy,
+  startTransition,
+  onClose,
+  onSaved,
+}: {
+  rows: FixRow[];
+  manyStores: boolean;
+  /** 저장 중 — 부모가 들고 패널 닫기를 막는다 */
+  busy: boolean;
+  startTransition: (action: () => Promise<void>) => void;
+  onClose: () => void;
+  onSaved: (allDone: boolean) => void;
+}) {
+  const router = useRouter();
+  const toast = useToast();
+  const bulkCorrect = useAction(bulkCorrectAttendanceAction, { overlay: false });
+  const [lines, setLines] = useState<BulkLine[]>(() =>
+    rows.map((row) => ({ key: rowKeyOf(row), row, pair: row.pairs[0], on: true, own: null, editing: false, result: null })),
+  );
+  const [checkIn, setCheckIn] = useState("");
+  const [checkOut, setCheckOut] = useState("");
+  const [reason, setReason] = useState("");
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [summary, setSummary] = useState<string | null>(null);
+  const ids = useId();
+  const patch = (key: string, next: Partial<BulkLine>) => setLines((list) => list.map((l) => (l.key === key ? { ...l, ...next } : l)));
+
+  // 줄마다 넣을 시각 · 미리보기 · 저장 대상인가
+  const view = lines.map((line) => {
+    const times = line.own ?? { checkIn, checkOut };
+    const inTime = validTime(times.checkIn);
+    const outTime = validTime(times.checkOut);
+    const row = { date: line.row.date, pairs: [line.pair] };
+    const preview = bulkPreviewOf(row, inTime, outTime);
+    const locked = line.result?.kind === "done" || line.result?.kind === "unchanged" || (line.result?.kind === "failed" && line.result.locked);
+    const ownInvalid = !!line.own && [line.own.checkIn, line.own.checkOut].some((t) => t && !TIME.test(t));
+    const skipped = !!preview && (preview.unchanged || preview.future);
+    const item: BulkCorrectAttendanceItem | null = locked || !line.on || !preview || skipped ? null : bulkItemOf(row, inTime, outTime);
+    return { line, preview, locked, skipped, ownInvalid, item };
+  });
+  const targets = view.filter((v) => v.item);
+  const staffCount = new Set(lines.map((l) => l.row.staffMemberId)).size;
+  const confirmedCount = lines.filter((l) => l.row.isPayslipConfirmed).length;
+  const noTime = !checkIn && !checkOut && lines.every((l) => !l.own);
+  // 덜 친 시각(맞출 시각 · [시각 고치기])이 있으면 저장 대상이 0건이어도 버튼을 열어 save() 검사가 칸을 짚게 한다
+  const partial = [checkIn, checkOut].some((t) => t && !TIME.test(t)) || view.some((v) => v.ownInvalid && v.line.on && !v.locked);
+
+  const save = () => {
+    const next = pickErrors({
+      checkIn: checkIn && !TIME.test(checkIn) ? "출근 시각을 시 · 분까지 입력해 주세요." : undefined,
+      checkOut: checkOut && !TIME.test(checkOut) ? "퇴근 시각을 시 · 분까지 입력해 주세요." : undefined,
+      reason: reason.trim() ? undefined : "보정 사유를 입력해 주세요.",
+    });
+    setErrors(next);
+    if (Object.keys(next).length > 0) return focusFirstError(ids);
+    // [시각 고치기]에 덜 친 시각이 있으면 그 줄을 펼쳐 둔다
+    const badOwn = view.filter((v) => v.ownInvalid && v.line.on && !v.locked);
+    if (badOwn.length) {
+      setLines((list) => list.map((l) => (badOwn.some((v) => v.line.key === l.key) ? { ...l, editing: true } : l)));
+      return setSummary("[시각 고치기]의 시각을 시 · 분까지 입력해 주세요.");
+    }
+    const sent = targets.map((v) => v.line.key);
+    startTransition(async () => {
+      // 서버 액션 호출 자체가 끊김(연결 실패 · 배포로 action ID 어긋남) — 결과를 모르는 5xx 와 같이 닫고 새로 받은 목록으로 확인하게 한다
+      const result = await bulkCorrect({ items: targets.map((v) => v.item!), reason: reason.trim() }).catch(() => null);
+      if (!result) {
+        toast(BULK_UNKNOWN);
+        router.refresh();
+        onClose();
+        return;
+      }
+      if (!result.ok) {
+        // 요청 전체가 거절(4xx)이면 패널을 둔다. 결과를 모르는 실패(5xx · 연결)는 닫고 새로 받은 목록으로 확인하게 한다
+        toast(result.message);
+        router.refresh();
+        if (result.status === undefined || result.status >= 500) onClose();
+        return;
+      }
+      router.refresh();
+      onSaved(result.failed.length === 0);
+      if (result.failed.length === 0) {
+        const head = result.corrected.length ? `${result.corrected.length}건을 보정했습니다.` : "바뀐 값이 없어 보정하지 않았습니다.";
+        const tail = result.corrected.length ? ` ${result.isPayslipConfirmed ? `${BULK_PAYSLIP_TOAST} ` : ""}${BULK_RECALC}` : "";
+        toast(head + tail);
+        return;
+      }
+      // 그사이 다른 관리자가 고친 줄(409)은 최신 값으로 보정 전을 다시 보인다. 짝을 찾지 못한 줄(404)은 잠근다.
+      // pair 가 null 이고 404 가 아닌 줄 — 보통 500, 연속 3건 실패 뒤 시도하지 않은 줄 포함 — 은 그대로 두어 다시 시도한다
+      setLines((list) => applyBulkResult(list, sent, result));
+      setSummary(
+        `${result.corrected.length}건을 보정했고 ${result.failed.length}건은 보정하지 못했습니다.${result.isPayslipConfirmed ? ` ${BULK_PAYSLIP_TOAST}` : ""} ${BULK_RECALC}`,
+      );
+    });
+  };
+
+  return (
+    <div id={ids} className="contents">
+      <div className="flex flex-col gap-[8px]">
+        <h2 className="text-[18px] font-semibold text-erp-ink">출퇴근 기록 일괄 보정</h2>
+        <TargetBox rows={[["대상", `선택한 기록 ${lines.length}건 · 직원 ${staffCount}명`]]} />
+      </div>
+      {confirmedCount > 0 && <PayslipWarning text={`급여명세서가 확정된 기간의 기록 ${confirmedCount}건이 있습니다. 고치면 급여에 영향이 갈 수 있습니다.`} />}
+      {/* 저장 중에는 입력을 막는다 — 응답 전에 바뀐 시각이 결과와 어긋나지 않게 */}
+      <fieldset disabled={busy} className="contents">
+        <FormGroup title="맞출 시각">
+          <MessageRow>
+            <MessageField label="출근" message={<FieldMessage id={`${ids}-checkIn`} message={errors.checkIn} />}>
+              <TimeField
+                aria-label="맞출 출근 시각"
+                value={checkIn}
+                {...invalidProps(ids, errors, "checkIn")}
+                onChange={(v) => {
+                  setCheckIn(v);
+                  setErrors((x) => clearError(x, "checkIn"));
+                }}
+              />
+            </MessageField>
+            <MessageField label="퇴근" message={<FieldMessage id={`${ids}-checkOut`} message={errors.checkOut} />}>
+              <TimeField
+                aria-label="맞출 퇴근 시각"
+                value={checkOut}
+                {...invalidProps(ids, errors, "checkOut")}
+                onChange={(v) => {
+                  setCheckOut(v);
+                  setErrors((x) => clearError(x, "checkOut"));
+                }}
+              />
+            </MessageField>
+          </MessageRow>
+          <span className="text-[12px] leading-[1.5] text-erp-muted">
+            비워 둔 쪽은 기록마다 원래 시각을 그대로 둡니다. 퇴근 시각이 출근 시각보다 이르거나 같으면 다음 날 퇴근으로 저장됩니다.
+          </span>
+          <MessageField label="보정 사유" required message={<FieldMessage id={`${ids}-reason`} message={errors.reason} />}>
+            <Textarea
+              aria-label="보정 사유"
+              rows={2}
+              maxLength={500}
+              value={reason}
+              {...invalidProps(ids, errors, "reason")}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setErrors((x) => clearError(x, "reason"));
+              }}
+              placeholder="예: 근무스케줄 시각으로 일괄 보정. 점장 확인."
+            />
+          </MessageField>
+        </FormGroup>
+        <FormGroup title={`보정할 기록 ${targets.length}건`}>
+          {/* 줄이 많아도(최대 100) 아래 안내 · 버튼이 멀어지지 않게 목록만 스크롤한다 */}
+          <ul className="flex max-h-[420px] flex-col overflow-y-auto rounded-[2px] border border-erp-thead-line">
+            {view.map(({ line, preview, locked, skipped, item }) => {
+              const failed = line.result?.kind === "failed" ? line.result : null;
+              // 실패 줄을 다시 받아 보니 맞출 값과 같으면(500 이었지만 저장됨 등) 빨간 실패 대신 「이미 반영되어 있습니다.」
+              const already = !!failed && !failed.locked && !!preview?.unchanged;
+              const dim = locked || (!!preview && preview.unchanged);
+              return (
+                <li key={line.key} className={`flex flex-col gap-[6px] border-b border-erp-thead-line px-[12px] py-[10px] last:border-b-0 ${dim ? "bg-erp-thead-bg" : ""}`}>
+                  <div className="flex min-w-0 items-center gap-[6px]">
+                    <Checkbox
+                      label=""
+                      aria-label={`${line.row.name} ${shortDay(line.row.date)} 이번 보정에 넣기`}
+                      checked={!!item || (line.on && !locked && !skipped && !preview && !line.own)}
+                      disabled={locked || skipped}
+                      onChange={(e) => patch(line.key, { on: e.target.checked })}
+                    />
+                    <span className="min-w-0 truncate text-[14px] font-medium text-erp-ink">
+                      {line.row.name}
+                      {manyStores && <Sub> {storeOptionLabel({ name: line.row.storeName, isHq: line.row.storeIsHq })}</Sub>}
+                    </span>
+                    <span className="shrink-0 text-[14px] text-erp-label">{dayWithWeek(line.row.date)}</span>
+                    <span className="flex flex-1 flex-wrap justify-end gap-[4px]">
+                      {line.row.isPayslipConfirmed && <Mark tone="warn">확정 명세서</Mark>}
+                      {line.own && !locked && <Mark tone="info">개별</Mark>}
+                      {line.result?.kind === "done" && <Mark tone="info">완료</Mark>}
+                      {(line.result?.kind === "unchanged" || (!locked && preview?.unchanged)) && <Mark tone="warn">바뀐 값 없음</Mark>}
+                    </span>
+                  </div>
+                  {line.result?.kind === "done" ? (
+                    <BulkTimesLine before={line.result.before} after={line.result.after} />
+                  ) : (
+                    <BulkTimesLine before={preview?.before ?? beforeOf(line)} after={preview?.after ?? null} />
+                  )}
+                  {!locked && preview?.future && <p className="text-[13px] text-erp-off">{BULK_FUTURE}</p>}
+                  {failed && (already ? <p className="text-[13px] text-erp-label">{BULK_ALREADY}</p> : <p className="text-[13px] text-erp-off">{failed.message}</p>)}
+                  {!locked && (
+                    <div className="flex flex-col gap-[6px]">
+                      {line.editing ? (
+                        <>
+                          <MessageRow>
+                            <Field label="출근">
+                              <TimeField aria-label={`${line.row.name} ${shortDay(line.row.date)} 출근`} value={line.own?.checkIn ?? ""} onChange={(v) => patch(line.key, { own: { checkIn: v, checkOut: line.own?.checkOut ?? "" } })} />
+                            </Field>
+                            <Field label="퇴근">
+                              <TimeField aria-label={`${line.row.name} ${shortDay(line.row.date)} 퇴근`} value={line.own?.checkOut ?? ""} onChange={(v) => patch(line.key, { own: { checkIn: line.own?.checkIn ?? "", checkOut: v } })} />
+                            </Field>
+                          </MessageRow>
+                          <span className="flex justify-end gap-[6px]">
+                            <RowButton onClick={() => patch(line.key, { own: null, editing: false })}>맞출 시각으로</RowButton>
+                            <RowButton
+                              onClick={() => {
+                                // 「맞출 시각」과 같거나 둘 다 비면 개별 시각을 두지 않는다 — 「개별」 꼬리표 · 따로 고친 줄로 남지 않게
+                                const own = line.own;
+                                const plain = !own || (own.checkIn === checkIn && own.checkOut === checkOut) || (!own.checkIn && !own.checkOut);
+                                patch(line.key, plain ? { own: null, editing: false } : { editing: false });
+                              }}
+                            >
+                              닫기
+                            </RowButton>
+                          </span>
+                        </>
+                      ) : (
+                        <span className="flex justify-end">
+                          <RowButton onClick={() => patch(line.key, { editing: true, own: line.own ?? { checkIn, checkOut } })}>시각 고치기</RowButton>
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </FormGroup>
+      </fieldset>
+      <GuideBand
+        title="일괄 보정 안내"
+        lines={[
+          "최근 3개월 이내의 기록만 보정할 수 있으며, 미래 시각은 등록할 수 없습니다.",
+          "기록마다 보정 이력이 남고, 직원 근무 앱에 연필 아이콘으로 표시됩니다.",
+          "보정한 기록의 확인 필요 사유가 해제됩니다.",
+          "비워 둔 시각은 기록마다 원래 값을 유지합니다.",
+          "퇴근 시각이 출근 시각과 같거나 이전인 경우, 다음 날 퇴근한 것으로 처리됩니다.",
+          "출근 시각이 퇴근 시각과 같거나 이후인 경우, 전날 출근한 것으로 처리됩니다.",
+          BULK_RECALC,
+        ]}
+      />
+      {summary && (
+        <p role="alert" className="text-[14px] text-erp-off">
+          {summary}
+        </p>
+      )}
+      <div className="flex justify-center gap-[6px]">
+        <Button variant="off" onClick={onClose} disabled={busy}>
+          취소
+        </Button>
+        <Blocked floating reason={busy || targets.length || partial ? undefined : noTime ? "맞출 출근 · 퇴근 시각을 하나 이상 입력해 주세요." : "보정할 기록이 없습니다."}>
+          <Button onClick={save} disabled={busy || (targets.length === 0 && !partial)}>
+            {busy ? "보정하는 중…" : `${targets.length}건 보정`}
+          </Button>
+        </Blocked>
+      </div>
+    </div>
+  );
+}
+
+/** 시각을 넣기 전의 보정 전 글자 */
+function beforeOf(line: BulkLine): BulkTimes {
+  const { checkIn, checkOut } = line.pair;
+  return { checkIn: checkIn?.time ?? null, checkOut: checkOut ? checkOut.time + laterDayMark(line.row.date, checkOut.recordedAt) : null };
+}
+
+/** 「출근 09:05 → 09:00 · 퇴근 없음 → 18:00(다음날)」 — 바뀌는 쪽만 먹색, 그대로인 쪽은 회색. 보정 후를 모르면(시각 전) 보정 전만 */
+function BulkTimesLine({ before, after }: { before: BulkTimes; after: BulkTimes | null }) {
+  const side = (label: string, b: string | null, a: string | null | undefined) => {
+    const changed = after !== null && b !== a;
+    return (
+      <span className={changed ? "text-erp-ink" : "text-erp-label"}>
+        {label} {b ?? "없음"}
+        {after !== null && changed && <> → <b className="font-semibold">{a ?? "없음"}</b></>}
+      </span>
+    );
+  };
+  return (
+    <p className="flex flex-wrap gap-x-[12px] pl-[26px] text-[13px]">
+      {side("출근", before.checkIn, after?.checkIn)}
+      {side("퇴근", before.checkOut, after?.checkOut)}
+    </p>
+  );
+}
+
 // 출퇴근 대신 등록(데모 proxyForm, 운영 정책 ATT-20 · 26): 직원 · 날짜 · 출근 · 퇴근 · 사유(필수). 직원 선택지는 그날 체결 완료 계약이 있는
 // 직원(STAFF-29) — 대신 등록 대상이 아닌 직원(api `isProxy` false)은 기록 없는 날을 보정으로 채운다(2026-10-26). 등록 권한이 없으면 버튼을 두지 않는다.
 export function ProxyButton({ stores, today, editableFrom }: { stores: string; today: string; editableFrom: string }) {
@@ -778,9 +1200,9 @@ function ProxyForm({ stores, today, editableFrom, onClose, onDone }: { stores: s
   );
 }
 
-/** 확정 · 발송된 급여명세서 기간이라는 경고 — 보정 · 이상 없음 · 대신 등록 모두 저장하기 전에 보인다(218) */
-function PayslipWarning() {
-  return <p className="rounded-[2px] bg-[#fff6e5] px-[12px] py-[10px] text-[14px] text-[#956013]">{PAYSLIP_WARNING}</p>;
+/** 확정 · 발송된 급여명세서 기간이라는 경고 — 보정 · 이상 없음 · 대신 등록 · 일괄 보정 모두 저장하기 전에 보인다(218) */
+function PayslipWarning({ text = PAYSLIP_WARNING }: { text?: string }) {
+  return <p className="rounded-[2px] bg-[#fff6e5] px-[12px] py-[10px] text-[14px] text-[#956013]">{text}</p>;
 }
 
 /** 퇴근이 출근보다 이르거나 같으면 다음 날 퇴근으로 저장된다는 것을 실제 날짜로 알린다(api 와 같은 규칙) */
