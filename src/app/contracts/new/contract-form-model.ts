@@ -460,6 +460,9 @@ export function weeklyHours(f: Schedule): number {
 /** 월 소정근로시간(시간) — 주 시간 × 4.345. 60시간 이상이면 4대보험 가입이 원칙이다(노무사 확인 2026-10-14, 질문 6) */
 export const monthlyHours = (f: Schedule) => weeklyHours(f) * WEEKS_PER_MONTH;
 
+/** 정직원 월 기본시간에 넣는 주 소정근로시간 상한(근로기준법 제50조) */
+const MAX_WEEKLY_HOURS = 40;
+
 /** 주휴시간 — 주 15시간 이상이면 주 시간 ÷ 5(8시간까지), 미만이면 0(노무사 확인 2026-10-14, 질문 1) */
 export const weeklyHolidayHours = (weekly: number) => (weekly >= 15 ? Math.min(8, weekly / 5) : 0);
 
@@ -467,10 +470,11 @@ export const weeklyHolidayHours = (weekly: number) => (weekly >= 15 ? Math.min(8
  * 정직원 월 기본시간 — (주 소정근로시간 + 주휴시간) × 4.345 를 정수로 반올림(주 40시간이면 208.56 → 209). 관리자가 고칠 수 있다
  * (2026-12-04 사용자 결정 — 예전엔 209 고정). 정직원만 쓰는 칸이라 늘 정직원 근무(위 근무 · 휴게시간, 요일별 시간표 없음)로 센다 —
  * 파트타이머로 고친 요일별 시간이 정직원으로 바꾼 뒤 칸에 남지 않게. 1 미만(근무 요일 없음)이면 비운다 — 임시저장은 빈 칸을 받고,
- * "0" 이면 1 이상 검사가 임시저장까지 막는다.
+ * "0" 이면 1 이상 검사가 임시저장까지 막는다. 주 소정근로시간은 법정 상한 40시간까지만 센다 — 넘는 시간은 월간 연장근무 칸 몫이라
+ * 두 번 들어가지 않게(2026-12-04 사용자 결정, 월 기본시간은 최대 209).
  */
 export function baseHoursOf(f: Schedule): string {
-  const weekly = weeklyHours({ ...f, employmentType: "FULL_TIME" });
+  const weekly = Math.min(MAX_WEEKLY_HOURS, weeklyHours({ ...f, employmentType: "FULL_TIME" }));
   const hours = Math.round((weekly + weeklyHolidayHours(weekly)) * WEEKS_PER_MONTH);
   return hours >= 1 ? String(hours) : "";
 }
