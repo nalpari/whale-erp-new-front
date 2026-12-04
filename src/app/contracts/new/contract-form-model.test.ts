@@ -15,6 +15,8 @@ import {
   canRenew,
   renewalFromDetail,
   withEmploymentType,
+  withSchedule,
+  baseHoursOf,
   hoursOf,
   initialForm,
   withStore,
@@ -480,19 +482,47 @@ test("성별 · 외국인 여부 — 서명 요청은 성별을 골라야 하고
   assert.equal(temp.isForeigner, false);
 });
 
-test("월 기본시간 — 재계약은 비어 있으면 209 를 채우고, 이어 쓰기는 비운 칸을 그대로 둔다", () => {
+test("월 기본시간 — 재계약은 비어 있으면 근무로 계산한 값을 채우고, 이어 쓰기는 비운 칸을 그대로 둔다", () => {
   const now = new Date("2026-06-01T00:00:00Z");
-  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "PART_TIME", baseHours: null }), now).baseHours, "209");
-  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: null }), now).baseHours, "209");
+  // 월~목 09~18 휴게 12~13 — 주 32 + 주휴 6.4 → 167
+  const workDays = (["MON", "TUE", "WED", "THU"] as const).map((weekday) => ({
+    weekday, startTime: "09:00", endTime: "18:00", breakStartTime: "12:00", breakEndTime: "13:00",
+  })) as unknown as ContractDetail["workDays"];
+  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "PART_TIME", baseHours: null, workDays }), now).baseHours, "167");
+  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: null, workDays }), now).baseHours, "167");
   assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 174 }), now).baseHours, "174");
-  // 1 이상 검사 전에 0 으로 저장한 계약도 209 로 연다
-  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 0 }), now).baseHours, "209");
+  // 1 이상 검사 전에 0 으로 저장한 계약도 계산한 값으로 연다
+  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 0, workDays }), now).baseHours, "167");
   assert.equal(fromDetail(detailOf({ employmentType: "FULL_TIME", baseHours: null })).baseHours, "");
 });
 
-test("고용 형태 — 정직원으로 바꿀 때 월 기본시간이 비어 있으면 209 를 채운다", () => {
+test("월 기본시간 계산 — (주 시간 + 주휴시간) × 4.345 를 정수로 반올림, 주휴는 주 15시간 이상일 때만 주 시간 ÷ 5(8시간까지)", () => {
+  const sp = (sh: string, eh: string) => ({ start: { hour: sh, minute: "00" as const }, end: { hour: eh, minute: "00" as const } });
+  // 월~금 09~18, 휴게 1시간 — 주 40 + 주휴 8 = 48 × 4.345 = 208.56
+  assert.equal(baseHoursOf(filled()), "209");
+  // 월~목 — 주 32 + 주휴 6.4 = 38.4 × 4.345 = 166.848
+  assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED", "THU"] })), "167");
+  // 주 15시간 — 주휴 3 → 18 × 4.345 = 78.21
+  assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED"], work: sp("09", "14"), rest: sp("00", "00") })), "78");
+  // 주 14시간 — 주휴 없음 → 14 × 4.345 = 60.83
+  assert.equal(baseHoursOf(filled({ days: ["MON", "TUE"], work: sp("09", "16"), rest: sp("00", "00") })), "61");
+  // 주휴는 8시간까지 — 월~토 주 48 + 8 = 56 × 4.345 = 243.32
+  assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED", "THU", "FRI", "SAT"] })), "243");
+  // 요일별 시간표(파트타이머만 쓴다)도 센다 — 월 09~13(휴게 12~13 → 3시간) + 화~금 8 = 35 + 7 = 42 × 4.345 = 182.49
+  assert.equal(baseHoursOf(filled({ employmentType: "PART_TIME", dayTimes: { MON: { work: sp("09", "13"), rest: sp("12", "13") } } })), "182");
+});
+
+test("근무 요일 · 시간을 바꾸면 월 기본시간을 다시 계산하고, 관리자가 고친 값은 근무를 다시 바꿀 때까지 둔다", () => {
+  const edited = { ...filled(), baseHours: "200" };
+  assert.equal(edited.baseHours, "200");
+  const fewer = withSchedule(edited, { days: ["MON", "TUE", "WED", "THU"] });
+  assert.equal(fewer.baseHours, "167");
+  assert.deepEqual(fewer.days, ["MON", "TUE", "WED", "THU"]);
+});
+
+test("고용 형태 — 정직원으로 바꿀 때 월 기본시간이 비어 있으면 근무로 계산한 값을 채운다", () => {
   const draft = fromDetail(detailOf({ employmentType: "PART_TIME", baseHours: null }));
-  assert.equal(withEmploymentType(draft, "FULL_TIME").baseHours, "209");
+  assert.equal(withEmploymentType(draft, "FULL_TIME").baseHours, baseHoursOf(draft));
   assert.equal(withEmploymentType({ ...draft, baseHours: "174" }, "FULL_TIME").baseHours, "174");
   assert.equal(withEmploymentType(draft, "PART_TIME").baseHours, "");
   assert.equal(withEmploymentType(draft, "FULL_TIME").employmentType, "FULL_TIME");

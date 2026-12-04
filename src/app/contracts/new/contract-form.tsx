@@ -43,6 +43,7 @@ import {
   initialStoreIdOf,
   WEEKDAYS,
   withEmploymentType,
+  withSchedule,
   withStore,
   type ContractForm as Form,
   type CreateContractBody,
@@ -702,13 +703,14 @@ export function ContractForm({
     setForm((f) => {
       const dayTimes = { ...f.dayTimes };
       delete dayTimes[d];
-      return { ...f, days: f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d], dayTimes };
+      return withSchedule(f, { days: f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d], dayTimes });
     });
   // 위 근무시간 · 휴게시간을 바꾸면 켜진 요일을 모두 그 값으로 다시 채운다 — 표에서 요일별로 고친 시간은 덮어쓴다.
-  const setTop = (key: "work" | "rest", value: TimeSpan) => setForm((f) => ({ ...f, [key]: value, dayTimes: {} }));
+  // 근무를 바꾸면 정직원 월 기본시간을 다시 계산한다(withSchedule)
+  const setTop = (key: "work" | "rest", value: TimeSpan) => setForm((f) => withSchedule(f, { [key]: value, dayTimes: {} }));
   // 파트타이머 표에서 한 요일의 시간을 고친다
   const setDay = (d: Weekday, key: keyof DayTimes, value: TimeSpan) =>
-    setForm((f) => ({ ...f, dayTimes: { ...f.dayTimes, [d]: { ...timesOf(f, d), [key]: value } } }));
+    setForm((f) => withSchedule(f, { dayTimes: { ...f.dayTimes, [d]: { ...timesOf(f, d), [key]: value } } }));
 
   // 월급은 저장하지 않고 고용 형태별 급여 표로 셈해 보인다(현업 엑셀 견본, 2026-10-13).
   const monthly = monthlyWage(form);
