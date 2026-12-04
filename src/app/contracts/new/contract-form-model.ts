@@ -174,7 +174,7 @@ export function replaceConfirmBody(body: CreateContractBody, list: InProgressCon
 
 const span = (sh: string, eh: string): TimeSpan => ({ start: { hour: sh, minute: "00" }, end: { hour: eh, minute: "00" } });
 
-/** 월 기본시간 칸이 비었거나 1 미만이면 근무로 계산한 값으로 채운다 — 정직원 필수 검사(1 이상)에 그대로 걸리는 값을 들고 열지 않게 */
+/** 월 기본시간 칸이 비었거나 1 미만이면 근무로 계산한 값으로 채운다(근무 요일이 없으면 빈 칸) — 정직원 필수 검사(1 이상)에 그대로 걸리는 값을 들고 열지 않게 */
 const baseHoursOrComputed = (f: ContractForm) => (Number(f.baseHours) >= 1 && f.baseHours.trim() ? f.baseHours : baseHoursOf(f));
 
 /**
@@ -466,11 +466,13 @@ export const weeklyHolidayHours = (weekly: number) => (weekly >= 15 ? Math.min(8
 /**
  * 정직원 월 기본시간 — (주 소정근로시간 + 주휴시간) × 4.345 를 정수로 반올림(주 40시간이면 208.56 → 209). 관리자가 고칠 수 있다
  * (2026-12-04 사용자 결정 — 예전엔 209 고정). 정직원만 쓰는 칸이라 늘 정직원 근무(위 근무 · 휴게시간, 요일별 시간표 없음)로 센다 —
- * 파트타이머로 고친 요일별 시간이 정직원으로 바꾼 뒤 칸에 남지 않게.
+ * 파트타이머로 고친 요일별 시간이 정직원으로 바꾼 뒤 칸에 남지 않게. 1 미만(근무 요일 없음)이면 비운다 — 임시저장은 빈 칸을 받고,
+ * "0" 이면 1 이상 검사가 임시저장까지 막는다.
  */
 export function baseHoursOf(f: Schedule): string {
   const weekly = weeklyHours({ ...f, employmentType: "FULL_TIME" });
-  return String(Math.round((weekly + weeklyHolidayHours(weekly)) * WEEKS_PER_MONTH));
+  const hours = Math.round((weekly + weeklyHolidayHours(weekly)) * WEEKS_PER_MONTH);
+  return hours >= 1 ? String(hours) : "";
 }
 
 // 급여 계산(현업 엑셀 견본, 2026-10-13). 저장하지 않고 화면에만 보인다 — api 는 시급과 입력 칸만 받는다.

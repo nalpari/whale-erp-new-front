@@ -510,6 +510,9 @@ test("월 기본시간 계산 — (주 시간 + 주휴시간) × 4.345 를 정�
   assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED", "THU", "FRI", "SAT"] })), "243");
   // 정직원만 쓰는 칸이라 파트타이머 요일별 시간표는 세지 않는다 — 정직원 근무(위 칸, 월~금 8시간)로 209
   assert.equal(baseHoursOf(filled({ employmentType: "PART_TIME", dayTimes: { MON: { work: sp("09", "13"), rest: sp("12", "13") } } })), "209");
+  // 근무 요일이 없으면 비운다 — "0" 이면 1 이상 검사가 임시저장까지 막는다
+  assert.equal(baseHoursOf(filled({ days: [] })), "");
+  assert.deepEqual(problems(filled({ days: [], baseHours: baseHoursOf(filled({ days: [] })) }), true), []);
 });
 
 test("근무 요일 · 시간을 바꾸면 월 기본시간을 다시 계산하고, 관리자가 고친 값은 근무를 다시 바꿀 때까지 둔다", () => {
@@ -520,11 +523,20 @@ test("근무 요일 · 시간을 바꾸면 월 기본시간을 다시 계산하�
   const fewer = withSchedule(edited, { days: ["MON", "TUE", "WED", "THU"] });
   assert.equal(fewer.baseHours, "167");
   assert.deepEqual(fewer.days, ["MON", "TUE", "WED", "THU"]);
+  // 근무 · 휴게시간을 바꿔도 다시 센다 — 휴게 12~14 면 주 35 + 7 = 42 × 4.345 = 182.49
+  const rest = { start: { hour: "12", minute: "00" as const }, end: { hour: "14", minute: "00" as const } };
+  assert.equal(withSchedule(edited, { rest, dayTimes: {} }).baseHours, "182");
 });
 
 test("고용 형태 — 정직원으로 바꿀 때 월 기본시간이 비어 있으면 근무로 계산한 값을 채운다", () => {
   const draft = fromDetail(detailOf({ employmentType: "PART_TIME", baseHours: null }));
-  assert.equal(withEmploymentType(draft, "FULL_TIME").baseHours, baseHoursOf(draft));
+  // 요일이 없는 임시저장은 빈 칸 그대로(0 을 넣지 않는다)
+  assert.equal(withEmploymentType(draft, "FULL_TIME").baseHours, "");
+  // 월~목 09~18 근무가 있으면 주 32 + 6.4 → 167
+  const workDays = (["MON", "TUE", "WED", "THU"] as const).map((weekday) => ({
+    weekday, startTime: "09:00", endTime: "18:00", breakStartTime: "12:00", breakEndTime: "13:00",
+  })) as unknown as ContractDetail["workDays"];
+  assert.equal(withEmploymentType(fromDetail(detailOf({ employmentType: "PART_TIME", baseHours: null, workDays })), "FULL_TIME").baseHours, "167");
   // 파트타이머 요일별 시간이 달라도 정직원 근무(위 칸)로 센다 — 월 09~13 으로 고친 표가 칸에 남지 않는다
   const sp = (sh: string, eh: string) => ({ start: { hour: sh, minute: "00" as const }, end: { hour: eh, minute: "00" as const } });
   const pt = { ...filled({ employmentType: "PART_TIME" }), baseHours: "", dayTimes: { MON: { work: sp("09", "13"), rest: sp("12", "13") } } };
