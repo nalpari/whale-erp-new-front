@@ -45,6 +45,7 @@ import {
   withEmploymentType,
   withSchedule,
   weeklyHoursOverLimit,
+  WEEKS_PER_MONTH,
   withStore,
   type ContractForm as Form,
   type CreateContractBody,
@@ -1267,7 +1268,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                       <span className="mt-[2px] flex">
                         <GuideIcon />
                       </span>
-                      <span>{`주 ${Number(weeklyHours(form).toFixed(1))}시간 중 40시간을 넘는 ${Number(overLimit.toFixed(1))}시간은 월 기본시간에 넣지 않았습니다. 월간 연장근무에 입력해 주세요.`}</span>
+                      <span>{`월 기본시간 자동 계산은 주 40시간까지만 넣습니다. 넘는 주 ${Number(overLimit.toFixed(1))}시간(월 약 ${Math.round(overLimit * WEEKS_PER_MONTH)}시간)은 월간 연장근무에 입력해 주세요.`}</span>
                     </span>
                   )}
                 </PayTable>
