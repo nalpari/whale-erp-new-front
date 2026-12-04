@@ -43,6 +43,9 @@ import {
   initialStoreIdOf,
   WEEKDAYS,
   withEmploymentType,
+  withSchedule,
+  weeklyHoursOverLimit,
+  WEEKS_PER_MONTH,
   withStore,
   type ContractForm as Form,
   type CreateContractBody,
@@ -733,17 +736,19 @@ export function ContractForm({
     setForm((f) => {
       const dayTimes = { ...f.dayTimes };
       delete dayTimes[d];
-      return { ...f, days: f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d], dayTimes };
+      return withSchedule(f, { days: f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d], dayTimes });
     });
   // 위 근무시간 · 휴게시간을 바꾸면 켜진 요일을 모두 그 값으로 다시 채운다 — 표에서 요일별로 고친 시간은 덮어쓴다.
-  const setTop = (key: "work" | "rest", value: TimeSpan) => setForm((f) => ({ ...f, [key]: value, dayTimes: {} }));
+  // 근무를 바꾸면 정직원 월 기본시간을 다시 계산한다(withSchedule)
+  const setTop = (key: "work" | "rest", value: TimeSpan) => setForm((f) => withSchedule(f, { [key]: value, dayTimes: {} }));
   // 파트타이머 표에서 한 요일의 시간을 고친다
   const setDay = (d: Weekday, key: keyof DayTimes, value: TimeSpan) =>
-    setForm((f) => ({ ...f, dayTimes: { ...f.dayTimes, [d]: { ...timesOf(f, d), [key]: value } } }));
+    setForm((f) => withSchedule(f, { dayTimes: { ...f.dayTimes, [d]: { ...timesOf(f, d), [key]: value } } }));
 
   // 월급은 저장하지 않고 고용 형태별 급여 표로 셈해 보인다(현업 엑셀 견본, 2026-10-13).
   const monthly = monthlyWage(form);
   const fullPay = fullTimePay(form);
+  const overLimit = weeklyHoursOverLimit(form);
   const partPay = partTimePay(form);
   const wageNumber = Number(form.wage.replace(/\D/g, "")) || 0;
   const partTime = form.employmentType === "PART_TIME";
@@ -1312,6 +1317,15 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                     rowKey={(r) => r.key}
                     rowState={sumRowState}
                   />
+                  {/* 월 기본시간은 하루 8시간 · 주 40시간까지만 센다(WHALEERP-799) — 넘는 시간은 월간 연장근무 칸에 넣으라고 알린다. 월 환산은 그 칸과 같은 30분 단위 */}
+                  {overLimit > 0 && (
+                    <span className={`mt-[6px] flex items-start gap-[6px] break-keep ${HELP}`}>
+                      <span className="mt-[2px] flex">
+                        <GuideIcon />
+                      </span>
+                      <span>{`월 기본시간 자동 계산은 하루 8시간 · 주 40시간까지만 넣습니다. 넘는 주 ${Number(overLimit.toFixed(1))}시간(월 약 ${Math.round(overLimit * WEEKS_PER_MONTH * 2) / 2}시간)은 월간 연장근무에 입력해 주세요.`}</span>
+                    </span>
+                  )}
                 </PayTable>
               </FormRow>
               {/* 두 표 바로 아래 월급 · 연봉 한 줄 — 표에서 값을 바꿀 때 위 시급 · 월급 · 연봉 줄이 화면 밖이라 바뀐 월급이 안 보였다(2026-12-04 사용자 지정).
