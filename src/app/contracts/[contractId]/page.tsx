@@ -106,6 +106,7 @@ function fullTimePayRows(c: ContractDetail) {
               월급 <b className="font-semibold">{wonOrDash(monthly)}</b>{" "}
               <span className="text-erp-label">(급여 항목 {wonOrDash(c.wageAmount === null ? null : pay.payTotal)} + 비과세 항목 {wonOrDash(pay.taxFree)})</span>
             </span>
+            {/* #d9d9d9 — DESIGN.md 값 구분선, Figma 전용 색이라 토큰이 없다 */}
             <span aria-hidden className="h-[11px] w-px bg-[#d9d9d9]" />
             <span>
               연봉 <b className="font-semibold">{wonOrDash(monthly === null ? null : pay.annual)}</b>
