@@ -155,7 +155,7 @@ function Calc({ children, strong }: { children: ReactNode; strong?: boolean }) {
 }
 
 // 표 위 제목과 표. 급여 표가 둘씩 나란히 선다.
-// 표(급여항목 · 비과세)는 칸이 많아 입력마다 빨갛게 하지 않고 표 아래 오류만 보인다
+// 표(급여 항목 · 비과세)는 칸이 많아 입력마다 빨갛게 하지 않고 표 아래 오류만 보인다
 function PayTable({ title, errors, children }: { title: string; errors?: string[]; children: ReactNode }) {
   const errorId = useId();
   return (
@@ -516,8 +516,9 @@ export function ContractForm({
   // 근무지가 하나뿐이면 미리 고르고(TO-DO 작성과 같다) 근무 장소도 그 근무지명으로 채운다. 본사 점포(권한 · 매칭이 있으면 선택지에 함께 오는 점포)는 세지 않는다 —
   // 매장이 하나뿐인 BP 도 본사 때문에 둘이 되어 미리 고르지 않게 되었다(본사 점포 설계, 2026-11-17)
   const branches = branchStores(stores);
-  // 이어 쓰기 · 재계약 · 수정 요청도 근무 장소가 비어 있으면 소속 근무지 이름으로 채워 연다 — 저장된 계약은 근무 장소를 비워 둔 채라(api 가 발송 · 서명 때
-  // 점포명을 넣는다) 재계약 화면에서 빈 칸으로 보였다(2026-12-04 사용자 지정). 고쳐 쓴 장소는 그대로다(withStore 와 같은 규칙)
+  // 이어 쓰기 · 재계약 · 수정 요청도 근무 장소가 비어 있으면 소속 근무지 이름으로 채워 연다 — 근무 장소를 비워 저장한 계약(2026-11-10 자동 채움 전
+  // 계약 · 관리자가 지운 계약)은 api 가 발송 · 서명 때 점포명을 넣어 칸이 빈 채라 재계약 화면에서 빈 칸으로 보였다(2026-12-04 사용자 지정).
+  // 고쳐 쓴 장소는 그대로다(withStore 와 같은 규칙)
   const [form, setForm] = useState<Form>(() =>
     initial ? withStore(initial, initial.storeId, stores) : withStore(initialForm(), initialStoreIdOf(branches, stores, listStoreId), stores),
   );
@@ -550,7 +551,8 @@ export function ContractForm({
       mounted.current = false;
     };
   }, []);
-  // 저장 · 종이 계약 등록 요청은 화면 전체 딤으로 감싼다 — 고쳐 쓰기(correction)는 「수정중」, 새 계약 · 임시저장 이어 쓰기 · 종이 계약 등록은 「등록중」
+  // [서명 요청] · [수정 저장] · [종이 계약 등록]은 화면 전체 딤으로 감싼다 — 고쳐 쓰기(correction)는 「수정중」, 새 계약 · 이어 쓰기(임시저장한 계약) ·
+  // 종이 계약 등록은 「등록중」. [임시저장]은 아래 createDraft · updateDraft 로 덮개 없이 보낸다
   const create = useAction(createContract, { kind: "create" });
   const update = useAction(updateContract, { kind: correction ? "update" : "create" });
   // 임시저장은 덮개(「등록중」) 없이 보낸다 — 화면에 머물러 이어 쓰는 저장이라 끝나면 토스트 「임시저장되었습니다.」만 띄운다(2026-12-04 사용자 지정).
@@ -773,7 +775,7 @@ export function ContractForm({
       ]
     : hourRows;
   const cell = (i: number) => (r: PayRow) => r.cells?.[i];
-  // 비과세 항목 · 급여항목 표의 합계 줄은 소정근로시간 표 합계 줄(소계 · 주휴수당 · 주급 · 월급여)과 같이 줄 바탕(group) · 굵은 이름으로 가른다(2026-12-04 사용자 지정)
+  // 비과세 항목 · 급여 항목 표의 합계 줄은 소정근로시간 표 합계 줄(소계 · 주휴수당 · 주급 · 월급여)과 같이 줄 바탕(group) · 굵은 이름으로 가른다(2026-12-04 사용자 지정)
   const sumRowState = (r: PayRow) => (r.key === "sum" ? ("group" as const) : undefined);
   const sumLabel = (r: PayRow) => (r.key === "sum" ? <span className="font-semibold">{r.label}</span> : r.label);
   const money = (key: "mealAllowance" | "carAllowance" | "childcareAllowance", label: string, placeholder: string) => (
@@ -784,7 +786,7 @@ export function ContractForm({
   );
   const taxFreeRows: PayRow[] = [
     // 세 수당의 비과세 한도(월 20만 원)를 「예: 200,000」 플레이스홀더로 보인다(입력한 값처럼 보이지 않게 「예:」 — 직무 칸과 같다) — 값은 채우지 않는다(2026-12-04 사용자 지정). 식대는 소득세법 제12조 제3호 러목,
-    // 자가운전보조금은 시행령 제12조 제3호, 육아수당(6세 이하 자녀 보육수당)은 제12조 제3호 머목 — 2024년부터 월 10만 → 20만 원, 2026년부터 자녀 1명당 20만 원
+    // 자가운전보조금은 시행령 제12조 제3호, 육아수당(6세 이하 자녀 보육수당)은 소득세법 제12조 제3호 머목 — 2024년부터 월 10만 → 20만 원, 2026년부터 자녀 1명당 20만 원
     { key: "meal", label: "식대", amount: money("mealAllowance", "식대", "예: 200,000") },
     { key: "car", label: "자가운전보조금", amount: money("carAllowance", "자가운전보조금", "예: 200,000") },
     { key: "child", label: "육아수당", amount: money("childcareAllowance", "육아수당", "예: 200,000") },
@@ -821,12 +823,12 @@ export function ContractForm({
       {/* 하는 일이 「작성 화면을 나가 목록으로」라 [목록] — 전엔 [취소]. 색은 옅은 회색(off): 이 화면에서 눈에 띌 버튼은 [서명 요청] 하나라
           「[목록]은 늘 Primary」 규칙의 예외로 둔다(2026-12-02 사용자 지정, DESIGN.md) */}
       {/* 저장하는 동안은 [목록] · [삭제]도 막는다 — 임시저장은 덮개가 없어(2026-12-04) 그 사이 화면을 떠나면 저장이 끝난 뒤 주소 바꾸기 ·
-          토스트가 다른 화면 위에서 돌고, 이어 쓰기는 저장과 삭제가 겹쳤다(리뷰) */}
+          토스트가 다른 화면 위에서 돌고, 이어 쓰기는 저장과 삭제가 겹쳤다(리뷰). 브라우저 뒤로 가기는 막지 못해 주소 바꾸기만 mounted 로 건너뛴다(토스트는 뜬다) */}
       <Button variant="off" onClick={() => setLeaving(true)} disabled={saving}>
         목록
       </Button>
-      {/* 처음 임시저장한 새 계약도 그 자리에서 [삭제]가 생긴다 — 이어 쓰기 화면과 같은 권한 · 버튼. 바깥에서 받은 버튼이라 감싸서 막는다 */}
-      <span inert={saving} className={`flex ${saving ? "opacity-40" : ""}`}>
+      {/* 처음 임시저장한 새 계약도 그 자리에서 [삭제]가 생긴다 — 이어 쓰기 화면과 같은 권한 · 버튼. 바깥에서 받은 deleteButton 에는 disabled 를 줄 수 없어 두 경우 모두 감싸서(inert · 흐림 40%) 막고, 버튼이 없으면 자리도 두지 않는다(empty:hidden — 버튼 사이 6px) */}
+      <span inert={saving} className={`flex empty:hidden ${saving ? "opacity-40" : ""}`}>
         {deleteButton ?? (savedId !== undefined && (
           <ContractPermission action="delete">
             <DeleteDraftButton contractId={savedId} back={back} cancelLabel="계속 작성" />
@@ -1306,7 +1308,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
               </FormRow>
               {/* 두 표 바로 아래 월급 · 연봉 한 줄 — 표에서 값을 바꿀 때 위 시급 · 월급 · 연봉 줄이 화면 밖이라 바뀐 월급이 안 보였다(2026-12-04 사용자 지정).
                   위 줄과 같은 값(셈만, 저장하지 않는다). 앞에 칸 아래 안내와 같은 둥근 꺾은선, 글자는 14px 회색에 금액만 먹색 600, 월급 · 연봉 사이는
-                  11px 세로선(#d9d9d9) — DetailTable 한 칸 여러 값과 같은 모양. 오른쪽 끝에 붙여 급여항목 표 금액 열 아래에 온다. 표 안 줄 · 황토 계산식 글자보다 이 모양을 골랐다(2026-12-04 사용자 지정) */}
+                  11px 세로선(#d9d9d9) — DetailTable 한 칸 여러 값과 같은 모양. 오른쪽 끝에 붙여 급여 항목 표 금액 열 아래에 온다. 표 안 줄 · 황토 계산식 글자보다 이 모양을 골랐다(2026-12-04 사용자 지정) */}
               <p className="flex items-center justify-end gap-[10px] text-[14px] text-erp-label">
                 <span className="flex items-center gap-[6px]">
                   <span aria-hidden className="mb-[4px] ml-[4px] size-[7px] shrink-0 rounded-bl-[4px] border-b border-l border-current" />

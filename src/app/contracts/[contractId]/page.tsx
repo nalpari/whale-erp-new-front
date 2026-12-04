@@ -404,14 +404,14 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
           ),
         },
         { label: "주휴일", value: c.weeklyHoliday ? `${labelOf(weekdays, c.weeklyHoliday)}요일` : "-" },
-        // 임금 묶음 — 시급 · 수습 · 임금지급일 · 급여 지급 방식 · 급여 계좌. 줄 순서는 「누가 → 어디서 · 무슨 일 → 언제 · 얼마나 → 얼마를 → 그 밖」(표준근로계약서 순서, 2026-11-19 사용자 지정)
+        // 임금 묶음 — 시급 · (정직원) 급여 항목 · 비과세 항목 · 예상 월급 · 연봉 · 수습 · 임금지급일 · 급여 지급 방식 · 4대보험, 그 뒤 계약서 조항. 줄 순서는 「누가 → 어디서 · 무슨 일 → 언제 · 얼마나 → 얼마를 → 그 밖」(표준근로계약서 순서, 2026-11-19 사용자 지정)
         { label: "시급", value: c.wageAmount === null ? "-" : `${c.wageAmount.toLocaleString("ko-KR")} 원` },
         ...(c.employmentType === "FULL_TIME" ? fullTimePayRows(c) : []),
         ...(c.employmentType === "FULL_TIME" ? [{ label: "수습", value: probationText(c.probationMonths, c.probationWageReductionRate, c.wageAmount) }] : []),
         { label: "임금지급일", value: payDayText(c.payMonth ? labelOf(payMonths, c.payMonth) : null, c.payDay) },
         { label: "급여 지급 방식", value: c.payMethod ? labelOf(payMethods, c.payMethod) : "-" },
         { label: "4대보험", value: insuranceText(c.isHealthPensionInsured, c.isEmploymentInjuryInsured) },
-        // 계약서 조항 — 작성 화면의 연차휴가 · 퇴직금 칸. 비워 둔 연차는 api 가 계약서에 넣는 기본 문장을 회색으로, 퇴직금은 계약서에 넣지 않는다(2026-12-04 사용자 지정)
+        // 계약서 조항 — 작성 화면의 연차휴가 · 퇴직금 칸. 비워 둔 연차는 api 가 계약서에 넣는 대체 문장(whale-erp-api contract-template.ts 제7조 — 작성 화면이 처음 채우는 DEFAULT_ANNUAL_LEAVE_TERMS 와 다르다, api 문장이 바뀌면 여기도 고친다)을 회색으로, 퇴직금은 계약서에 넣지 않는다(2026-12-04 사용자 지정)
         {
           label: "연차휴가",
           multiline: true,

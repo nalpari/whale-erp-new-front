@@ -627,3 +627,15 @@ test("storesWithCurrent — 선택지에 없는 지금 근무지(미운영)를 �
   assert.deepEqual(storesWithCurrent(stores, { storeId: 1, storeName: "성수점", storeIsHq: false }), stores);
   assert.deepEqual(storesWithCurrent(stores, { storeId: 3, storeName: null, storeIsHq: false }), stores);
 });
+
+// 근로계약 상세의 예상 월급 · 연봉 — 상세 응답을 폼으로 바꿔(fromDetail) 작성 화면과 같은 fullTimePay 로 셈한다(2026-12-04, 리뷰 — 문자열 왕복이 깨지면 상세 금액이 조용히 0 이 된다)
+test("상세 → 폼 → 정직원 급여 — 작성 화면과 같은 값, 0.5 단위, 빈 칸은 0", () => {
+  const pay = fullTimePay(fromDetail(detailOf({ employmentType: "FULL_TIME", wageAmount: 10000, baseHours: 209, monthlyOvertimeHours: 52, baseNightHours: 20, mealAllowanceAmount: 200000, carAllowanceAmount: 200000, childcareAllowanceAmount: 100000 })));
+  assert.deepEqual([pay.payTotal, pay.taxFree, pay.monthly, pay.annual], [2970000, 500000, 3470000, 41640000]);
+  assert.equal(fullTimePay(fromDetail(detailOf({ employmentType: "FULL_TIME", wageAmount: 10000, baseHours: 209.5 }))).items[0].amount, 2095000);
+  // 시급이 없으면 급여 항목은 0, 비과세는 그대로 셈한다 — 상세는 시급이 없으면 급여 항목 · 월급 · 연봉을 「-」로 보인다
+  const noWage = fullTimePay(fromDetail(detailOf({ employmentType: "FULL_TIME", wageAmount: null, baseHours: 209, mealAllowanceAmount: 200000 })));
+  assert.deepEqual([noWage.items.map((i) => i.amount), noWage.taxFree], [[0, 0, 0], 200000]);
+  const someHours = fullTimePay(fromDetail(detailOf({ employmentType: "FULL_TIME", wageAmount: 10000, baseHours: null, monthlyOvertimeHours: 2 })));
+  assert.deepEqual([someHours.items.map((i) => i.amount), someHours.taxFree], [[0, 30000, 0], 0]);
+});
