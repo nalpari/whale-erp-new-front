@@ -17,6 +17,7 @@ import {
   countProblem,
   countText,
   rangeResultText,
+  rangeTargetText,
   shiftBody,
   shiftOf,
   shiftOfDefaults,
@@ -136,4 +137,13 @@ test("기간 등록 결과 요약 — 건수와 사유별 건수, 지시 말투 
     rangeResultText(0, [OVERLAP_MESSAGE, "계약 기간이 아닙니다.", "계약 기간이 아닙니다."]),
     "3건을 등록하지 못했습니다. 이미 등록된 근무스케줄과 시간이 겹치는 날 1건 · 계약 기간이 아닙니다. 2건",
   );
+});
+
+test("기간 수정 결과 · 대상 건수 문구(WHALEERP-791)", () => {
+  assert.equal(rangeResultText(2, ["같은 날 근무스케줄이 2건 이상인 날(쪼갠 근무)"], "수정"), "2건을 수정했고 1건은 건너뛰었습니다. 같은 날 근무스케줄이 2건 이상인 날(쪼갠 근무) 1건");
+  assert.equal(rangeResultText(0, ["x", "x"], "수정"), "2건을 수정하지 못했습니다. x 2건");
+  assert.deepEqual(rangeTargetText(0), { text: "기간 안 고른 요일에 근무스케줄이 없습니다.", problem: true });
+  assert.equal(rangeTargetText(501).problem, true);
+  assert.equal(rangeTargetText(500).problem, false);
+  assert.match(rangeTargetText(12).text, /^대상 근무스케줄 12건/);
 });

@@ -91,7 +91,8 @@ export const hqCoordinateFields = ({ latitude = "", longitude = "", applied = fa
     ) +
     note(
       `사업자주소가 입력되면 <b class="font-semibold">위도</b> · <b class="font-semibold">경도</b> 좌표값이 자동으로 표시됩니다. 본사근무 직원의 출퇴근 위치 확인 기준입니다.<br>` +
-        `위도 · 경도가 없으면 <b class="font-semibold">출퇴근 위치적용</b>을 사용으로 바꿀 수 없습니다.`,
+        `위도 · 경도가 없으면 <b class="font-semibold">출퇴근 위치적용</b>을 사용으로 바꿀 수 없습니다.<br>` +
+        `위치값이 없으면 본사 직원을 등록할 수 없습니다.`,
     ) +
     `</div>`
   );
