@@ -187,8 +187,8 @@ export function withSchedule(f: ContractForm, patch: Partial<Pick<ContractForm, 
 }
 
 /**
- * 고용 형태를 바꾼다. 정직원으로 바꿀 때 월 기본시간이 비어 있으면(파트타이머로 임시저장한 계약 등) 처음 값을 채운다 —
- * (근무로 계산한 값) 숨어 있던 칸이 빈 채로 필수 검사에 걸리지 않게. 파트타이머는 이 칸을 보내지 않으므로 그대로 둔다.
+ * 고용 형태를 바꾼다. 정직원으로 바꿀 때 월 기본시간이 비어 있으면(파트타이머로 임시저장한 계약 등) 근무로 계산한 값을 채운다 —
+ * 숨어 있던 칸이 빈 채로 필수 검사에 걸리지 않게. 파트타이머는 이 칸을 보내지 않으므로 그대로 둔다.
  */
 export function withEmploymentType(f: ContractForm, employmentType: EmploymentType): ContractForm {
   return { ...f, employmentType, baseHours: employmentType === "FULL_TIME" && !f.baseHours.trim() ? baseHoursOf(f) : f.baseHours };
@@ -465,10 +465,11 @@ export const weeklyHolidayHours = (weekly: number) => (weekly >= 15 ? Math.min(8
 
 /**
  * 정직원 월 기본시간 — (주 소정근로시간 + 주휴시간) × 4.345 를 정수로 반올림(주 40시간이면 208.56 → 209). 관리자가 고칠 수 있다
- * (2026-12-04 사용자 결정 — 예전엔 209 고정)
+ * (2026-12-04 사용자 결정 — 예전엔 209 고정). 정직원만 쓰는 칸이라 늘 정직원 근무(위 근무 · 휴게시간, 요일별 시간표 없음)로 센다 —
+ * 파트타이머로 고친 요일별 시간이 정직원으로 바꾼 뒤 칸에 남지 않게.
  */
 export function baseHoursOf(f: Schedule): string {
-  const weekly = weeklyHours(f);
+  const weekly = weeklyHours({ ...f, employmentType: "FULL_TIME" });
   return String(Math.round((weekly + weeklyHolidayHours(weekly)) * WEEKS_PER_MONTH));
 }
 

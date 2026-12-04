@@ -508,13 +508,15 @@ test("월 기본시간 계산 — (주 시간 + 주휴시간) × 4.345 를 정�
   assert.equal(baseHoursOf(filled({ days: ["MON", "TUE"], work: sp("09", "16"), rest: sp("00", "00") })), "61");
   // 주휴는 8시간까지 — 월~토 주 48 + 8 = 56 × 4.345 = 243.32
   assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED", "THU", "FRI", "SAT"] })), "243");
-  // 요일별 시간표(파트타이머만 쓴다)도 센다 — 월 09~13(휴게 12~13 → 3시간) + 화~금 8 = 35 + 7 = 42 × 4.345 = 182.49
-  assert.equal(baseHoursOf(filled({ employmentType: "PART_TIME", dayTimes: { MON: { work: sp("09", "13"), rest: sp("12", "13") } } })), "182");
+  // 정직원만 쓰는 칸이라 파트타이머 요일별 시간표는 세지 않는다 — 정직원 근무(위 칸, 월~금 8시간)로 209
+  assert.equal(baseHoursOf(filled({ employmentType: "PART_TIME", dayTimes: { MON: { work: sp("09", "13"), rest: sp("12", "13") } } })), "209");
 });
 
 test("근무 요일 · 시간을 바꾸면 월 기본시간을 다시 계산하고, 관리자가 고친 값은 근무를 다시 바꿀 때까지 둔다", () => {
   const edited = { ...filled(), baseHours: "200" };
-  assert.equal(edited.baseHours, "200");
+  // 근무가 아닌 것을 바꾸면 고친 값을 둔다
+  assert.equal(withEmploymentType(edited, "FULL_TIME").baseHours, "200");
+  assert.equal(withStore(edited, "12", []).baseHours, "200");
   const fewer = withSchedule(edited, { days: ["MON", "TUE", "WED", "THU"] });
   assert.equal(fewer.baseHours, "167");
   assert.deepEqual(fewer.days, ["MON", "TUE", "WED", "THU"]);
@@ -523,6 +525,10 @@ test("근무 요일 · 시간을 바꾸면 월 기본시간을 다시 계산하�
 test("고용 형태 — 정직원으로 바꿀 때 월 기본시간이 비어 있으면 근무로 계산한 값을 채운다", () => {
   const draft = fromDetail(detailOf({ employmentType: "PART_TIME", baseHours: null }));
   assert.equal(withEmploymentType(draft, "FULL_TIME").baseHours, baseHoursOf(draft));
+  // 파트타이머 요일별 시간이 달라도 정직원 근무(위 칸)로 센다 — 월 09~13 으로 고친 표가 칸에 남지 않는다
+  const sp = (sh: string, eh: string) => ({ start: { hour: sh, minute: "00" as const }, end: { hour: eh, minute: "00" as const } });
+  const pt = { ...filled({ employmentType: "PART_TIME" }), baseHours: "", dayTimes: { MON: { work: sp("09", "13"), rest: sp("12", "13") } } };
+  assert.equal(withEmploymentType(pt, "FULL_TIME").baseHours, "209");
   assert.equal(withEmploymentType({ ...draft, baseHours: "174" }, "FULL_TIME").baseHours, "174");
   assert.equal(withEmploymentType(draft, "PART_TIME").baseHours, "");
   assert.equal(withEmploymentType(draft, "FULL_TIME").employmentType, "FULL_TIME");
