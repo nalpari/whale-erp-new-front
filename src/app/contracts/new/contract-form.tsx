@@ -1364,7 +1364,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                       <span className="mt-[2px] flex">
                         <GuideIcon />
                       </span>
-                      <span>{`월 기본시간 자동 계산은 하루 8시간 · 주 40시간까지만 넣습니다. 넘는 주 ${Number(overLimit.toFixed(1))}시간(월 약 ${Math.round(overLimit * WEEKS_PER_MONTH * 2) / 2}시간)은 연장근로입니다. 월급에 미리 넣기로 했으면 월 고정 연장근로에 입력하고, 일한 만큼 따로 주려면 비워 두세요.`}</span>
+                      <span>{`월 기본시간 자동 계산은 하루 8시간 · 주 40시간까지만 넣습니다. 넘는 주 ${Number(overLimit.toFixed(1))}시간(월 약 ${Math.round(overLimit * WEEKS_PER_MONTH * 2) / 2}시간)은 연장근로입니다. 월 고정 연장근로에는 월급에 미리 넣기로 한 시간만 입력하고, 일한 만큼 따로 주려면 비워 두세요.`}</span>
                     </span>
                   )}
                 </PayTable>
