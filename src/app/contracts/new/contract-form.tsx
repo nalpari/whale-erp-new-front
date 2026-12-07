@@ -705,7 +705,8 @@ export function ContractForm({
         const res = await postPaper(data);
         // 라우트는 결과를 200 으로 싣고, 5xx 로 답하는 것은 api 발송 설정 없음 503({ error })뿐이다. 그 밖의 5xx(앞단 502 · 504 — 본문이 JSON 이어도)는
         // 라우트가 등록을 마쳤을 수 있어 결과 모름이다 — 등록 = 초대 발송이라 다시 등록하면 두 번 간다(PR-Agent)
-        const refusal = res.status === 503 && typeof (res.body as { error?: unknown } | null)?.error === "string";
+        // 라우트가 확인한 발송 설정 없음(refusal)만 — 앞단이 같은 모양의 503 을 줘도 결과 모름으로(PR-Agent)
+        const refusal = res.status === 503 && (res.body as { refusal?: unknown } | null)?.refusal === true;
         result = (res.status >= 500 && !refusal ? { error: "", unknown: true } : (res.body ?? { error: `요청이 실패했습니다 (HTTP ${res.status})` })) as typeof result;
       } catch {
         // 호출 자체가 끊겼다 — 등록됐을 수 있다(서버 액션 저장의 SAVE_CALL_LOST 와 같다)

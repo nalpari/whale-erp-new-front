@@ -67,7 +67,9 @@ export async function POST(req: NextRequest) {
   if (response.status >= 500) console.error("종이 계약 등록 실패", response.status, body);
   const inProgress = response.status === 409 ? inProgressOf(body) : undefined;
   const signedOverlap = response.status === 409 ? signedOverlapOf(body) : undefined;
-  const res = NextResponse.json({ error, ...(inProgress && { inProgress }), ...(signedOverlap && { signedOverlap }) }, { status: response.status });
+  // refusal — api 가 발송 설정이 없어 등록째 되돌린 503 이라고 라우트가 확인했다(화면은 이 표시가 없는 5xx 를 결과 모름으로 다룬다)
+  const refusal = response.status === 503;
+  const res = NextResponse.json({ error, ...(refusal && { refusal }), ...(inProgress && { inProgress }), ...(signedOverlap && { signedOverlap }) }, { status: response.status });
   // 토큰이 끊겼다. 지워야 /login 이 「로그인한 채 오면 홈으로」로 되돌려 보내지 않는다(BFF 와 같다).
   if (response.status === 401) res.cookies.delete(SESSION_COOKIE);
   return res;
