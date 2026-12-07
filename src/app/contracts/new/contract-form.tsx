@@ -732,7 +732,8 @@ export function ContractForm({
       // 등록은 됐는데 가입 초대 알림톡이 나가지 못했다(WHALEERP-803) — 그 계약 상세가 까닭과 [가입 초대 재발송]을 보인다
       if (result.sendFailed) {
         const list = draftId ? listAfterSave(back, body.storeId) : listAfterNewContract(back, body.storeId);
-        router.push(at(withBack(result.sendFailed, list)));
+        // 업로드 중 다른 화면으로 떠났으면 끌고 오지 않는다(결과 모름 분기와 같다)
+        if (mounted.current) router.push(at(withBack(result.sendFailed, list)));
         return;
       }
       // 기간이 겹치는 체결 완료(SIGNED_CONTRACT_OVERLAP)면 바로잡기를 묻는다. 재계약은 api 가 RENEWAL_SIGNED_OVERLAP 으로 막기만 해

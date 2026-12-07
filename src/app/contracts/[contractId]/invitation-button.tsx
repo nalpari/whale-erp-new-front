@@ -45,7 +45,9 @@ export function InvitationResendButton({ contractId, name, back }: { contractId:
           setLocked(false);
           if (blocked) {
             setBlocked(false);
-            router.refresh();
+            // 등록 때 실패 안내(?send=)로 왔다면 쿼리도 지운다 — 버튼이 사라졌는데 띠가 「[가입 초대 재발송]으로 다시 보내 주세요」로 남지 않게
+            if (searchParams.has("send") || searchParams.has("document")) router.replace(bpPath(bp, withBack(`/contracts/${contractId}`, back)));
+            else router.refresh();
           }
         }}
         onConfirm={() =>

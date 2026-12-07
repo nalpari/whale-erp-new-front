@@ -12,7 +12,6 @@ import { paperOutcomeOf } from "../[contractId]/send-model";
 // 등록은 됐는데 가입 초대 알림톡이 나가지 못했으면(502 SEND_FAILED · SEND_UNCONFIRMED, WHALEERP-803) { ok: false, sendFailed: 상세 주소 },
 // 결과를 모르면(응답 전에 끊김 · 503 이 아닌 그 밖의 5xx) { ok: false, unknown: true } 로 답한다.
 
-const SERVER_DOWN = "서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
 // 경로에 넣는 id — 1..2147483647 정수만. 화면 밖에서 직접 부를 수 있어 api 의 다른 경로로 새지 않게 막는다.
 const isContractId = (raw: string) => /^[1-9][0-9]{0,9}$/.test(raw) && Number(raw) <= 2_147_483_647;
 
@@ -63,8 +62,8 @@ export async function POST(req: NextRequest) {
   }
   const message = (body as { message?: unknown } | null)?.message;
   const text = Array.isArray(message) ? message.join(", ") : typeof message === "string" ? message : null;
-  // 5xx 는 Nest 영문 문구라 연결 문구로 바꾼다(BFF 와 같은 규칙). 503(저장소 설정 없음)은 api 문장이 한글이라 그대로 둔다.
-  const error = response.status >= 500 && response.status !== 503 ? SERVER_DOWN : (text ?? `요청이 실패했습니다 (HTTP ${response.status})`);
+  // 여기 오는 5xx 는 api 의 발송 설정 없음 503 뿐이다(그 밖의 5xx 는 위 paperOutcomeOf 가 결과 모름으로 돌려보냈다) — api 문장이 한글이라 그대로 둔다
+  const error = text ?? `요청이 실패했습니다 (HTTP ${response.status})`;
   if (response.status >= 500) console.error("종이 계약 등록 실패", response.status, body);
   const inProgress = response.status === 409 ? inProgressOf(body) : undefined;
   const signedOverlap = response.status === 409 ? signedOverlapOf(body) : undefined;
