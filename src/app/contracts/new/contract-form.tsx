@@ -2,6 +2,7 @@
 
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
+import { INSURANCE_TIP, NIGHT_TIP, OVERTIME_TIP, SumLabel, TipBody } from "../contract-tips";
 import { Blocked, Button, Checkbox, ConfirmDialog, DataTable, DateField, FieldMessage, FormGroup, FormRow, GuideIcon, GuideNote, HelpTip, Select, Textarea, TextField, useAction, useToast } from "@/components/common";
 import { FieldErrors, useInvalid } from "../field-errors";
 import { useCurrentBp } from "@/components/site/session-gate";
@@ -47,8 +48,10 @@ import {
   editableForm,
   weeklyHoursOverLimit,
   WEEKS_PER_MONTH,
+  partTimeRowFormula,
   withStore,
   type ContractForm as Form,
+  withAutoFields,
   type CreateContractBody,
   type DayTimes,
   type HourField,
@@ -80,8 +83,8 @@ const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
 // 월 근로시간 칸 — 폼 키와 화면 이름(현업 요구사항, 2026-10-12 재영)
 const HOURS_FIELDS: [HourField, string][] = [
   ["baseHours", "월 기본시간"],
-  ["monthlyOvertimeHours", "월간 연장근무"],
-  ["baseNightHours", "기본시간 중 야간근무"],
+  ["monthlyOvertimeHours", "월 고정 연장근로"],
+  ["baseNightHours", "월 야간근로(기본시간 내)"],
 ];
 // 칸 아래 안내 — 빈 값 회색(erp-muted #999)은 흐려 느낌표 아이콘과 같은 회청(erp-brand #6b7988)으로 진하게(2026-11-16 사용자 지정)
 const HELP = "text-[12px] leading-[1.5] text-erp-brand";
@@ -90,6 +93,11 @@ const HELP = "text-[12px] leading-[1.5] text-erp-brand";
 const EMPLOYMENT_DESC = { FULL_TIME: "월급/연봉 기준으로 급여 계산", PART_TIME: "근무시간에 따라 시급으로 급여 계산" } as const;
 // 계좌는 관리자가 입력하지 않는다 — 직원이 앱에서 서명할 때 신고 정보(은행 · 급여 계좌)로 넣는다(api StaffTaxProfile, 2026-11-16 사용자 지정)
 const PAY_METHOD_DESC = { ACCOUNT: "직원이 앱에서 계좌 입력", CASH: "매장에서 직접 현금 지급" } as const;
+// 사업장 규모 선택 카드 — 5인 미만이면 연장 · 야간 가산과 연차휴가 의무가 빠진다(2026-12-07 사용자 지정, 시안 · 저장은 api 칸이 생긴 뒤)
+const PREMIUM_ITEMS = [
+  { value: "APPLIED", title: "상시 근로자 5인 이상", desc: "연장 · 야간 가산 · 연차휴가 적용" },
+  { value: "NONE", title: "상시 근로자 5인 미만", desc: "가산 · 연차휴가 의무 없음" },
+] as const;
 const PROBATION_DESC = { NONE: "수습기간 없이 계약한 시급 적용", APPLY: "최대 3개월 · 최저시급의 90% 이상 적용" } as const;
 const METHOD_DESC = { ELECTRONIC: "직원전용 앱으로 발송 · 직원이 직접 서명", PAPER: "서명된 계약서 첨부 · 별도 발송 없음" } as const;
 
@@ -171,7 +179,8 @@ function PayTable({ title, errors, children }: { title: string; errors?: string[
   );
 }
 
-type PayRow = { key: string; label: string; cells?: ReactNode[]; hours?: ReactNode; wage?: ReactNode; amount: ReactNode };
+// tip — 줄 이름 옆 도움말 i(월 고정 연장근로, 2026-12-07 사용자 지정)
+type PayRow = { key: string; label: string; tip?: ReactNode; cells?: ReactNode[]; hours?: ReactNode; wage?: ReactNode; amount: ReactNode };
 
 // 제목(라벨) 옆 짧은 설명 — 계산식 · 범위처럼 칸을 읽는 데 필요한 것만 둔다. 입력칸 아래에는 오류와 느낌표 안내(help · helpIcon)가 온다
 function Hint({ children, mark = false }: { children: ReactNode; mark?: boolean }) {
@@ -179,25 +188,6 @@ function Hint({ children, mark = false }: { children: ReactNode; mark?: boolean 
   // mark — 계산식(월급 · 연봉)은 형광펜으로 칠한다. 시작 가이드 형광펜과 같은 연한 노랑(#fff6e5 바탕 · #956013 글자, 2026-11-16 사용자 지정)
   if (mark) return <span className="min-w-px break-keep rounded-[2px] bg-[#fff6e5] px-[4px] text-[12px] leading-[18px] text-[#956013]">{children}</span>;
   return <span className="min-w-px break-keep text-[12px] leading-[18px] text-erp-muted">{children}</span>;
-}
-
-// 도움말 툴팁 안 내용 — 제목(600) · 아래 선, 가운뎃점 항목(둘째 줄은 글자 시작선에 맞춤), 맨 아래 근거 조항(회색 · 위 선). 문단으로 늘어놓으면
-// 읽기 불편했다(연차휴가 · 퇴직금, 2026-12-03 사용자 지정 — GuideBand 의 가운뎃점 줄과 같은 생각)
-function TipBody({ title, items, source }: { title: string; items: string[]; source: string }) {
-  return (
-    <span className="flex flex-col gap-[8px] font-normal">
-      <span className="border-b border-erp-thead-line pb-[6px] font-semibold">{title}</span>
-      <span className="flex flex-col gap-[6px]">
-        {items.map((item) => (
-          <span key={item} className="flex gap-[6px]">
-            <span aria-hidden>·</span>
-            <span>{item}</span>
-          </span>
-        ))}
-      </span>
-      <span className="border-t border-erp-thead-line pt-[6px] text-[13px] text-erp-label">{source}</span>
-    </span>
-  );
 }
 
 // 라벨 · 입력 · 도움말 한 칸. 공통 Field 는 라벨이 글자뿐이라 필수 표시(*)를 달 수 없어 여기서 묶는다.
@@ -523,11 +513,13 @@ export function ContractForm({
   // 이어 쓰기 · 재계약 · 수정 요청도 근무 장소가 비어 있으면 소속 근무지 이름으로 채워 연다 — 근무 장소를 비워 저장한 계약(2026-11-10 자동 채움 전
   // 계약 · 관리자가 지운 계약)은 api 가 발송 · 서명 때 점포명을 넣어 칸이 빈 채라 재계약 화면에서 빈 칸으로 보였다(2026-12-04 사용자 지정).
   // 고쳐 쓴 장소는 그대로다(withStore 와 같은 규칙)
-  const [form, setForm] = useState<Form>(() =>
+  const [form, setFormRaw] = useState<Form>(() =>
     // 이어 쓰기 · 수정 요청 고치기는 저장된 월 기본시간으로 열고, 비었거나 형식이 틀리면 근무로 계산한 값을 채운다(읽기 전용 칸, WHALEERP-804).
     // 재계약은 renewalFromDetail 이 이미 계산값으로 채워 여기서 그대로 지난다
     initial ? withStore(editableForm(initial), initial.storeId, stores) : withStore(initialForm(), initialStoreIdOf(branches, stores, listStoreId), stores),
   );
+  // 고칠 때마다 근무 시간 · 사업장 규모를 따르는 처음 값(연차 · 퇴직금 기본 문구)을 맞춘다(withAutoFields, 2026-12-07 사용자 지정)
+  const setForm = (update: Form | ((f: Form) => Form)) => setFormRaw((f) => withAutoFields(typeof update === "function" ? update(f) : update));
   // 저장을 한 번 누른 뒤부터 막는 이유를 보인다. 처음부터 빨간 줄을 띄우지 않는다.
   const router = useRouter();
   const toast = useToast();
@@ -743,6 +735,8 @@ export function ContractForm({
     });
   // 위 근무시간 · 휴게시간을 바꾸면 켜진 요일을 모두 그 값으로 다시 채운다 — 표에서 요일별로 고친 시간은 덮어쓴다.
   // 근무를 바꾸면 정직원 월 기본시간을 다시 계산한다(withSchedule)
+  // 주 15시간 미만 — 연차 · 퇴직금 조항 칸 아래 안내가 「실제 시간이 기준」으로 바뀐다(2026-12-07 사용자 지정)
+  const underFifteen = weeklyHours(form) > 0 && weeklyHours(form) < 15;
   const setTop = (key: "work" | "rest", value: TimeSpan) => setForm((f) => withSchedule(f, { [key]: value, dayTimes: {} }));
   // 파트타이머 표에서 한 요일의 시간을 고친다
   const setDay = (d: Weekday, key: keyof DayTimes, value: TimeSpan) =>
@@ -784,16 +778,26 @@ export function ContractForm({
   const scheduleRows: PayRow[] = partTime
     ? [
         ...hourRows,
-        { key: "work", label: "소계", hours: <b>{hoursUnit(partPay.workHours)}</b>, amount: <b>{wonUnit(partPay.workPay)}</b> },
-        { key: "holiday", label: "주휴수당", hours: hoursUnit(partPay.holidayHours), amount: wonUnit(partPay.holidayPay) },
-        { key: "weekly", label: "주급", amount: <b>{wonUnit(partPay.weekly)}</b> },
-        { key: "monthly", label: "월급여", amount: <b>{wonUnit(partPay.monthly)}</b> },
+        { key: "work", label: "기본급(1주)", hours: <b>{hoursUnit(partPay.workHours)}</b>, wage: wageNumber ? wonUnit(wageNumber) : "-", amount: <b>{wonUnit(partPay.workPay)}</b> },
+        { key: "holiday", label: "주휴수당(1주)", hours: hoursUnit(partPay.holidayHours), wage: wageNumber ? wonUnit(wageNumber) : "-", amount: wonUnit(partPay.holidayPay) },
+        { key: "weekly", label: "예상 주급(세전)", amount: <b>{wonUnit(partPay.weekly)}</b> },
+        { key: "monthly", label: "예상 월급(세전)", amount: <b>{wonUnit(partPay.monthly)}</b> },
       ]
     : hourRows;
   const cell = (i: number) => (r: PayRow) => r.cells?.[i];
   // 비과세 항목 · 급여 항목 표의 합계 줄은 소정근로시간 표 합계 줄(소계 · 주휴수당 · 주급 · 월급여)과 같이 줄 바탕(group) · 굵은 이름으로 가른다(2026-12-04 사용자 지정)
   const sumRowState = (r: PayRow) => (r.key === "sum" ? ("group" as const) : undefined);
-  const sumLabel = (r: PayRow) => (r.key === "sum" ? <span className="font-semibold">{r.label}</span> : r.label);
+  const sumLabel = (r: PayRow) =>
+    r.key === "sum" ? (
+      <span className="font-semibold">{r.label}</span>
+    ) : r.tip ? (
+      <span className="flex items-center gap-[6px]">
+        {r.label}
+        <HelpTip label={`${r.label} 도움말`} text={r.tip} floating sticky />
+      </span>
+    ) : (
+      r.label
+    );
   const money = (key: "mealAllowance" | "carAllowance" | "childcareAllowance", label: string, placeholder: string) => (
     // 금액은 오른쪽 정렬 — 아래 합계 칸(Calc, 오른쪽 여백 10px)과 숫자 끝을 맞춘다(2026-12-04 사용자 지정). 공통 입력칸은 손대지 않고 감싸는 쪽이 정한다
     <span className="block [&_input]:pr-[10px] [&_input]:text-right">
@@ -806,12 +810,13 @@ export function ContractForm({
     { key: "meal", label: "식대", amount: money("mealAllowance", "식대", "예: 200,000") },
     { key: "car", label: "자가운전보조금", amount: money("carAllowance", "자가운전보조금", "예: 200,000") },
     { key: "child", label: "육아수당", amount: money("childcareAllowance", "육아수당", "예: 200,000") },
-    { key: "sum", label: "합계", amount: <Calc strong>{won(fullPay.taxFree)}</Calc> },
+    { key: "sum", label: "비과세 합계", amount: <Calc strong>{won(fullPay.taxFree)}</Calc> },
   ];
   const payRows: PayRow[] = [
     ...HOURS_FIELDS.map(([key, label], i): PayRow => ({
       key,
       label,
+      tip: key === "monthlyOvertimeHours" ? OVERTIME_TIP : key === "baseNightHours" ? NIGHT_TIP : undefined,
       // 월 기본시간은 근무로 계산한 값만 쓴다 — 읽기 전용(WHALEERP-804, 2026-12-07 사용자 결정)
       hours:
         key === "baseHours" ? (
@@ -861,6 +866,56 @@ export function ContractForm({
     </>
   );
 
+  // 요일별 소정근로시간 표 — 정직원은 시간만 보여 「근무 조건」에, 파트타이머는 소계 · 주휴수당 · 예상 주급 · 월급까지 있어 「임금」에 둔다(2026-12-07 사용자 지정)
+  const scheduleTable = (
+    <div className="flex flex-col gap-[8px]">
+      <div className="flex items-center gap-[8px]">
+        <span className="text-[14px] font-medium text-erp-label">소정근로시간</span>
+        <span className="text-[14px] text-erp-label">
+          주 <b className="font-semibold text-erp-ink">{Number(weeklyHours(form).toFixed(1))}</b> 시간
+        </span>
+      </div>
+      <DataTable
+        columns={[
+          // 소계 · 주휴수당 · 주급 · 월급여 줄 이름은 굵게(가운데 그대로) — 요일 줄과 갈린다(2026-11-19 사용자 지정)
+          {
+            header: "요일",
+            width: "w-[80px]", // 요일 칸은 「주휴수당」(굵게)이 들어가는 만큼만(2026-11-19 사용자 지정)
+            // 합계 줄은 요일 ~ 휴게 종료 다섯 칸을 합쳐 제목을 가운데에 — 좁은 요일 칸에 갇히고 옆 네 칸이 비어 휑했다(2026-12-02 사용자 지정)
+            span: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? 5 : undefined),
+            // 합계 줄 이름 뒤에 작은 계산식(주휴수당 · 예상 주급 · 월급, 2026-12-07 사용자 지정)
+            cell: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? <SumLabel label={r.label} formula={partTimeRowFormula(r.key, partPay.workHours)} /> : r.label),
+          },
+          { header: "근무 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: true, cell: cell(0) },
+          { header: "근무 종료", width: partTime ? ("w-[130px]" as const) : undefined, cell: cell(1) },
+          // 묶음(요일 / 근무 / 휴게 / 근로시간 · 금액) 사이에만 세로줄을 긋는다 — 정직원 표(요일 / 근무 / 휴게)도 같다(2026-11-19 사용자 지정)
+          { header: "휴게 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: true, cell: cell(2) },
+          { header: "휴게 종료", width: partTime ? ("w-[130px]" as const) : undefined, cell: cell(3) },
+          ...(partTime
+            ? [
+                // 근로시간 · 시급 · 소계는 오른쪽 정렬, 폭은 근로시간 < 시급 < 소계 — 시각 네 열은 드롭다운(96px)이 들어가는 130px 로 고정(2026-11-19 사용자 지정)
+                { header: "근로시간", width: "w-[140px]" as const, align: "right" as const, divider: true, cell: (r: PayRow) => r.hours },
+                // 금액 열(시급 · 소계)은 오른쪽 정렬 — 자릿수가 맞아 비교하기 쉽다(2026-11-19 사용자 지정)
+                { header: "시급", width: "w-[180px]" as const, align: "right" as const, cell: (r: PayRow) => r.wage },
+                // 소계도 폭을 둔다 — 남는 폭을 혼자 가져가면 넓은 창(1920)에서 소계 열만 길어져 금액이 표 오른쪽 끝으로 멀어졌다. 모든 열에 폭이 있으면
+                // 넓은 창에서 같은 비율로 늘어난다(DESIGN.md Tables 「열 폭」, 2026-11-19 사용자 지정)
+                { header: "소계", width: "w-[200px]" as const, align: "right" as const, cell: (r: PayRow) => r.amount },
+              ]
+            : []),
+        ]}
+        rows={scheduleRows}
+        rowKey={(r) => r.key}
+        // 요일 줄 아래 합계 줄(소계 · 주휴수당 · 주급 · 월급여)은 표 머리 바탕을 깔아 요일 줄과 가른다(2026-11-19 사용자 지정)
+        rowState={(r) => (PAY_SUMMARY_KEYS.has(r.key) ? "group" : undefined)}
+      />
+      {errs.schedule && (
+        <div data-invalid>
+          <FieldErrors id={scheduleErrorId} errors={errs.schedule} />
+        </div>
+      )}
+    </div>
+  );
+
   return (
     // 막힌 입력칸(주휴일 등)은 이 화면에서만 회색 바탕이다(데모 확인 2026-10-15). 공통 FIELD 는 읽기 전용만 회색이라 1팀 화면은 그대로다.
     <div ref={formRef} className="flex flex-col gap-[12px] [&_:is(select,input:not([type=radio],[type=checkbox])):disabled]:bg-erp-thead-bg">
@@ -870,9 +925,11 @@ export function ContractForm({
         {actionButtons}
       </div>
       {/* 직원 초대로 들어와도 제목이 「근로계약서 초안 작성」이라 초대가 어떻게 되는지 안 보였다 — 무엇을 누르면 무엇이 가는지 한 줄로(2026-11-19 사용자 지정).
-          새 직원 · 전자계약일 때만 — 종이 계약 · 수정 요청 · 재계약은 가입 초대를 보내지 않는다 */}
-      {!paper && !correction && previousContractId === undefined && <GuideNote>
-          근로계약서를 작성해 [서명 요청]하면, <u>직원에게 직원 근무 앱 가입 초대가 발송</u>됩니다.
+          전자계약이면 새로 쓰기 · 이어 쓰기 · 재계약 모두 — [서명 요청]은 늘 직원 휴대전화번호로 알림톡을 보낸다(2026-12-07 사용자 지정, 전엔 새 직원만).
+          종이 계약은 보내지 않고, 수정 요청은 버튼이 [수정 저장]이라 아래 버튼 줄 안내가 따로 말한다.
+          문구는 「가입 초대」 대신 「휴대전화번호로 알림」 — 이미 가입한 직원은 가입 초대가 아니라 서명 요청 알림톡을 받아서다(2026-12-07 사용자 지정) */}
+      {!paper && !correction && <GuideNote>
+          근로계약서 작성 후 [서명 요청]을 하면 <u>직원 휴대전화번호로 알림이 발송</u>됩니다.
         </GuideNote>}
 
       {/* 묶음 사이 32px · 묶음 안 줄 사이 24px(2026-11-19 사용자 지정 정리안) */}
@@ -934,6 +991,15 @@ export function ContractForm({
                       <Checkbox label="외국인" checked={form.isForeigner} onChange={(e) => set("isForeigner", e.target.checked)} />
                     </span>
                   </div>
+                  {/* 취업할 수 없는 체류자격의 외국인을 고용하면 사업주가 처벌된다(출입국관리법 제18조 · 제94조) — 체크하면 확인을 안내한다(2026-12-07 사용자 지정) */}
+                  {form.isForeigner && (
+                    <span className={`flex items-start gap-[6px] break-keep ${HELP}`}>
+                      <span className="mt-[2px] flex">
+                        <GuideIcon />
+                      </span>
+                      취업이 가능한 체류자격(비자)인지 확인해 주세요.
+                    </span>
+                  )}
                 </Group>
               </div>
             </div>
@@ -968,9 +1034,23 @@ export function ContractForm({
                 />
               )}
             </Item>
-            <Item label="직무" required errors={errs.jobTitle}>
-              {(id) => <TextField id={id} value={form.jobTitle} maxLength={50} placeholder="예: 바리스타" onChange={(e) => set("jobTitle", e.target.value)} />}
-            </Item>
+            {/* 직무 칸은 윗줄 「외국인」 글자 끝까지 늘린다(2026-12-07 사용자 지정). 셋째 칸 폭 + 칸 사이 18px + 성별 묶음(남 · 여 카드 · 외국인) 폭 —
+                성별 묶음 폭은 보이지 않는 같은 모양(aria-hidden)을 셋째 트랙에 두어 글꼴이 바뀌어도 끝이 맞는다 */}
+            <div className="col-span-2 grid grid-cols-[calc((100%-18px)/2)_18px_auto_minmax(0,1fr)]">
+              <div className="col-[1/4] row-start-1 flex min-w-px">
+                <Item label="직무" required errors={errs.jobTitle}>
+                  {(id) => <TextField id={id} value={form.jobTitle} maxLength={50} placeholder="예: 매니저, 평일오전알바" onChange={(e) => set("jobTitle", e.target.value)} />}
+                </Item>
+              </div>
+              <div aria-hidden className="invisible col-[3] row-start-1 flex h-0 gap-[18px] text-[14px]">
+                <span className="w-[64px] shrink-0" />
+                <span className="w-[64px] shrink-0" />
+                <span className="flex shrink-0 items-center gap-[8px] whitespace-nowrap">
+                  <span className="size-[20px] shrink-0" />
+                  외국인
+                </span>
+              </div>
+            </div>
           </div>
           {/* 기재사항 · 주민등록번호는 받지 않는다(WHALEERP-132). 가입 값은 계약서에 채우지 않고 날인 전 본인 대조에만 쓴다(2026-10-23, WHALEERP-130) */}
         </FormGroup>
@@ -979,15 +1059,18 @@ export function ContractForm({
           {/* 계약 방식 → (종이면) 파일 첨부 → 고용 형태 순서 — 계약 방식은 맨 위 초대 안내와 이어지고, 고용 형태는 그에 따라 바뀌는 아래 계약 조건
               (월급 · 연봉 / 주급 · 시급 표 · 수습)과 붙는다(2026-11-19 사용자 지정). 카드는 TO-DO 등록의 큰 선택 카드(ChoiceCards)와 같은 모양, 폭은 왼쪽 반 칸.
               종이 계약 안내 문구(라벨 옆)는 뺐다 — 카드 설명 「서명된 계약서 첨부 · 별도 발송 없음」이 같은 말이다(2026-11-16 사용자 지정) */}
-          <div className="grid grid-cols-2 gap-[18px]">
-            <Group label="계약 방식">
+          {/* 묶음 제목이 곧 칸 이름이라 안쪽 칸 이름(Group label)은 두지 않는다 — 제목 아래 같은 말이 또 서 있었다(2026-12-07 사용자 지정).
+              화면 낭독기용 이름은 감싸는 role=group 의 aria-label 이 단다 */}
+          <div role="group" aria-label="계약 방식" className="grid grid-cols-2 gap-[18px]">
+            {/* flex 로 감싸면 카드가 글자 폭으로 줄었다 — grid 로 감싸 바깥 칸 폭을 채운다. 카드 한 장이 윗줄 이름 · 휴대전화번호 칸과 같은 폭 · 시작선(2026-12-07 사용자 지정) */}
+            <div className="grid">
               <ChoiceCards
                 name="contractMethod"
                 value={form.contractMethod}
                 onChange={(v) => set("contractMethod", v)}
                 items={(["ELECTRONIC", "PAPER"] as const).map((v) => ({ value: v, title: labelOf(labels.contractMethod, v), desc: METHOD_DESC[v], disabled: correction && v === "PAPER" }))}
               />
-            </Group>
+            </div>
           </div>
           {/* 종이 계약 날인본(CTR-23, 데모 contracts-new 의 파일 칸). 근로계약서는 필수, 임금계약서는 따로 작성한 경우만 */}
           {paper && (
@@ -1004,21 +1087,27 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
               </Item>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-[18px]">
-            <Group label="고용 형태">
+        </FormGroup>
+
+        {/* 고용 형태는 계약 방식과 따로 묶음 — 한 묶음(제목 「계약 방식」)에 둘이 있어 제목이 절반만 말했다(2026-12-07 사용자 지정) */}
+        <FormGroup roomy title="고용 형태">
+          <div role="group" aria-label="고용 형태" className="grid grid-cols-2 gap-[18px]">
+            {/* flex 로 감싸면 카드가 글자 폭으로 줄었다 — grid 로 감싸 바깥 칸 폭을 채운다. 카드 한 장이 윗줄 이름 · 휴대전화번호 칸과 같은 폭 · 시작선(2026-12-07 사용자 지정) */}
+            <div className="grid">
               <ChoiceCards
                 name="employmentType"
                 value={form.employmentType}
                 onChange={(v) => setForm((f) => withEmploymentType(f, v))}
                 items={(["FULL_TIME", "PART_TIME"] as const).map((v) => ({ value: v, title: labelOf(labels.employmentType, v), desc: EMPLOYMENT_DESC[v] }))}
               />
-            </Group>
+            </div>
           </div>
         </FormGroup>
 
-        {/* 묶음 이름은 표준근로계약서 용어 「근로 조건」 — 「계약 조건」은 위 「계약 방식」과 헷갈렸다(2026-11-19 사용자 지정) */}
+        {/* 근무 조건 → 임금 두 묶음 — 사장님이 생각하는 순서(언제 · 몇 시에 → 얼마를 → 언제 · 어떻게 주나)이고, 표준근로계약서도 근로시간 → 임금 순서다.
+            전엔 「근로 조건」 한 묶음에서 임금지급일 · 지급 방식이 시급보다 먼저 나왔다(2026-12-07 사용자 지정) */}
         {/* 줄마다 옅은 선으로 갈라 가로 한 줄을 한 묶음으로 읽게 한다 — 줄끼리 붙어 정신없었다(2026-12-02 사용자 지정) */}
-        <FormGroup roomy divided title="근로 조건">
+        <FormGroup roomy divided title="근무 조건">
           <div className="grid grid-cols-4 gap-[18px]">
             <Item label="계약 시작일" required help={previousStartDate ? `재계약은 직전 계약 시작일(${previousStartDate}) 다음 날부터` : undefined} errors={errs.startDate}>
               {() => <DateField aria-label="계약 시작일" autoHyphen value={form.startDate} onChange={(v) => set("startDate", v)} />}
@@ -1027,7 +1116,8 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
               {() => <DateField aria-label="계약 종료일" autoHyphen value={form.endDate} onChange={(v) => set("endDate", v)} />}
             </Item>
           </div>
-          {/* 근무요일 · 근무시간 · 휴게시간 · 시급 · 월급 · 연봉 · 수습 칸은 모두 18px 간격 4등분 — 위에서 아래까지 세로선 네 개만 남는다(2026-11-19 사용자 지정 정리안) */}
+          {/* 요일 → 시간 → 주 합계 한 줄, 그 아래 주휴일 — 주휴일은 주 15시간 이상일 때만 정해져 시간 다음에 둔다. 위에 두면 시간을 넣기 전엔
+              모두 막혀 보였다(2026-12-07 사용자 지정) */}
           <div className="grid grid-cols-4 gap-[18px]">
             <Group label="근무요일" errors={errs.days}>
               <span className="flex gap-[6px]">
@@ -1077,14 +1167,12 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
 8시간인 경우 최소 60분 부여해야 합니다.`}</span>
               </span>
             </Group>
-            {/* 넷째 칸 — 고른 근무요일 · 시간의 주 합계. 아래 주급 · 월급처럼 자동으로 셈해 읽기 전용 칸에 둔다(2026-11-19 사용자 지정) */}
+            {/* 셋째 칸 — 고른 근무요일 · 시간의 주 합계. 아래 주급 · 월급처럼 자동으로 셈해 읽기 전용 칸에 둔다(2026-11-19 사용자 지정) */}
             {/* 식은 요일마다 시간이 같든 다르든 맞게 「요일별 … 의 합」 — 「근무요일 × (근무시간 − 휴게시간)」은 표에서 요일마다 고치면 칸 값과 어긋났다(2026-12-03 사용자 지정) */}
             <Item label="주 소정근로시간" formula help="요일별 (근무시간 − 휴게시간)의 합">
               {(id) => <TextField id={id} readOnly value={`${Number(weeklyHours(form).toFixed(1))} 시간`} />}
             </Item>
           </div>
-          {/* 쉬는 날 → 언제 주나 → 어떻게 주나 — 근무요일 · 시간 바로 아래(2026-12-02 사용자 지정, 전엔 소정근로시간 표 밑). 임금지급일 → 급여 지급 방식은
-              표준근로계약서 임금 조항 순서(임금지급일 → 지급방법)이고, 주휴일 · 임금지급일 한 칸씩 + 급여 지급 방식 두 칸이 4등분에 빈틈없이 맞는다 */}
           <div className="grid grid-cols-4 gap-[18px]">
             {/* 주휴일은 특정 요일로 정해 계약서 휴일 조항에 적는다(노무사 확인 2026-10-14, 질문 4). 근무요일과 같은 요일 칸으로 하나만 고르고, 근무요일은
                 흐리게 막아 마우스를 올리면 이유를 띄운다(막힌 버튼 규칙 — 드롭다운 안의 막힌 줄은 눌러도 왜 안 되는지 보이지 않았다, 2026-12-02 사용자 지정).
@@ -1127,41 +1215,29 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
 해당 요일은 근무하지 않아도 주휴수당을 지급합니다.`}</span>
               </span>
             </Group>
-            {/* 안내는 칸 이름 옆이 아니라 칸 아래 — 옆 주휴일 안내와 같은 줄에 선다(2026-12-02 사용자 지정) */}
-            <Group label="임금지급일" errors={errs.payDay}>
-              <span className="flex gap-[6px]">
-                <span className="w-[100px] shrink-0">
-                  <Select aria-label="임금지급 월" value={form.payMonth} onChange={(e) => set("payMonth", e.target.value as Form["payMonth"])}>
-                    {(["NEXT_MONTH", "CURRENT_MONTH"] as const).map((v) => (
-                      <option key={v} value={v}>
-                        {labelOf(labels.payMonth, v)}
-                      </option>
-                    ))}
-                  </Select>
-                </span>
-                {/* 날짜는 두 자리라 64px — 칸을 채우면 너무 길었다(2026-11-19 사용자 지정) */}
-                <span className="w-[64px] shrink-0">
-                  <TextField aria-label="임금지급일 날짜" value={form.payDay} inputMode="numeric" maxLength={2} onChange={(e) => set("payDay", e.target.value.replace(/\D/g, ""))} />
-                </span>
-                {/* 단위 「일」 — 임금 감액률의 「%」와 같은 모양(2026-11-19 사용자 지정) */}
-                <span className="shrink-0 self-center text-[14px] text-erp-ink">일</span>
-              </span>
-              <span className={`flex items-start gap-[6px] break-keep ${HELP}`}>
-                <span className="mt-[2px] flex">
-                  <GuideIcon />
-                </span>
-                31일 입력 시 매월 말일에 지급합니다.
-              </span>
-            </Group>
-            {/* 고용 형태 · 계약 방식 · 수습 여부와 같은 큰 선택 카드, 폭은 두 칸(2026-11-16 사용자 지정) */}
+          </div>
+          {!partTime && scheduleTable}
+        </FormGroup>
+
+        <FormGroup roomy divided title="임금">
+          {/* 연장 · 야간 가산은 임금 맨 위 — 시급보다 먼저 정하는 사업장 조건이라 아래 예상 월급 · 급여 표가 이 값으로 셈된다(2026-12-07 사용자 지정) */}
+          <div className="grid grid-cols-4 gap-[18px]">
+            {/* 연장 · 야간 가산 — 급여 지급 방식과 같은 큰 선택 카드 두 칸. 정직원은 월급에 넣는 연장 · 야간 수당이, 파트타이머는 급여명세서 가산 처음 값이 따른다(2026-12-07 사용자 지정) */}
             <div className="col-span-2 flex">
-              <Group label="급여 지급 방식" required>
+              <Group label="사업장 규모" required>
                 <ChoiceCards
-                  name="payMethod"
-                  value={form.payMethod}
-                  onChange={(v) => set("payMethod", v)}
-                  items={(["ACCOUNT", "CASH"] as const).map((v) => ({ value: v, title: labelOf(labels.payMethod, v), desc: PAY_METHOD_DESC[v] }))}
+                  name="isPremiumApplied"
+                  value={form.isPremiumApplied ? "APPLIED" : "NONE"}
+                  onChange={(v) => set("isPremiumApplied", v === "APPLIED")}
+                  items={PREMIUM_ITEMS.map((i) => ({ ...i }))}
                 />
+                {/* 상시 근로자 수를 정직원만 세는 실수가 잦다 — 아르바이트도 포함된다(근로기준법 시행령 제7조의2) */}
+                <span className={`flex items-start gap-[6px] break-keep ${HELP}`}>
+                  <span className="mt-[2px] flex">
+                    <GuideIcon />
+                  </span>
+                  상시 근로자 수에는 정직원 · 계약직 · 아르바이트가 모두 포함됩니다.
+                </span>
               </Group>
             </div>
           </div>
@@ -1181,24 +1257,79 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
             </Item>
             {/* 계산식은 칸 아래 안내 한 줄(전엔 칸 이름 옆 형광펜, 2026-11-19 정리안). 파트타이머는 주급 · 월급 · 연봉 세 칸 — 정직원과 같이 연봉까지 보인다(보이기만, 저장하지 않는다, 2026-11-16 사용자 지정) */}
             {partTime && (
-              <Item label="주급" formula help="시급 × 주간 유급시간">
+              <Item label="예상 주급(세전)" formula help="시급 × 주간 유급시간">
                 {(id) => (
                   <TextField id={id} readOnly value={monthly === null ? "" : won(partPay.weekly)} />
                 )}
               </Item>
             )}
-            <Item label="월급" formula help={partTime ? "주급 × 4.345주" : "급여 항목 합계 + 비과세 항목 합계"}>
+            <Item label="예상 월급(세전)" formula help={partTime ? "주급 × 4.345주" : "급여 항목 합계 + 비과세 항목 합계"}>
               {(id) => (
                   <TextField id={id} readOnly value={monthly === null ? "" : won(monthly)} />
                 )}
             </Item>
-            <Item label="연봉" formula help="월급 × 12개월">
+            <Item label="예상 연봉(세전)" formula help="월급 × 12개월">
               {(id) => (
                   <TextField id={id} readOnly value={monthly === null ? "" : won(partTime ? partPay.monthly * 12 : fullPay.annual)} />
                 )}
             </Item>
           </div>
-          {/* 수습(노무사 확인 2026-10-14, 질문 19): 정직원만, 시급 · 월급 · 연봉 줄 바로 아래(수습 중 시급이 시급에서 셈해진다). 필수는 아니지만 수습 대상이면 계약서에 적는다.
+          {partTime && scheduleTable}
+          {!partTime && (
+            // 표와 아래 월급 · 연봉 줄은 한 묶음 — 근로 조건 줄 가로선(divided)이 둘 사이를 가르지 않게 감싸고 칸 아래 안내처럼 8px 로 붙인다
+            <div className="flex flex-col gap-[8px]">
+              <FormRow>
+                <PayTable title="비과세 항목" errors={errs.allowances}>
+                  <DataTable
+                    columns={[
+                      { header: "항목", align: "left", cell: sumLabel },
+                      { header: "금액", cell: (r: PayRow) => r.amount },
+                    ]}
+                    rows={taxFreeRows}
+                    rowKey={(r) => r.key}
+                    rowState={sumRowState}
+                  />
+                </PayTable>
+                <PayTable title="급여 항목" errors={errs.hours}>
+                  <DataTable
+                    columns={[
+                      { header: "항목", align: "left", cell: sumLabel },
+                      { header: "시간", width: "w-[110px]", cell: (r: PayRow) => r.hours },
+                      { header: "금액", cell: (r: PayRow) => r.amount },
+                    ]}
+                    rows={payRows}
+                    rowKey={(r) => r.key}
+                    rowState={sumRowState}
+                  />
+                  {/* 월 기본시간은 하루 8시간 · 주 40시간까지만 센다(WHALEERP-799) — 넘는 시간은 월 고정 연장근로 칸에 넣으라고 알린다. 월 환산은 그 칸과 같은 30분 단위 */}
+                  {overLimit > 0 && (
+                    <span className={`mt-[6px] flex items-start gap-[6px] break-keep ${HELP}`}>
+                      <span className="mt-[2px] flex">
+                        <GuideIcon />
+                      </span>
+                      <span>{`월 기본시간 자동 계산은 하루 8시간 · 주 40시간까지만 넣습니다. 넘는 주 ${Number(overLimit.toFixed(1))}시간(월 약 ${Math.round(overLimit * WEEKS_PER_MONTH * 2) / 2}시간)은 월 고정 연장근로에 입력해 주세요.`}</span>
+                    </span>
+                  )}
+                </PayTable>
+              </FormRow>
+              {/* 두 표 바로 아래 월급 · 연봉 한 줄 — 표에서 값을 바꿀 때 위 시급 · 월급 · 연봉 줄이 화면 밖이라 바뀐 월급이 안 보였다(2026-12-04 사용자 지정).
+                  위 줄과 같은 값(셈만, 저장하지 않는다). 앞에 칸 아래 안내와 같은 둥근 꺾은선, 글자는 14px 회색에 금액만 먹색 600, 월급 · 연봉 사이는
+                  11px 세로선(#d9d9d9) — DetailTable 한 칸 여러 값과 같은 모양. 오른쪽 끝에 붙여 급여 항목 표 금액 열 아래에 온다. 표 안 줄 · 황토 계산식 글자보다 이 모양을 골랐다(2026-12-04 사용자 지정) */}
+              <p className="flex items-center justify-end gap-[10px] text-[14px] text-erp-label">
+                <span className="flex items-center gap-[6px]">
+                  <span aria-hidden className="mb-[4px] ml-[4px] size-[7px] shrink-0 rounded-bl-[4px] border-b border-l border-current" />
+                  <span>
+                    예상 월급(세전) <b className="font-semibold text-erp-ink">{wonUnit(monthly)}</b> (급여 항목 {wonUnit(monthly === null ? null : fullPay.payTotal)} + 비과세 항목 {wonUnit(fullPay.taxFree)})
+                  </span>
+                </span>
+                <span aria-hidden className="h-[11px] w-px bg-[#d9d9d9]" />
+                <span>
+                  예상 연봉(세전) <b className="font-semibold text-erp-ink">{wonUnit(monthly === null ? null : fullPay.annual)}</b>
+                </span>
+              </p>
+            </div>
+          )}
+          {/* 수습(노무사 확인 2026-10-14, 질문 19): 정직원만, 급여 표 바로 아래 · 임금지급일 위 — 수습 중 얼마를 주나도 「얼마를」 묶음이라 금액 칸들과 붙이고, 「언제 · 어떻게 주나」보다 먼저다(2026-12-07 사용자 지정. 수습 중 시급은 시급에서 셈해진다). 필수는 아니지만 수습 대상이면 계약서에 적는다.
               계약 기간이 1년 이상(또는 기간의 정함 없음)일 때만, 기간은 최대 3개월, 감액해도 최저임금의 90% 이상. 급여명세서는 수습 기간이면 그렇다고 표기한다. */}
           {!partTime && (
             <div className="flex flex-col gap-[24px]">
@@ -1255,107 +1386,83 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
               )}
             </div>
           )}
-          <div className="flex flex-col gap-[8px]">
-            <div className="flex items-center gap-[8px]">
-              <span className="text-[14px] font-medium text-erp-label">소정근로시간</span>
-              <span className="text-[14px] text-erp-label">
-                주 <b className="font-semibold text-erp-ink">{Number(weeklyHours(form).toFixed(1))}</b> 시간
+          {/* 얼마를(시급 · 예상 금액 · 급여 표 · 가산) 정한 뒤 언제 · 어떻게 주나(임금지급일 · 급여 지급 방식)(2026-12-07 사용자 지정) */}
+          <div className="grid grid-cols-4 gap-[18px]">
+            {/* 안내는 칸 이름 옆이 아니라 칸 아래(2026-12-02 사용자 지정). 옆은 급여 지급 방식 — 언제 · 어떻게 주나를 한 줄에(2026-12-07 사용자 지정) */}
+            <Group label="임금지급일" errors={errs.payDay}>
+              <span className="flex gap-[6px]">
+                <span className="w-[100px] shrink-0">
+                  <Select aria-label="임금지급 월" value={form.payMonth} onChange={(e) => set("payMonth", e.target.value as Form["payMonth"])}>
+                    {(["NEXT_MONTH", "CURRENT_MONTH"] as const).map((v) => (
+                      <option key={v} value={v}>
+                        {labelOf(labels.payMonth, v)}
+                      </option>
+                    ))}
+                  </Select>
+                </span>
+                {/* 날짜는 두 자리라 64px — 칸을 채우면 너무 길었다(2026-11-19 사용자 지정) */}
+                <span className="w-[64px] shrink-0">
+                  <TextField aria-label="임금지급일 날짜" value={form.payDay} inputMode="numeric" maxLength={2} onChange={(e) => set("payDay", e.target.value.replace(/\D/g, ""))} />
+                </span>
+                {/* 단위 「일」 — 임금 감액률의 「%」와 같은 모양(2026-11-19 사용자 지정) */}
+                <span className="shrink-0 self-center text-[14px] text-erp-ink">일</span>
               </span>
+              <span className={`flex items-start gap-[6px] break-keep ${HELP}`}>
+                <span className="mt-[2px] flex">
+                  <GuideIcon />
+                </span>
+                31일 입력 시 매월 말일에 지급합니다.
+              </span>
+            </Group>
+            {/* 고용 형태 · 계약 방식 · 수습 여부와 같은 큰 선택 카드, 폭은 두 칸(2026-11-16 사용자 지정) */}
+            <div className="col-span-2 flex">
+              <Group label="급여 지급 방식" required>
+                <ChoiceCards
+                  name="payMethod"
+                  value={form.payMethod}
+                  onChange={(v) => set("payMethod", v)}
+                  items={(["ACCOUNT", "CASH"] as const).map((v) => ({ value: v, title: labelOf(labels.payMethod, v), desc: PAY_METHOD_DESC[v] }))}
+                />
+              </Group>
             </div>
-            <DataTable
-              columns={[
-                // 소계 · 주휴수당 · 주급 · 월급여 줄 이름은 굵게(가운데 그대로) — 요일 줄과 갈린다(2026-11-19 사용자 지정)
-                {
-                  header: "요일",
-                  width: "w-[80px]", // 요일 칸은 「주휴수당」(굵게)이 들어가는 만큼만(2026-11-19 사용자 지정)
-                  // 합계 줄은 요일 ~ 휴게 종료 다섯 칸을 합쳐 제목을 가운데에 — 좁은 요일 칸에 갇히고 옆 네 칸이 비어 휑했다(2026-12-02 사용자 지정)
-                  span: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? 5 : undefined),
-                  cell: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? <span className="font-semibold">{r.label}</span> : r.label),
-                },
-                { header: "근무 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: true, cell: cell(0) },
-                { header: "근무 종료", width: partTime ? ("w-[130px]" as const) : undefined, cell: cell(1) },
-                // 묶음(요일 / 근무 / 휴게 / 근로시간 · 금액) 사이에만 세로줄을 긋는다 — 정직원 표(요일 / 근무 / 휴게)도 같다(2026-11-19 사용자 지정)
-                { header: "휴게 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: true, cell: cell(2) },
-                { header: "휴게 종료", width: partTime ? ("w-[130px]" as const) : undefined, cell: cell(3) },
-                ...(partTime
-                  ? [
-                      // 근로시간 · 시급 · 소계는 오른쪽 정렬, 폭은 근로시간 < 시급 < 소계 — 시각 네 열은 드롭다운(96px)이 들어가는 130px 로 고정(2026-11-19 사용자 지정)
-                      { header: "근로시간", width: "w-[140px]" as const, align: "right" as const, divider: true, cell: (r: PayRow) => r.hours },
-                      // 금액 열(시급 · 소계)은 오른쪽 정렬 — 자릿수가 맞아 비교하기 쉽다(2026-11-19 사용자 지정)
-                      { header: "시급", width: "w-[180px]" as const, align: "right" as const, cell: (r: PayRow) => r.wage },
-                      // 소계도 폭을 둔다 — 남는 폭을 혼자 가져가면 넓은 창(1920)에서 소계 열만 길어져 금액이 표 오른쪽 끝으로 멀어졌다. 모든 열에 폭이 있으면
-                      // 넓은 창에서 같은 비율로 늘어난다(DESIGN.md Tables 「열 폭」, 2026-11-19 사용자 지정)
-                      { header: "소계", width: "w-[200px]" as const, align: "right" as const, cell: (r: PayRow) => r.amount },
-                    ]
-                  : []),
-              ]}
-              rows={scheduleRows}
-              rowKey={(r) => r.key}
-              // 요일 줄 아래 합계 줄(소계 · 주휴수당 · 주급 · 월급여)은 표 머리 바탕을 깔아 요일 줄과 가른다(2026-11-19 사용자 지정)
-              rowState={(r) => (PAY_SUMMARY_KEYS.has(r.key) ? "group" : undefined)}
-            />
-            {errs.schedule && (
-              <div data-invalid>
-                <FieldErrors id={scheduleErrorId} errors={errs.schedule} />
-              </div>
-            )}
           </div>
-          {!partTime && (
-            // 표와 아래 월급 · 연봉 줄은 한 묶음 — 근로 조건 줄 가로선(divided)이 둘 사이를 가르지 않게 감싸고 칸 아래 안내처럼 8px 로 붙인다
-            <div className="flex flex-col gap-[8px]">
-              <FormRow>
-                <PayTable title="비과세 항목" errors={errs.allowances}>
-                  <DataTable
-                    columns={[
-                      { header: "항목", align: "left", cell: sumLabel },
-                      { header: "금액", cell: (r: PayRow) => r.amount },
-                    ]}
-                    rows={taxFreeRows}
-                    rowKey={(r) => r.key}
-                    rowState={sumRowState}
-                  />
-                </PayTable>
-                <PayTable title="급여 항목" errors={errs.hours}>
-                  <DataTable
-                    columns={[
-                      { header: "항목", align: "left", cell: sumLabel },
-                      { header: "시간", width: "w-[110px]", cell: (r: PayRow) => r.hours },
-                      { header: "금액", cell: (r: PayRow) => r.amount },
-                    ]}
-                    rows={payRows}
-                    rowKey={(r) => r.key}
-                    rowState={sumRowState}
-                  />
-                  {/* 월 기본시간은 하루 8시간 · 주 40시간까지만 센다(WHALEERP-799) — 넘는 시간은 월간 연장근무 칸에 넣으라고 알린다. 월 환산은 그 칸과 같은 30분 단위 */}
-                  {overLimit > 0 && (
-                    <span className={`mt-[6px] flex items-start gap-[6px] break-keep ${HELP}`}>
-                      <span className="mt-[2px] flex">
-                        <GuideIcon />
-                      </span>
-                      <span>{`월 기본시간 자동 계산은 하루 8시간 · 주 40시간까지만 넣습니다. 넘는 주 ${Number(overLimit.toFixed(1))}시간(월 약 ${Math.round(overLimit * WEEKS_PER_MONTH * 2) / 2}시간)은 월간 연장근무에 입력해 주세요.`}</span>
-                    </span>
-                  )}
-                </PayTable>
-              </FormRow>
-              {/* 두 표 바로 아래 월급 · 연봉 한 줄 — 표에서 값을 바꿀 때 위 시급 · 월급 · 연봉 줄이 화면 밖이라 바뀐 월급이 안 보였다(2026-12-04 사용자 지정).
-                  위 줄과 같은 값(셈만, 저장하지 않는다). 앞에 칸 아래 안내와 같은 둥근 꺾은선, 글자는 14px 회색에 금액만 먹색 600, 월급 · 연봉 사이는
-                  11px 세로선(#d9d9d9) — DetailTable 한 칸 여러 값과 같은 모양. 오른쪽 끝에 붙여 급여 항목 표 금액 열 아래에 온다. 표 안 줄 · 황토 계산식 글자보다 이 모양을 골랐다(2026-12-04 사용자 지정) */}
-              <p className="flex items-center justify-end gap-[10px] text-[14px] text-erp-label">
-                <span className="flex items-center gap-[6px]">
-                  <span aria-hidden className="mb-[4px] ml-[4px] size-[7px] shrink-0 rounded-bl-[4px] border-b border-l border-current" />
-                  <span>
-                    월급 <b className="font-semibold text-erp-ink">{wonUnit(monthly)}</b> (급여 항목 {wonUnit(monthly === null ? null : fullPay.payTotal)} + 비과세 항목 {wonUnit(fullPay.taxFree)})
-                  </span>
-                </span>
-                <span aria-hidden className="h-[11px] w-px bg-[#d9d9d9]" />
-                <span>
-                  연봉 <b className="font-semibold text-erp-ink">{wonUnit(monthly === null ? null : fullPay.annual)}</b>
-                </span>
-              </p>
-            </div>
-          )}
           {/* 계산 기준(노무사 확인 2026-10-14, 질문 1 · 2 · 12 · 13): 주휴는 주 15시간 이상이고 그 주 소정근로일을 다 나온 주에만, 주휴시간 = 주 근로시간 ÷ 5.
               초과근무는 단시간근로자여도 1.5배(5인 미만 사업장은 1.0배 가능), 연장과 야간이 겹치면 2.0배, 계약하지 않은 요일 근무는 연장으로 1.5배. */}
+        </FormGroup>
+
+        {/* 4대보험 가입 여부 → 계약서 조항 순서 — 급여 · 공제에서 이어 읽히게(2026-12-07 사용자 지정, 전엔 계약서 조항이 먼저) */}
+        {/* 제목 옆 도움말 i — 2026년 요율 · 가입 대상 · 3.3% 와의 관계(2026-12-07 사용자 지정) */}
+        <FormGroup
+          roomy
+          title={
+            <span className="flex items-center gap-[6px]">
+              4대보험 가입 여부
+              <HelpTip label="4대보험 가입 여부 도움말" text={INSURANCE_TIP} floating sticky />
+            </span>
+          }
+        >
+          {/* 위 선택 카드(ChoiceCards)와 같은 큰 카드 — 둘 다 고를 수 있어 제목 앞에 체크 표시를 둔다(2026-11-16 사용자 지정) */}
+          {/* 카드 한 장이 4등분 칸 하나(사이 18px) — 위 선택 카드 · 입력칸과 세로선이 같다(2026-11-19 사용자 지정, 전엔 반 칸 안에서 12px) */}
+          <div className="grid grid-cols-4 gap-[18px]">
+            <div className="col-span-2 grid grid-cols-2 gap-[18px]">
+              <CheckCard label="건강보험 · 국민연금" checked={form.isHealthPensionInsured} onChange={(v) => set("isHealthPensionInsured", v)} />
+              <CheckCard label="고용보험 · 산재보험" checked={form.isEmploymentInjuryInsured} onChange={(v) => set("isEmploymentInjuryInsured", v)} />
+            </div>
+          </div>
+          {/* 월 60시간 이상이면 가입이 원칙(노무사 확인 2026-10-14, 질문 6). 3.3% 원천징수는 부과 기관이 달라 4대보험과 따로 공제한다. */}
+          {/* 첫 문장(이 계약이 대상인지)만 노란 형광펜(시작 가이드 · 계산식과 같은 #fff6e5 바탕 · #956013 글자)으로 강조하고 두 문장을 줄을 나눠 둔다. 글자는 본문과 같은 14px — 12px 는 작았다(2026-11-16 사용자 지정) */}
+          <p className="text-[14px] leading-[1.8]" aria-live="polite">
+            <mark className="rounded-[2px] bg-[#fff6e5] px-[4px] text-[#956013] [box-decoration-break:clone]">
+              {/* 위 「주 소정근로시간」 칸과 이어 읽히게 계산식을 괄호로 — 141 이 어디서 나왔는지 몰랐다(2026-12-02 사용자 지정, 전엔 「월 근로시간은 약 141시간으로」) */}
+              본 계약의 월 소정근로시간은 약 <b className="font-semibold">{Math.round(monthlyHours(form))}</b>시간(주 {Number(weeklyHours(form).toFixed(1))}시간 × 4.345주)으로,{" "}
+              <b className="font-semibold">{monthlyHours(form) >= 60 ? "4대보험 가입 대상에 해당합니다" : "4대보험 가입 대상에 해당하지 않습니다"}</b>.
+            </mark>
+            <br />
+            {/* 둘째 문장은 형광펜 없이 글자만 — 칸 아래 안내와 같은 회청(2026-11-16 사용자 지정) */}
+            <span className="px-[4px] text-erp-brand">
+              사업주는 월 소정근로시간이 60시간 이상인 직원을 원칙적으로 4대보험에 가입시켜야 합니다. 프리랜서에게 사업소득을 지급하는 경우에는 소득세 3.3%를 공제합니다.
+            </span>
+          </p>
         </FormGroup>
 
         <FormGroup roomy title="계약서 조항">
@@ -1377,7 +1484,11 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                   source="※ 근로기준법 제11조, 제18조, 제60조"
                 />
               }
-              note="입력하지 않으면 ‘근로기준법에서 정한 바에 따라 연차유급휴가를 준다.’ 문구가 계약서에 자동으로 반영됩니다."
+              note={
+                underFifteen
+                  ? "실제 근로시간이 4주 평균 주 15시간 이상이 되면 연차휴가 대상이 됩니다."
+                  : "입력하지 않으면 ‘근로기준법에서 정한 바에 따라 연차유급휴가를 준다.’ 문구가 계약서에 자동으로 반영됩니다."
+              }
             >
               {(id) => <Textarea id={id} grow={4} maxLength={1000} value={form.annualLeaveTerms} onChange={(e) => set("annualLeaveTerms", e.target.value)} />}
             </Item>
@@ -1395,36 +1506,15 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                   source="※ 근로자퇴직급여 보장법 제4조, 제8조"
                 />
               }
-              note="입력하지 않으면 계약서에 퇴직금 관련 내용이 기재되지 않으나, 법정 지급 요건을 충족하는 경우 퇴직금을 지급해야 합니다."
+              note={
+                underFifteen
+                  ? "실제 근로시간이 4주 평균 주 15시간 이상이 되면 퇴직금 대상이 됩니다."
+                  : "입력하지 않으면 계약서에 퇴직금 관련 내용이 기재되지 않으나, 법정 지급 요건을 충족하는 경우 퇴직금을 지급해야 합니다."
+              }
             >
               {(id) => <Textarea id={id} grow={4} maxLength={1000} value={form.severancePayTerms} onChange={(e) => set("severancePayTerms", e.target.value)} />}
             </Item>
           </div>
-        </FormGroup>
-
-        <FormGroup roomy title="4대보험 가입 여부">
-          {/* 위 선택 카드(ChoiceCards)와 같은 큰 카드 — 둘 다 고를 수 있어 제목 앞에 체크 표시를 둔다(2026-11-16 사용자 지정) */}
-          {/* 카드 한 장이 4등분 칸 하나(사이 18px) — 위 선택 카드 · 입력칸과 세로선이 같다(2026-11-19 사용자 지정, 전엔 반 칸 안에서 12px) */}
-          <div className="grid grid-cols-4 gap-[18px]">
-            <div className="col-span-2 grid grid-cols-2 gap-[18px]">
-              <CheckCard label="건강보험 · 국민연금" checked={form.isHealthPensionInsured} onChange={(v) => set("isHealthPensionInsured", v)} />
-              <CheckCard label="고용보험 · 산재보험" checked={form.isEmploymentInjuryInsured} onChange={(v) => set("isEmploymentInjuryInsured", v)} />
-            </div>
-          </div>
-          {/* 월 60시간 이상이면 가입이 원칙(노무사 확인 2026-10-14, 질문 6). 3.3% 원천징수는 부과 기관이 달라 4대보험과 따로 공제한다. */}
-          {/* 첫 문장(이 계약이 대상인지)만 노란 형광펜(시작 가이드 · 계산식과 같은 #fff6e5 바탕 · #956013 글자)으로 강조하고 두 문장을 줄을 나눠 둔다. 글자는 본문과 같은 14px — 12px 는 작았다(2026-11-16 사용자 지정) */}
-          <p className="text-[14px] leading-[1.8]" aria-live="polite">
-            <mark className="rounded-[2px] bg-[#fff6e5] px-[4px] text-[#956013] [box-decoration-break:clone]">
-              {/* 위 「주 소정근로시간」 칸과 이어 읽히게 계산식을 괄호로 — 141 이 어디서 나왔는지 몰랐다(2026-12-02 사용자 지정, 전엔 「월 근로시간은 약 141시간으로」) */}
-              본 계약의 월 소정근로시간은 약 <b className="font-semibold">{Math.round(monthlyHours(form))}</b>시간(주 {Number(weeklyHours(form).toFixed(1))}시간 × 4.345주)으로,{" "}
-              <b className="font-semibold">{monthlyHours(form) >= 60 ? "4대보험 가입 대상에 해당합니다" : "4대보험 가입 대상에 해당하지 않습니다"}</b>.
-            </mark>
-            <br />
-            {/* 둘째 문장은 형광펜 없이 글자만 — 칸 아래 안내와 같은 회청(2026-11-16 사용자 지정) */}
-            <span className="px-[4px] text-erp-brand">
-              일반적으로 월 소정근로시간이 60시간 이상인 근로자는 4대보험 가입 대상이며, 4대보험료는 3.3% 원천징수와 별도로 적용되는 항목입니다.
-            </span>
-          </p>
         </FormGroup>
 
         {/* 맨 아래 「만 19세 미만 직원은 등록할 수 없습니다.」 띠는 뺐다 — 생년월일 칸 아래 느낌표 안내가 같은 말을 한다(2026-11-19 사용자 지정) */}

@@ -10,32 +10,39 @@ import { useId, useRef, type ReactNode } from "react";
 // focusable=false 는 화면 낭독기에서 숨긴 곳(aria-hidden 머리 표)에 둘 때 — 탭 순서에서 빼고, 문구는 부르는 쪽이 읽히는 곳에 따로 둔다.
 // alignGroup — floating 상자의 왼쪽을 아이콘이 아니라 감싼 묶음(role="group")의 왼쪽 끝에 맞춘다. 라벨 뒤 아이콘에서 시작하면 상자가 오른쪽으로
 // 치우쳐 보인 칸(출퇴근 위치적용, 2026-11-17 사용자 지정)에 쓴다.
+// sticky — 눌러서 열고 [×] · Esc 로 닫는다(floating 과 함께). 내용이 길어 읽는 동안 열려 있어야 하는 툴팁에 쓴다 — 마우스를 떼거나 스크롤해도 닫히지
+// 않고, 스크롤하면 아이콘을 따라 자리를 다시 잡는다(근로계약서 월 고정 연장근로 · 월 야간근로 · 4대보험 가입 여부, 2026-12-07 사용자 지정)
 export function HelpTip({
   text,
   label = "도움말",
   floating,
   focusable = true,
   alignGroup = false,
+  sticky = false,
 }: {
   text: ReactNode;
   label?: string;
   floating?: boolean;
   focusable?: boolean;
   alignGroup?: boolean;
+  sticky?: boolean;
 }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const tip = useRef<HTMLSpanElement>(null);
 
   // floating — 아이콘 바로 아래 왼쪽에 맞춰 최상위 레이어에 띄운다(DateField 날짜판과 같은 popover). popover 를 모르는 브라우저에서는 뜨지 않는다
-  const show = () => {
+  const place = () => {
     const box = tip.current;
     const at = button.current?.getBoundingClientRect();
-    if (!box || !at || !("showPopover" in box) || box.matches(":popover-open")) return;
+    if (!box || !at) return;
+    // 길어 창 위아래 어디에도 다 들어가지 않으면 넓은 쪽에 붙이고 그 높이까지만 보인 뒤 상자 안에서 스크롤한다 — 4대보험 표처럼 긴 툴팁이 창 아래로
+    // 잘려 스크롤해도 볼 수 없었다(2026-12-07 사용자가 찾음). 재기 전에 앞서 준 높이 제한을 푼다
+    box.style.maxHeight = "";
+    box.style.overflowY = "";
     box.style.top = `${at.bottom + 6}px`;
     const start = (alignGroup && button.current?.closest("[role=group]")?.getBoundingClientRect().left) || at.left - 8;
     box.style.left = `${start}px`;
-    box.showPopover();
     // 오른쪽 끝 쪽 열(BP 공통코드 관리주체)이면 상자가 표 · 창 밖으로 넘쳤다 — 띄운 뒤 폭을 재서 감싼 표의 오른쪽 끝(표가 없으면 창 끝, 8px 안쪽)을
     // 넘지 않게 왼쪽으로 당긴다(사용자가 찾음). 상세 표(DetailTable 의 dl)도 같은 표로 본다(권한 그룹 상세 가맹마스터, 2026-10-28)
     const bound = Math.min(document.documentElement.clientWidth - 8, button.current?.closest("table, dl")?.getBoundingClientRect().right ?? Infinity);
@@ -43,16 +50,55 @@ export function HelpTip({
     if (overflow > 0) box.style.left = `${Math.max(8, start - overflow)}px`;
     // 아래로 창을 넘으면 아이콘 위로 뒤집는다 — 폼 맨 아래 칸(근로계약서 작성 계약서 조항)의 여러 줄 툴팁이 창 밖으로 잘렸고, 스크롤하면 닫혀 볼 방법이 없었다(리뷰)
     const height = box.getBoundingClientRect().height;
-    if (at.bottom + 6 + height > document.documentElement.clientHeight - 8 && at.top - 6 - height >= 8) box.style.top = `${at.top - 6 - height}px`;
+    const viewport = document.documentElement.clientHeight;
+    const below = viewport - 8 - (at.bottom + 6);
+    const above = at.top - 6 - 8;
+    if (height <= below) return;
+    if (height <= above) {
+      box.style.top = `${at.top - 6 - height}px`;
+      return;
+    }
+    box.style.overflowY = "auto";
+    if (below >= above) {
+      box.style.maxHeight = `${below}px`;
+    } else {
+      box.style.maxHeight = `${above}px`;
+      box.style.top = "8px";
+    }
+  };
+  const show = () => {
+    const box = tip.current;
+    if (!box || !("showPopover" in box) || box.matches(":popover-open")) return;
+    // 자리를 잡으려면 크기를 재야 해 먼저 띄운다(보이기 전 같은 프레임이라 깜박이지 않는다)
+    box.showPopover();
+    place();
+    if (sticky) {
+      window.addEventListener("scroll", followScroll, { capture: true });
+      window.addEventListener("resize", place);
+      window.addEventListener("keydown", closeOnEscape);
+      return;
+    }
     // 자리는 열 때 한 번 잡는다 — 표를 밀거나 창 크기가 바뀌면 아이콘에서 떨어지지 않게 닫는다(리뷰로 찾음)
     window.addEventListener("scroll", hide, { capture: true, once: true });
     window.addEventListener("resize", hide, { once: true });
   };
+  // 상자 안 스크롤은 건너뛴다 — 상자 자신의 스크롤에도 자리를 다시 잡으며 높이 제한을 풀었다 걸어 덜컥거렸다(2026-12-07 사용자가 찾음)
+  function followScroll(e: Event) {
+    if (e.target instanceof Node && tip.current?.contains(e.target)) return;
+    place();
+  }
+  function closeOnEscape(e: KeyboardEvent) {
+    if (e.key === "Escape") hide();
+  }
   // popover 를 모르는 브라우저는 :popover-open 을 matches 에 넘기면 예외를 던진다 — show 와 같이 먼저 가린다(리뷰로 찾음)
   function hide() {
     const box = tip.current;
     if (box && "hidePopover" in box && box.matches(":popover-open")) box.hidePopover();
+    window.removeEventListener("scroll", followScroll, { capture: true });
+    window.removeEventListener("resize", place);
+    window.removeEventListener("keydown", closeOnEscape);
   }
+  const toggle = () => (tip.current?.matches(":popover-open") ? hide() : show());
 
   const icon = (
     <button
@@ -61,10 +107,11 @@ export function HelpTip({
       aria-label={label}
       aria-describedby={id}
       tabIndex={focusable ? undefined : -1}
-      onPointerEnter={floating ? show : undefined}
-      onPointerLeave={floating ? hide : undefined}
-      onFocus={floating ? show : undefined}
-      onBlur={floating ? hide : undefined}
+      onClick={sticky ? toggle : undefined}
+      onPointerEnter={floating && !sticky ? show : undefined}
+      onPointerLeave={floating && !sticky ? hide : undefined}
+      onFocus={floating && !sticky ? show : undefined}
+      onBlur={floating && !sticky ? hide : undefined}
       className="grid size-[16px] place-items-center rounded-full text-erp-muted transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover/help:text-erp-brand hover:text-erp-brand focus-visible:text-erp-brand motion-reduce:transition-none"
     >
       {/* 글자 「?」 대신 그린 아이콘 — 글꼴에 따라 가운데가 어긋나지 않는다(2026-10-26 사용자가 C안으로 고름) */}
@@ -91,8 +138,18 @@ export function HelpTip({
           popover="manual"
           role="tooltip"
           id={id}
-          className={`pointer-events-none fixed inset-auto m-0 max-w-[360px] ${box} transition-opacity duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 motion-reduce:transition-none`}
+          className={`${sticky ? "" : "pointer-events-none "}fixed inset-auto m-0 max-w-[360px] ${box} transition-opacity duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] starting:opacity-0 motion-reduce:transition-none`}
         >
+          {sticky && (
+            // 닫기 — 오른쪽 위 [×](시작 가이드 목록의 닫기와 같은 생각). 내용 첫 줄과 겹치지 않게 위에 따로 한 줄
+            <span className="mb-[4px] flex justify-end">
+              <button type="button" aria-label="닫기" onClick={hide} className="grid size-[20px] place-items-center rounded-[2px] text-erp-label hover:bg-erp-subtle hover:text-erp-ink">
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                </svg>
+              </button>
+            </span>
+          )}
           {text}
         </span>
       </span>

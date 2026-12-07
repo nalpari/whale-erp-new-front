@@ -68,6 +68,12 @@ export interface ContractForm {
   /** 관리자가 고른 주휴일. 비었거나 근무 요일이면 근무하지 않는 가장 뒤 요일로 본다(weeklyHolidayOf) */
   weeklyHoliday: Weekday | "";
   payMethod: PayMethod;
+  /**
+   * 사업장 규모 — true 면 상시 근로자 5인 이상. 5인 미만 사업장은 연장 · 야간 · 휴일 가산(제56조) · 연차유급휴가(제60조) 의무가 없다(근로기준법 시행령 별표 1).
+   * 이름은 급여명세서 「가산 적용」(is_premium_applied)과 맞췄다. 지금은 화면에서만 셈하는 시안이다 — api 에 저장할 칸이 아직 없어 보내지 않고,
+   * 상세 · 이어 쓰기는 늘 5인 이상으로 연다(2026-12-07 사용자 지정, 3팀 확인)
+   */
+  isPremiumApplied: boolean;
   /** 전자계약 · 종이 계약. 종이 계약은 날인본 파일과 함께 등록하면 발송 · 날인 없이 체결 완료다(CTR-23) */
   contractMethod: ContractMethod;
   /** 수습(정직원만) — 기간 1~3개월 · 임금 감액률 0~10% (노무사 확인 2026-10-14) */
@@ -84,6 +90,16 @@ export type HourField = (typeof HOUR_FIELDS)[number];
 // 연차유급휴가는 근로기준법 제60조다 — 전엔 「제50조(근로시간)에 의거하여 연차휴가를 제공함」으로 조항이 틀렸다(2026-12-03 통합테스트)
 export const DEFAULT_ANNUAL_LEAVE_TERMS = "근로기준법 제60조에 따라 연차유급휴가를 부여함";
 export const DEFAULT_SEVERANCE_PAY_TERMS = "계속근로기간 1년에 대하여 30일분의 퇴직금을 지급함";
+/**
+ * 의무가 없을 때의 계약서 조항 기본 문구 — 4주 평균 주 15시간 미만은 연차(근로기준법 제18조 ③) · 퇴직금(퇴직급여법 제4조 ① 단서)이, 상시 근로자 5인 미만은
+ * 연차(제60조, 시행령 별표 1)가 의무가 아니다. 그대로 두면 주지 않아도 될 연차 · 퇴직금을 계약서로 약속하게 된다(2026-12-07 사용자 지정)
+ */
+export const UNDER_15_ANNUAL_LEAVE_TERMS = "1주 소정근로시간이 15시간 미만이라 연차유급휴가를 부여하지 않음";
+export const SMALL_BUSINESS_ANNUAL_LEAVE_TERMS = "상시 근로자 5인 미만 사업장으로 연차유급휴가를 부여하지 않음";
+export const UNDER_15_SEVERANCE_PAY_TERMS = "1주 소정근로시간이 15시간 미만이라 퇴직금을 지급하지 않음";
+const AUTO_ANNUAL_LEAVE_TERMS = new Set([DEFAULT_ANNUAL_LEAVE_TERMS, UNDER_15_ANNUAL_LEAVE_TERMS, SMALL_BUSINESS_ANNUAL_LEAVE_TERMS]);
+const AUTO_SEVERANCE_PAY_TERMS = new Set([DEFAULT_SEVERANCE_PAY_TERMS, UNDER_15_SEVERANCE_PAY_TERMS]);
+
 
 /** POST · PUT /contracts 본문. api 의 openapi.json 에서 만든 타입을 쓴다(pnpm openapi:types). 임시저장이면 계약 칸은 비워 보낼 수 있다 */
 export type CreateContractBody = components["schemas"]["CreateContractDto"];
@@ -181,6 +197,23 @@ const span = (sh: string, eh: string): TimeSpan => ({ start: { hour: sh, minute:
  * 없이 바뀌지 않게(2026-12-07 사용자 결정, 근무를 바꾸거나 정직원으로 바꿀 때만 다시 계산). 이어 쓰기 · 수정 요청 고치기가 이 값으로
  * 연다. 재계약은 새 계약이라 renewalFromDetail 이 계산값으로 연다.
  */
+/**
+ * 근무 시간 · 사업장 규모를 따라 바뀌는 처음 값을 맞춘다 — 폼을 고칠 때마다 부른다(2026-12-07 사용자 지정).
+ * 4대보험 체크는 사장님이 정한다 — 화면은 가입 대상인지 문구로만 알린다(자동 체크는 하지 않기로, 2026-12-07 사용자 지정).
+ * - 연차휴가 · 퇴직금: 칸이 기본 문구(세 가지 중 하나)일 때만 지금 조건의 기본 문구로 바꾼다. 관리자가 고쳐 쓴 문구 · 비운 칸은 그대로 둔다.
+ *   근무 요일을 고르기 전(주 0시간)은 보통 문구다.
+ */
+export function withAutoFields(f: ContractForm): ContractForm {
+  const weekly = weeklyHours(f);
+  const under15 = weekly > 0 && weekly < 15;
+  const annual = under15 ? UNDER_15_ANNUAL_LEAVE_TERMS : f.isPremiumApplied === false ? SMALL_BUSINESS_ANNUAL_LEAVE_TERMS : DEFAULT_ANNUAL_LEAVE_TERMS;
+  const severance = under15 ? UNDER_15_SEVERANCE_PAY_TERMS : DEFAULT_SEVERANCE_PAY_TERMS;
+  let next = f;
+  if (AUTO_ANNUAL_LEAVE_TERMS.has(f.annualLeaveTerms) && f.annualLeaveTerms !== annual) next = { ...next, annualLeaveTerms: annual };
+  if (AUTO_SEVERANCE_PAY_TERMS.has(f.severancePayTerms) && f.severancePayTerms !== severance) next = { ...next, severancePayTerms: severance };
+  return next;
+}
+
 export function editableForm(f: ContractForm): ContractForm {
   const saved = hoursOf(f.baseHours);
   return saved !== null && !Number.isNaN(saved) && saved >= 1 ? f : { ...f, baseHours: baseHoursOf(f) };
@@ -232,6 +265,7 @@ export function initialForm(storeId = ""): ContractForm {
     dayTimes: {},
     weeklyHoliday: "",
     payMethod: "ACCOUNT",
+    isPremiumApplied: true,
     contractMethod: "ELECTRONIC",
     probation: false,
     probationMonths: "3",
@@ -321,6 +355,7 @@ export function fromDetail(d: ContractDetail): ContractForm {
     dayTimes: d.employmentType === "PART_TIME" ? Object.fromEntries(d.workDays.map((w) => [w.weekday, timesFrom(w)])) : {},
     weeklyHoliday: d.weeklyHoliday ?? "",
     payMethod: d.payMethod ?? base.payMethod,
+    isPremiumApplied: base.isPremiumApplied,
     contractMethod: d.contractMethod ?? base.contractMethod,
     probation: d.probationMonths != null,
     probationMonths: d.probationMonths === 1 || d.probationMonths === 2 ? (String(d.probationMonths) as "1" | "2") : "3",
@@ -493,7 +528,7 @@ export const weeklyHoursOverLimit = (f: Schedule) =>
 /**
  * 정직원 월 기본시간 — (주 소정근로시간 + 주휴시간) × 4.345 를 정수로 반올림(주 40시간이면 208.56 → 209). 읽기 전용이다
  * (2026-12-04 자동 계산 — 예전엔 209 고정, WHALEERP-804 · 2026-12-07 관리자가 고칠 수 없게). 주 소정근로시간은 하루 8시간 · 주 40시간까지만 센다(regularWeeklyHours) — 넘는 시간은
- * 월간 연장근무 칸 몫이라 두 번 들어가지 않게(2026-12-04 사용자 결정, 월 기본시간은 최대 209). 1 미만(근무 요일 없음)이면 비운다 —
+ * 월 고정 연장근로 칸 몫이라 두 번 들어가지 않게(2026-12-04 사용자 결정, 월 기본시간은 최대 209). 1 미만(근무 요일 없음)이면 비운다 —
  * 임시저장은 빈 칸을 받고, "0" 이면 1 이상 검사가 임시저장까지 막는다.
  */
 export function baseHoursOf(f: Schedule): string {
@@ -512,13 +547,20 @@ export const PAY_RATES: Record<HourField, number> = {
   monthlyOvertimeHours: 1.5,
   baseNightHours: 0.5,
 };
+/** 5인 미만 사업장(가산 없음) 배율 — 연장은 일한 만큼 1배, 야간은 기본급에 이미 1배로 들어 있어 더하지 않는다 */
+export const PAY_RATES_NO_PREMIUM: Record<HourField, number> = {
+  baseHours: 1,
+  monthlyOvertimeHours: 1,
+  baseNightHours: 0,
+};
 
 /** 정직원 급여. 월급여 = 급여 항목 합계 + 비과세 합계, 연봉 = 월급여 × 12. 칸이 비었거나 틀리면 그 줄은 0 원 */
 export function fullTimePay(f: ContractForm) {
   const wage = wageOf(f);
   const items = HOUR_FIELDS.map((key) => {
     const hours = hoursOf(f[key]);
-    return { key, amount: hours === null || Number.isNaN(hours) ? 0 : Math.round(hours * wage * PAY_RATES[key]) };
+    const rate = (f.isPremiumApplied === false ? PAY_RATES_NO_PREMIUM : PAY_RATES)[key];
+    return { key, amount: hours === null || Number.isNaN(hours) ? 0 : Math.round(hours * wage * rate) };
   });
   const payTotal = items.reduce((sum, i) => sum + i.amount, 0);
   const taxFree = wonOf(f.mealAllowance) + wonOf(f.carAllowance) + wonOf(f.childcareAllowance);
@@ -533,6 +575,17 @@ export const WEEKS_PER_MONTH = 4.345;
  * 파트타이머 급여. 요일 소계 = 시급 × 그날 시간(원 미만 반올림), 근무 소계 = 요일 소계의 합, 주휴시간 = 주 시간 ÷ 5(주 15시간 이상, 8시간까지 —
  * 노무사 확인 2026-10-14, 질문 1), 주급 = 근무 소계 + 주휴수당, 월급여 = 주급 × 4.345. 견본의 「수당」 줄은 저장할 칸이 정해지지 않아 뺐다(2026-10-13).
  */
+/**
+ * 파트타이머 소정근로시간 표 합계 줄 이름 옆의 작은 계산식 — 사장님이 「왜 이 금액인지」 표만 보고는 알기 어려웠다. 금액까지 풀어 쓰면 너무 상세해
+ * 무엇을 나누고 더하고 곱하는지만 쓴다(2026-12-07 사용자 지정). 주휴시간은 주 15시간 미만이면 0 이라 식을 두지 않는다.
+ */
+export function partTimeRowFormula(key: string, workHours: number): string | undefined {
+  if (key === "holiday") return workHours >= 15 ? `주 ${Number(workHours.toFixed(2))}h ÷ 5${workHours > 40 ? " (최대 8h)" : ""}` : undefined;
+  if (key === "weekly") return "기본급 + 주휴수당";
+  if (key === "monthly") return "예상 주급 × 4.345주";
+  return undefined;
+}
+
 export function partTimePay(f: ContractForm) {
   const wage = wageOf(f);
   const days = WEEKDAYS.map((d) => {
@@ -681,7 +734,7 @@ export function fieldProblems(
     const base = hoursOf(f.baseHours), night = hoursOf(f.baseNightHours);
     // 월 기본시간은 읽기 전용 계산값이라(WHALEERP-804) 고칠 곳인 근무를 가리킨다. 근무요일 · 근무시간 · 휴게시간 오류가 이미 떴으면 겹치지 않게 뺀다
     if (f.days.length > 0 && top.work.length + top.rest.length === 0 && (base === null ? !temporary : Number(f.baseHours) < 1)) add("hours", "월 기본시간이 계산되지 않았습니다. 근무요일 · 근무시간을 확인하세요.");
-    if (base !== null && night !== null && night > base) add("hours", "기본시간 중 야간근무는 월 기본시간보다 클 수 없습니다.");
+    if (base !== null && night !== null && night > base) add("hours", "월 야간근로(기본시간 내)는 월 기본시간보다 클 수 없습니다.");
   }
   need("weeklyHoliday", weeklyHolidayOf(f) === "NO_DAY_OFF", "주 15시간 이상이면 근무하지 않는 요일이 있어야 주휴일을 정할 수 있습니다.");
   const payDay = Number(f.payDay);

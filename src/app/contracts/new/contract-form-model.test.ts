@@ -50,6 +50,12 @@ import {
   type ContractDetail,
   type ContractForm,
   type ProblemField,
+  partTimeRowFormula,
+  withAutoFields,
+  UNDER_15_ANNUAL_LEAVE_TERMS,
+  UNDER_15_SEVERANCE_PAY_TERMS,
+  SMALL_BUSINESS_ANNUAL_LEAVE_TERMS,
+  type Weekday,
 } from "./contract-form-model.ts";
 
 /** 문장만 — 칸 매핑은 problemsByField 테스트가 본다 */
@@ -314,7 +320,7 @@ test("파트타이머 소계는 요일 소계의 합이다(주 시간 × 시급�
 });
 
 test("정직원 칸 검사: 야간근무 ≤ 월 기본시간, 금액은 api integer 이하", () => {
-  assert.ok(problems(filled({ baseHours: "100", baseNightHours: "120" })).includes("기본시간 중 야간근무는 월 기본시간보다 클 수 없습니다."));
+  assert.ok(problems(filled({ baseHours: "100", baseNightHours: "120" })).includes("월 야간근로(기본시간 내)는 월 기본시간보다 클 수 없습니다."));
   assert.deepEqual(problems(filled({ baseHours: "100", baseNightHours: "100" })), []);
   assert.ok(problems(filled({ mealAllowance: "2,147,483,648" })).includes("비과세 수당은 2,147,483,647원 이하로 입력하세요."));
   assert.deepEqual(problems(filled({ mealAllowance: "2,147,483,647" })), []);
@@ -503,7 +509,7 @@ test("월 기본시간 — 재계약은 계산값, 이어 쓰기 · 수정 요�
   // 직전 야간근무는 그대로 둔다 — 새 월 기본시간(167)보다 크면 고칠 수 있는 야간근무 칸 오류로 다시 보게 한다
   const renewed = renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 209, baseNightHours: 180, workDays }), now);
   assert.equal(renewed.baseNightHours, "180");
-  assert.ok(problems(renewed).includes("기본시간 중 야간근무는 월 기본시간보다 클 수 없습니다."));
+  assert.ok(problems(renewed).includes("월 야간근로(기본시간 내)는 월 기본시간보다 클 수 없습니다."));
   // 1 이상 검사 전에 0 으로 저장한 계약도 계산한 값으로 연다
   assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 0, workDays }), now)).baseHours, "167");
   // 상세 화면(fromDetail)은 저장값 그대로 — 계약서에 적힌 값이다
@@ -530,7 +536,7 @@ test("월 기본시간 계산 — (주 시간 + 주휴시간) × 4.345 를 정�
   assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED"], work: span("09", "14"), rest: span("00", "00") })), "78");
   // 주 14시간 — 주휴 없음 → 14 × 4.345 = 60.83
   assert.equal(baseHoursOf(filled({ days: ["MON", "TUE"], work: span("09", "16"), rest: span("00", "00") })), "61");
-  // 주 40시간을 넘으면 40시간까지만 — 월~토 주 48 → 40 + 8 = 209(넘는 시간은 월간 연장근무 칸 몫)
+  // 주 40시간을 넘으면 40시간까지만 — 월~토 주 48 → 40 + 8 = 209(넘는 시간은 월 고정 연장근로 칸 몫)
   assert.equal(baseHoursOf(filled({ days: ["MON", "TUE", "WED", "THU", "FRI", "SAT"] })), "209");
   assert.equal(weeklyHoursOverLimit(filled({ days: ["MON", "TUE", "WED", "THU", "FRI", "SAT"] })), 8);
   assert.equal(weeklyHoursOverLimit(filled()), 0);
@@ -717,4 +723,30 @@ test("상세 → 폼 → 정직원 급여 — 작성 화면과 같은 값, 0.5 �
   assert.deepEqual([noWage.items.map((i) => i.amount), noWage.taxFree], [[0, 0, 0], 200000]);
   const someHours = fullTimePay(fromDetail(detailOf({ employmentType: "FULL_TIME", wageAmount: 10000, baseHours: null, monthlyOvertimeHours: 2 })));
   assert.deepEqual([someHours.items.map((i) => i.amount), someHours.taxFree], [[0, 30000, 0], 0]);
+});
+
+test("partTimeRowFormula — 합계 줄 이름 옆 계산식: 주휴는 주 시간 ÷ 5(15시간 미만이면 없음, 40시간 넘으면 최대 8h), 주급 · 월급은 더하고 곱하는 것만(2026-12-07 사용자 지정)", () => {
+  assert.equal(partTimeRowFormula("holiday", 16), "주 16h ÷ 5");
+  assert.equal(partTimeRowFormula("holiday", 45), "주 45h ÷ 5 (최대 8h)");
+  assert.equal(partTimeRowFormula("holiday", 9), undefined);
+  assert.equal(partTimeRowFormula("weekly", 16), "기본급 + 주휴수당");
+  assert.equal(partTimeRowFormula("monthly", 16), "예상 주급 × 4.345주");
+  assert.equal(partTimeRowFormula("work", 16), undefined);
+});
+
+test("fullTimePay — 5인 미만(가산 없음)이면 연장은 1배, 야간 가산은 0원(2026-12-07 사용자 지정)", () => {
+  const f = filled({ employmentType: "FULL_TIME", wage: "10,000", baseHours: "209", monthlyOvertimeHours: "10", baseNightHours: "20" });
+  assert.deepEqual(fullTimePay(f).items.map((i) => i.amount), [2090000, 150000, 100000]);
+  assert.deepEqual(fullTimePay({ ...f, isPremiumApplied: false }).items.map((i) => i.amount), [2090000, 100000, 0]);
+});
+
+test("withAutoFields — 주 15시간 미만 · 5인 미만이면 연차 · 퇴직금 기본 문구를 바꾸고, 고쳐 쓴 문구는 두며(2026-12-07 사용자 지정)", () => {
+  const base = { ...initialForm(), days: ["SAT", "SUN"] as Weekday[], work: { start: { hour: "11", minute: "00" as const }, end: { hour: "20", minute: "00" as const } }, rest: { start: { hour: "12", minute: "00" as const }, end: { hour: "13", minute: "00" as const } } };
+  const over = withAutoFields(base); // 주 16시간 · 월 약 70시간
+  assert.equal(over.annualLeaveTerms, DEFAULT_ANNUAL_LEAVE_TERMS);
+  const under = withAutoFields({ ...base, days: ["SAT"] as Weekday[] }); // 주 8시간
+  assert.equal(under.annualLeaveTerms, UNDER_15_ANNUAL_LEAVE_TERMS);
+  assert.equal(under.severancePayTerms, UNDER_15_SEVERANCE_PAY_TERMS);
+  assert.equal(withAutoFields({ ...base, isPremiumApplied: false }).annualLeaveTerms, SMALL_BUSINESS_ANNUAL_LEAVE_TERMS);
+  assert.equal(withAutoFields({ ...base, days: ["SAT"] as Weekday[], annualLeaveTerms: "매년 3일 부여" }).annualLeaveTerms, "매년 3일 부여");
 });
