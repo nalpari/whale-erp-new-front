@@ -15,6 +15,11 @@ export type Column<T> = {
   align?: "left" | "center" | "right";
   /** 이 열 앞(왼쪽)에 세로줄 — 열이 많은 표에서 성격이 다른 묶음 사이에만 긋는다. 열마다 긋지 않는다(근로계약 소정근로시간 표, 2026-11-19 사용자 지정) */
   divider?: boolean;
+  /**
+   * 이 줄에서 이 칸이 오른쪽으로 몇 칸을 합치는가(colSpan). 합친 만큼 뒤 열의 칸은 그리지 않는다. 없거나 1 이면 합치지 않는다 —
+   * 근로계약 소정근로시간 표의 합계 줄(소계 · 주휴수당 · 주급 · 월급여) 제목이 빈 칸들을 합쳐 가운데에 선다(2026-12-02 사용자 지정)
+   */
+  span?: (row: T) => number | undefined;
   cell: (row: T) => ReactNode;
 };
 
@@ -23,6 +28,17 @@ export type Column<T> = {
  * current = 고른 줄을 더 또렷이 — group 줄이 있는 표(메뉴 트리)와 공통코드 그룹 목록이 쓴다(2026-10-27). group 줄이 있는 표에서는 바탕(#f8f9fb)만으로는 1단계 줄과 갈리지 않아 한 단계 어두운 erp-subtle 에 왼쪽 브랜드색 3px 선을
  * 더한다(그림자가 아니라 안쪽 선, 2026-10-26 사용자 지정 · 1팀 동의 2026-10-27). */
 export type RowState = "selected" | "added" | "group" | "current";
+
+/** 한 줄에서 그릴 칸 — 앞 칸이 합친(span) 만큼 뒤 열을 건너뛴다 */
+function cellsOf<T>(columns: Column<T>[], row: T): { c: Column<T>; i: number; span: number }[] {
+  const out: { c: Column<T>; i: number; span: number }[] = [];
+  for (let i = 0; i < columns.length; ) {
+    const span = Math.max(1, Math.min(columns[i].span?.(row) ?? 1, columns.length - i));
+    out.push({ c: columns[i], i, span });
+    i += span;
+  }
+  return out;
+}
 
 /** 묶음 사이 세로줄 — 표 줄과 같은 선 색 */
 const DIVIDER = "border-l border-erp-thead-line";
@@ -142,8 +158,8 @@ export function DataTable<T>({
               {...rowProps?.(row)}
               className={`h-[46px] border-b border-erp-thead-line ${state ? ROW_STATE[state] : ""}`}
             >
-              {columns.map((c, i) => (
-                <td key={i} className={`truncate ${c.align === "right" ? "pr-[18px] pl-[10px] text-right" : `px-[10px] ${c.align === "left" ? "text-left" : "text-center"}`}${c.divider ? " " + DIVIDER : ""}`}>
+              {cellsOf(columns, row).map(({ c, i, span }) => (
+                <td key={i} colSpan={span > 1 ? span : undefined} className={`truncate ${c.align === "right" ? "pr-[18px] pl-[10px] text-right" : `px-[10px] ${c.align === "left" ? "text-left" : "text-center"}`}${c.divider ? " " + DIVIDER : ""}`}>
                   {c.cell(row)}
                 </td>
               ))}

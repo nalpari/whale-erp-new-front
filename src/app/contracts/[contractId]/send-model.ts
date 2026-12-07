@@ -32,6 +32,21 @@ export const SEND_UNKNOWN = "발송됐는지 알 수 없습니다. 상세를 다
 
 /** 발송 대기 종료(WHALEERP-327)가 됐는지 모를 때의 문장 — 종료도 sendFailureOf 규칙으로 고른다 */
 export const END_UNKNOWN = "종료됐는지 확인하지 못했습니다. 상세를 다시 읽었으니 상태를 확인해 주세요.";
+/** 종료할 상태를 확인하지 못했다(화면이 본 상태가 없음 · 낡은 화면) — 닫지 않고 상세를 다시 읽는다 */
+/**
+ * 확인창을 연 뒤 계약이 바뀌었는가 — 상태 · 마지막 발송 시각 · 직원 가입 여부가 다르면 확인창이 안내한 계약이 아니다(가입 여부는
+ * 문구를 가른다 — 가입 초대 무효 / 받은 서명 요청 무효). 409 뒤 다시 읽은 값으로 같은
+ * 창에서 다시 누르면 새 발송 건을 닫게 되므로 막고 다시 열게 한다(front #365 PR-Agent).
+ */
+export const endSeenChanged = (
+  seen: { status: string; sentAt: string | null; staffJoined: boolean } | null,
+  now: { status: string; sentAt: string | null; staffJoined: boolean },
+): boolean => seen !== null && (seen.status !== now.status || seen.sentAt !== now.sentAt || seen.staffJoined !== now.staffJoined);
+
+/** 확인창을 연 뒤 계약이 바뀌었을 때 */
+export const END_CHANGED = "그사이 근로계약이 바뀌었습니다. 창을 닫고 [종료]를 다시 눌러 바뀐 내용을 확인해 주세요.";
+
+export const END_STALE = "화면이 오래되어 종료하지 않았습니다. 상세를 다시 읽었으니 상태를 확인하고 다시 눌러 주세요.";
 
 /**
  * api 응답(status · 본문의 code · 문장)으로 실패를 고른다. status 가 null 이면 응답을 받지 못했다(연결이 끊김).
@@ -60,13 +75,27 @@ export function sendFailureOf(status: number | null, code: string | undefined, m
 // 본문은 문장마다 한 줄 — 서명 기한은 다음 줄(2026-11-19 사용자 지정)
 export function signingResendCopy(name: string | null | undefined): { title: string; body: string[] } {
   return {
-    title: "계약서를 다시 보내시겠습니까?",
-    body: [`기존 계약 조건 그대로 ${name ? `${name} 님에게 ` : ""}계약서를 다시 보냅니다.`, "서명 기한은 재발송일로부터 30일로 다시 설정됩니다."],
+    title: "근로계약서를 다시 보내시겠습니까?",
+    body: [`기존 계약 조건 그대로 ${name ? `${name} 님에게 ` : ""}근로계약서를 다시 보냅니다.`, "서명 기한은 재발송일로부터 30일로 다시 설정됩니다."],
+  };
+}
+
+/**
+ * 가입 초대 재발송 확인창 문구(WHALEERP-803) — 가입 전 직원의 서명 완료 종이 계약. api 가 보낼 때 그 번호를 다시 판별해 가입 초대 알림톡
+ * 이거나 소속 추가 확인 요청이라 둘을 함께 알린다(inviteResendCopy 와 같은 까닭). 근로계약서는 서명 완료 그대로라 서명 기한은 말하지 않는다
+ */
+export function invitationResendCopy(name: string | null | undefined): { title: string; body: string[] } {
+  return {
+    title: "가입 초대를 다시 보내시겠습니까?",
+    body: [
+      `${name ? `${name} 님의 ` : "직원 "}휴대전화번호로 다시 보냅니다. 그 번호로 가입한 계정이 없으면 가입 초대 알림톡(초대 코드)을, 있으면 소속 추가 확인 · 복귀 확인 요청(알림톡 · 메일)을 보냅니다.`,
+      "초대 코드와 요청은 보낸 날부터 30일 동안 유효하고, 앞서 보낸 것은 쓸 수 없습니다. 근로계약서는 서명 완료 그대로입니다.",
+    ],
   };
 }
 
 /** 재발송이 끝났을 때의 토스트 — 직원 목록 · 상세의 재발송과 근로계약 상세의 재발송이 같이 쓴다(통합테스트 IT-CONT-006, 2026-11-13 — 근로계약 상세만 알림이 없었다) */
-export const RESEND_DONE = "계약서를 다시 보냈습니다.";
+export const RESEND_DONE = "근로계약서를 다시 보냈습니다.";
 
 /**
  * 가입 전 직원의 재발송 확인창 문구(WHALEERP-611 · 130) — 근로계약 상세의 발송 대기와 직원 목록 · 상세의 재발송이 같이 쓴다.
@@ -77,7 +106,7 @@ export const RESEND_DONE = "계약서를 다시 보냈습니다.";
  */
 export function inviteResendCopy(name: string | null | undefined): { title: string; body: string[]; done: string } {
   return {
-    title: "계약서를 다시 보내시겠습니까?",
+    title: "근로계약서를 다시 보내시겠습니까?",
     body: [
       `${name ? `${name} 님의 ` : "직원 "}휴대전화번호로 다시 보냅니다. 그 번호로 가입한 계정이 없으면 가입 초대 알림톡(초대 코드)을, 있으면 소속 추가 확인 요청(알림톡 · 메일)을 보냅니다.`,
       "초대 코드와 요청은 보낸 날부터 30일 동안 유효하고, 앞서 보낸 것은 쓸 수 없습니다. 서명 기한은 가입 초대면 보낸 날부터, 소속 추가 확인이면 직원이 수락한 날부터 30일입니다 — 소속 추가 확인은 직원이 수락할 때까지 계약이 서명 요청 전으로 남습니다.",
@@ -105,6 +134,32 @@ export function resendDialogCopy(status: string | null | undefined, name: string
   return again ? { title: base.title, body: [again, ...base.body] } : base;
 }
 
+/**
+ * 상세 제목 줄에 「종료」를 세우는가 — 보냈고 아직 체결 전: 서명 요청 전(WHALEERP-327)과 직원 서명 대기 · 직원 수정 요청(WHALEERP-800).
+ * api 의 종료(POST …/end)가 받는 상태와 같다.
+ */
+export const canShowEnd = (status: string | null | undefined): boolean =>
+  status === "PENDING_SEND" || status === "PENDING_SIGNATURE" || status === "CORRECTION_REQUESTED";
+
+/**
+ * 「종료」 확인창 본문 — 무엇이 무효가 되는지 고른다. 재발송 확인창(resendDialogCopy)처럼 가입 여부(api staffJoined)를 먼저 본다: 가입
+ * 전 직원이면 서명 대기여도 앱이 아니라 가입 초대 · 소속 추가 확인 요청으로 받았으니 나간 초대 · 요청이 무효가 되고 남은 직원 정보는 퇴직
+ * 처리로 정리한다(서명 요청 전과 같다). 가입한 직원의 서명 대기 · 수정 요청은 직원이 받은 서명 요청이 무효가 된다 — 직원 앱에서
+ * 서명할 수 없고 내 계약 목록에서도 빠진다(WHALEERP-800, 2026-12-07 결정). 본문은 문단마다 한 줄
+ */
+export function endDialogCopy(status: string | null | undefined, name: string | null | undefined, staffJoined: boolean): string[] {
+  const who = name ? `${name} 님` : "";
+  if (status === "PENDING_SEND" || !staffJoined)
+    return [
+      `채용을 접을 때 씁니다. ${who ? `${who}에게 ` : ""}보낸 가입 초대(초대 코드 · 링크)나 소속 추가 확인 요청을 쓸 수 없게 되고, 종료한 계약은 다시 열 수 없습니다.`,
+      "계약은 지우지 않고 상태 변경이력에 남습니다. 남은 직원 정보는 직원정보 관리에서 퇴직 처리로 정리합니다.",
+    ];
+  return [
+    `잘못 보냈거나 채용을 접을 때 씁니다. ${who ? `${who}이 ` : ""}받은 서명 요청이 무효가 되어 서명할 수 없고, 종료한 계약은 다시 열 수 없습니다.`,
+    "계약은 지우지 않고 상태 변경이력에 남습니다. 직원 앱의 내 계약 목록에서는 빠집니다. 새로 채용하던 직원이면 직원정보 관리에서 퇴직 처리로 정리합니다.",
+  ];
+}
+
 const RESENDABLE = new Set(["PENDING_SEND", "PENDING_SIGNATURE"]);
 const REOPENABLE = new Set(["REJECTED", "EXPIRED"]);
 
@@ -128,6 +183,33 @@ export function sendFailedTarget(status: number, body: unknown): string | null {
   const to = deliveryOf(delivery);
   const why = kind === "failed" ? failureKindOf(failure) : null;
   return `/contracts/${contractId}?send=${kind}${to ? `&delivery=${to}` : ""}${why ? `&failure=${why}` : ""}`;
+}
+
+/**
+ * 종이 계약 등록(라우트 /contracts/paper)의 api 실패 응답 가운데 「저장 실패가 아닌 것」(WHALEERP-803). 등록 = 초대 발송이라
+ * - 502 SEND_FAILED · SEND_UNCONFIRMED(계약 ID 있음): 등록은 됐고 알림톡만 — 그 상세로(sendFailedTarget)
+ * - 그 밖의 5xx(api 발송 설정 없음 503 은 빼고): 결과 모름 — 다시 등록하면 같은 계약서를 두 번 올린다(서버 액션 저장의 unknown 과 같다)
+ * 둘 다 아니면 null — 화면에 보일 오류다(4xx · 발송 설정 없음 503). 순서가 중요하다: 계약 ID 가 있는 502 를 결과 모름으로 먼저 잡으면
+ * 상세로 옮기지 못한다
+ */
+export function paperOutcomeOf(status: number, body: unknown): { kind: "sendFailed"; target: string } | { kind: "unknown" } | null {
+  const target = sendFailedTarget(status, body);
+  if (target) return { kind: "sendFailed", target };
+  if (status >= 500 && !isApiSendRefusal(status, body)) return { kind: "unknown" };
+  return null;
+}
+
+/** 가입 초대 재발송 실패(WHALEERP-803) — 그사이 보낼 수 없게 됐으면(가입 · 퇴직 처리, 409 INVITATION_NOT_RESENDABLE) 보내기만 막고 까닭을 남긴다(blocked). 그 밖은 재발송과 같다 */
+export function invitationFailureOf(status: number | null, code: string | undefined, message: string): SendFailure {
+  if (status === 409 && code === "INVITATION_NOT_RESENDABLE") return { ok: false, error: message, code, recheck: false, blocked: true };
+  return sendFailureOf(status, code, message);
+}
+
+/** 가입 초대 재발송 뒤 토스트 — api 가 다시 판별해 실제로 보낸 것(draftAction)으로 고른다. 모르면 가입 초대 */
+export function invitationResentToast(draftAction: string | null | undefined): string {
+  if (draftAction === "AFFILIATION_CONFIRM") return "소속 추가 확인 요청을 다시 보냈습니다.";
+  if (draftAction === "RETURN_CONFIRM") return "복귀 확인 요청을 다시 보냈습니다.";
+  return "가입 초대를 다시 보냈습니다.";
 }
 
 /** 못 보낸 알림톡 — 가입 초대 · 소속 추가 확인 요청(api 본문 delivery). 모르면 null */
@@ -158,6 +240,9 @@ export const SAVE_UNKNOWN_NEW =
 export function sendNoticeOf(raw: unknown, status: string | null, delivery?: unknown, failure?: unknown): string | null {
   const to = deliveryOf(delivery);
   const talk = to === "INVITE" ? "가입 초대 알림톡" : to === "AFFILIATION" ? "소속 추가 확인 요청 알림톡" : "알림톡";
+  // 종이 계약(서명 완료)은 [재발송]이 없고 [가입 초대 재발송]이다(WHALEERP-803)
+  if (raw === "unconfirmed" && status === "SIGNED")
+    return `종이 계약은 등록했지만 ${talk}이 접수됐는지 알 수 없습니다. 직원에게 받았는지 확인한 뒤 필요하면 상세의 [가입 초대 재발송]으로 보내 주세요 — 다시 보내면 두 번 갈 수 있습니다.`;
   if (raw === "unconfirmed")
     return `저장했지만 ${talk}이 접수됐는지 알 수 없습니다. 직원에게 받았는지 확인한 뒤 재발송해 주세요 — 다시 보내면 두 번 갈 수 있습니다.`;
   if (raw === "unknown")
@@ -165,6 +250,9 @@ export function sendNoticeOf(raw: unknown, status: string | null, delivery?: unk
   if (raw !== "failed") return null;
   const check = failureKindOf(failure) === "NOT_SENT" ? "잠시 뒤" : "휴대전화번호를 확인하고";
   if (status === "DRAFT") return `${talk}을 보내지 못해 작성 중으로 두었습니다. ${check} 이어 쓰기에서 다시 저장해 주세요.`;
+  // 종이 계약 등록은 됐고 가입 초대만 나가지 못했다(WHALEERP-803) — 상세의 [가입 초대 재발송]으로 다시 보낸다
+  // 그사이 가입 · 퇴직하면 버튼이 없다 — 「있으면」으로 말한다(PR-Agent)
+  if (status === "SIGNED") return `종이 계약은 등록했지만 ${talk}을 보내지 못했습니다. ${check} 상세에 [가입 초대 재발송]이 있으면 다시 보내 주세요.`;
   if (status === "CORRECTION_REQUESTED")
     return `고친 내용은 저장했지만 ${talk}을 보내지 못해 직원 수정 요청으로 두었습니다. ${check} 「수정」에서 다시 저장해 주세요.`;
   return `고친 내용은 저장했지만 ${talk}을 보내지 못했습니다. ${check} 재발송해 주세요.`;

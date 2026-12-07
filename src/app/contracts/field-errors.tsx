@@ -19,7 +19,8 @@ export function FieldErrors({ id, errors }: { id: string; errors?: readonly stri
   );
 }
 
-const CONTROLS = "input:not([type=file]):not([type=hidden]), select, textarea";
+// [role=radio] — 버튼으로 그린 하나 고르기 칸(근로계약서 주휴일 요일 칸)도 오류를 잇는다(리뷰 반영, 2026-12-02)
+const CONTROLS = "input:not([type=file]):not([type=hidden]), select, textarea, [role=radio]";
 
 /**
  * 오류가 있는 칸의 입력에 aria-invalid(화면 읽기 · 첫 오류 칸 찾기용, 테두리는 칠하지 않는다) · aria-describedby 를 단다. 칸 안 입력은 공통 컴포넌트라(DateField 처럼 aria 속성을

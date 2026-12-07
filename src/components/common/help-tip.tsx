@@ -41,6 +41,9 @@ export function HelpTip({
     const bound = Math.min(document.documentElement.clientWidth - 8, button.current?.closest("table, dl")?.getBoundingClientRect().right ?? Infinity);
     const overflow = box.getBoundingClientRect().right - bound;
     if (overflow > 0) box.style.left = `${Math.max(8, start - overflow)}px`;
+    // 아래로 창을 넘으면 아이콘 위로 뒤집는다 — 폼 맨 아래 칸(근로계약서 작성 계약서 조항)의 여러 줄 툴팁이 창 밖으로 잘렸고, 스크롤하면 닫혀 볼 방법이 없었다(리뷰)
+    const height = box.getBoundingClientRect().height;
+    if (at.bottom + 6 + height > document.documentElement.clientHeight - 8 && at.top - 6 - height >= 8) box.style.top = `${at.top - 6 - height}px`;
     // 자리는 열 때 한 번 잡는다 — 표를 밀거나 창 크기가 바뀌면 아이콘에서 떨어지지 않게 닫는다(리뷰로 찾음)
     window.addEventListener("scroll", hide, { capture: true, once: true });
     window.addEventListener("resize", hide, { once: true });

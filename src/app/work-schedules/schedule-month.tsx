@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/common";
+import { ShiftButton, ShiftEditHint } from "./schedule-form";
 import type { WorkScheduleList } from "@/lib/work-schedules-api";
 import { addDays, addMonths, monthCells, moved, toScheduleSearch, type ScheduleQuery } from "./work-schedule-query";
 import { shiftLabel } from "./work-schedule-view";
@@ -12,9 +13,10 @@ const HEAD = ["월", "화", "수", "목", "금", "토", "일"];
 const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
 const ICON_BUTTON =
   "grid size-[34px] shrink-0 place-items-center rounded-[2px] border border-erp-button-line bg-white transition-[border-color] duration-150 ease-out hover:border-erp-brand";
-const DAY_BUTTON = "grid size-[28px] place-items-center rounded-[2px] border border-erp-button-line";
 
-/** hrefBase · readOnly 는 로그인 후 홈 점포 하나 화면(WHALEERP-342)이 쓴다 — readOnly 면 왼쪽 목록에 그날 근무가 있는 직원만(휴무 행 없음) */
+
+/** hrefBase · readOnly 는 로그인 후 홈 점포 하나 화면(WHALEERP-342)이 쓴다 — readOnly 면 왼쪽 목록에 그날 근무가 있는 직원만(휴무 행 없음)이고
+ * 시간은 글자만이다. 아니면 시간을 누르면 「근무스케줄 수정」 패널(WHALEERP-790) — 그래서 SchedulePanel 안에서만 쓴다 */
 export function ScheduleMonth({
   data,
   query,
@@ -42,13 +44,21 @@ export function ScheduleMonth({
   const [y, m] = query.month.split("-").map(Number);
   const picked = query.day;
   // 그날 받을 수 있는 직원 전원(휴무 포함, 데모 all · STAFF-29) — 주간 보기의 직원 줄과 같다
+  // 근무하는 직원을 첫 근무 시작 시각 순(같으면 이름순)으로 위에, 휴무는 맨 아래 이름순 — 근무 · 휴무가 섞여 보였다(2026-12-03 사용자 지정)
   const rows = data.staff
     .filter((s) => !s.isMasked && s.schedulableDates.includes(picked))
-    .map((s) => ({ s, shifts: data.items.filter((it) => it.staffMemberId === s.staffMemberId && it.workDate === picked) }))
-    .filter((r) => !readOnly || r.shifts.length > 0);
+    .map((s) => ({
+      s,
+      shifts: data.items.filter((it) => it.staffMemberId === s.staffMemberId && it.workDate === picked).sort((a, b) => a.startTime.localeCompare(b.startTime)),
+    }))
+    .filter((r) => !readOnly || r.shifts.length > 0)
+    .sort((a, b) => {
+      const off = Number(a.shifts.length === 0) - Number(b.shifts.length === 0);
+      if (off) return off;
+      return (a.shifts[0]?.startTime ?? "").localeCompare(b.shifts[0]?.startTime ?? "") || (a.s.name ?? "").localeCompare(b.s.name ?? "", "ko");
+    });
   const headcount = countOf(picked);
   const hidden = headcount - rows.filter((r) => r.shifts.length > 0).length;
-  const when = picked === today ? "오늘" : picked < today ? "지난 날" : "예정";
   const prevDay = addDays(picked, -1);
   const nextDay = addDays(picked, 1);
   const wd = new Date(`${picked}T00:00:00Z`).getUTCDay();
@@ -59,45 +69,64 @@ export function ScheduleMonth({
       <div className={fitList ? "relative min-h-[240px]" : "contents"}>
       {/* 고른 날 상자 — 간격 단계(DESIGN 6/10/12/18)에 맞춰 안쪽 18 · 줄 사이 12, 목록 줄 위아래 10(2026-11-05 사용자 지정, 3팀 확인 필요 — 전엔 14 · 8 · 8) */}
       <section aria-label="선택한 날" className={`flex flex-col gap-[12px] rounded-[2px] border border-erp-thead-line p-[18px] ${fitList ? "absolute inset-0" : ""}`}>
-        {/* 날짜 줄 아래만 18 — 12 면 「근무 0명」이 날짜에 붙어 보였다(2026-11-05 사용자 지적) */}
+        {/* 날짜 줄 아래만 18 — 12 면 목록이 날짜에 붙어 보였다(2026-11-05 사용자 지적). ‹ › 는 위 달 이동과 같은 34px 버튼 — 28px · 작은 화살표는 흐려 보였다(2026-12-03 사용자 지정) */}
         <div className="mb-[6px] flex items-center justify-between">
           <Link
             href={href({ day: prevDay, month: prevDay.slice(0, 7) })}
             aria-label="이전 날"
             scroll={false}
-            className={DAY_BUTTON}
+            className={ICON_BUTTON}
           >
-            <Image src="/icons/prev.svg" alt="" width={7} height={12} />
+            <Image src="/icons/prev.svg" alt="" width={16} height={16} />
           </Link>
-          <b className="text-[15px] font-semibold">
+          {/* 「근무 n명 · 오늘 / 지난 날 / 예정」 줄은 없앴다 — 인원은 달력 칸에 있고 지난 날 · 예정은 날짜로 안다. 오늘만 날짜 옆에 둔다(2026-12-03 사용자 지정) */}
+          <b className="flex items-center gap-[6px] text-[15px] font-semibold">
             {Number(picked.slice(5, 7))}월 {Number(picked.slice(8))}일 ({WEEKDAY[wd]})
+            {picked === today && <span className="text-[12px] font-medium text-erp-brand">오늘</span>}
           </b>
           <Link
             href={href({ day: nextDay, month: nextDay.slice(0, 7) })}
             aria-label="다음 날"
             scroll={false}
-            className={DAY_BUTTON}
+            className={ICON_BUTTON}
           >
-            <Image src="/icons/next.svg" alt="" width={7} height={12} />
+            <Image src="/icons/next.svg" alt="" width={16} height={16} />
           </Link>
         </div>
-        {/* 근무 수 · 빈 문구는 14px 회색 — 13px 연회색은 너무 작았다(2026-11-05 사용자 지적, 3팀 확인 필요). 홈 월간 보기도 같다 */}
-        <p className="text-[14px] text-erp-label">
-          근무 <b className="text-erp-ink">{headcount}명</b> · {when}
-        </p>
         <ul className={`flex flex-col text-[14px] ${fitList ? "min-h-0 flex-1 overflow-y-auto" : ""}`}>
           {rows.map(({ s, shifts }) => (
             <li key={s.staffMemberId} className="flex items-center gap-[8px] border-b border-erp-thead-line py-[10px] first:pt-0 last:border-b-0 last:pb-0">
-              <span className="flex-1">
-                {s.name} <span className="text-erp-muted">{s.jobTitle}</span>
+              {/* 직무는 이름 아래 12px — 이름이 먼저 읽힌다. 직무는 50자까지라 넘치면 말줄임, 마우스를 올리면 전체(2026-12-03 사용자 지정) */}
+              <span className={`flex min-w-0 flex-1 flex-col gap-[2px] ${shifts.length ? "" : "text-erp-muted"}`}>
+                <span className="truncate" title={s.name ?? undefined}>
+                  {s.name}
+                </span>
+                <span className="truncate text-[12px] text-erp-muted" title={s.jobTitle ?? undefined}>
+                  {s.jobTitle}
+                </span>
               </span>
-              <span className="text-right text-[13px] text-erp-muted">{shifts.length ? shifts.map(shiftLabel).join(", ") : "휴무"}</span>
+              {shifts.length ? (
+                readOnly ? (
+                  <span className="shrink-0 text-right text-[13px] text-erp-muted">{shifts.map(shiftLabel).join(", ")}</span>
+                ) : (
+                  // 시간은 주간 막대와 같은 모양 + 연필 — 누를 수 있다는 것이 안내 없이도 보이게(2026-12-03 사용자 지정). 누르면 주간 막대와 같은 수정 패널(WHALEERP-790), 쪼갠 근무는 시간마다 따로
+                  <span className="flex shrink-0 flex-col items-end gap-[4px]">
+                    {shifts.map((it) => (
+                      <ShiftButton key={it.workScheduleId} item={it} staffName={s.name ?? ""} />
+                    ))}
+                  </span>
+                )
+              ) : (
+                <span className="shrink-0 text-right text-[13px] text-erp-muted">휴무</span>
+              )}
             </li>
           ))}
           {hidden > 0 && <li className="pt-[10px] text-[14px] text-erp-label">그 밖에 {hidden}명(본사에 정보제공 미동의)</li>}
           {/* 상자 위아래 여백은 같게(18) — 첫 줄 위 · 끝 줄 아래 여백과 끝 줄 선을 없앤다. 빈 줄도 여백 없이(2026-11-05 사용자 지적) */}
           {rows.length === 0 && hidden <= 0 && <li className="text-[14px] text-erp-label">{readOnly ? "근무 없음" : "근무 가능한 직원이 없습니다."}</li>}
         </ul>
+        {/* 상자 맨 아래 — 목록이 스크롤해도 늘 보인다(2026-12-03 사용자 지정) */}
+        {!readOnly && rows.some((r) => r.shifts.length > 0) && <ShiftEditHint />}
       </section>
       </div>
       <div>
@@ -152,7 +181,15 @@ export function ScheduleMonth({
                   isPicked ? "bg-erp-on-bg shadow-[inset_0_0_0_2px_var(--color-erp-on)]" : "bg-white"
                 }`}
               >
-                <b className={`text-[13px] font-semibold ${tone}`}>{Number(d.slice(8))}</b>
+                {/* 오늘은 날짜 숫자를 회청 네모 · 흰 글자로, 옆에 「오늘」 — 달력에서 오늘이 어느 칸인지 보이지 않았다. 선택한 날 표시(파란 테두리)와 따로 보인다(2026-12-03 사용자 지정) */}
+                {d === today ? (
+                  <span className="flex items-center gap-[4px]">
+                    <b className="rounded-[2px] bg-erp-brand px-[5px] text-[12px] leading-[18px] font-semibold text-white">{Number(d.slice(8))}</b>
+                    <span className="text-[12px] font-medium text-erp-brand">오늘</span>
+                  </span>
+                ) : (
+                  <b className={`text-[13px] font-semibold ${tone}`}>{Number(d.slice(8))}</b>
+                )}
                 <span className="inline-block rounded-[2px] bg-erp-subtle px-[4px] py-[2px] text-center text-[14px] font-medium whitespace-nowrap text-erp-ink">
                   {countOf(d)}명
                 </span>

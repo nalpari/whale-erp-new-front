@@ -68,7 +68,7 @@ export const BIRTH_DATE_NOTES: readonly string[] = [
 ];
 
 /** 서버 액션 자체를 부르지 못했을 때(브라우저 연결 끊김 · 배포 뒤 옛 화면의 액션 불일치) */
-export const BIRTH_DATE_REQUEST_FAILED_MESSAGE = "정정 결과를 확인하지 못했습니다. 화면을 새로 고쳐 생년월일을 확인해 주세요.";
+export const BIRTH_DATE_REQUEST_FAILED_MESSAGE = "정정 결과를 확인하지 못했습니다. 화면을 새로고침해 생년월일을 확인해 주세요.";
 
 /** 가입 전(탈퇴 · 연결 보류 포함) · 퇴직으로 막는 409 의 code. 같은 값(UNCHANGED)은 상태가 바뀐 것이 아니라 여기에 넣지 않는다. */
 const STATE_CHANGED_CODES: ReadonlySet<string> = new Set(["BIRTH_DATE_NOT_JOINED", "BIRTH_DATE_RETIRED"]);

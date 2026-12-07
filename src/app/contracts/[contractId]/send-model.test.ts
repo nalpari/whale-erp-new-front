@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { redirect, unstable_rethrow } from "next/navigation.js";
 import { ApiError } from "../../../lib/api-error.ts";
-import { callSave, deleteFailureOf, END_UNKNOWN, saveFailureOf, SAVE_CALL_LOST, saveOutcomeUnknown, SEND_UNKNOWN, sendFailedTarget, resendDialogCopy, inviteResendCopy, sendFailureOf, sendNoticeOf, signingResendCopy, canShowResend, sendBodyOf } from "./send-model.ts";
+import { callSave, deleteFailureOf, END_UNKNOWN, saveFailureOf, SAVE_CALL_LOST, saveOutcomeUnknown, SEND_UNKNOWN, sendFailedTarget, resendDialogCopy, inviteResendCopy, invitationResendCopy, invitationFailureOf, invitationResentToast, paperOutcomeOf, sendFailureOf, sendNoticeOf, signingResendCopy, canShowResend, sendBodyOf, canShowEnd, endDialogCopy, endSeenChanged } from "./send-model.ts";
 
 test("sendFailureOf — 접수 여부 모름은 보내기를 막고 상세를 다시 읽는다", () => {
   assert.deepEqual(sendFailureOf(502, "SEND_UNCONFIRMED", "알림톡이 접수됐는지 알 수 없습니다"), {
@@ -46,6 +46,8 @@ test("sendFailureOf — 나가지 않은 실패는 api 문장 그대로, 다시 
 
 test("sendFailedTarget — 저장 뒤 보내기가 실패한 502 만 그 계약 상세로 옮긴다", () => {
   assert.equal(sendFailedTarget(502, { code: "SEND_FAILED", contractId: 7 }), "/contracts/7?send=failed");
+  // 종이 계약 등록은 됐고 가입 초대만 못 보냈다(api 본문 status SIGNED · delivery INVITE, WHALEERP-803)
+  assert.equal(sendFailedTarget(502, { code: "SEND_FAILED", contractId: 7, status: "SIGNED", delivery: "INVITE", failure: "REJECTED" }), "/contracts/7?send=failed&delivery=INVITE&failure=REJECTED");
   assert.equal(sendFailedTarget(502, { code: "SEND_UNCONFIRMED", contractId: 7 }), "/contracts/7?send=unconfirmed");
   for (const [status, body] of [
     [409, { code: "SEND_FAILED", contractId: 7 }],
@@ -61,7 +63,11 @@ test("sendFailedTarget — 저장 뒤 보내기가 실패한 502 만 그 계약 
 test("sendNoticeOf — 되돌아간 상태에 따라 다시 저장 · 재발송을 안내하고, 정해진 이름만 받는다", () => {
   assert.match(sendNoticeOf("failed", "DRAFT") ?? "", /작성 중으로 두었습니다/);
   assert.match(sendNoticeOf("failed", "PENDING_SEND") ?? "", /재발송해 주세요/);
+  // 종이 계약 등록은 됐고 가입 초대만 나가지 못했다(WHALEERP-803)
+  assert.match(sendNoticeOf("failed", "SIGNED", "INVITE") ?? "", /종이 계약은 등록했지만 가입 초대 알림톡을 보내지 못했습니다.*\[가입 초대 재발송\]/);
   assert.match(sendNoticeOf("unconfirmed", "PENDING_SEND") ?? "", /두 번 갈 수 있습니다/);
+  assert.match(sendNoticeOf("failed", "SIGNED", "AFFILIATION", "NOT_SENT") ?? "", /^종이 계약은 등록했지만 소속 추가 확인 요청 알림톡을 보내지 못했습니다\. 잠시 뒤/);
+  assert.match(sendNoticeOf("unconfirmed", "SIGNED", "INVITE") ?? "", /^종이 계약은 등록했지만 가입 초대 알림톡이 접수됐는지.*\[가입 초대 재발송\]/);
   for (const raw of [undefined, "", "toString", ["failed"]]) assert.equal(sendNoticeOf(raw, "DRAFT"), null);
 });
 
@@ -133,23 +139,23 @@ test("callSave — 성공 · 발송 실패의 redirect 는 다시 던져 원래 
 
 test("서명 대기 재발송 확인창 — 데모 문구, 이름을 모르면 그 조각만 뺀다(WHALEERP-611)", () => {
   assert.deepEqual(signingResendCopy("권도윤"), {
-    title: "계약서를 다시 보내시겠습니까?",
-    body: ["기존 계약 조건 그대로 권도윤 님에게 계약서를 다시 보냅니다.", "서명 기한은 재발송일로부터 30일로 다시 설정됩니다."],
+    title: "근로계약서를 다시 보내시겠습니까?",
+    body: ["기존 계약 조건 그대로 권도윤 님에게 근로계약서를 다시 보냅니다.", "서명 기한은 재발송일로부터 30일로 다시 설정됩니다."],
   });
-  assert.deepEqual(signingResendCopy(null).body, ["기존 계약 조건 그대로 계약서를 다시 보냅니다.", "서명 기한은 재발송일로부터 30일로 다시 설정됩니다."]);
-  assert.deepEqual(signingResendCopy("").body, ["기존 계약 조건 그대로 계약서를 다시 보냅니다.", "서명 기한은 재발송일로부터 30일로 다시 설정됩니다."]);
+  assert.deepEqual(signingResendCopy(null).body, ["기존 계약 조건 그대로 근로계약서를 다시 보냅니다.", "서명 기한은 재발송일로부터 30일로 다시 설정됩니다."]);
+  assert.deepEqual(signingResendCopy("").body, ["기존 계약 조건 그대로 근로계약서를 다시 보냅니다.", "서명 기한은 재발송일로부터 30일로 다시 설정됩니다."]);
 });
 
 test("근로계약 상세 재발송 확인창 — 가입한 직원은 데모 문구, 가입 전 직원은 상태와 상관없이 가입 초대 문구(front #136 code-review)", () => {
   assert.deepEqual(resendDialogCopy("PENDING_SIGNATURE", "권도윤", true), {
-    title: "계약서를 다시 보내시겠습니까?",
-    body: ["기존 계약 조건 그대로 권도윤 님에게 계약서를 다시 보냅니다.", "서명 기한은 재발송일로부터 30일로 다시 설정됩니다."],
+    title: "근로계약서를 다시 보내시겠습니까?",
+    body: ["기존 계약 조건 그대로 권도윤 님에게 근로계약서를 다시 보냅니다.", "서명 기한은 재발송일로부터 30일로 다시 설정됩니다."],
   });
   // 가입 전 직원은 발송 대기 · 서명 대기 모두 보낼 때 api 가 다시 판별한다 — 가입 초대 · 소속 추가 확인 요청을 함께 알린다(WHALEERP-130)
   for (const status of ["PENDING_SEND", "PENDING_SIGNATURE"]) {
     const invite = resendDialogCopy(status, "남도현", false);
     // 제목은 가입한 직원과 같다 — 같은 화면에서 무엇을 다시 보내는지가 같게
-    assert.equal(invite.title, "계약서를 다시 보내시겠습니까?");
+    assert.equal(invite.title, "근로계약서를 다시 보내시겠습니까?");
     assert.doesNotMatch(invite.body.join(" "), /앱 알림/);
     assert.equal(invite.body.length, 2);
     assert.match(invite.body.join(" "), /가입 초대 알림톡\(초대 코드\)/);
@@ -165,7 +171,7 @@ test("근로계약 상세 재발송 확인창 — 가입한 직원은 데모 문
   assert.match(invite.body[1], /서명 기한/);
   assert.doesNotMatch(invite.body.join(" "), /날인/);
   assert.match(inviteResendCopy(null).body[0], /^직원 휴대전화번호로/);
-  assert.equal(resendDialogCopy("PENDING_SEND", "남도현", true).title, "계약서를 다시 보내시겠습니까?");
+  assert.equal(resendDialogCopy("PENDING_SEND", "남도현", true).title, "근로계약서를 다시 보내시겠습니까?");
 });
 
 test("재발송 버튼 — 발송 대기 · 서명 대기 · 거부 · 만료 모두 api 가 된다고 할 때만(WHALEERP-153, front #146 재리뷰)", () => {
@@ -195,10 +201,10 @@ test("발송 대기 종료도 같은 규칙 — 모를 때 문장만 종료 문�
 test("거부 · 만료 재발송 확인창 — 같은 조건으로 다시 보낸다는 문장을 더한다(WHALEERP-153)", () => {
   // 가입한 직원 — 앱으로(서명 대기 문구)
   const rejected = resendDialogCopy("REJECTED", "남도현", true);
-  assert.equal(rejected.title, "계약서를 다시 보내시겠습니까?");
+  assert.equal(rejected.title, "근로계약서를 다시 보내시겠습니까?");
   assert.deepEqual(rejected.body, [
     "서명 거절된 근로계약서를 같은 조건으로 다시 보냅니다.",
-    "기존 계약 조건 그대로 남도현 님에게 계약서를 다시 보냅니다.",
+    "기존 계약 조건 그대로 남도현 님에게 근로계약서를 다시 보냅니다.",
     "서명 기한은 재발송일로부터 30일로 다시 설정됩니다.",
   ]);
   // 가입 전 직원 — 가입 초대 알림톡(발송 대기 문구)
@@ -300,4 +306,66 @@ test("deleteFailureOf — 결과 모름 · 확정 실패 · 4xx", () => {
   assert.match(quiet(() => deleteFailureOf(new ApiError(504, "x"), log)), /^삭제 결과를 확인하지 못했습니다\. 목록이나 상세에서 다시 확인해 주세요\.$/);
   assert.equal(quiet(() => deleteFailureOf(new ApiError(500, "x"), log)), "삭제하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
   assert.equal(deleteFailureOf(new ApiError(409, "임시저장이 아닙니다"), log), "임시저장이 아닙니다");
+});
+
+test("canShowEnd — 보냈고 체결 전(서명 요청 전 · 직원 서명 대기 · 직원 수정 요청)에만 「종료」를 세운다(WHALEERP-327 · 800)", () => {
+  for (const s of ["PENDING_SEND", "PENDING_SIGNATURE", "CORRECTION_REQUESTED"]) assert.equal(canShowEnd(s), true, s);
+  for (const s of ["DRAFT", "SIGNED", "REJECTED", "EXPIRED", "ENDED", null, undefined]) assert.equal(canShowEnd(s), false, String(s));
+});
+
+test("endDialogCopy — 서명 요청 전 · 가입 전 직원은 가입 초대 · 퇴직 처리 정리, 가입한 직원의 서명 대기 · 수정 요청은 받은 서명 요청 · 내 계약 목록에서 빠짐", () => {
+  const invite = [
+    "채용을 접을 때 씁니다. 김알바 님에게 보낸 가입 초대(초대 코드 · 링크)나 소속 추가 확인 요청을 쓸 수 없게 되고, 종료한 계약은 다시 열 수 없습니다.",
+    "계약은 지우지 않고 상태 변경이력에 남습니다. 남은 직원 정보는 직원정보 관리에서 퇴직 처리로 정리합니다.",
+  ];
+  assert.deepEqual(endDialogCopy("PENDING_SEND", "김알바", false), invite);
+  // 가입 전 직원의 서명 대기 · 수정 요청도 앱이 아니라 초대로 받았다 — 재발송 확인창(resendDialogCopy)과 같은 원칙
+  for (const s of ["PENDING_SIGNATURE", "CORRECTION_REQUESTED"]) assert.deepEqual(endDialogCopy(s, "김알바", false), invite, s);
+  for (const s of ["PENDING_SIGNATURE", "CORRECTION_REQUESTED"])
+    assert.deepEqual(endDialogCopy(s, "김알바", true), [
+      "잘못 보냈거나 채용을 접을 때 씁니다. 김알바 님이 받은 서명 요청이 무효가 되어 서명할 수 없고, 종료한 계약은 다시 열 수 없습니다.",
+      "계약은 지우지 않고 상태 변경이력에 남습니다. 직원 앱의 내 계약 목록에서는 빠집니다. 새로 채용하던 직원이면 직원정보 관리에서 퇴직 처리로 정리합니다.",
+    ]);
+  // 이름이 없으면(당사자 행이 없는 옛 계약) 누구에게를 빼고 읽힌다
+  assert.equal(endDialogCopy("PENDING_SEND", null, false)[0], "채용을 접을 때 씁니다. 보낸 가입 초대(초대 코드 · 링크)나 소속 추가 확인 요청을 쓸 수 없게 되고, 종료한 계약은 다시 열 수 없습니다.");
+  assert.equal(endDialogCopy("PENDING_SIGNATURE", null, true)[0], "잘못 보냈거나 채용을 접을 때 씁니다. 받은 서명 요청이 무효가 되어 서명할 수 없고, 종료한 계약은 다시 열 수 없습니다.");
+});
+
+test("endSeenChanged — 확인창을 연 뒤 상태 · 마지막 발송 시각 · 가입 여부가 바뀌면 그 창에서 다시 누르지 못한다(front #365 PR-Agent)", () => {
+  const seen = { status: "PENDING_SIGNATURE", sentAt: "2026-12-07T01:00:00Z", staffJoined: true };
+  assert.equal(endSeenChanged(null, seen), false);
+  assert.equal(endSeenChanged(seen, { ...seen }), false);
+  assert.equal(endSeenChanged(seen, { ...seen, sentAt: "2026-12-07T02:00:00Z" }), true);
+  assert.equal(endSeenChanged(seen, { ...seen, status: "CORRECTION_REQUESTED" }), true);
+  // 가입 여부만 바뀌어도 문구가 달라진다 — 다시 열게 한다
+  assert.equal(endSeenChanged(seen, { ...seen, staffJoined: false }), true);
+  assert.equal(endSeenChanged({ status: "PENDING_SEND", sentAt: null, staffJoined: false }, { status: "PENDING_SEND", sentAt: null, staffJoined: false }), false);
+});
+
+test("invitationResendCopy — 이름이 있으면 그 직원, 없으면 「직원」, 계약은 서명 완료 그대로라고 알린다(WHALEERP-803)", () => {
+  assert.match(invitationResendCopy("남도현").body[0], /^남도현 님의 휴대전화번호로/);
+  assert.match(invitationResendCopy(null).body[0], /^직원 휴대전화번호로/);
+  assert.match(invitationResendCopy(null).body[1], /서명 완료 그대로/);
+});
+
+test("paperOutcomeOf — 종이 계약 등록의 502(계약 ID 있음)는 상세로, 그 밖의 5xx 는 결과 모름, 발송 설정 없음 503 · 4xx 는 오류 그대로(WHALEERP-803)", () => {
+  assert.deepEqual(paperOutcomeOf(502, { code: "SEND_FAILED", contractId: 7, delivery: "INVITE" }), { kind: "sendFailed", target: "/contracts/7?send=failed&delivery=INVITE" });
+  assert.deepEqual(paperOutcomeOf(502, { code: "SEND_UNCONFIRMED", contractId: 7 }), { kind: "sendFailed", target: "/contracts/7?send=unconfirmed" });
+  for (const [status, body] of [[502, null], [504, null], [500, { message: "Internal server error" }], [502, { code: "SEND_FAILED" }]] as const)
+    assert.deepEqual(paperOutcomeOf(status, body), { kind: "unknown" });
+  assert.equal(paperOutcomeOf(503, { statusCode: 503, message: "대체 문자 발신번호(BIZPPURIO_SMS_FROM)가 없어 가입 초대를 보낼 수 없습니다." }), null);
+  assert.equal(paperOutcomeOf(409, { code: "SEND_PHONE_NOT_MOBILE", message: "휴대폰 번호가 아니라" }), null);
+});
+
+test("invitationFailureOf — 그사이 보낼 수 없게 됐으면 보내기만 막고(blocked) 까닭을 남긴다, 그 밖은 재발송과 같다", () => {
+  assert.deepEqual(invitationFailureOf(409, "INVITATION_NOT_RESENDABLE", "직원이 이미 가입했습니다."), { ok: false, error: "직원이 이미 가입했습니다.", code: "INVITATION_NOT_RESENDABLE", recheck: false, blocked: true });
+  assert.equal(invitationFailureOf(409, undefined, "다른 요청").recheck, true);
+  assert.equal(invitationFailureOf(null, undefined, "").recheck, true);
+});
+
+test("invitationResentToast — 실제로 보낸 것으로 알린다", () => {
+  assert.equal(invitationResentToast("SIGNUP_INVITE"), "가입 초대를 다시 보냈습니다.");
+  assert.equal(invitationResentToast("AFFILIATION_CONFIRM"), "소속 추가 확인 요청을 다시 보냈습니다.");
+  assert.equal(invitationResentToast("RETURN_CONFIRM"), "복귀 확인 요청을 다시 보냈습니다.");
+  assert.equal(invitationResentToast(null), "가입 초대를 다시 보냈습니다.");
 });

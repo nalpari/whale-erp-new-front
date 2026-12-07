@@ -5,7 +5,7 @@ import { DataTable, DetailTable, type Column } from "@/components/common";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { storeOptionLabel } from "@/lib/store-scope";
 import { DayFixButton, FixList, ProxyButton } from "./attendance-fix-list";
-import { FixPeriod } from "./attendance-fix-period";
+import { FixAllToggle, FixPeriod } from "./attendance-fix-period";
 import { BackdropInert } from "./backdrop-inert";
 import { addDays, dayLabel, hoursLabel, lateMinutes, monthDayLabel, type DayRow, type FixRow, type WeekSummary } from "./attendance-query";
 
@@ -158,7 +158,7 @@ export function DaySection({
   );
 }
 
-/** 근태 요약 줄 앞 14px 색 칸 — 표 상태 꼬리표와 같은 뜻(정상 파랑 · 지각 노랑 · 미기록 빨강), 근무스케줄 범례(CoverLegend)와 같은 모양(옅은 바탕 + 같은 계열 테두리).
+/** 근태 요약 줄 앞 14px 색 칸 — 표 상태 꼬리표와 같은 뜻(정상 파랑 · 지각 노랑 · 미기록 빨강), 근무스케줄 범례(CoverLegend, 16px · 툴팁 안)와 같은 계열(옅은 바탕 + 같은 계열 테두리).
  * 노랑은 토큰이 없어 급여명세서 경고 바탕(#fff6e5) · #e8a33d 를 적는다(2026-11-05 사용자 지정, 3팀 확인 필요 — 전엔 8px 진한 점) */
 const DOT = { ok: "bg-erp-on-bg border-erp-on/40", warn: "bg-[#fff6e5] border-[#e8a33d]/50", risk: "bg-erp-off-bg border-erp-off/40" } as const;
 
@@ -214,8 +214,8 @@ export function SummarySection({ summary, week, hrefOfWeek }: { summary: WeekSum
 }
 
 /**
- * 보정이 필요한 기록(데모 fixList) — 기간 지정 조회는 이 목록에만, 최근 3개월 안에서 고른다(STAFF-31). 머리에 기간과 「출퇴근 대신 등록」,
- * 줄마다 보정 · 「이상 없음」 · 이력(attendance-fix-list.tsx, WHALEERP-220).
+ * 보정이 필요한 기록(데모 fixList) — 기간 지정 조회는 이 목록에만, 최근 3개월 안에서 고른다(STAFF-31). 머리에 「전체 기록 보기」 · 기간 · 「출퇴근 대신 등록」,
+ * 줄마다 보정 · 「이상 없음」 · 이력(attendance-fix-list.tsx, WHALEERP-220), 체크해 일괄 보정(WHALEERP-792).
  */
 export function FixSection({
   rows,
@@ -225,9 +225,12 @@ export function FixSection({
   editableFrom,
   reasonLabels,
   statusLabels,
+  soleStaff,
 }: {
   rows: FixRow[];
   query: { fixFrom: string; fixTo: string; fixAll: boolean };
+  /** 「전체 기록 보기」를 켤 직원 — 필터에 걸린 기간 줄의 직원이 하나일 때만(soleStaffOf) */
+  soleStaff: number | null;
   today: string;
   /** api 점포 조건(대신 등록 직원 선택지) */
   stores: string;
@@ -245,7 +248,10 @@ export function FixSection({
       right={
         <span className="flex items-center gap-[6px]">
           <BackdropInert>
-            <FixPeriod from={query.fixFrom} to={query.fixTo} today={today} fixAll={query.fixAll} />
+            <span className="flex items-center gap-[12px]">
+              <FixAllToggle on={query.fixAll} soleStaff={soleStaff} />
+              <FixPeriod from={query.fixFrom} to={query.fixTo} today={today} fixAll={query.fixAll} />
+            </span>
           </BackdropInert>
           <ProxyButton stores={stores} today={today} editableFrom={editableFrom} />
         </span>

@@ -1,18 +1,20 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { Button, DataTable, DetailTable, DetailValues, PageBar, RoundBox, RoundEmpty, RoundRows, SummaryStrip } from "@/components/common";
+import { Button, DataTable, DetailTable, DetailValues, GuideNote, PageBar, RoundBox, RoundEmpty, RoundLink, RoundRows, SummaryStrip } from "@/components/common";
 import { ApiError, authHeaders, deniedMessageOf, getEnum, request, screenPath } from "@/lib/api";
 import { labelOf } from "@/lib/enums";
 import { StatusBadge } from "../columns";
 import { backHrefOf, withBack } from "../contract-list";
 import { ContractPermission } from "../contract-permission";
-import { canRenew, formatPhone, type ContractDetail } from "../new/contract-form-model";
+import { canRenew, formatPhone, fromDetail, fullTimePay, type ContractDetail } from "../new/contract-form-model";
 import { documentNoticeOf } from "./document-notice";
 import { documentRowsOf } from "./document-rows";
 import { EndContractButton } from "./end-button";
 import { SendContractButton } from "./send-button";
-import { canShowResend, sendNoticeOf } from "./send-model";
+import { InvitationResendButton } from "./invitation-button";
+import { canShowEnd, canShowResend, sendNoticeOf } from "./send-model";
 import { insuranceText, kstDateTime, PAY_SUMMARY_KEYS, partTimeRows, payDayText, probationText, processRows, TAX_PROFILE_UNAVAILABLE, taxProfileAccountDigits, taxProfileTexts, weeklyHoursOf, type PartTimeRow } from "./detail-format";
+import { SavedNotice } from "../saved-notice";
 import { PayrollAccountValue } from "../../staff-members/[id]/payroll-account-value";
 import { StoreNameWithType } from "@/components/site/store-type-tag";
 import { WithIcon } from "../../platform-admins/admin-table";
@@ -27,6 +29,97 @@ type Status = Parameters<typeof StatusBadge>[0]["status"];
 
 // 근로계약 상세. 데모 docs/demo/staff/contracts-detail 의 틀(제목 줄 + 계약 내용 + 상태 변경 이력).
 // 주휴일 · 급여 지급 방식 · 수습(정직원)도 보인다(데모 확인 2026-10-15).
+/** 예상 금액 안내 — 시급 · 계약 시간으로 셈한 값이라 실제 지급액은 출퇴근 기록으로 급여명세서에서 정해진다(2026-12-04 사용자 지정) */
+const ESTIMATE_NOTE = "예상 금액이며, 실제 지급액은 근로시간에 따라 달라질 수 있습니다.";
+
+const wonOrDash = (n: number | null) => (n === null ? "-" : `${n.toLocaleString("ko-KR")} 원`);
+const hoursOrDash = (n: number | null) => (n === null ? "-" : `${Number(n.toFixed(2))} h`);
+
+type PayTableRow = { key: string; label: string; hours?: string; amount: string };
+
+/**
+ * 정직원 급여 — 작성 화면과 같은 급여 항목 · 비과세 항목 표와 예상 월급 · 연봉. 셈한 값은 저장하지 않으므로(CTR-20) 저장된 시급 · 월 시간 세 칸 ·
+ * 비과세 세 칸으로 작성 화면과 같은 함수(fullTimePay)로 그 자리에서 셈한다 — 파트타이머 표의 주급 · 월급여와 같은 방식(2026-12-04 사용자 지정,
+ * 전엔 정직원 상세에 급여 묶음이 없었다)
+ */
+function fullTimePayRows(c: ContractDetail) {
+  const pay = fullTimePay(fromDetail(c));
+  const amountOf = (key: string) => (c.wageAmount === null ? null : (pay.items.find((i) => i.key === key)?.amount ?? 0));
+  const hourRows: PayTableRow[] = [
+    { key: "baseHours", label: "월 기본시간", hours: hoursOrDash(c.baseHours), amount: wonOrDash(c.baseHours === null ? null : amountOf("baseHours")) },
+    { key: "monthlyOvertimeHours", label: "월간 연장근무", hours: hoursOrDash(c.monthlyOvertimeHours), amount: wonOrDash(c.monthlyOvertimeHours === null ? null : amountOf("monthlyOvertimeHours")) },
+    { key: "baseNightHours", label: "기본시간 중 야간근무", hours: hoursOrDash(c.baseNightHours), amount: wonOrDash(c.baseNightHours === null ? null : amountOf("baseNightHours")) },
+    { key: "sum", label: "합계", amount: wonOrDash(c.wageAmount === null ? null : pay.payTotal) },
+  ];
+  const taxFreeRows: PayTableRow[] = [
+    { key: "meal", label: "식대", amount: wonOrDash(c.mealAllowanceAmount) },
+    { key: "car", label: "자가운전보조금", amount: wonOrDash(c.carAllowanceAmount) },
+    { key: "child", label: "육아수당", amount: wonOrDash(c.childcareAllowanceAmount) },
+    { key: "sum", label: "합계", amount: wonOrDash(pay.taxFree) },
+  ];
+  // 합계 줄은 작성 화면처럼 표 머리 바탕 · 굵은 이름
+  const label = (r: PayTableRow) => (r.key === "sum" ? <span className="font-semibold">{r.label}</span> : r.label);
+  const state = (r: PayTableRow) => (r.key === "sum" ? ("group" as const) : undefined);
+  const monthly = c.wageAmount === null ? null : pay.monthly;
+  return [
+    {
+      label: "급여 항목",
+      multiline: true,
+      value: (
+        <div className="w-full min-w-px py-[4px]">
+          <DataTable
+            columns={[
+              { header: "항목", align: "left", cell: label },
+              { header: "시간", width: "w-[110px]", align: "right", cell: (r: PayTableRow) => r.hours ?? "" },
+              { header: "금액", width: "w-[160px]", align: "right", cell: (r: PayTableRow) => r.amount },
+            ]}
+            rows={hourRows}
+            rowKey={(r) => r.key}
+            rowState={state}
+          />
+        </div>
+      ),
+    },
+    {
+      label: "비과세 항목",
+      multiline: true,
+      value: (
+        <div className="w-full min-w-px py-[4px]">
+          <DataTable
+            columns={[
+              { header: "항목", align: "left", cell: label },
+              { header: "금액", width: "w-[160px]", align: "right", cell: (r: PayTableRow) => r.amount },
+            ]}
+            rows={taxFreeRows}
+            rowKey={(r) => r.key}
+            rowState={state}
+          />
+        </div>
+      ),
+    },
+    {
+      label: "예상 월급 · 연봉",
+      multiline: true,
+      value: (
+        <span className="flex flex-col gap-[8px] py-[4px]">
+          <span className="flex flex-wrap items-center gap-[10px]">
+            <span>
+              월급 <b className="font-semibold">{wonOrDash(monthly)}</b>{" "}
+              <span className="text-erp-label">(급여 항목 {wonOrDash(c.wageAmount === null ? null : pay.payTotal)} + 비과세 항목 {wonOrDash(pay.taxFree)})</span>
+            </span>
+            {/* #d9d9d9 — DESIGN.md 값 구분선, Figma 전용 색이라 토큰이 없다 */}
+            <span aria-hidden className="h-[11px] w-px bg-[#d9d9d9]" />
+            <span>
+              연봉 <b className="font-semibold">{wonOrDash(monthly === null ? null : pay.annual)}</b>
+            </span>
+          </span>
+          <GuideNote>{ESTIMATE_NOTE}</GuideNote>
+        </span>
+      ),
+    },
+  ];
+}
+
 export default async function ContractDetailPage({ params, searchParams }: PageProps<"/contracts/[contractId]">) {
   const { contractId: raw } = await params;
   const query = await searchParams;
@@ -85,6 +178,12 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
             <SendContractButton contractId={contractId} status={status} sentAt={c?.lastSentAt ?? null} name={c?.name ?? null} back={backHrefOf(query.back)} staffJoined={c?.staffJoined ?? false} />
           </ContractPermission>
         )}
+        {/* 가입 전 직원의 서명 완료 종이 계약 — 등록 때 나간 가입 초대가 만료됐거나 나가지 못했을 때 다시 보낸다(WHALEERP-803) */}
+        {c?.canResendInvitation && (
+          <ContractPermission action="update">
+            <InvitationResendButton contractId={contractId} name={c.name ?? null} back={backHrefOf(query.back)} />
+          </ContractPermission>
+        )}
         {/* 직원이 수정을 요청했다 — 계약서 전체를 고치면 곧바로 서명 대기로 다시 보낸다(WHALEERP-125 · 126) */}
         {status === "CORRECTION_REQUESTED" && (
           <ContractPermission action="update">
@@ -93,18 +192,10 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
             </Button>
           </ContractPermission>
         )}
-        {/* 날인 전 당사자 정보(이름 · 번호 · 생년월일 · 성별 · 외국인 여부) — 본인 대조 값. 저장하면 다시 보낸다 */}
-        {(status === "PENDING_SEND" || status === "PENDING_SIGNATURE") && (
+        {/* 채용을 접거나 잘못 보냈을 때 — 종료로 닫고 나간 초대 · 서명 요청을 무효로 한다(WHALEERP-327 · 800) */}
+        {status && canShowEnd(status) && (
           <ContractPermission action="update">
-            <Button variant="soft" href={at(withBack(`/contracts/${contractId}/worker`, query.back))}>
-              수정
-            </Button>
-          </ContractPermission>
-        )}
-        {/* 채용을 접을 때 — 종료로 닫고 나간 초대를 무효로 한다(WHALEERP-327) */}
-        {status === "PENDING_SEND" && (
-          <ContractPermission action="update">
-            <EndContractButton contractId={contractId} name={c?.name ?? null} back={backHrefOf(query.back)} />
+            <EndContractButton contractId={contractId} status={status} sentAt={c?.lastSentAt ?? null} staffJoined={c?.staffJoined ?? false} name={c?.name ?? null} back={backHrefOf(query.back)} />
           </ContractPermission>
         )}
         {c && canRenew(c) && (
@@ -162,16 +253,16 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
           const list = (docs: typeof row.documents) => docs.map((d) => <span key={d.contractDocumentId} className="flex min-w-0">{link(d)}</span>);
           // 보낸 원본은 맨 위(가장 최근)만 「보낸 원본」 줄에 두고 옆에 회색 「(최근 발송)」, 앞서 보낸 것은 따로 「이전 원본」 줄에서 「N장」을
           // 눌러 펼친다 — 「보낸 원본」 줄 안의 「이전 원본 N장」은 무엇인지 헷갈렸다(2026-11-23 사용자 지정, 전엔 2026-11-19 같은 줄 접기)
-          const [latest, ...older] = row.label === "보낸 원본" ? row.documents : [];
+          const [latest, ...older] = row.label === "서명 요청본" ? row.documents : [];
           const main = {
             label: row.label,
-            multiline: (row.label === "보낸 원본" ? 1 : row.documents.length) > 1 || !!row.note,
+            multiline: (row.label === "서명 요청본" ? 1 : row.documents.length) > 1 || !!row.note,
             labelTop: true,
             value: row.empty ? (
               <span className="text-erp-sub">{row.empty}</span>
             ) : (
               <span className="flex min-w-0 flex-col gap-[8px]">
-                {row.label !== "보낸 원본" ? (
+                {row.label !== "서명 요청본" ? (
                   list(row.documents)
                 ) : (
                   latest && (
@@ -279,6 +370,8 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
                   {
                     header: "요일",
                     width: "w-[80px]", // 「주휴수당」(굵게)이 들어가는 만큼만 — 상세는 두 칸 배치라 시각 네 열은 폭을 고정하지 않고 남는 폭을 나눈다
+                    // 합계 줄은 요일 ~ 휴게 종료 다섯 칸을 합쳐 제목을 가운데에 — 작성 · 이어 쓰기 화면과 같다(2026-12-02 사용자 지정)
+                    span: (r: PartTimeRow) => (PAY_SUMMARY_KEYS.has(r.key) ? 5 : undefined),
 
                     cell: (r: PartTimeRow) => (PAY_SUMMARY_KEYS.has(r.key) ? <span className="font-semibold">{r.label}</span> : r.label),
                   },
@@ -298,6 +391,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
                 // 요일 줄 아래 합계 줄(소계 · 주휴수당 · 주급 · 월급여)은 표 머리 바탕으로 가른다 — 작성 화면과 같다(2026-11-19 사용자 지정)
                 rowState={(r) => (PAY_SUMMARY_KEYS.has(r.key) ? "group" : undefined)}
               />
+              <GuideNote>{ESTIMATE_NOTE}</GuideNote>
             </div>
           ) : (
             // 정직원은 작성 화면의 정직원 표와 같은 요일 · 근무 시작 · 근무 종료 · 휴게 시작 · 휴게 종료(묶음 사이 세로줄), 쉬는 요일은 「-」(2026-11-19 사용자 지정 — 전엔 「월~금 09:00-18:00」 한 줄 글자)
@@ -318,12 +412,21 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
           ),
         },
         { label: "주휴일", value: c.weeklyHoliday ? `${labelOf(weekdays, c.weeklyHoliday)}요일` : "-" },
-        // 임금 묶음 — 시급 · 수습 · 임금지급일 · 급여 지급 방식 · 급여 계좌. 줄 순서는 「누가 → 어디서 · 무슨 일 → 언제 · 얼마나 → 얼마를 → 그 밖」(표준근로계약서 순서, 2026-11-19 사용자 지정)
+        // 임금 묶음 — 시급 · (정직원) 급여 항목 · 비과세 항목 · 예상 월급 · 연봉 · 수습 · 임금지급일 · 급여 지급 방식 · 4대보험, 그 뒤 계약서 조항. 줄 순서는 「누가 → 어디서 · 무슨 일 → 언제 · 얼마나 → 얼마를 → 그 밖」(표준근로계약서 순서, 2026-11-19 사용자 지정)
         { label: "시급", value: c.wageAmount === null ? "-" : `${c.wageAmount.toLocaleString("ko-KR")} 원` },
+        ...(c.employmentType === "FULL_TIME" ? fullTimePayRows(c) : []),
         ...(c.employmentType === "FULL_TIME" ? [{ label: "수습", value: probationText(c.probationMonths, c.probationWageReductionRate, c.wageAmount) }] : []),
         { label: "임금지급일", value: payDayText(c.payMonth ? labelOf(payMonths, c.payMonth) : null, c.payDay) },
         { label: "급여 지급 방식", value: c.payMethod ? labelOf(payMethods, c.payMethod) : "-" },
         { label: "4대보험", value: insuranceText(c.isHealthPensionInsured, c.isEmploymentInjuryInsured) },
+        // 계약서 조항 — 작성 화면의 연차휴가 · 퇴직금 칸. 비워 둔 연차는 api 가 계약서에 넣는 대체 문장(whale-erp-api contract-template.ts 제7조 — 작성 화면이 처음 채우는 DEFAULT_ANNUAL_LEAVE_TERMS 와 다르다, api 문장이 바뀌면 여기도 고친다)을 회색으로, 퇴직금은 계약서에 넣지 않는다(2026-12-04 사용자 지정)
+        {
+          label: "연차휴가",
+          multiline: true,
+          // 종이 계약은 api 가 계약서를 만들지 않아(올린 파일이 계약서다) 대체 문장 · 「계약서에 넣지 않음」을 쓰지 않고 「-」(리뷰)
+          value: c.annualLeaveTerms || (c.contractMethod === "PAPER" ? "-" : <span className="text-erp-label">근로기준법에서 정한 바에 따라 연차유급휴가를 준다. (입력하지 않아 기본 문장)</span>),
+        },
+        { label: "퇴직금", multiline: true, value: c.severancePayTerms || (c.contractMethod === "PAPER" ? "-" : <span className="text-erp-label">입력하지 않음 · 계약서에 넣지 않음</span>) },
       ]
     : [];
   const histories = c?.histories ?? [];
@@ -333,6 +436,8 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
       <PageBar title="근로계약 관리" />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-[24px]">
         <div className="flex flex-1 flex-col gap-[24px] rounded-[4px] border border-erp-panel-line bg-white p-[24px]">
+          {/* 저장 뒤 이 상세로 온 결과 알림 — 직원 확인을 기다리는 것만 띠, 나머지는 토스트(2026-12-02 사용자 지정, 전엔 목록 위 띠) */}
+          <SavedNotice />
           <div className="flex flex-col gap-[12px]">
             {/* 제목 줄은 「근로계약 상세」와 버튼만. 성명 · 고용형태 · 계약 방식 · 근무지 · 계약 기간 · 상태는 아래 둥근 요약 띠에 — 급여명세서 상세와 같은
                 모양(8px · #c9d1de, 칸마다 이름 13px 회색 위 · 값 15px 600 아래, 2026-11-19 사용자 지정 — 전엔 제목 아래 「계약 방식 ┃ 상태」 한 줄) */}
@@ -382,7 +487,20 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
             <div className="grid grid-cols-1 items-start gap-[24px] min-[1440px]:grid-cols-5">
               <div className="min-w-0 min-[1440px]:col-span-3">
                 <div className="flex flex-col gap-[24px]">
-                  <DetailTable title="직원 정보" rows={staffRows} />
+                  <DetailTable
+                    title="직원 정보"
+                    rows={staffRows}
+                    // 날인 전 당사자 정보(이름 · 번호 · 생년월일 · 성별 · 외국인 여부 — 본인 대조 값)는 이 표 제목 줄에서 고친다. 저장하면 다시 보낸다.
+                    // 고치는 범위가 바로 아래 칸들이라 위 제목 줄(계약 전체 동작)이 아니라 여기 — 직원 상세 「직원 정보」 [생년월일 수정]과 같은 자리(2026-12-02 사용자 지정).
+                    // 다른 화면으로 옮겨 가는 동작이라 점선 알약 링크(RoundLink). 수정 요청의 [수정](계약서 전체)과 헷갈리지 않게 이름은 「직원 정보 수정」
+                    action={
+                      (status === "PENDING_SEND" || status === "PENDING_SIGNATURE") && (
+                        <ContractPermission action="update">
+                          <RoundLink href={at(withBack(`/contracts/${contractId}/worker`, query.back))}>직원 정보 수정</RoundLink>
+                        </ContractPermission>
+                      )
+                    }
+                  />
                   <DetailTable title="근로 정보" rows={rows} />
                 </div>
               </div>
@@ -426,6 +544,12 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
               </div>
             </div>
           )}
+          {/* 맨 아래에도 위 제목 줄과 같은 버튼 묶음 — 소정근로시간 표 · 계약서 파일 · 이력까지 길어 끝까지 읽고 다시 올라가야 했다. 긴 상세만(근로계약 ·
+              급여명세서) 둔다 — 근로계약서 작성의 「길면 위아래 둘 다」와 같은 기준(2026-12-02 사용자 지정) */}
+          <div className="flex items-center justify-end gap-[6px]">
+            {buttons}
+            <Button href={at(backHrefOf(query.back))}>목록</Button>
+          </div>
         </div>
       </div>
     </>

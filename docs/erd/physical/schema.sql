@@ -51,14 +51,16 @@ CREATE TYPE "pay_month" AS ENUM ('CURRENT_MONTH', 'NEXT_MONTH');  -- 당월 · �
 COMMENT ON TYPE "pay_month" IS '당월 · 익월';
 CREATE TYPE "pay_method" AS ENUM ('ACCOUNT', 'CASH');  -- 계좌 · 현금
 COMMENT ON TYPE "pay_method" IS '계좌 · 현금';
-CREATE TYPE "contract_status" AS ENUM ('DRAFT', 'PENDING_SEND', 'PENDING_SIGNATURE', 'CORRECTION_REQUESTED', 'SIGNED', 'REJECTED', 'EXPIRED', 'ENDED');  -- 임시저장 · 발송 대기 · 서명 대기 · 수정 요청 · 체결 완료 · 거부 · 만료 · 종료
-COMMENT ON TYPE "contract_status" IS '임시저장 · 발송 대기 · 서명 대기 · 수정 요청 · 체결 완료 · 거부 · 만료 · 종료';
+CREATE TYPE "contract_status" AS ENUM ('DRAFT', 'PENDING_SEND', 'PENDING_SIGNATURE', 'CORRECTION_REQUESTED', 'SIGNED', 'REJECTED', 'EXPIRED', 'ENDED');  -- 작성 중 · 서명 요청 전 · 직원 서명 대기 · 직원 수정 요청 · 서명 완료 · 서명 거절 · 계약 기간 만료 · 계약 종료
+COMMENT ON TYPE "contract_status" IS '작성 중 · 서명 요청 전 · 직원 서명 대기 · 직원 수정 요청 · 서명 완료 · 서명 거절 · 계약 기간 만료 · 계약 종료';
 CREATE TYPE "contract_draft_action" AS ENUM ('SIGNUP_INVITE', 'AFFILIATION_CONFIRM', 'RETURN_CONFIRM', 'IMMEDIATE_SEND');  -- 가입 초대 · 소속 추가 확인 · 복귀 확인 · 즉시 발송
 COMMENT ON TYPE "contract_draft_action" IS '가입 초대 · 소속 추가 확인 · 복귀 확인 · 즉시 발송';
-CREATE TYPE "contract_document_kind" AS ENUM ('SENT_ORIGINAL', 'SIGNED_COPY', 'PAPER_EMPLOYMENT_CONTRACT', 'WAGE_CONTRACT', 'SIGNATURE');  -- 발송 원본 · 날인 완료본 · 종이 계약 근로계약서 · 임금계약서 · 서명 이미지
-COMMENT ON TYPE "contract_document_kind" IS '발송 원본 · 날인 완료본 · 종이 계약 근로계약서 · 임금계약서 · 서명 이미지';
+CREATE TYPE "contract_document_kind" AS ENUM ('SENT_ORIGINAL', 'SIGNED_COPY', 'PAPER_EMPLOYMENT_CONTRACT', 'WAGE_CONTRACT', 'SIGNATURE');  -- 서명 요청본 · 서명 완료본 · 종이 계약 근로계약서 · 임금계약서 · 서명 이미지
+COMMENT ON TYPE "contract_document_kind" IS '서명 요청본 · 서명 완료본 · 종이 계약 근로계약서 · 임금계약서 · 서명 이미지';
 CREATE TYPE "status_change_actor" AS ENUM ('ADMIN', 'STAFF', 'SYSTEM');  -- 관리자 · 직원 · 시스템
 COMMENT ON TYPE "status_change_actor" IS '관리자 · 직원 · 시스템';
+CREATE TYPE "contract_end_reason" AS ENUM ('REPLACED');  -- 새 계약으로 대체
+COMMENT ON TYPE "contract_end_reason" IS '새 계약으로 대체';
 CREATE TYPE "work_schedule_change_type" AS ENUM ('CREATED', 'UPDATED', 'DELETED');  -- 등록 · 수정 · 삭제
 COMMENT ON TYPE "work_schedule_change_type" IS '등록 · 수정 · 삭제';
 CREATE TYPE "attendance_kind" AS ENUM ('CHECK_IN', 'CHECK_OUT');  -- 출근 · 퇴근
@@ -144,11 +146,11 @@ CREATE TABLE "auth_sessions" (
 -- 계정
 CREATE TABLE "accounts" (
     "account_id" INTEGER GENERATED ALWAYS AS IDENTITY NOT NULL,
-    "email" TEXT NOT NULL,
-    "password_hash" TEXT NOT NULL,
-    "real_name" TEXT NOT NULL,
-    "birth_date" DATE NOT NULL,
-    "phone" TEXT NOT NULL,
+    "email" TEXT,
+    "password_hash" TEXT,
+    "real_name" TEXT,
+    "birth_date" DATE,
+    "phone" TEXT,
     "gender" "gender",
     "is_foreigner" BOOLEAN NOT NULL DEFAULT false,
     "connecting_information" TEXT,
@@ -402,6 +404,8 @@ CREATE TABLE "contracts" (
     "created_by" INTEGER NOT NULL,
     "created_at" TIMESTAMPTZ(6) DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(6) DEFAULT CURRENT_TIMESTAMP,
+    "modified_at" TIMESTAMPTZ(6),
+    "modified_by" INTEGER,
 
     CONSTRAINT "contracts_pkey" PRIMARY KEY ("contract_id")
 );
@@ -468,6 +472,8 @@ CREATE TABLE "contract_status_histories" (
     "to_status" "contract_status" NOT NULL,
     "actor" "status_change_actor" NOT NULL,
     "changed_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "end_reason" "contract_end_reason",
+    "replaced_by_contract_id" INTEGER,
 
     CONSTRAINT "contract_status_histories_pkey" PRIMARY KEY ("contract_status_history_id")
 );
@@ -576,6 +582,8 @@ CREATE TABLE "todos" (
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "is_deleted" BOOLEAN NOT NULL DEFAULT false,
     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "modified_at" TIMESTAMPTZ(6),
+    "modified_by" INTEGER,
 
     CONSTRAINT "todos_pkey" PRIMARY KEY ("todo_id")
 );
@@ -642,6 +650,8 @@ CREATE TABLE "payslip_items" (
     "calculated_amount" INTEGER,
     "adjusted_amount" INTEGER,
     "is_entered" BOOLEAN NOT NULL DEFAULT false,
+    "work_minutes" INTEGER,
+    "calculation_text" VARCHAR(200),
 
     CONSTRAINT "payslip_items_pkey" PRIMARY KEY ("payslip_item_id")
 );
@@ -967,6 +977,7 @@ CREATE TABLE "bulk_export_download_logs" (
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_email_lower" CHECK ("email" = lower("email"));
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_phone_format" CHECK ("phone" ~ '^[0-9]{10,11}$');
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_failed_login_count_nonnegative" CHECK ("failed_login_count" >= 0);
+ALTER TABLE "accounts" ADD CONSTRAINT "accounts_personal_required_unless_withdrawn" CHECK ("status" = 'WITHDRAWN' OR ("email" IS NOT NULL AND "password_hash" IS NOT NULL AND "real_name" IS NOT NULL AND "birth_date" IS NOT NULL AND "phone" IS NOT NULL));
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_hq_sharing_consent_fields" CHECK (NOT "is_hq_sharing_consented" OR ("hq_sharing_consent_version" IS NOT NULL AND "hq_sharing_agreed_at" IS NOT NULL AND "hq_sharing_withdrawn_at" IS NULL));
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_hq_sharing_not_consented_fields" CHECK ("is_hq_sharing_consented" OR ("hq_sharing_consent_version" IS NULL AND "hq_sharing_agreed_at" IS NULL AND "hq_sharing_withdrawn_at" IS NULL) OR ("hq_sharing_consent_version" IS NOT NULL AND "hq_sharing_agreed_at" IS NOT NULL AND "hq_sharing_withdrawn_at" IS NOT NULL));
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_hq_sharing_withdrawn_after_agreed" CHECK ("hq_sharing_withdrawn_at" IS NULL OR ("hq_sharing_agreed_at" IS NOT NULL AND "hq_sharing_withdrawn_at" >= "hq_sharing_agreed_at"));
@@ -1001,6 +1012,9 @@ ALTER TABLE "contracts" ADD CONSTRAINT "contracts_pay_day_range" CHECK ("pay_day
 ALTER TABLE "contracts" ADD CONSTRAINT "contracts_probation_months_range" CHECK ("probation_months" BETWEEN 1 AND 3);
 ALTER TABLE "contracts" ADD CONSTRAINT "contracts_probation_wage_reduction_rate_range" CHECK ("probation_wage_reduction_rate" BETWEEN 0 AND 10);
 ALTER TABLE "contracts" ADD CONSTRAINT "contracts_probation_pair" CHECK (("probation_months" IS NULL) = ("probation_wage_reduction_rate" IS NULL));
+ALTER TABLE "contract_status_histories" ADD CONSTRAINT "contract_status_histories_replaced_by_requires_reason" CHECK ("replaced_by_contract_id" IS NULL OR "end_reason" IS NOT DISTINCT FROM 'REPLACED');
+ALTER TABLE "contract_status_histories" ADD CONSTRAINT "contract_status_histories_end_reason_only_ended" CHECK ("end_reason" IS NULL OR "to_status" = 'ENDED');
+ALTER TABLE "contract_status_histories" ADD CONSTRAINT "contract_status_histories_replaced_by_not_self" CHECK ("replaced_by_contract_id" IS NULL OR "replaced_by_contract_id" <> "contract_id");
 ALTER TABLE "contract_documents" ADD CONSTRAINT "contract_documents_sent_at_for_generated" CHECK ("kind" NOT IN ('SENT_ORIGINAL', 'SIGNED_COPY') OR "sent_at" IS NOT NULL);
 ALTER TABLE "contract_work_days" ADD CONSTRAINT "contract_work_days_end_after_start" CHECK ("end_time" > "start_time");
 ALTER TABLE "contract_work_days" ADD CONSTRAINT "contract_work_days_break_pair" CHECK (("break_start_time" IS NULL) = ("break_end_time" IS NULL));
@@ -1062,7 +1076,7 @@ CREATE UNIQUE INDEX "notification_templates_template_code_key" ON "notification_
 CREATE UNIQUE INDEX "alimtalk_send_logs_reference_key_key" ON "alimtalk_send_logs" ("reference_key");  -- 결과 리포트의 REFKEY 로 이력 한 행을 찾는다 (PR #6 팀 리뷰)
 CREATE UNIQUE INDEX "post_audiences_post_id_audience_type_service_code_key" ON "post_audiences" ("post_id", "audience_type", "service_code") NULLS NOT DISTINCT;  -- 게시물마다 대상 한 번. 부가서비스가 아닌 대상(service_code NULL)끼리도 겹치지 않게 NULLS NOT DISTINCT
 
--- ── 외래키 (모두 ON DELETE RESTRICT — 삭제는 is_deleted 로 하는 논리 삭제다) ──
+-- ── 외래키 (ON DELETE RESTRICT — 삭제는 is_deleted 로 하는 논리 삭제다. _model.FK_ON_DELETE 에 적은 것만 다르다) ──
 ALTER TABLE "identity_verifications" ADD CONSTRAINT "identity_verifications_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts" ("account_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "auth_sessions" ADD CONSTRAINT "auth_sessions_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts" ("account_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "account_change_histories" ADD CONSTRAINT "account_change_histories_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts" ("account_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
@@ -1092,10 +1106,12 @@ ALTER TABLE "contracts" ADD CONSTRAINT "contracts_staff_member_id_fkey" FOREIGN 
 ALTER TABLE "contracts" ADD CONSTRAINT "contracts_store_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores" ("store_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "contracts" ADD CONSTRAINT "contracts_previous_contract_id_fkey" FOREIGN KEY ("previous_contract_id") REFERENCES "contracts" ("contract_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "contracts" ADD CONSTRAINT "contracts_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "admin_accounts" ("admin_account_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
+ALTER TABLE "contracts" ADD CONSTRAINT "contracts_modified_by_fkey" FOREIGN KEY ("modified_by") REFERENCES "admin_accounts" ("admin_account_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "contract_work_days" ADD CONSTRAINT "contract_work_days_contract_id_fkey" FOREIGN KEY ("contract_id") REFERENCES "contracts" ("contract_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "contract_parties" ADD CONSTRAINT "contract_parties_contract_id_fkey" FOREIGN KEY ("contract_id") REFERENCES "contracts" ("contract_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "contract_documents" ADD CONSTRAINT "contract_documents_contract_id_fkey" FOREIGN KEY ("contract_id") REFERENCES "contracts" ("contract_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "contract_status_histories" ADD CONSTRAINT "contract_status_histories_contract_id_fkey" FOREIGN KEY ("contract_id") REFERENCES "contracts" ("contract_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
+ALTER TABLE "contract_status_histories" ADD CONSTRAINT "contract_status_histories_replaced_by_contract_id_fkey" FOREIGN KEY ("replaced_by_contract_id") REFERENCES "contracts" ("contract_id") ON DELETE SET NULL ON UPDATE NO ACTION;
 ALTER TABLE "work_schedules" ADD CONSTRAINT "work_schedules_staff_member_id_fkey" FOREIGN KEY ("staff_member_id") REFERENCES "staff_members" ("staff_member_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "work_schedules" ADD CONSTRAINT "work_schedules_store_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores" ("store_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "work_schedules" ADD CONSTRAINT "work_schedules_source_contract_id_fkey" FOREIGN KEY ("source_contract_id") REFERENCES "contracts" ("contract_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
@@ -1114,6 +1130,7 @@ ALTER TABLE "attendance_corrections" ADD CONSTRAINT "attendance_corrections_corr
 ALTER TABLE "todos" ADD CONSTRAINT "todos_store_id_fkey" FOREIGN KEY ("store_id") REFERENCES "stores" ("store_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "todos" ADD CONSTRAINT "todos_performer_staff_member_id_fkey" FOREIGN KEY ("performer_staff_member_id") REFERENCES "staff_members" ("staff_member_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "todos" ADD CONSTRAINT "todos_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "admin_accounts" ("admin_account_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
+ALTER TABLE "todos" ADD CONSTRAINT "todos_modified_by_fkey" FOREIGN KEY ("modified_by") REFERENCES "admin_accounts" ("admin_account_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "todo_assignees" ADD CONSTRAINT "todo_assignees_todo_id_fkey" FOREIGN KEY ("todo_id") REFERENCES "todos" ("todo_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "todo_assignees" ADD CONSTRAINT "todo_assignees_staff_member_id_fkey" FOREIGN KEY ("staff_member_id") REFERENCES "staff_members" ("staff_member_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "todo_status_histories" ADD CONSTRAINT "todo_status_histories_todo_id_fkey" FOREIGN KEY ("todo_id") REFERENCES "todos" ("todo_id") ON DELETE RESTRICT ON UPDATE NO ACTION;
@@ -1194,6 +1211,11 @@ CREATE INDEX "notification_deliveries_notification_recipient_id_idx" ON "notific
 CREATE INDEX "notifications_related_type_related_id_idx" ON "notifications" ("related_type", "related_id");
 CREATE INDEX "notification_template_histories_notification_template_id_idx" ON "notification_template_histories" ("notification_template_id");
 CREATE INDEX "staff_member_retirement_logs_staff_member_id_processed_at_idx" ON "staff_member_retirement_logs" ("staff_member_id", "processed_at");
+CREATE INDEX "payslips_contract_id_idx" ON "payslips" ("contract_id");
+CREATE INDEX "work_schedules_source_contract_id_idx" ON "work_schedules" ("source_contract_id");
+CREATE INDEX "contracts_previous_contract_id_idx" ON "contracts" ("previous_contract_id");
+CREATE INDEX "staff_member_retirement_logs_contract_id_idx" ON "staff_member_retirement_logs" ("contract_id");
+CREATE INDEX "contract_status_histories_replaced_by_contract_id_idx" ON "contract_status_histories" ("replaced_by_contract_id");
 CREATE INDEX "password_reset_links_account_id_idx" ON "password_reset_links" ("account_id");
 CREATE INDEX "email_find_attempts_phone_key_attempted_at_idx" ON "email_find_attempts" ("phone_key", "attempted_at");
 CREATE INDEX "invitation_code_attempts_phone_key_attempted_at_idx" ON "invitation_code_attempts" ("phone_key", "attempted_at");
@@ -1403,7 +1425,7 @@ COMMENT ON COLUMN "contracts"."severance_pay_terms" IS '퇴직금 조항 — 계
 COMMENT ON COLUMN "contracts"."pay_method" IS '급여 지급 방식 — 계좌 · 현금 — 계약서 임금 조항 (2026-10-15) (물리에서 추가)';
 COMMENT ON COLUMN "contracts"."probation_months" IS '수습 기간 — 개월, 1~3. 비우면 수습 없음 — 정직원이고 계약 기간이 1년 이상이거나 기간의 정함이 없을 때만 (노무사 확인 2026-10-14) (물리에서 추가)';
 COMMENT ON COLUMN "contracts"."probation_wage_reduction_rate" IS '수습 임금 감액률 — %, 0~10. 수습 중 시급 = 시급 × (1 − 감액률) — 최저임금의 90% 이상 (노무사 확인 2026-10-14) (물리에서 추가)';
-COMMENT ON COLUMN "contracts"."status" IS '계약 상태 — 임시저장·발송 대기·서명 대기·체결 완료·거부·만료·종료';
+COMMENT ON COLUMN "contracts"."status" IS '계약 상태 — 작성 중·서명 요청 전·직원 서명 대기·직원 수정 요청·서명 완료·서명 거절·계약 기간 만료·계약 종료';
 COMMENT ON COLUMN "contracts"."draft_action" IS '초안 처리 유형 — 가입 초대·소속 추가 확인·복귀 확인·즉시 발송';
 COMMENT ON COLUMN "contracts"."sent_at" IS '발송 일시';
 COMMENT ON COLUMN "contracts"."sign_deadline_at" IS '날인 기한 — 발송일부터 30일';
@@ -1413,6 +1435,8 @@ COMMENT ON COLUMN "contracts"."correction_reason" IS '수정 요청 사유 — �
 COMMENT ON COLUMN "contracts"."created_by" IS '작성 관리자';
 COMMENT ON COLUMN "contracts"."created_at" IS '등록 일시 (물리에서 추가)';
 COMMENT ON COLUMN "contracts"."updated_at" IS '최근 수정 일시 (물리에서 추가)';
+COMMENT ON COLUMN "contracts"."modified_at" IS '최종수정 일시 — 관리자가 고치거나 보낸 때만 (직원 서명 · 배치는 바꾸지 않는다) (WHALEERP-699, 2026-11-13) (물리에서 추가)';
+COMMENT ON COLUMN "contracts"."modified_by" IS '최종수정 관리자 — 관리자가 고치거나 보낸 때만 (직원 서명 · 배치는 바꾸지 않는다) (WHALEERP-699, 2026-11-13) (물리에서 추가)';
 COMMENT ON TABLE "contract_work_days" IS '계약 근무 요일';
 COMMENT ON COLUMN "contract_work_days"."contract_id" IS '근로계약';
 COMMENT ON COLUMN "contract_work_days"."weekday" IS '요일 — 근무하는 요일만 행으로 둔다';
@@ -1446,7 +1470,7 @@ COMMENT ON COLUMN "contract_parties"."fixed_job_title" IS '고정 직무 — 날
 COMMENT ON TABLE "contract_documents" IS '계약서 파일';
 COMMENT ON COLUMN "contract_documents"."contract_document_id" IS '파일 ID';
 COMMENT ON COLUMN "contract_documents"."contract_id" IS '근로계약';
-COMMENT ON COLUMN "contract_documents"."kind" IS '파일 구분 — 발송 원본·날인 완료본·종이 계약 근로계약서·임금계약서·서명 이미지 — 서명 이미지는 날인 때 그린 필기 서명 PNG, 계약서와 같은 저장소·보존 기간 (WHALEERP-145)';
+COMMENT ON COLUMN "contract_documents"."kind" IS '파일 구분 — 서명 요청본·서명 완료본·종이 계약 근로계약서·임금계약서·서명 이미지 — 서명 이미지는 날인 때 그린 필기 서명 PNG, 계약서와 같은 저장소·보존 기간 (WHALEERP-145)';
 COMMENT ON COLUMN "contract_documents"."storage_key" IS '저장 위치';
 COMMENT ON COLUMN "contract_documents"."file_name" IS '원래 파일 이름 — 올린 파일의 원래 이름 — 내려받으면 이 이름으로 저장된다 (종이 계약 날인본, 2026-10-15) (물리에서 추가)';
 COMMENT ON COLUMN "contract_documents"."checksum" IS '파일 해시';
@@ -1459,6 +1483,8 @@ COMMENT ON COLUMN "contract_status_histories"."from_status" IS '변경 전 상�
 COMMENT ON COLUMN "contract_status_histories"."to_status" IS '변경 후 상태';
 COMMENT ON COLUMN "contract_status_histories"."actor" IS '처리 주체 — 관리자·직원·시스템';
 COMMENT ON COLUMN "contract_status_histories"."changed_at" IS '변경 일시';
+COMMENT ON COLUMN "contract_status_histories"."end_reason" IS '종료 이유 — 종료(ENDED)로 바꾼 줄에만. 새 계약으로 대체(REPLACED). 그 밖의 종료와 옛 이력은 NULL (WHALEERP-786) (물리에서 추가)';
+COMMENT ON COLUMN "contract_status_histories"."replaced_by_contract_id" IS '대체한 새 계약 — contracts FK. 종료 이유가 대체일 때만. 작성 경로는 새 계약을 만든 뒤 채운다. 새 계약이 지워지면 NULL(ON DELETE SET NULL) (WHALEERP-786) (물리에서 추가)';
 COMMENT ON TABLE "work_schedules" IS '근무스케줄';
 COMMENT ON COLUMN "work_schedules"."work_schedule_id" IS '근무스케줄 ID (논리 schedule_id)';
 COMMENT ON COLUMN "work_schedules"."staff_member_id" IS '직원 레코드';
@@ -1532,6 +1558,8 @@ COMMENT ON COLUMN "todos"."created_by" IS '등록 관리자';
 COMMENT ON COLUMN "todos"."created_at" IS '등록일';
 COMMENT ON COLUMN "todos"."is_deleted" IS '삭제 표시 — 대기일 때만 삭제';
 COMMENT ON COLUMN "todos"."updated_at" IS '최근 수정 일시 (물리에서 추가)';
+COMMENT ON COLUMN "todos"."modified_at" IS '최종수정 일시 — 관리자 [수정] 때만, 상태 변경은 바꾸지 않는다 (WHALEERP-698, 2026-11-24) (물리에서 추가)';
+COMMENT ON COLUMN "todos"."modified_by" IS '최종수정 관리자 — 관리자 [수정] 때만, 상태 변경은 바꾸지 않는다 (WHALEERP-698, 2026-11-24) (물리에서 추가)';
 COMMENT ON TABLE "todo_assignees" IS 'TO-DO 배정 대상';
 COMMENT ON COLUMN "todo_assignees"."todo_id" IS 'TO-DO';
 COMMENT ON COLUMN "todo_assignees"."staff_member_id" IS '직원 레코드 — 퇴직자 배정 불가';
@@ -1578,6 +1606,8 @@ COMMENT ON COLUMN "payslip_items"."is_tax_free" IS '비과세 여부 — 발송 
 COMMENT ON COLUMN "payslip_items"."calculated_amount" IS '시스템 계산값 — 지급 항목만';
 COMMENT ON COLUMN "payslip_items"."adjusted_amount" IS '관리자 수정값';
 COMMENT ON COLUMN "payslip_items"."is_entered" IS '입력 여부 — 공제 미입력과 0 구분 (논리 entered)';
+COMMENT ON COLUMN "payslip_items"."work_minutes" IS '근무시간 — 계산 · 입력에 쓴 시간(분) — 기본급(파트타이머) · 주휴 · 연장은 계산 때, 야간 · 휴일근무수당은 관리자가 넣는다 (WHALEERP-755, 2026-11-24) (물리에서 추가)';
+COMMENT ON COLUMN "payslip_items"."calculation_text" IS '계산식 — 한 줄 계산식 — 관리자가 계산값과 다른 금액으로 고치면 「직접 입력」. 계산하지 않으면 NULL (WHALEERP-755, 2026-11-24) (물리에서 추가)';
 COMMENT ON TABLE "payslip_item_masters" IS '급여 항목';
 COMMENT ON COLUMN "payslip_item_masters"."payslip_item_master_id" IS '급여 항목 ID';
 COMMENT ON COLUMN "payslip_item_masters"."item_code" IS '항목 코드 — 고유, 영문 대문자(예: BASE_PAY)';

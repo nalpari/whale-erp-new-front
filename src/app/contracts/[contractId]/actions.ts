@@ -6,7 +6,7 @@ import { actionFailure, ApiError, bpHref, expiredFailureOf, send } from "@/lib/a
 import type { components } from "@/lib/api-types.generated";
 import { listAfterSave, withBack } from "../contract-list";
 import { type SaveResult } from "../new/contract-form-model";
-import { END_UNKNOWN, deleteFailureOf, saveFailureOf, sendBodyOf, sendFailureOf, type SeenContract, type SendFailure } from "./send-model";
+import { END_STALE, END_UNKNOWN, canShowEnd, deleteFailureOf, invitationFailureOf, saveFailureOf, sendBodyOf, sendFailureOf, type SeenContract, type SendFailure } from "./send-model";
 import type { WorkerBody } from "./worker/worker-model";
 
 // 경로에 넣는 id — 1..2147483647 정수만. 서버 액션은 누구나 직접 부를 수 있어 TS 타입이 막아 주지 않는다.
@@ -97,18 +97,60 @@ export async function sendContract(contractId: number, seen: SeenContract): Prom
   return { ok: true };
 }
 
+/** 가입 초대 재발송 결과 — 성공이면 api 가 다시 판별해 실제로 보낸 것(가입 초대 · 소속 추가 확인 · 복귀 확인) */
+export type ResendInvitationResult = { ok: true; draftAction: string | null } | SendFailure;
+
+/**
+ * 가입 초대 재발송(WHALEERP-803) — 가입 전 직원의 서명 완료 종이 계약에서 직원 근무 앱 가입 초대를 다시 보낸다. api 가 그 번호를 다시
+ * 판별해 계정이 없으면 가입 초대 알림톡, 있으면 소속 추가 확인 요청(알림톡 · 메일)이다. 계약은 서명 완료 그대로다. 실패는 재발송과 같은
+ * 규칙(sendFailureOf)이고, 그사이 가입했거나 퇴직 처리돼 보낼 수 없게 됐으면(409 INVITATION_NOT_RESENDABLE) 보내기를 막고(blocked) 창을 닫을 때 다시 읽는다.
+ */
+export async function resendInvitation(contractId: number): Promise<ResendInvitationResult> {
+  if (!isContractId(contractId)) return { ok: false, error: "근로계약을 찾을 수 없습니다.", recheck: false };
+  let sent: components["schemas"]["ResendInvitationResponseDto"] | null;
+  try {
+    sent = await send<components["schemas"]["ResendInvitationResponseDto"]>(`/contracts/${contractId}/invitation`, "POST");
+  } catch (e) {
+    const expired = expiredFailureOf(e);
+    if (expired) return { ok: false, error: expired.message, recheck: false, expired: true };
+    if (e instanceof ApiError) {
+      const code = (e.body as { code?: unknown } | null)?.code;
+      // 그사이 보낼 수 없게 됐으면 보내기만 막고 까닭 문장을 남긴다 — 곧바로 다시 읽으면 버튼 · 확인창이 함께 사라진다(invitationFailureOf)
+      return invitationFailureOf(e.status, typeof code === "string" ? code : undefined, e.message);
+    }
+    console.error("가입 초대 재발송 응답을 받지 못함", contractId, e);
+    return sendFailureOf(null, undefined, "");
+  }
+  refresh();
+  return { ok: true, draftAction: sent?.draftAction ?? null };
+}
+
 /** 종료 결과. 실패면 화면에 보일 문장 · api 의 코드 · 다시 읽어야 하는지(send-model.ts) */
 export type EndContractResult = { ok: true } | SendFailure;
 
 /**
- * 발송 대기 계약 종료(WHALEERP-327 · 155, 2026-10-21 재영). 채용을 접을 때 계약을 종료로 닫고 나간 초대(코드 · 링크)를 무효로
- * 한다. 실패는 재발송과 같은 규칙(sendFailureOf)으로 고른다 — 지금 상태가 발송 대기가 아님 · 다른 요청이 먼저 고침(409), 또는
- * 닫혔는지 모름(코드 없는 502 · 504 · 응답 전에 끊김, 문장은 END_UNKNOWN)이면 다시 읽는다.
+ * 보낸 계약 종료(WHALEERP-327 · 155, 2026-10-21 재영 — 서명 요청 전, WHALEERP-800 — 직원 서명 대기 · 직원 수정 요청). 채용을 접거나
+ * 잘못 보냈을 때 계약을 종료로 닫고 나간 초대(코드 · 링크) · 서명 요청을 무효로 한다. 실패는 재발송과 같은 규칙(sendFailureOf)으로
+ * 고른다 — 지금 상태가 종료할 수 있는 상태가 아님 · 다른 요청이 먼저 고침(409), 또는
+ * 닫혔는지 모름(코드 없는 502 · 504 · 응답 전에 끊김, 문장은 END_UNKNOWN)이면 다시 읽는다. 화면이 본 상태 · 마지막 발송 시각(seen)을
+ * 실어 그때와 같을 때만 닫는다 — 종료할 수 있는 상태가 셋이라, 열어 둔 화면이 확인창과 다른 계약(그사이 가입해 서명 대기 · 수정
+ * 요청을 고쳐 다시 보냄 · 같은 상태로 다시 보냄)을 모르고 닫지 않게(api expectedStatus · expectedSentAt, 다르면 409 로 다시 읽는다,
+ * 재발송 sendBodyOf 와 같은 대조). 본 상태가 없거나 종료할 수 있는 상태가 아니면 api 를 부르지 않고 다시 읽게 한다 — 대조 없이
+ * 닫는 길을 남기지 않는다(배포 중 옛 화면이 인자 없이 부르는 경우도, front #365 code-review).
  */
-export async function endContract(contractId: number): Promise<EndContractResult> {
+export async function endContract(contractId: number, seen?: SeenContract): Promise<EndContractResult> {
   if (!isContractId(contractId)) return { ok: false, error: "근로계약을 찾을 수 없습니다.", recheck: false };
+  // 재발송과 같은 본문 모양이다 — api 종료 본문(EndContractDto)으로 지정해 칸 이름이 바뀌면 tsc 가 잡게 한다(front #365 code-review)
+  const body: components["schemas"]["EndContractDto"] = sendBodyOf(seen);
+  // 서버 액션은 아무 값으로나 부를 수 있다 — 받은 값은 로그에 싣지 않는다(줄바꿈으로 로그 줄을 꾸밀 수 없게, front #365 PR-Agent)
+  // 발송 시각은 아직 보낸 적 없으면 null 이다 — null 은 받고, 칸 자체가 빠진 호출은 대조할 수 없어 거절한다(front #365 PR-Agent)
+  const sentAtSeen = seen !== null && typeof seen === "object" && (seen.sentAt === null || typeof seen.sentAt === "string");
+  if (!body.expectedStatus || !canShowEnd(body.expectedStatus) || !sentAtSeen) {
+    console.error("근로계약 종료 — 화면이 본 상태가 없거나 종료할 수 없는 상태", contractId);
+    return { ok: false, error: END_STALE, recheck: true };
+  }
   try {
-    await send(`/contracts/${contractId}/end`, "POST");
+    await send(`/contracts/${contractId}/end`, "POST", body);
   } catch (e) {
     const expired = expiredFailureOf(e);
     if (expired) return { ok: false, error: expired.message, recheck: false, expired: true };

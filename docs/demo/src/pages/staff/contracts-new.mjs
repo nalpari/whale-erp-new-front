@@ -71,7 +71,7 @@ export const contractForm = (d) => ({ A, R }) => {
       ["월 기본시간", num("209", "월 기본시간", { "data-pay-rate": "1" }), calc(won(basePay), "data-pay-amount")],
       ["월간 연장근무", num("0", "월간 연장근무", { "data-pay-rate": "1.5" }), calc("0", "data-pay-amount")],
       ["기본시간 중 야간근무", num("0", "기본시간 중 야간근무", { "data-pay-rate": "0.5" }), calc("0", "data-pay-amount")],
-      ["합계(계산용)", "", calc(won(basePay), "data-pay-sum")],
+      ["합계", "", calc(won(basePay), "data-pay-sum")],
     ],
   );
 
@@ -124,14 +124,14 @@ export const contractForm = (d) => ({ A, R }) => {
         `<div data-when="employment:정직원" data-pay="full" class="flex flex-col gap-[18px]">` +
         ui.formRow(
           p.fieldH(req("시급"), num(won(WAGE), "시급", { "data-wage": "" }), "2026년 최저임금 10,320원 이상"),
-          p.fieldH("월급", ui.textField({ value: won(monthlyFull), readonly: true, "data-month": "" }), "급여항목 합계 + 비과세 합계"),
+          p.fieldH("월급", ui.textField({ value: won(monthlyFull), readonly: true, "data-month": "" }), "급여 항목 합계 + 비과세 항목 합계"),
           p.fieldH("연봉", ui.textField({ value: won(monthlyFull * 12), readonly: true, "data-year": "" }), "월급 × 12"),
         ) +
         `<div class="flex flex-col gap-[8px]">${hoursHead}${hoursFull.replace("<table ", "<table data-hours ")}${p.help("요일마다 같은 시간이 들어간다. 요일별로 다른 시간은 근무스케줄에서 고친다. 이 소정근로시간이 근무스케줄 기본값이 된다.")}</div>` +
         choice(req("급여 지급 방식"), "pay-method-full", ["계좌", "현금"]) +
         ui.formRow(
           payTable("비과세 항목", taxFree, "금액은 원 단위. 0 원도 값으로 저장한다."),
-          payTable("급여항목", payItems, "시간은 월 · 30분(0.5) 단위. 연장 1.5배 · 야간 0.5배(가산분)로 셈한다."),
+          payTable("급여 항목", payItems, "시간은 월 · 30분(0.5) 단위. 연장 1.5배 · 야간 0.5배(가산분)로 셈한다."),
         ) +
         `</div>` +
         `<div data-when="employment:파트타이머" data-pay="part" class="flex flex-col gap-[18px]">` +
