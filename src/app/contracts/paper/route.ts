@@ -2,8 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authHeaders, requestRaw, SESSION_COOKIE } from "@/lib/api";
 import { sameOrigin } from "@/lib/paper-request";
 import { inProgressOf, signedOverlapOf } from "../new/contract-form-model";
-import { sendFailedTarget } from "../[contractId]/send-model";
-import { isApiSendRefusal } from "@/lib/api-error";
+import { paperOutcomeOf } from "../[contractId]/send-model";
 
 // 종이 계약 등록(CTR-23)의 창구. 화면이 multipart(data = 근로계약서 JSON, employmentContract 필수 · wageContract 선택)를 보내면
 // 쿠키의 접근 토큰을 붙여 api 의 POST /contracts/paper(이어 쓰기면 contractId 를 실어 PUT /contracts/:contractId/paper)로 넘긴다.
@@ -56,16 +55,11 @@ export async function POST(req: NextRequest) {
   const body: unknown = await response.json().catch(() => null);
   // 등록은 됐는데 가입 초대 알림톡이 나가지 못했다(502 SEND_FAILED · SEND_UNCONFIRMED, WHALEERP-803) — 저장 실패가 아니다. 그 계약 상세로
   // 옮겨 알린다(서버 액션 저장과 같은 sendFailedTarget). 여기서 실패로 답하면 화면이 다시 등록해 같은 계약서를 두 번 올리게 된다
-  const sendFailed = sendFailedTarget(response.status, body);
-  if (sendFailed) {
-    console.error("종이 계약은 등록했지만 가입 초대를 보내지 못함", response.status, body);
-    return NextResponse.json({ ok: false, sendFailed });
-  }
-  // 그 밖의 5xx(발송 설정 없음 503 은 빼고)는 결과 모름이다 — 서버 액션 저장(saveFailureOf 의 unknown)과 같다. 다시 등록하면 같은
-  // 계약서를 두 번 올리고 초대도 두 번 간다(front 리뷰)
-  if (response.status >= 500 && !isApiSendRefusal(response.status, body)) {
-    console.error("종이 계약 등록 결과 모름", response.status, body);
-    return NextResponse.json({ ok: false, unknown: true });
+  // 그 밖의 5xx(발송 설정 없음 503 은 빼고)는 결과 모름이다 — 서버 액션 저장(saveFailureOf 의 unknown)과 같다(paperOutcomeOf)
+  const outcome = paperOutcomeOf(response.status, body);
+  if (outcome) {
+    console.error(outcome.kind === "sendFailed" ? "종이 계약은 등록했지만 가입 초대를 보내지 못함" : "종이 계약 등록 결과 모름", response.status, body);
+    return NextResponse.json(outcome.kind === "sendFailed" ? { ok: false, sendFailed: outcome.target } : { ok: false, unknown: true });
   }
   const message = (body as { message?: unknown } | null)?.message;
   const text = Array.isArray(message) ? message.join(", ") : typeof message === "string" ? message : null;

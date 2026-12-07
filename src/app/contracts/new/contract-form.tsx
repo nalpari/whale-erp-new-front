@@ -712,7 +712,8 @@ export function ContractForm({
       // 결과를 모른다 — 이어 쓰기는 그 상세로 옮겨 알리고, 새 계약은 같은 폼으로 다시 등록하지 못하게 막는다(서버 액션 저장과 같다, front 리뷰)
       if (result.unknown) {
         if (draftId) {
-          router.replace(at(withBack(`/contracts/${draftId}?send=unknown`, back)));
+          // 업로드 중 다른 화면으로 떠났으면 끌고 오지 않는다(서버 액션 저장과 같다)
+          if (mounted.current) router.replace(at(withBack(`/contracts/${draftId}?send=unknown`, back)));
           return;
         }
         setLocked(true);

@@ -6,8 +6,8 @@ import { Button, ConfirmDialog, useAction, useToast } from "@/components/common"
 import { withBack } from "../contract-list";
 import { useCurrentBp } from "@/components/site/session-gate";
 import { bpPath } from "@/lib/bp-path";
-import { resendInvitation, type SendContractResult } from "./actions";
-import { invitationResendCopy, sendFailureOf } from "./send-model";
+import { resendInvitation, type ResendInvitationResult } from "./actions";
+import { invitationResendCopy, invitationResentToast, sendFailureOf } from "./send-model";
 import { NameMarked } from "./name-marked";
 
 // 가입 초대 재발송(WHALEERP-803, CTR-23). 가입 전 직원을 종이 계약으로 등록하면 가입 초대가 가는데, 만료(30일)됐거나 나가지 못했을 때
@@ -50,7 +50,7 @@ export function InvitationResendButton({ contractId, name, back }: { contractId:
         }}
         onConfirm={() =>
           start(async () => {
-            let result: SendContractResult;
+            let result: ResendInvitationResult;
             try {
               result = await resend(contractId);
             } catch (e) {
@@ -61,7 +61,8 @@ export function InvitationResendButton({ contractId, name, back }: { contractId:
             if (result.ok) {
               setOpen(false);
               setError("");
-              toast(copy.done);
+              // 실제로 보낸 것(api 가 다시 판별 — 가입 초대 · 소속 추가 확인 · 복귀 확인)으로 알린다
+              toast(invitationResentToast(result.draftAction));
               // 등록 때 보내기 실패 안내(?send=)로 왔다면 쿼리를 지운다 — 남아 있으면 「보내지 못했습니다」를 보고 또 누른다(재발송과 같다)
               if (searchParams.has("send") || searchParams.has("document")) router.replace(bpPath(bp, withBack(`/contracts/${contractId}`, back)));
               return;
