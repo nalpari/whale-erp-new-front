@@ -755,5 +755,8 @@ test("fromDetail — 5인 미만 연차 문구로 저장한 계약은 5인 미�
   const saved = fromDetail(detailOf({ annualLeaveTerms: SMALL_BUSINESS_ANNUAL_LEAVE_TERMS }));
   assert.equal(saved.isPremiumApplied, false);
   assert.equal(withAutoFields({ ...saved, jobTitle: "매니저" }).annualLeaveTerms, SMALL_BUSINESS_ANNUAL_LEAVE_TERMS);
-  assert.equal(fromDetail(detailOf()).isPremiumApplied, true);
+  // 연차 문구로 알 수 없으면 선택 안 됨(null) — [서명 요청] 전에 다시 선택해야 한다(리뷰)
+  assert.equal(fromDetail(detailOf()).isPremiumApplied, null);
+  assert.ok(fieldProblems({ ...fromDetail(detailOf()) }).some((p) => p.field === "isPremiumApplied"));
+  assert.ok(!fieldProblems({ ...fromDetail(detailOf()) }, true).some((p) => p.field === "isPremiumApplied"));
 });

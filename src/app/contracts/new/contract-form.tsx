@@ -134,7 +134,7 @@ function ChoiceCards<T extends string>({
 }: {
   name: string;
   items: { value: T; title: string; desc?: string; disabled?: boolean }[];
-  value: T;
+  value: T | "";
   onChange: (value: T) => void;
 }) {
   return (
@@ -1265,10 +1265,10 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
           <div className="grid grid-cols-4 gap-[18px]">
             {/* 사업장 규모 — 급여 지급 방식과 같은 큰 선택 카드 두 칸. 정직원 고정 연장 · 야간 수당과 연차 기본 문구가 따른다. api 칸이 생기기 전이라 저장 · 급여명세서 연동은 아직 없다(2026-12-07 사용자 지정) */}
             <div className="col-span-2 flex">
-              <Group label="사업장 규모" required>
+              <Group label="사업장 규모" required errors={errs.isPremiumApplied}>
                 <ChoiceCards
                   name="isPremiumApplied"
-                  value={form.isPremiumApplied ? "APPLIED" : "NONE"}
+                  value={form.isPremiumApplied === null ? "" : form.isPremiumApplied ? "APPLIED" : "NONE"}
                   onChange={(v) => set("isPremiumApplied", v === "APPLIED")}
                   items={PREMIUM_ITEMS.map((i) => ({ ...i }))}
                 />

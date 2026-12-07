@@ -71,9 +71,10 @@ export interface ContractForm {
   /**
    * 사업장 규모 — true 면 상시 근로자 5인 이상. 5인 미만 사업장은 연장 · 야간 · 휴일 가산(제56조) · 연차유급휴가(제60조) 의무가 없다(근로기준법 시행령 별표 1).
    * 이름은 급여명세서 「가산 적용」(is_premium_applied)과 맞췄다. 지금은 화면에서만 셈하는 시안이다 — api 에 저장할 칸이 아직 없어 보내지 않고,
-   * 상세 · 이어 쓰기는 늘 5인 이상으로 연다(2026-12-07 사용자 지정, 3팀 확인)
+   * 저장된 계약을 다시 열 때는 연차 문구가 5인 미만 문구 그대로일 때만 5인 미만(false)이고, 그 밖은 알 수 없어 null(선택 안 됨)로 연다 —
+   * [서명 요청] 전에 다시 선택해야 한다(리뷰: 15시간 미만 · 고친 연차 문구로 저장한 5인 미만 계약이 5인 이상으로 열렸다). null 은 금액을 5인 이상으로 셈한다(2026-12-07 사용자 지정)
    */
-  isPremiumApplied: boolean;
+  isPremiumApplied: boolean | null;
   /** 전자계약 · 종이 계약. 종이 계약은 날인본 파일과 함께 등록하면 발송 · 날인 없이 체결 완료다(CTR-23) */
   contractMethod: ContractMethod;
   /** 수습(정직원만) — 기간 1~3개월 · 임금 감액률 0~10% (노무사 확인 2026-10-14) */
@@ -207,7 +208,7 @@ const span = (sh: string, eh: string): TimeSpan => ({ start: { hour: sh, minute:
  * 저장된 조항이 말없이 바뀌었고, 직접 친 기본 문구가 덮어써졌다) */
 export function autoFieldsKey(f: ContractForm): string {
   const weekly = weeklyHours(f);
-  return `${weekly > 0 && weekly < 15}/${f.isPremiumApplied !== false}`;
+  return `${weekly > 0 && weekly < 15}/${f.isPremiumApplied}`;
 }
 
 export function withAutoFields(f: ContractForm): ContractForm {
@@ -364,7 +365,7 @@ export function fromDetail(d: ContractDetail): ContractForm {
     payMethod: d.payMethod ?? base.payMethod,
     // api 칸이 생기기 전까지는 저장된 연차 문구로 규모를 거꾸로 읽는다 — 5인 미만으로 임시저장한 계약을 이어 쓰면 5인 이상으로 열려, 다른 칸을 고칠 때
     // 연차 문구가 말없이 「부여함」으로 돌아가고 상세 예상 급여도 1.5배로 셈했다(리뷰)
-    isPremiumApplied: d.annualLeaveTerms !== SMALL_BUSINESS_ANNUAL_LEAVE_TERMS,
+    isPremiumApplied: d.annualLeaveTerms === SMALL_BUSINESS_ANNUAL_LEAVE_TERMS ? false : null,
     contractMethod: d.contractMethod ?? base.contractMethod,
     probation: d.probationMonths != null,
     probationMonths: d.probationMonths === 1 || d.probationMonths === 2 ? (String(d.probationMonths) as "1" | "2") : "3",
@@ -690,7 +691,7 @@ export const isMinor = (f: Pick<ContractForm, "birthDate" | "startDate">) =>
 export type ProblemField =
   | "name" | "phone" | "birthDate" | "gender" | "storeId" | "jobTitle" | "employmentFile" | "startDate" | "endDate"
   | "days" | "work" | "rest" | "schedule" | "wage" | "allowances" | "hours" | "weeklyHoliday" | "payDay"
-  | "probationMonths" | "probationRate" | "probationWage";
+  | "probationMonths" | "probationRate" | "probationWage" | "isPremiumApplied";
 export type Problem = { field: ProblemField; message: string };
 
 /**
@@ -717,6 +718,8 @@ export function fieldProblems(
   if (!f.storeId) add("storeId", "소속 근무지를 선택하세요.");
   if (!f.jobTitle.trim()) add("jobTitle", "직무를 입력해 주세요.");
   // 종이 계약 등록은 당사자가 모두 날인한 근로계약서가 있어야 한다(CTR-23). 임시저장은 파일 없이 둔다
+  // 사업장 규모는 [서명 요청] · [종이 계약 등록] 전에 꼭 선택한다 — 다시 연 계약은 알 수 없으면 선택 안 됨(null)으로 열린다(리뷰, 2026-12-07)
+  need("isPremiumApplied", f.isPremiumApplied === null, "사업장 규모를 선택해 주세요.");
   if (f.contractMethod === "PAPER" && !temporary && !hasEmploymentFile) add("employmentFile", "당사자가 모두 서명한 근로계약서 파일을 올려 주세요.");
   need("startDate", !f.startDate, "계약 시작일을 입력해 주세요.");
   // 재계약은 직전 계약 시작일 다음 날부터 — 그 뒤로는 직전 계약과 겹쳐도 된다(WHALEERP-156, 2026-10-26 김민식 · 재영 확인)
