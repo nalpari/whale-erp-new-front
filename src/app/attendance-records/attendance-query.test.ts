@@ -487,3 +487,18 @@ test("bulkSaveSummary: 서버 실패와 화면이 걸러 낸 줄을 나눠 센�
   // 실패만 — 지금 문장 그대로
   assert.equal(bulkSaveSummary(2, 1, 0), "2건을 보정했고 1건은 보정하지 못했습니다.");
 });
+
+test("bulkLineView: 미래 시각 줄은 판정 시점(now)이 지나면 풀린다(리뷰 판단 5)", () => {
+  const pair = { checkIn: punch("09:00", { attendanceRecordId: 11 }), checkOut: punch("17:00", { attendanceRecordId: 12 }) };
+  const line = { row: { date: "2026-10-22" }, pair, on: true, own: null, result: null };
+  const common = { checkIn: "", checkOut: "18:00" };
+  // 오늘 퇴근 18:00 — 17:59 에는 아직 오지 않은 시각이라 빠진다
+  const before = bulkLineView(line, common, Date.parse("2026-10-22T17:59:00+09:00"));
+  assert.equal(before.preview?.future, true);
+  assert.equal(before.skipped, true);
+  assert.equal(before.item, null);
+  // 18:01 에 다시 판정하면 풀려 요청에 들어간다
+  const after = bulkLineView(line, common, Date.parse("2026-10-22T18:01:00+09:00"));
+  assert.equal(after.preview?.future, false);
+  assert.equal(after.item?.checkOutTime, "18:00");
+});

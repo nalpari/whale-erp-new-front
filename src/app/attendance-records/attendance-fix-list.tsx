@@ -698,12 +698,20 @@ function BulkFixForm({
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [summary, setSummary] = useState<string | null>(null);
+  // 미래 판정 시점 — 미래로 빠진 줄이 있는 동안만 30초마다 다시 잡아, 시각이 지나면 제외가 풀린다(계약 「리뷰 판단 5」)
+  const [now, setNow] = useState(() => Date.now());
   const ids = useId();
   const patch = (key: string, next: Partial<BulkLine>) => setLines((list) => list.map((l) => (l.key === key ? { ...l, ...next } : l)));
 
   // 줄마다 넣을 시각 · 미리보기 · 저장 대상인가
   // [시각 고치기]에 덜 친 시각이 있는 줄은 요청에 넣지 않되 자동 제외로 보지 않는다 — 체크박스를 살려 뺄 수 있게(bulkLineView)
-  const view = lines.map((line) => ({ line, ...bulkLineView(line, { checkIn, checkOut }) }));
+  const view = lines.map((line) => ({ line, ...bulkLineView(line, { checkIn, checkOut }, now) }));
+  const hasFuture = view.some((v) => v.line.on && !v.locked && !v.ownInvalid && v.preview?.future);
+  useEffect(() => {
+    if (!hasFuture) return;
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [hasFuture]);
   const targets = view.filter((v) => v.item);
   const staffCount = new Set(lines.map((l) => l.row.staffMemberId)).size;
   const confirmedCount = lines.filter((l) => l.row.isPayslipConfirmed).length;
