@@ -272,6 +272,9 @@ test("월 기본시간: 처음에는 209, 정직원은 1 이상이어야 한다(
   assert.ok(!problems(filled({ employmentType: "PART_TIME", baseHours: "" })).includes(message));
   // 근무요일이 없으면 근무요일 오류만 — 고칠 수 없는 읽기 전용 칸 오류를 겹쳐 띄우지 않는다
   assert.ok(!problems(filled({ days: [], baseHours: "" })).includes(message));
+  // 근무시간 오류가 이미 떴으면 겹치지 않는다 — 근무 09~09
+  const zero = { start: { hour: "09", minute: "00" as const }, end: { hour: "09", minute: "00" as const } };
+  assert.ok(!problems(filled({ work: zero, baseHours: "" })).includes(message));
 });
 
 test("정직원 급여: 현업 견본(시급 10,000)과 같게 셈한다", () => {
@@ -486,7 +489,7 @@ test("성별 · 외국인 여부 — 서명 요청은 성별을 골라야 하고
   assert.equal(temp.isForeigner, false);
 });
 
-test("월 기본시간 — 재계약 · 이어 쓰기 화면은 저장값 대신 근무로 계산한 값으로 연다(읽기 전용, WHALEERP-804)", () => {
+test("월 기본시간 — 재계약 · 이어 쓰기 화면은 저장값으로 열고, 비었거나 1 미만이면 근무로 계산한 값을 채운다(읽기 전용, WHALEERP-804)", () => {
   const now = new Date("2026-06-01T00:00:00Z");
   // 월~목 09~18 휴게 12~13 — 주 32 + 주휴 6.4 → 167
   const workDays = (["MON", "TUE", "WED", "THU"] as const).map((weekday) => ({
@@ -494,15 +497,19 @@ test("월 기본시간 — 재계약 · 이어 쓰기 화면은 저장값 대신
   })) as unknown as ContractDetail["workDays"];
   assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "PART_TIME", baseHours: null, workDays }), now)).baseHours, "167");
   assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: null, workDays }), now)).baseHours, "167");
-  // 저장된 값(174)이 있어도 근무로 다시 센다
-  assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 174, workDays }), now)).baseHours, "167");
+  // 저장된 값(174)은 그대로 연다 — 이름만 고치려고 연 계약의 월급이 바뀌지 않게
+  assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 174, workDays }), now)).baseHours, "174");
   // 1 이상 검사 전에 0 으로 저장한 계약도 계산한 값으로 연다
   assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 0, workDays }), now)).baseHours, "167");
   // 상세 화면(fromDetail)은 저장값 그대로 — 계약서에 적힌 값이다
   assert.equal(fromDetail(detailOf({ employmentType: "FULL_TIME", baseHours: 174, workDays })).baseHours, "174");
-  // 이어 쓰기 · 수정 요청 고치기 화면은 editableForm 으로 연다 — 계산값
-  assert.equal(editableForm(fromDetail(detailOf({ employmentType: "FULL_TIME", baseHours: 174, workDays }))).baseHours, "167");
+  // 이어 쓰기 · 수정 요청 고치기 화면은 editableForm 으로 연다 — 저장값 그대로, 비었으면 계산값
+  assert.equal(editableForm(fromDetail(detailOf({ employmentType: "FULL_TIME", baseHours: 174, workDays }))).baseHours, "174");
+  assert.equal(editableForm(fromDetail(detailOf({ employmentType: "FULL_TIME", baseHours: null, workDays }))).baseHours, "167");
   assert.equal(editableForm(fromDetail(detailOf({ employmentType: "FULL_TIME", baseHours: null }))).baseHours, "");
+  // 열 때 저장값을 두어도 근무를 바꾸면 다시 센다
+  const opened = editableForm(fromDetail(detailOf({ employmentType: "FULL_TIME", baseHours: 174, workDays })));
+  assert.equal(withSchedule(opened, { days: ["MON", "TUE", "WED", "THU", "FRI"] }).baseHours, "209");
 });
 
 test("월 기본시간 계산 — (주 시간 + 주휴시간) × 4.345 를 정수로 반올림, 주휴는 주 15시간 이상일 때만 주 시간 ÷ 5(8시간까지)", () => {

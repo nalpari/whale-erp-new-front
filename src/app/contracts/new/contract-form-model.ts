@@ -175,10 +175,13 @@ export function replaceConfirmBody(body: CreateContractBody, list: InProgressCon
 const span = (sh: string, eh: string): TimeSpan => ({ start: { hour: sh, minute: "00" }, end: { hour: eh, minute: "00" } });
 
 /**
- * 작성 화면에 여는 값 — 정직원 월 기본시간은 읽기 전용이라 저장값 대신 지금 근무로 계산한 값을 쓴다(WHALEERP-804, 2026-12-07 사용자
- * 결정 — 전엔 고칠 수 있었다). 이어 쓰기 · 수정 요청 고치기 · 재계약이 이 값으로 열고 저장한다. 상세 화면은 fromDetail 의 저장값을 보인다.
+ * 작성 화면에 여는 값. 정직원 월 기본시간은 읽기 전용이라(WHALEERP-804, 2026-12-07 사용자 결정 — 전엔 고칠 수 있었다) 비었거나 1 미만이면
+ * 근무로 계산한 값을 채운다 — 고칠 수 없는 칸이 빈 채로 필수 검사에 걸리지 않게. 저장된 값은 그대로 연다 — 이름만 고치려고 연 계약의
+ * 월급이 안내 없이 바뀌지 않게(2026-12-07 사용자 결정, 근무를 바꾸거나 정직원으로 바꿀 때만 다시 계산). 이어 쓰기 · 수정 요청 고치기 ·
+ * 재계약이 이 값으로 연다.
  */
-export const editableForm = (f: ContractForm): ContractForm => ({ ...f, baseHours: baseHoursOf(f) });
+export const editableForm = (f: ContractForm): ContractForm =>
+  Number(f.baseHours) >= 1 && f.baseHours.trim() ? f : { ...f, baseHours: baseHoursOf(f) };
 
 /** 근무 요일 · 시간을 바꾼다. 정직원 월 기본시간은 바뀐 근무로 다시 계산한다(baseHoursOf, 읽기 전용 칸) */
 export function withSchedule(f: ContractForm, patch: Partial<Pick<ContractForm, "days" | "work" | "rest" | "dayTimes">>): ContractForm {
@@ -326,7 +329,7 @@ export function fromDetail(d: ContractDetail): ContractForm {
  * 재계약(WHALEERP-156) 작성 화면의 처음 값 — 직전 계약 값을 채우고 기간을 새로 잡는다. 시작일은 직전 계약 종료일 다음 날인데, 그 날이
  * 오늘(한국 날짜)보다 앞이면(기간이 끝난 지 오래된 계약) 비워 관리자가 고르게 한다 — 지난 날로 시작하는 계약이 그대로 나가지 않게.
  * 종료일은 비운다. 수습은 이어 일하는 직원이라 끈다(관리자가 다시 켤 수 있다). 월 기본시간은 직전 값 대신 근무로 계산한 값이다
- * — 작성 화면이 열 때 editableForm 으로 맞춘다(읽기 전용 칸). 파트타이머는 이 칸을 보내지 않는다.
+ * — 작성 화면이 열 때 editableForm 으로 맞춘다(비었거나 1 미만이면 계산값). 파트타이머는 이 칸을 보내지 않는다.
  */
 export function renewalFromDetail(d: ContractDetail, now = new Date()): ContractForm {
   const base = fromDetail(d);
@@ -670,8 +673,8 @@ export function fieldProblems(
       add("allowances", "비과세 수당은 2,147,483,647원 이하로 입력하세요.");
     if (HOUR_FIELDS.some((k) => Number.isNaN(hoursOf(f[k])))) add("hours", "월 근로시간은 0 이상, 30분(0.5시간) 단위로 입력하세요.");
     const base = hoursOf(f.baseHours), night = hoursOf(f.baseNightHours);
-    // 월 기본시간은 읽기 전용 계산값이라(WHALEERP-804) 고칠 곳인 근무를 가리킨다. 근무요일이 없으면 그 오류가 이미 떠서 겹치지 않게 뺀다
-    if (f.days.length > 0 && (base === null ? !temporary : Number(f.baseHours) < 1)) add("hours", "월 기본시간이 계산되지 않았습니다. 근무요일 · 근무시간을 확인하세요.");
+    // 월 기본시간은 읽기 전용 계산값이라(WHALEERP-804) 고칠 곳인 근무를 가리킨다. 근무요일 · 근무시간 · 휴게시간 오류가 이미 떴으면 겹치지 않게 뺀다
+    if (f.days.length > 0 && top.work.length + top.rest.length === 0 && (base === null ? !temporary : Number(f.baseHours) < 1)) add("hours", "월 기본시간이 계산되지 않았습니다. 근무요일 · 근무시간을 확인하세요.");
     if (base !== null && night !== null && night > base) add("hours", "기본시간 중 야간근무는 월 기본시간보다 클 수 없습니다.");
   }
   need("weeklyHoliday", weeklyHolidayOf(f) === "NO_DAY_OFF", "주 15시간 이상이면 근무하지 않는 요일이 있어야 주휴일을 정할 수 있습니다.");
