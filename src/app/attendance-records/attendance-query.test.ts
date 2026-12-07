@@ -501,6 +501,10 @@ test("bulkLineView: 미래 시각 줄은 판정 시점(now)이 지나면 풀린�
   const after = bulkLineView(line, common, Date.parse("2026-10-22T18:01:00+09:00"));
   assert.equal(after.preview?.future, false);
   assert.equal(after.item?.checkOutTime, "18:00");
+  // 관리자가 끈 미래 줄 — 시각이 지나도 요청에 넣지 않는다(리뷰 판단 7, 체크박스는 활성)
+  const off = { ...line, on: false };
+  assert.equal(bulkLineView(off, common, Date.parse("2026-10-22T17:59:00+09:00")).item, null);
+  assert.equal(bulkLineView(off, common, Date.parse("2026-10-22T18:01:00+09:00")).item, null);
 });
 
 test("bulkLineView: 넣을 시각이 하나도 없는 줄은 blank — 요청에 넣지 않고 자동 제외로도 보지 않는다(리뷰 판단 6)", () => {

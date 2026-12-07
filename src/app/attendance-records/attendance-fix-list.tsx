@@ -833,21 +833,23 @@ function BulkFixForm({
         <FormGroup title={`보정할 기록 ${targets.length}건`}>
           {/* 줄이 많아도(최대 100) 아래 안내 · 버튼이 멀어지지 않게 목록만 스크롤한다 */}
           <ul className="flex max-h-[420px] flex-col overflow-y-auto rounded-[2px] border border-erp-thead-line">
-            {view.map(({ line, preview, locked, skipped, ownInvalid }) => {
+            {view.map(({ line, preview, locked, ownInvalid }) => {
               const failed = line.result?.kind === "failed" ? line.result : null;
               // 덜 친 시각이 있는 줄은 바뀐 값 없음 · 미래 · 원래 퇴근보다 늦은 출근을 판정하지 않는다(계약 「리뷰 판단 3」 ⓒ)
               const judged = ownInvalid ? null : preview;
               // 실패 줄을 다시 받아 보니 맞출 값과 같으면(500 이었지만 저장됨 등) 빨간 실패 대신 「이미 반영되어 있습니다.」
               const already = !!failed && !failed.locked && !!judged?.unchanged;
               const dim = locked || !!judged?.unchanged;
+              // 「바뀐 값 없음」만 자동으로 끈다. 미래 · 원래 퇴근보다 늦은 출근 줄은 line.on 대로 활성 — 켜 두면 저장하지 않은 줄로 세고, 끄면 대상에서 빠진다(계약 「리뷰 판단 7」)
+              const autoOff = !!judged?.unchanged;
               return (
                 <li key={line.key} className={`flex flex-col gap-[6px] border-b border-erp-thead-line px-[12px] py-[10px] last:border-b-0 ${dim ? "bg-erp-thead-bg" : ""}`}>
                   <div className="flex min-w-0 items-center gap-[6px]">
                     <Checkbox
                       label=""
                       aria-label={`${line.row.name} ${shortDay(line.row.date)} 이번 보정에 넣기`}
-                      checked={line.on && !locked && !skipped}
-                      disabled={locked || skipped}
+                      checked={line.on && !locked && !autoOff}
+                      disabled={locked || autoOff}
                       onChange={(e) => patch(line.key, { on: e.target.checked })}
                     />
                     <span className="min-w-0 truncate text-[14px] font-medium text-erp-ink">
