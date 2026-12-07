@@ -338,12 +338,17 @@ export function renewalFromDetail(d: ContractDetail, now = new Date()): Contract
   const base = fromDetail(d);
   const today = new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
   const start = d.endDate ? nextDay(d.endDate) : "";
+  const baseHours = baseHoursOf(base);
+  // 직전 야간근무가 새 월 기본시간보다 크면 비운다 — 「야간근무는 월 기본시간보다 클 수 없습니다」로 열자마자 막히지 않게 관리자가 다시 넣는다
+  const night = hoursOf(base.baseNightHours);
+  const nightTooLarge = night !== null && !Number.isNaN(night) && night > Number(baseHours || 0);
   return {
     ...base,
     startDate: start && start >= today ? start : "",
     endDate: "",
     probation: false,
-    baseHours: baseHoursOf(base),
+    baseHours,
+    baseNightHours: nightTooLarge ? "" : base.baseNightHours,
   };
 }
 
