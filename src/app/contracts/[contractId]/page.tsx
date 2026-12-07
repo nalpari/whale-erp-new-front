@@ -11,7 +11,7 @@ import { documentNoticeOf } from "./document-notice";
 import { documentRowsOf } from "./document-rows";
 import { EndContractButton } from "./end-button";
 import { SendContractButton } from "./send-button";
-import { canShowResend, sendNoticeOf } from "./send-model";
+import { canShowEnd, canShowResend, sendNoticeOf } from "./send-model";
 import { insuranceText, kstDateTime, PAY_SUMMARY_KEYS, partTimeRows, payDayText, probationText, processRows, TAX_PROFILE_UNAVAILABLE, taxProfileAccountDigits, taxProfileTexts, weeklyHoursOf, type PartTimeRow } from "./detail-format";
 import { SavedNotice } from "../saved-notice";
 import { PayrollAccountValue } from "../../staff-members/[id]/payroll-account-value";
@@ -196,10 +196,10 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
             </Button>
           </ContractPermission>
         )}
-        {/* 채용을 접을 때 — 종료로 닫고 나간 초대를 무효로 한다(WHALEERP-327) */}
-        {status === "PENDING_SEND" && (
+        {/* 채용을 접거나 잘못 보냈을 때 — 종료로 닫고 나간 초대 · 서명 요청을 무효로 한다(WHALEERP-327 · 800) */}
+        {status && canShowEnd(status) && (
           <ContractPermission action="update">
-            <EndContractButton contractId={contractId} name={c?.name ?? null} back={backHrefOf(query.back)} />
+            <EndContractButton contractId={contractId} status={status} sentAt={c?.lastSentAt ?? null} staffJoined={c?.staffJoined ?? false} name={c?.name ?? null} back={backHrefOf(query.back)} />
           </ContractPermission>
         )}
         {c && canRenew(c) && (

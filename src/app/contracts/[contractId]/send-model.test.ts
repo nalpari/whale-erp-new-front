@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { redirect, unstable_rethrow } from "next/navigation.js";
 import { ApiError } from "../../../lib/api-error.ts";
-import { callSave, deleteFailureOf, END_UNKNOWN, saveFailureOf, SAVE_CALL_LOST, saveOutcomeUnknown, SEND_UNKNOWN, sendFailedTarget, resendDialogCopy, inviteResendCopy, sendFailureOf, sendNoticeOf, signingResendCopy, canShowResend, sendBodyOf } from "./send-model.ts";
+import { callSave, deleteFailureOf, END_UNKNOWN, saveFailureOf, SAVE_CALL_LOST, saveOutcomeUnknown, SEND_UNKNOWN, sendFailedTarget, resendDialogCopy, inviteResendCopy, sendFailureOf, sendNoticeOf, signingResendCopy, canShowResend, sendBodyOf, canShowEnd, endDialogCopy, endSeenChanged } from "./send-model.ts";
 
 test("sendFailureOf — 접수 여부 모름은 보내기를 막고 상세를 다시 읽는다", () => {
   assert.deepEqual(sendFailureOf(502, "SEND_UNCONFIRMED", "알림톡이 접수됐는지 알 수 없습니다"), {
@@ -300,4 +300,38 @@ test("deleteFailureOf — 결과 모름 · 확정 실패 · 4xx", () => {
   assert.match(quiet(() => deleteFailureOf(new ApiError(504, "x"), log)), /^삭제 결과를 확인하지 못했습니다\. 목록이나 상세에서 다시 확인해 주세요\.$/);
   assert.equal(quiet(() => deleteFailureOf(new ApiError(500, "x"), log)), "삭제하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
   assert.equal(deleteFailureOf(new ApiError(409, "임시저장이 아닙니다"), log), "임시저장이 아닙니다");
+});
+
+test("canShowEnd — 보냈고 체결 전(서명 요청 전 · 직원 서명 대기 · 직원 수정 요청)에만 「종료」를 세운다(WHALEERP-327 · 800)", () => {
+  for (const s of ["PENDING_SEND", "PENDING_SIGNATURE", "CORRECTION_REQUESTED"]) assert.equal(canShowEnd(s), true, s);
+  for (const s of ["DRAFT", "SIGNED", "REJECTED", "EXPIRED", "ENDED", null, undefined]) assert.equal(canShowEnd(s), false, String(s));
+});
+
+test("endDialogCopy — 서명 요청 전 · 가입 전 직원은 가입 초대 · 퇴직 처리 정리, 가입한 직원의 서명 대기 · 수정 요청은 받은 서명 요청 · 내 계약 목록에서 빠짐", () => {
+  const invite = [
+    "채용을 접을 때 씁니다. 김알바 님에게 보낸 가입 초대(초대 코드 · 링크)나 소속 추가 확인 요청을 쓸 수 없게 되고, 종료한 계약은 다시 열 수 없습니다.",
+    "계약은 지우지 않고 상태 변경이력에 남습니다. 남은 직원 정보는 직원정보 관리에서 퇴직 처리로 정리합니다.",
+  ];
+  assert.deepEqual(endDialogCopy("PENDING_SEND", "김알바", false), invite);
+  // 가입 전 직원의 서명 대기 · 수정 요청도 앱이 아니라 초대로 받았다 — 재발송 확인창(resendDialogCopy)과 같은 원칙
+  for (const s of ["PENDING_SIGNATURE", "CORRECTION_REQUESTED"]) assert.deepEqual(endDialogCopy(s, "김알바", false), invite, s);
+  for (const s of ["PENDING_SIGNATURE", "CORRECTION_REQUESTED"])
+    assert.deepEqual(endDialogCopy(s, "김알바", true), [
+      "잘못 보냈거나 채용을 접을 때 씁니다. 김알바 님이 받은 서명 요청이 무효가 되어 서명할 수 없고, 종료한 계약은 다시 열 수 없습니다.",
+      "계약은 지우지 않고 상태 변경이력에 남습니다. 직원 앱의 내 계약 목록에서는 빠집니다. 새로 채용하던 직원이면 직원정보 관리에서 퇴직 처리로 정리합니다.",
+    ]);
+  // 이름이 없으면(당사자 행이 없는 옛 계약) 누구에게를 빼고 읽힌다
+  assert.equal(endDialogCopy("PENDING_SEND", null, false)[0], "채용을 접을 때 씁니다. 보낸 가입 초대(초대 코드 · 링크)나 소속 추가 확인 요청을 쓸 수 없게 되고, 종료한 계약은 다시 열 수 없습니다.");
+  assert.equal(endDialogCopy("PENDING_SIGNATURE", null, true)[0], "잘못 보냈거나 채용을 접을 때 씁니다. 받은 서명 요청이 무효가 되어 서명할 수 없고, 종료한 계약은 다시 열 수 없습니다.");
+});
+
+test("endSeenChanged — 확인창을 연 뒤 상태 · 마지막 발송 시각 · 가입 여부가 바뀌면 그 창에서 다시 누르지 못한다(front #365 PR-Agent)", () => {
+  const seen = { status: "PENDING_SIGNATURE", sentAt: "2026-12-07T01:00:00Z", staffJoined: true };
+  assert.equal(endSeenChanged(null, seen), false);
+  assert.equal(endSeenChanged(seen, { ...seen }), false);
+  assert.equal(endSeenChanged(seen, { ...seen, sentAt: "2026-12-07T02:00:00Z" }), true);
+  assert.equal(endSeenChanged(seen, { ...seen, status: "CORRECTION_REQUESTED" }), true);
+  // 가입 여부만 바뀌어도 문구가 달라진다 — 다시 열게 한다
+  assert.equal(endSeenChanged(seen, { ...seen, staffJoined: false }), true);
+  assert.equal(endSeenChanged({ status: "PENDING_SEND", sentAt: null, staffJoined: false }, { status: "PENDING_SEND", sentAt: null, staffJoined: false }), false);
 });

@@ -2471,8 +2471,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 서명 요청 전 계약 종료(WHALEERP-327). 채용을 접을 때 계약을 종료로 닫고 나간 초대(코드 · 링크)를 무효로 한다. 행은 남고 상태
-         *     이력에 남는다. 기존 계약을 바꾸므로 수정 권한이다.
+         * 보낸 계약 종료(WHALEERP-327 · 800). 서명 요청 전 · 직원 서명 대기 · 직원 수정 요청 계약을 채용을 접거나 잘못 보냈을 때 종료로
+         *     닫고 나간 초대(코드 · 링크)를 무효로 한다. 직원이 열어 둔 서명 화면의 날인 · 거부 · 수정 요청은 409 로 막히고, 체결 없이 닫힌
+         *     계약은 직원 앱에서 빠진다. 행은 남고 상태 이력에 남는다. 기존 계약을 바꾸므로 수정 권한이다.
          */
         post: operations["ContractSendController_end"];
         delete?: never;
@@ -2543,7 +2544,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 내 근로계약 목록 — 서명 대기 이후(작성 중 · 서명 요청 전 제외). 소속 확인 대기 계약은 없다 */
+        /** 내 근로계약 목록 — 서명 대기 이후(작성 중 · 서명 요청 전 제외). 소속 확인 대기 계약과 체결 없이 종료된 계약(WHALEERP-800)은 없다 */
         get: operations["MyContractViewsController_list"];
         put?: never;
         post?: never;
@@ -4184,6 +4185,27 @@ export interface paths {
         put?: never;
         /** 출퇴근 대신 등록(ATT-20 · 26). 최근 3개월 · 오늘까지, 사유 필수 */
         post: operations["AttendanceRecordsController_proxy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attendance-records/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 출퇴근 기록 일괄 보정(WHALEERP-792) — 여러 짝을 공통 사유 하나로 보정한다. 줄 하나는 단건 보정(`:recordId/correction`) 한 건과
+         *     같은 검사 · 저장이고 줄마다 따로 저장한다(되는 줄만 저장). 줄의 거절(3개월 · 미래 시각 · 겹침 · 그사이 고침 · 없는 기록 등)은
+         *     요청 전체 오류가 아니라 200 안의 `failed` 로, 바뀐 값이 없는 줄은 `unchanged` 로 돌려준다 — 줄이 전부 실패해도 200 이다
+         */
+        post: operations["AttendanceRecordsController_bulkCorrect"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8534,8 +8556,8 @@ export interface components {
             resendCount: number;
             /**
              * @description 재발송(POST …/send)을 정책상 할 수 있는가 — 서명 요청 전 · 서명 대기 · 서명 거절 · 계약 기간 만료(WHALEERP-153). 가입한 직원은 앱 알림, 가입 전
-             *     직원은 가입 초대이거나 그 번호에 계정이 있으면 소속 추가 확인 요청이다(WHALEERP-130). 서명 거절 · 계약 기간 만료는 되살릴 수 없거나
-             *     (REOPEN_BLOCKED) 다른 점포 근무 시간과 겹치면(WORK_TIME_OVERLAP) false. 상세 화면이 재발송 버튼을 이 값으로 보인다. 정책만
+             *     직원은 가입 초대이거나 그 번호에 계정이 있으면 소속 추가 확인 요청이다(WHALEERP-130). 서명 거절 · 계약 기간 만료는 되살릴 수 없으면
+             *     (REOPEN_BLOCKED) false. 상세 화면이 재발송 버튼을 이 값으로 보인다. 정책만
              *     본다 — 유선번호(409 SEND_PHONE_NOT_MOBILE) · 발송 설정 없음(503) · 그 계정이 이 점포에 재직 중(409)은 true 여도 보낼 때 막힌다
              */
             canResend: boolean;
@@ -8594,6 +8616,16 @@ export interface components {
             /** @description 이번 발송 일시 */
             sentAt: string;
         };
+        EndContractDto: {
+            /** @description 화면이 본 계약 상태 */
+            expectedStatus?: components["schemas"]["ContractStatus"] | null;
+            /**
+             * Format: date-time
+             * @description 화면이 본 마지막 발송 시각(상세 lastSentAt, ISO 8601). 다시 보내면 바뀐다 — 상태가 그대로인 서명 대기를 그사이 다시 보냈으면
+             *     상태만으로는 잡히지 않는다. 아직 보낸 적 없으면(lastSentAt null) 비운다
+             */
+            expectedSentAt?: string | null;
+        };
         SignedMyContractResponseDto: {
             contractId: number;
             status: components["schemas"]["ContractStatus"];
@@ -8639,6 +8671,14 @@ export interface components {
              *     이력이 쌓이지 않아 발송 일시를 쓴다
              */
             processedAt: string | null;
+            /**
+             * @description 근무 종료일 YYYY-MM-DD — 근무가 끝난 계약(서명 완료에서 종료된 계약 · 계약 시작 뒤에 퇴직한 레코드의 서명 완료)만 싣는다
+             *     (WHALEERP-798). 계약 종료일 · 이은 재계약 시작 전날 · 퇴직일 · 종료한 날 중 가장 이른 날(모두 없으면 발송 일자, 그다음 시작일).
+             *     계약 종료일(endDate)은 날인한 합의라 그대로 둔다. 그 밖(재직 중 서명 완료 · 거부 · 만료 · 날인 전 상태에서 닫힌 종료 · 시작 전
+             *     퇴직 · 시작 전에 끝난 계약)은 null. 목록에만 있다 — 상세는 계약 기간(endDate)을 그대로 보인다
+             * @example null
+             */
+            workEndDate: string | null;
             contractId: number;
             /**
              * @description 이 계약의 직원 레코드(소속) — `GET /me/memberships` 의 staffMemberId 와 같다(퇴직한 레코드는 `includeRetired=true` 일 때만
@@ -8652,7 +8692,7 @@ export interface components {
             awaitingSignature: boolean;
         };
         MyContractListResponseDto: {
-            /** @description 서명을 기다리는 계약(기한이 급한 순) 먼저, 그다음 최근 것부터 */
+            /** @description 서명 대기(기한이 급한 순) · 수정 요청 → 서명 완료(최근 것부터) → 끝난 계약(거절 · 만료 · 종료 · 날인할 수 없는 서명 대기 · 퇴직한 레코드의 서명 완료, 근무 종료일이 늦은 것부터) */
             items: components["schemas"]["MyContractListItemDto"][];
             total: number;
         };
@@ -11249,7 +11289,100 @@ export interface components {
             /** @description 그 날짜가 확정 · 발송된 급여명세서 기간 안이다 — 급여에 영향이 갈 수 있다(218) */
             isPayslipConfirmed: boolean;
         };
+        BulkCorrectAttendanceItemDto: {
+            /**
+             * @description 화면이 본 출근 기록 시각. 출근이 없던 짝이면 생략. 다르면 그 줄만 409 ATTENDANCE_CHANGED.
+             *     날짜 · 시각 · 시간대(Z 또는 ±HH:mm)가 모두 있는 ISO 8601 — 서버가 내려 준 recordedAt 그대로(예 2026-10-22T00:05:00.000Z ·
+             *     2026-10-22T09:05:00+09:00). 주차 · 연중일 · 날짜만 · 시간대 없음 · 없는 날짜는 400.
+             */
+            expectedCheckInAt?: string;
+            /** @description 화면이 본 퇴근 기록 시각. 퇴근이 없던 짝이면 생략. 형식은 expectedCheckInAt 과 같다(시간대까지 있는 ISO 8601, 그 밖은 400) */
+            expectedCheckOutAt?: string;
+            /** @description 짝의 기준 기록 — 출근 기록 ID, 출근이 없으면 퇴근 기록 ID */
+            recordId: number;
+            /** @description 출근 HH:mm. 짝에 출근이 있으면 필수(지우지 않는다) — 바꾸지 않을 때도 원래 시각을 보낸다 */
+            checkInTime?: string;
+            /** @description 퇴근 HH:mm. 짝에 퇴근이 있으면 필수 — 바꾸지 않을 때도 원래 시각을 보낸다. 없던 퇴근을 비워 두면 계속 없다 */
+            checkOutTime?: string;
+            /**
+             * @description 퇴근이 출근한 다음 날인가(출근이 있는 짝에서만 쓰고, null 은 생략으로 본다). 일괄에서는 짝에 출근이 있고 checkOutTime 을 보내면
+             *     필수 — 빠지면 그 줄만 400(단건처럼 서버가 날짜를 짐작하지 않는다). 출근이 없던 짝에서는 보내지 않아도 된다
+             */
+            checkOutNextDay?: boolean;
+        };
+        BulkCorrectAttendanceDto: {
+            /** @description 보정할 짝. 1~100줄. 같은 recordId 가 두 번 오면 400 */
+            items: components["schemas"]["BulkCorrectAttendanceItemDto"][];
+            /** @description 보정 사유 — 모든 짝의 이력에 같은 글로 남는다. 앞뒤 공백 제거, 1~500자 */
+            reason: string;
+        };
+        BulkAttendancePunchDto: {
+            attendanceRecordId: number;
+            /** @description 기록 시각(ISO) */
+            recordedAt: string;
+            /** @description 기록 시각 HH:mm(한국) */
+            time: string;
+        };
+        BulkAttendancePairDto: {
+            checkIn: components["schemas"]["BulkAttendancePunchDto"] | null;
+            checkOut: components["schemas"]["BulkAttendancePunchDto"] | null;
+        };
+        BulkCorrectedAttendanceDto: {
+            /** @description 요청 items 의 순번(0부터) */
+            index: number;
+            /** @description 요청의 recordId 그대로 */
+            recordId: number;
+            /** @description 단건 보정 결과와 같은 계산 — 짝의 날(출근을 전날로 옮겼으면 두 날 모두)이 확정 · 발송된 급여명세서 기간 안 */
+            isPayslipConfirmed: boolean;
+            /** @description 저장 뒤 짝 */
+            pair: components["schemas"]["BulkAttendancePairDto"];
+        };
+        BulkUnchangedAttendanceDto: {
+            /** @description 요청 items 의 순번(0부터) */
+            index: number;
+            recordId: number;
+        };
+        BulkAttendanceCorrectionFailureDto: {
+            /**
+             * @description 단건 응답 본문의 code. 없는 거절(400 · 404)은 null
+             * @enum {string|null}
+             */
+            code: "ATTENDANCE_OVERLAP" | "ATTENDANCE_CHANGED" | "ATTENDANCE_SAVE_FAILED" | null;
+            /** @description 요청 items 의 순번(0부터) */
+            index: number;
+            recordId: number;
+            /** @description 단건 보정이었으면 받았을 HTTP 상태 — 400 · 404 · 409, 예상 못 한 저장 오류는 500 */
+            statusCode: number;
+            /** @description 단건과 같은 한국어 문장 */
+            message: string;
+            /**
+             * @description 지금 짝(실패해서 바뀌지 않은 값) — 다시 저장할 때 보정 전 · expected 값으로 쓴다. ATTENDANCE_CHANGED 면 다른 관리자가 고친 최신
+             *     값이다. 짝을 찾지 못했거나(404), 다시 읽기에 실패했거나, 연속 저장 실패로 시도하지 않은 줄이면 null
+             */
+            pair: components["schemas"]["BulkAttendancePairDto"] | null;
+        };
+        BulkCorrectAttendanceResponseDto: {
+            /** @description 저장한 줄(요청 순서) */
+            corrected: components["schemas"]["BulkCorrectedAttendanceDto"][];
+            /** @description 바뀐 값이 없어 건너뛴 줄(요청 순서) — 실패가 아니다. 이력 · 연필 · 확인 필요 해제 없음 */
+            unchanged: components["schemas"]["BulkUnchangedAttendanceDto"][];
+            /** @description 저장하지 못한 줄(요청 순서) */
+            failed: components["schemas"]["BulkAttendanceCorrectionFailureDto"][];
+            /** @description corrected 중 하나라도 isPayslipConfirmed — 단건 AttendanceEditResultDto.isPayslipConfirmed 와 같은 뜻 */
+            isPayslipConfirmed: boolean;
+        };
         CorrectAttendanceDto: {
+            /**
+             * @description 화면이 본 출근 기록 시각 — 그사이 다른 관리자가 고쳤으면 409 ATTENDANCE_CHANGED. 출근이 없던 짝이면 생략.
+             *     날짜 · 시각 · 시간대(Z 또는 ±HH:mm)가 모두 있는 ISO 8601 — 서버가 내려 준 recordedAt 그대로(예 2026-10-22T00:05:00.000Z ·
+             *     2026-10-22T09:05:00+09:00). 주차 · 연중일 · 날짜만 · 시간대 없음 · 없는 날짜는 400.
+             */
+            expectedCheckInAt?: string;
+            /**
+             * @description 화면이 본 퇴근 기록 시각. 퇴근이 없던 짝이면 생략 — 그사이 퇴근이 생겼어도 409. 형식은 expectedCheckInAt 과 같다(시간대까지 있는
+             *     ISO 8601, 그 밖은 400)
+             */
+            expectedCheckOutAt?: string;
             /** @description 출근 HH:mm. 출근이 있으면 필수 — 지우지는 않는다 */
             checkInTime?: string;
             /** @description 퇴근 HH:mm. 퇴근이 있으면 필수 */
@@ -11262,10 +11395,6 @@ export interface components {
             checkOutNextDay?: boolean;
             /** @description 수정 사유 — 필수, 500자까지 */
             reason: string;
-            /** @description 화면이 본 출근 기록 시각(ISO) — 그사이 다른 관리자가 고쳤으면 409 ATTENDANCE_CHANGED. 출근이 없던 짝이면 생략 */
-            expectedCheckInAt?: string;
-            /** @description 화면이 본 퇴근 기록 시각(ISO). 퇴근이 없던 짝이면 생략 — 그사이 퇴근이 생겼어도 409 */
-            expectedCheckOutAt?: string;
         };
         AttendanceHistoryResponseDto: {
             items: components["schemas"]["AttendanceHistoryEntryDto"][];
@@ -19039,7 +19168,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 이 점포에 같은 번호로 재직 중 · CONTRACT_IN_PROGRESS(같은 점포 진행 중 계약 — contracts 목록: contractId · status · name · startDate · endDate, replaceContractIds 로 대체) · WORK_TIME_OVERLAP(다른 점포 근무 시간 겹침, 초안 저장만 — overlaps: weekday · startTime · endTime, 내 근무와 겹친 구간만 · 점포는 싣지 않는다) · 대체할 계약을 다른 요청이 먼저 고침 · SEND_PHONE_NOT_MOBILE(가입 초대인데 휴대폰 번호가 아님) · STORE_NOT_OPERATING(근무지 점포가 운영 중이 아니라 — 미운영 · 폐점 · 사업주 정보 없음 — 보내지 않음 — 저장하지 않음) */
+            /** @description 이 점포에 같은 번호로 재직 중 · CONTRACT_IN_PROGRESS(같은 점포 진행 중 계약 — contracts 목록: contractId · status · name · startDate · endDate, replaceContractIds 로 대체) · 대체할 계약을 다른 요청이 먼저 고침 · SEND_PHONE_NOT_MOBILE(가입 초대인데 휴대폰 번호가 아님) · STORE_NOT_OPERATING(근무지 점포가 운영 중이 아니라 — 미운영 · 폐점 · 사업주 정보 없음 — 보내지 않음 — 저장하지 않음) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19167,7 +19296,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 이 점포에 같은 번호로 재직 중 · CONTRACT_IN_PROGRESS(contracts 목록: contractId · status · name · startDate · endDate, replaceContractIds 로 대체) · WORK_TIME_OVERLAP(overlaps — 겹친 요일 · 시간) · 대체할 계약을 다른 요청이 먼저 고침 · SIGNED_CONTRACT_OVERLAP(종이 계약 — 기간이 겹치는 서명 완료 계약, contracts 목록. 잘못 올린 계약이면 correctSignedContracts 와 그 id 를 모두 replaceContractIds 로) · RENEWAL_SIGNED_OVERLAP(종이 재계약이 직전 계약이 아닌 서명 완료와 겹침 — 바로잡기 없이 막음) */
+            /** @description 이 점포에 같은 번호로 재직 중 · CONTRACT_IN_PROGRESS(contracts 목록: contractId · status · name · startDate · endDate, replaceContractIds 로 대체) · 대체할 계약을 다른 요청이 먼저 고침 · SIGNED_CONTRACT_OVERLAP(종이 계약 — 기간이 겹치는 서명 완료 계약, contracts 목록. 잘못 올린 계약이면 correctSignedContracts 와 그 id 를 모두 replaceContractIds 로) · RENEWAL_SIGNED_OVERLAP(종이 재계약이 직전 계약이 아닌 서명 완료와 겹침 — 바로잡기 없이 막음) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19311,7 +19440,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 작성 중 · 직원 수정 요청이 아님 · 이 점포에 같은 번호로 재직 중 · CONTRACT_IN_PROGRESS(contracts 목록: contractId · status · name · startDate · endDate, replaceContractIds 로 대체) · WORK_TIME_OVERLAP(overlaps — 겹친 요일 · 시간) · 다른 요청이 먼저 고침 · SEND_PHONE_NOT_MOBILE(가입 초대인데 휴대폰 번호가 아님) · STORE_NOT_OPERATING(근무지 점포가 운영 중이 아니라 — 미운영 · 폐점 · 사업주 정보 없음 — 보내지 않음 — 저장하지 않음) */
+            /** @description 작성 중 · 직원 수정 요청이 아님 · 이 점포에 같은 번호로 재직 중 · CONTRACT_IN_PROGRESS(contracts 목록: contractId · status · name · startDate · endDate, replaceContractIds 로 대체) · 다른 요청이 먼저 고침 · SEND_PHONE_NOT_MOBILE(가입 초대인데 휴대폰 번호가 아님) · STORE_NOT_OPERATING(근무지 점포가 운영 중이 아니라 — 미운영 · 폐점 · 사업주 정보 없음 — 보내지 않음 — 저장하지 않음) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19432,7 +19561,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description CONTRACT_STATUS_CONFLICT(서명 요청 전 · 직원 서명 대기 · 직원 수정 요청이 아님) · 새 번호로 이 점포에 재직 중 · CONTRACT_IN_PROGRESS(새 번호의 같은 점포 진행 중 계약 — replaceContractIds 로 대체) · WORK_TIME_OVERLAP(overlaps — 겹친 요일 · 시간) · 다른 요청이 먼저 고침 · SEND_PHONE_NOT_MOBILE(가입 초대인데 휴대폰 번호가 아님) · STORE_NOT_OPERATING(근무지 점포가 운영 중이 아니라 — 미운영 · 폐점 · 사업주 정보 없음 — 보내지 않음 — 저장하지 않음) */
+            /** @description CONTRACT_STATUS_CONFLICT(서명 요청 전 · 직원 서명 대기 · 직원 수정 요청이 아님) · 새 번호로 이 점포에 재직 중 · CONTRACT_IN_PROGRESS(새 번호의 같은 점포 진행 중 계약 — replaceContractIds 로 대체) · 다른 요청이 먼저 고침 · SEND_PHONE_NOT_MOBILE(가입 초대인데 휴대폰 번호가 아님) · STORE_NOT_OPERATING(근무지 점포가 운영 중이 아니라 — 미운영 · 폐점 · 사업주 정보 없음 — 보내지 않음 — 저장하지 않음) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19515,7 +19644,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 작성 중이 아님 · 이 점포에 같은 번호로 재직 중 · CONTRACT_IN_PROGRESS(contracts 목록: contractId · status · name · startDate · endDate, replaceContractIds 로 대체) · WORK_TIME_OVERLAP(overlaps — 겹친 요일 · 시간) · 다른 요청이 먼저 고침 · SIGNED_CONTRACT_OVERLAP(종이 계약 — 기간이 겹치는 서명 완료 계약, contracts 목록. 잘못 올린 계약이면 correctSignedContracts 와 그 id 를 모두 replaceContractIds 로) · RENEWAL_SIGNED_OVERLAP(종이 재계약이 직전 계약이 아닌 서명 완료와 겹침 — 바로잡기 없이 막음) */
+            /** @description 작성 중이 아님 · 이 점포에 같은 번호로 재직 중 · CONTRACT_IN_PROGRESS(contracts 목록: contractId · status · name · startDate · endDate, replaceContractIds 로 대체) · 다른 요청이 먼저 고침 · SIGNED_CONTRACT_OVERLAP(종이 계약 — 기간이 겹치는 서명 완료 계약, contracts 목록. 잘못 올린 계약이면 correctSignedContracts 와 그 id 를 모두 replaceContractIds 로) · RENEWAL_SIGNED_OVERLAP(종이 재계약이 직전 계약이 아닌 서명 완료와 겹침 — 바로잡기 없이 막음) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19632,7 +19761,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description CONTRACT_STATUS_CONFLICT(서명 요청 전 · 직원 서명 대기 · 서명 거절 · 계약 기간 만료가 아님, 또는 본문 expectedStatus · expectedSentAt 이 지금 계약과 다름 — 그사이 서명을 거절했거나 서명 기한이 지나 만료되었거나 다른 탭에서 먼저 보냄) · REOPEN_BLOCKED(서명 거절 · 계약 기간 만료를 되살릴 수 없음 — 퇴직 · 퇴직일 있음, 폐점 · 삭제 점포, 같은 점포 · 번호의 다른 진행 중 계약, 계약 종료일이 지남, 기간이 겹치거나 더 늦게 시작한 다른 서명 완료, 같은 직전 계약의 다른 재계약. message 에 까닭) · WORK_TIME_OVERLAP(서명 거절 · 계약 기간 만료를 되살리면 다른 점포 근무 시간과 겹침 — overlaps: 겹친 요일 · 시간) · SEND_PHONE_NOT_MOBILE(휴대폰 번호가 아님) · 코드 없음 「이 점포에 이미 재직 중인 직원입니다.」(가입 전 레코드인데 그 번호의 계정이 이 점포에 재직 중) · 다른 요청이 먼저 고침 · STORE_NOT_OPERATING(근무지 점포가 운영 중이 아니라 — 미운영 · 폐점 · 사업주 정보 없음 — 보내지 않음) */
+            /** @description CONTRACT_STATUS_CONFLICT(서명 요청 전 · 직원 서명 대기 · 서명 거절 · 계약 기간 만료가 아님, 또는 본문 expectedStatus · expectedSentAt 이 지금 계약과 다름 — 그사이 서명을 거절했거나 서명 기한이 지나 만료되었거나 다른 탭에서 먼저 보냄) · REOPEN_BLOCKED(서명 거절 · 계약 기간 만료를 되살릴 수 없음 — 퇴직 · 퇴직일 있음, 폐점 · 삭제 점포, 같은 점포 · 번호의 다른 진행 중 계약, 계약 종료일이 지남, 기간이 겹치거나 더 늦게 시작한 다른 서명 완료, 같은 직전 계약의 다른 재계약. message 에 까닭) · SEND_PHONE_NOT_MOBILE(휴대폰 번호가 아님) · 코드 없음 「이 점포에 이미 재직 중인 직원입니다.」(가입 전 레코드인데 그 번호의 계정이 이 점포에 재직 중) · 다른 요청이 먼저 고침 · STORE_NOT_OPERATING(근무지 점포가 운영 중이 아니라 — 미운영 · 폐점 · 사업주 정보 없음 — 보내지 않음) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19667,7 +19796,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EndContractDto"];
+            };
+        };
         responses: {
             /** @description { contractId, status: ENDED } */
             200: {
@@ -19697,7 +19830,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description CONTRACT_STATUS_CONFLICT(서명 요청 전이 아님 — 지금 상태를 싣는다) · 다른 요청이 먼저 고침 */
+            /** @description CONTRACT_STATUS_CONFLICT(서명 요청 전 · 직원 서명 대기 · 직원 수정 요청이 아님, 또는 본문 expectedStatus · expectedSentAt 이 지금 계약과 다름 — 그사이 상태가 바뀌었거나 다른 탭에서 다시 보냄. 지금 상태를 싣는다) · 다른 요청이 먼저 고침 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19980,7 +20113,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 내 계약이 아님 — 없는 id · 남의 계약 · 작성 중 · 서명 요청 전 · 소속 확인 대기 계약(후보 계정만). 모두 같은 본문 */
+            /** @description 내 계약이 아님 — 없는 id · 남의 계약 · 작성 중 · 서명 요청 전 · 소속 확인 대기 계약(후보 계정만) · 체결 없이 종료된 계약(WHALEERP-800). 모두 같은 본문 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -20023,14 +20156,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 내 계약이 아님(상세와 같은 본문) · 그 계약의 파일이 아님 · 상세 documents 에 없는 파일(직원 필기 서명) */
+            /** @description 내 계약이 아님(상세와 같은 본문 — 체결 없이 종료된 계약 포함) · 그 계약의 파일이 아님 · 상세 documents 에 없는 파일(직원 필기 서명) */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description CONTRACT_STATUS_CONFLICT — 서명 완료본(SIGNED_COPY)인데 서명 완료된 계약이 아님(직원 서명 대기 · 직원 수정 요청 · 서명 거절 · 계약 기간 만료, 서명 완료를 거치지 않은 종료). 본문 status 에 지금 상태 */
+            /** @description CONTRACT_STATUS_CONFLICT — 서명 완료본(SIGNED_COPY)인데 서명 완료된 계약이 아님(직원 서명 대기 · 직원 수정 요청 · 서명 거절 · 계약 기간 만료). 본문 status 에 지금 상태 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -25504,6 +25637,53 @@ export interface operations {
             };
             /** @description PROXY_NOT_ALLOWED — 위치정보 동의가 있는 직원 · 위치를 보지 않는 점포 / NO_CONTRACT — 그날 서명 완료 계약 없음 · 퇴직 뒤 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AttendanceRecordsController_bulkCorrect: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkCorrectAttendanceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkCorrectAttendanceResponseDto"];
+                };
+            };
+            /** @description 본문 형식 오류 · 0줄 · 100줄 넘음 · recordId 중복 · 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 출·퇴근 현황 조회 권한 없음 · 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

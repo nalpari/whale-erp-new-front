@@ -32,6 +32,21 @@ export const SEND_UNKNOWN = "발송됐는지 알 수 없습니다. 상세를 다
 
 /** 발송 대기 종료(WHALEERP-327)가 됐는지 모를 때의 문장 — 종료도 sendFailureOf 규칙으로 고른다 */
 export const END_UNKNOWN = "종료됐는지 확인하지 못했습니다. 상세를 다시 읽었으니 상태를 확인해 주세요.";
+/** 종료할 상태를 확인하지 못했다(화면이 본 상태가 없음 · 낡은 화면) — 닫지 않고 상세를 다시 읽는다 */
+/**
+ * 확인창을 연 뒤 계약이 바뀌었는가 — 상태 · 마지막 발송 시각 · 직원 가입 여부가 다르면 확인창이 안내한 계약이 아니다(가입 여부는
+ * 문구를 가른다 — 가입 초대 무효 / 받은 서명 요청 무효). 409 뒤 다시 읽은 값으로 같은
+ * 창에서 다시 누르면 새 발송 건을 닫게 되므로 막고 다시 열게 한다(front #365 PR-Agent).
+ */
+export const endSeenChanged = (
+  seen: { status: string; sentAt: string | null; staffJoined: boolean } | null,
+  now: { status: string; sentAt: string | null; staffJoined: boolean },
+): boolean => seen !== null && (seen.status !== now.status || seen.sentAt !== now.sentAt || seen.staffJoined !== now.staffJoined);
+
+/** 확인창을 연 뒤 계약이 바뀌었을 때 */
+export const END_CHANGED = "그사이 근로계약이 바뀌었습니다. 창을 닫고 [종료]를 다시 눌러 바뀐 내용을 확인해 주세요.";
+
+export const END_STALE = "화면이 오래되어 종료하지 않았습니다. 상세를 다시 읽었으니 상태를 확인하고 다시 눌러 주세요.";
 
 /**
  * api 응답(status · 본문의 code · 문장)으로 실패를 고른다. status 가 null 이면 응답을 받지 못했다(연결이 끊김).
@@ -103,6 +118,32 @@ export function resendDialogCopy(status: string | null | undefined, name: string
         ? "서명 기한이 지나 만료된 근로계약서를 같은 조건으로 다시 보냅니다."
         : null;
   return again ? { title: base.title, body: [again, ...base.body] } : base;
+}
+
+/**
+ * 상세 제목 줄에 「종료」를 세우는가 — 보냈고 아직 체결 전: 서명 요청 전(WHALEERP-327)과 직원 서명 대기 · 직원 수정 요청(WHALEERP-800).
+ * api 의 종료(POST …/end)가 받는 상태와 같다.
+ */
+export const canShowEnd = (status: string | null | undefined): boolean =>
+  status === "PENDING_SEND" || status === "PENDING_SIGNATURE" || status === "CORRECTION_REQUESTED";
+
+/**
+ * 「종료」 확인창 본문 — 무엇이 무효가 되는지 고른다. 재발송 확인창(resendDialogCopy)처럼 가입 여부(api staffJoined)를 먼저 본다: 가입
+ * 전 직원이면 서명 대기여도 앱이 아니라 가입 초대 · 소속 추가 확인 요청으로 받았으니 나간 초대 · 요청이 무효가 되고 남은 직원 정보는 퇴직
+ * 처리로 정리한다(서명 요청 전과 같다). 가입한 직원의 서명 대기 · 수정 요청은 직원이 받은 서명 요청이 무효가 된다 — 직원 앱에서
+ * 서명할 수 없고 내 계약 목록에서도 빠진다(WHALEERP-800, 2026-12-07 결정). 본문은 문단마다 한 줄
+ */
+export function endDialogCopy(status: string | null | undefined, name: string | null | undefined, staffJoined: boolean): string[] {
+  const who = name ? `${name} 님` : "";
+  if (status === "PENDING_SEND" || !staffJoined)
+    return [
+      `채용을 접을 때 씁니다. ${who ? `${who}에게 ` : ""}보낸 가입 초대(초대 코드 · 링크)나 소속 추가 확인 요청을 쓸 수 없게 되고, 종료한 계약은 다시 열 수 없습니다.`,
+      "계약은 지우지 않고 상태 변경이력에 남습니다. 남은 직원 정보는 직원정보 관리에서 퇴직 처리로 정리합니다.",
+    ];
+  return [
+    `잘못 보냈거나 채용을 접을 때 씁니다. ${who ? `${who}이 ` : ""}받은 서명 요청이 무효가 되어 서명할 수 없고, 종료한 계약은 다시 열 수 없습니다.`,
+    "계약은 지우지 않고 상태 변경이력에 남습니다. 직원 앱의 내 계약 목록에서는 빠집니다. 새로 채용하던 직원이면 직원정보 관리에서 퇴직 처리로 정리합니다.",
+  ];
 }
 
 const RESENDABLE = new Set(["PENDING_SEND", "PENDING_SIGNATURE"]);

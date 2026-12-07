@@ -1,7 +1,7 @@
 // node --test src/app/attendance-records/attendance-query.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byLabel, type DayRow, defaultQuery, editTail, fixRowsOf, fixPairIndex, leavesFixList, lateMinutes, matchesFilter, matchesSummary, mondayOf, needsFix, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, overnightNote, parseAttendanceQuery, proxyPoints, storeParams, toAttendanceSearch, weekSummary } from "./attendance-query.ts";
+import { applyBulkResult, BULK_CORRECTION_MAX, bulkFailureAction, bulkItemOf, bulkLineView, bulkSaveSummary, CHANGED_NOT_RELOADED, bulkPickable, bulkPreviewOf, byLabel, type DayRow, defaultQuery, editTail, fixRowsOf, fixPairIndex, leavesFixList, lateMinutes, matchesFilter, matchesSummary, mondayOf, needsFix, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, overnightNote, pairFrom, parseAttendanceQuery, proxyPoints, soleStaffOf, sortForBulk, storeParams, toAttendanceSearch, weekSummary } from "./attendance-query.ts";
 
 const TODAY = "2026-10-23";
 const def = defaultQuery(TODAY);
@@ -215,4 +215,311 @@ test("저장 순간 — 대신 등록은 퇴근이 출근보다 이르거나 같
   assert.deepEqual(fixPoints("2026-11-05", false, "08:00", "08:00", false), [["2026-11-04", "08:00"], ["2026-11-05", "08:00"]]);
   const now = Date.parse("2026-11-05T14:00:00+09:00");
   assert.equal(hasFutureTime(fixPoints("2026-11-04", true, "23:00", "01:00", false), now), false);
+});
+
+test("일괄 보정 — 고를 수 있는 줄은 최근 3개월 안 · 짝 하나", () => {
+  const from = "2026-07-23";
+  assert.equal(BULK_CORRECTION_MAX, 100);
+  assert.deepEqual(bulkPickable(row(), from), { ok: true });
+  assert.deepEqual(bulkPickable(row({ pairs: [] }), from), { ok: false, reason: "NO_RECORD" });
+  const two = row({ pairs: [{ checkIn: punch("09:00"), checkOut: punch("12:00") }, { checkIn: punch("13:00"), checkOut: punch("18:00") }] });
+  assert.deepEqual(bulkPickable(two, from), { ok: false, reason: "MANY_PAIRS" });
+  assert.deepEqual(bulkPickable(row({ date: "2026-07-22" }), from), { ok: false, reason: "TOO_OLD" });
+  // 경계 — 보정할 수 있는 첫날(editableFrom)은 고를 수 있다
+  assert.deepEqual(bulkPickable(row({ date: from }), from), { ok: true });
+});
+
+test("일괄 보정 줄 본문 — 비운 쪽은 원래 값, 새로 넣은 퇴근은 퇴근 ≤ 출근일 때만 다음 날, 비운 퇴근은 원래 날, 본 시각을 함께", () => {
+  const missingOut = row({ status: "MISSING_CHECK_OUT", pairs: [{ checkIn: punch("09:05", { attendanceRecordId: 11 }), checkOut: null }] });
+  assert.deepEqual(bulkItemOf(missingOut, "09:00", "18:00"), {
+    recordId: 11,
+    checkInTime: "09:00",
+    checkOutTime: "18:00",
+    checkOutNextDay: false,
+    expectedCheckInAt: "2026-10-22T09:05:00+09:00",
+  });
+  // 퇴근 미등록 줄에 출근만 — 퇴근은 계속 비어 있다(질문 3)
+  assert.deepEqual(bulkItemOf(missingOut, "09:00", ""), { recordId: 11, checkInTime: "09:00", expectedCheckInAt: "2026-10-22T09:05:00+09:00" });
+  // 퇴근만 — 출근은 원래 값을 보낸다(지우지 않는다)
+  const full = row({ pairs: [{ checkIn: punch("09:00", { attendanceRecordId: 21 }), checkOut: punch("18:07", { attendanceRecordId: 22 }) }] });
+  assert.deepEqual(bulkItemOf(full, "", "18:00"), {
+    recordId: 21,
+    checkInTime: "09:00",
+    checkOutTime: "18:00",
+    checkOutNextDay: false,
+    expectedCheckInAt: "2026-10-22T09:00:00+09:00",
+    expectedCheckOutAt: "2026-10-22T18:07:00+09:00",
+  });
+  // 퇴근이 출근보다 이르거나 같으면 다음 날
+  assert.equal(bulkItemOf(full, "22:00", "06:00")?.checkOutNextDay, true);
+  // 원래 다음 날 퇴근(09:00 → 다음 날 10:00) — 퇴근을 비우면 그대로 다음 날, 새로 넣으면 퇴근 ≤ 출근일 때만 다음 날(18:00 을 맞춰 33시간이 되지 않게)
+  const overnight = row({ pairs: [{ checkIn: punch("09:00"), checkOut: { ...punch("10:00"), recordedAt: "2026-10-23T10:00:00+09:00" } }] });
+  assert.equal(bulkItemOf(overnight, "09:00", "")?.checkOutNextDay, true);
+  assert.equal(bulkItemOf(overnight, "", "18:00")?.checkOutNextDay, false);
+  assert.equal(bulkItemOf(overnight, "", "08:00")?.checkOutNextDay, true);
+  // 출근 없는 퇴근 — 기록 ID 는 퇴근, 다음 날 퇴근은 보내지 않는다
+  const missingIn = row({ status: "MISSING_CHECK_IN", pairs: [{ checkIn: null, checkOut: punch("18:00", { attendanceRecordId: 31 }) }] });
+  assert.deepEqual(bulkItemOf(missingIn, "09:00", ""), { recordId: 31, checkInTime: "09:00", checkOutTime: "18:00", expectedCheckOutAt: "2026-10-22T18:00:00+09:00" });
+  assert.equal(bulkItemOf(full, "", ""), null);
+});
+
+test("일괄 보정 미리보기 — fixPoints 와 같은 저장 순간 · 바뀐 값 없음 · 미래 시각", () => {
+  const now = Date.parse("2026-10-22T15:00:00+09:00");
+  const full = row({ pairs: [{ checkIn: punch("09:00"), checkOut: punch("18:00") }] });
+  const same = bulkPreviewOf(full, "09:00", "18:00", now)!;
+  assert.deepEqual(same.before, { checkIn: "09:00", checkOut: "18:00" });
+  assert.deepEqual(same.after, { checkIn: "09:00", checkOut: "18:00" });
+  assert.equal(same.unchanged, true);
+  // 확인 필요 사유가 남은 줄은 값이 같아도 보정(사유 해제 + 이력)
+  const reviewed = row({ pairs: [{ checkIn: punch("09:00", { reviewReason: "OUT_OF_RADIUS_CHECKIN" }), checkOut: punch("18:00") }] });
+  assert.equal(bulkPreviewOf(reviewed, "09:00", "18:00", now)!.unchanged, false);
+  // 오늘 줄에 지금(15:00)보다 늦은 퇴근 — 그 줄만 걸린다
+  assert.equal(bulkPreviewOf(full, "09:00", "18:00", now)!.future, true);
+  const yesterday = row({ date: "2026-10-21", pairs: [{ checkIn: { ...punch("09:00"), recordedAt: "2026-10-21T09:00:00+09:00" }, checkOut: null }] });
+  assert.equal(bulkPreviewOf(yesterday, "09:00", "18:00", now)!.future, false);
+  // 다음 날 퇴근 · 원래 다음 날 퇴근의 보정 전 표시
+  assert.deepEqual(bulkPreviewOf(full, "22:00", "06:00", now)!.after, { checkIn: "22:00", checkOut: "06:00(다음날)" });
+  const overnight = row({ pairs: [{ checkIn: punch("09:00"), checkOut: { ...punch("10:00"), recordedAt: "2026-10-23T10:00:00+09:00" } }] });
+  const keep = bulkPreviewOf(overnight, "09:00", "", now)!;
+  assert.deepEqual(keep.before, { checkIn: "09:00", checkOut: "10:00(다음날)" });
+  assert.deepEqual(keep.after, { checkIn: "09:00", checkOut: "10:00(다음날)" });
+  // 원래 다음 날 퇴근인 짝에 퇴근을 새로 넣으면 출근한 날 퇴근 — 미래 시각에 걸리지 않는 때로 본다
+  const moved = bulkPreviewOf(overnight, "", "18:00", Date.parse("2026-10-24T00:00:00+09:00"))!;
+  assert.equal(moved.before.checkOut, "10:00(다음날)");
+  assert.deepEqual(moved.after, { checkIn: "09:00", checkOut: "18:00" });
+  assert.equal(moved.future, false);
+  // 출근 없는 퇴근에 늦은 출근을 채우면 전날 출근 — 단건 fixSaveNote 와 같다
+  const missingIn = row({ status: "MISSING_CHECK_IN", pairs: [{ checkIn: null, checkOut: punch("06:00") }] });
+  assert.deepEqual(bulkPreviewOf(missingIn, "22:00", "", now)!.after, { checkIn: "22:00(전날)", checkOut: "06:00" });
+  assert.equal(fixSaveNote("2026-10-22", false, "22:00", "06:00", false), "전날(10/21) 22:00 출근으로 저장됩니다.");
+  // 퇴근 미등록에 출근만 — 퇴근은 그대로 비어 있다
+  const missingOut = row({ status: "MISSING_CHECK_OUT", pairs: [{ checkIn: punch("09:05"), checkOut: null }] });
+  assert.deepEqual(bulkPreviewOf(missingOut, "09:00", "", now)!.after, { checkIn: "09:00", checkOut: null });
+  assert.equal(bulkPreviewOf(full, "", "", now), null);
+});
+
+test("일괄 보정 — 원래 퇴근보다 늦은 출근만 넣은 줄은 저장에서 빼고, 퇴근을 넣으면 풀리고, 원래 다음 날 퇴근은 그대로", () => {
+  const now = Date.parse("2026-10-24T00:00:00+09:00");
+  // 당일 09:00 ~ 18:00 에 출근만 20:00 — 원래 퇴근 날(같은 날)을 둔다, 퇴근 글자는 보정 전 그대로
+  const sameDay = row({ pairs: [{ checkIn: punch("09:00", { attendanceRecordId: 41 }), checkOut: punch("18:00", { attendanceRecordId: 42 }) }] });
+  assert.equal(bulkItemOf(sameDay, "20:00", "")?.checkOutNextDay, false);
+  const blocked = bulkPreviewOf(sameDay, "20:00", "", now)!;
+  assert.equal(blocked.outBeforeIn, true);
+  assert.deepEqual(blocked.after, { checkIn: "20:00", checkOut: "18:00" });
+  assert.equal(blocked.unchanged, false);
+  assert.equal(blocked.future, false);
+  // 같은 줄에 퇴근 06:00 까지 넣으면 다음 날 06:00 — 저장할 수 있다
+  assert.equal(bulkItemOf(sameDay, "20:00", "06:00")?.checkOutNextDay, true);
+  const fixed = bulkPreviewOf(sameDay, "20:00", "06:00", now)!;
+  assert.equal(fixed.outBeforeIn, false);
+  assert.deepEqual(fixed.after, { checkIn: "20:00", checkOut: "06:00(다음날)" });
+  // 원래 22:00 → 다음 날 06:00 짝에 출근만 23:00 — 퇴근은 다음 날 06:00 그대로
+  const overnight = row({ pairs: [{ checkIn: punch("22:00", { attendanceRecordId: 51 }), checkOut: { ...punch("06:00", { attendanceRecordId: 52 }), recordedAt: "2026-10-23T06:00:00+09:00" } }] });
+  assert.equal(bulkItemOf(overnight, "23:00", "")?.checkOutNextDay, true);
+  const kept = bulkPreviewOf(overnight, "23:00", "", now)!;
+  assert.equal(kept.outBeforeIn, false);
+  assert.deepEqual(kept.after, { checkIn: "23:00", checkOut: "06:00(다음날)" });
+});
+
+test("applyBulkResult: 응답 index 로 보낸 줄을 찾아 완료 · 바뀐 값 없음 · 실패(409 REFRESH · 404 · 짝 없는 409 LOCK · 500 RETRY)를 붙인다", () => {
+  const at = (day: string, time: string) => `${day}T${time}:00+09:00`;
+  const p = (id: number, day: string, time: string) => ({ attendanceRecordId: id, recordedAt: at(day, time), time, reviewReason: null });
+  const line = (key: string, pair: { checkIn: ReturnType<typeof p> | null; checkOut: ReturnType<typeof p> | null }) => ({
+    key,
+    row: { date: "2026-10-22" },
+    pair,
+    on: true,
+    editing: false,
+    result: null,
+  });
+  const lines = [
+    line("a", { checkIn: null, checkOut: p(1, "2026-10-22", "06:00") }), // 출근 없는 퇴근 06:00 — 22:00 채움
+    line("skip", { checkIn: p(2, "2026-10-22", "09:00"), checkOut: p(3, "2026-10-22", "18:00") }), // 보내지 않은 줄
+    line("b", { checkIn: p(4, "2026-10-22", "09:05"), checkOut: null }),
+    line("c", { checkIn: p(5, "2026-10-22", "09:05"), checkOut: null }),
+    line("d", { checkIn: p(6, "2026-10-22", "09:05"), checkOut: null }),
+    line("e", { checkIn: p(7, "2026-10-22", "09:05"), checkOut: null }),
+    line("f", { checkIn: p(8, "2026-10-22", "09:05"), checkOut: null }),
+  ];
+  // 보낸 순서는 화면 줄 순서와 다르다 — index 는 보낸 순서다
+  const sent = ["f", "e", "d", "c", "b", "a"];
+  const changed = "그사이 다른 관리자가 이 기록을 고쳤습니다. 최신 기록을 다시 불러왔습니다.";
+  const next = applyBulkResult(lines, sent, {
+    corrected: [{ index: 5, recordId: 1, isPayslipConfirmed: false, pair: { checkIn: p(9, "2026-10-21", "22:00"), checkOut: p(1, "2026-10-22", "06:00") } }],
+    unchanged: [{ index: 0, recordId: 8 }],
+    failed: [
+      { index: 1, recordId: 7, statusCode: 409, code: "ATTENDANCE_CHANGED", message: changed, pair: { checkIn: p(7, "2026-10-22", "09:10"), checkOut: null } },
+      { index: 2, recordId: 6, statusCode: 404, code: null, message: "출퇴근 기록을 찾을 수 없습니다.", pair: null },
+      { index: 3, recordId: 5, statusCode: 500, code: "ATTENDANCE_SAVE_FAILED", message: "저장하지 못했습니다.", pair: null },
+      { index: 4, recordId: 4, statusCode: 409, code: "ATTENDANCE_CHANGED", message: changed, pair: null },
+    ],
+  });
+  const by = Object.fromEntries(next.map((l) => [l.key, l]));
+  // 완료 — 보정 후는 응답 짝, 출근 없는 퇴근에 채운 출근은 「(전날)」(미리보기와 같은 글자)
+  assert.deepEqual(by.a.result, { kind: "done", before: { checkIn: null, checkOut: "06:00" }, after: { checkIn: "22:00(전날)", checkOut: "06:00" } });
+  assert.equal(by.a.pair.checkIn?.attendanceRecordId, 9);
+  assert.equal(by.a.on, false);
+  // 보내지 않은 줄에는 아무 결과도 붙지 않는다
+  assert.equal(by.skip, lines[1]);
+  assert.deepEqual(by.f.result, { kind: "unchanged" });
+  // 409 + 짝 — 최신 짝으로 갈아 끼우고 체크를 둔다
+  assert.deepEqual(by.e.result, { kind: "failed", message: changed, locked: false });
+  assert.equal(by.e.pair.checkIn?.time, "09:10");
+  assert.equal(by.e.on, true);
+  // 404 — 잠근다
+  assert.deepEqual(by.d.result, { kind: "failed", message: "출퇴근 기록을 찾을 수 없습니다.", locked: true });
+  assert.equal(by.d.on, false);
+  // 500 — 지금 짝 그대로 다시 시도
+  assert.deepEqual(by.c.result, { kind: "failed", message: "저장하지 못했습니다.", locked: false });
+  assert.equal(by.c.pair, lines[3].pair);
+  // 짝 없는 409(다시 읽기 실패) — 같은 expected 로 다시 보내면 또 409 라 잠그고 패널을 닫고 다시 고르라고 한다(리뷰 판단 3 ⓑ)
+  assert.deepEqual(by.b.result, { kind: "failed", message: CHANGED_NOT_RELOADED, locked: true });
+  assert.equal(by.b.on, false);
+  assert.equal(by.b.pair, lines[2].pair);
+});
+
+test("applyBulkResult: 409 로 돌려받은 짝으로 줄의 날도 짝의 날로 갈아 끼운다(키는 그대로)", () => {
+  const p = (id: number, day: string, time: string) => ({ attendanceRecordId: id, recordedAt: `${day}T${time}:00+09:00`, time, reviewReason: null });
+  // 10/22 06:00 퇴근만 있던 줄 — 그사이 10/21 22:00 출근이 짝으로 붙었다
+  const line = { key: "1-2026-10-22", row: { date: "2026-10-22" }, pair: { checkIn: null, checkOut: p(1, "2026-10-22", "06:00") }, on: true, editing: false, result: null };
+  const [next] = applyBulkResult([line], [line.key], {
+    corrected: [],
+    unchanged: [],
+    failed: [{ index: 0, recordId: 1, statusCode: 409, code: "ATTENDANCE_CHANGED", message: "그사이 다른 관리자가 이 기록을 고쳤습니다. 최신 기록을 다시 불러왔습니다.", pair: { checkIn: p(2, "2026-10-21", "22:00"), checkOut: p(1, "2026-10-22", "06:00") } }],
+  });
+  assert.equal(next.key, line.key);
+  assert.equal(next.row.date, "2026-10-21");
+  // 이후 미리보기 — 출근은 10/21(전날 표시 없음), 퇴근은 다음 날
+  const preview = bulkPreviewOf({ date: next.row.date, pairs: [next.pair] }, "21:00", "", Date.parse("2026-10-24T00:00:00+09:00"))!;
+  assert.deepEqual(preview.before, { checkIn: "22:00", checkOut: "06:00(다음날)" });
+  assert.deepEqual(preview.after, { checkIn: "21:00", checkOut: "06:00(다음날)" });
+  assert.equal(bulkItemOf({ date: next.row.date, pairs: [next.pair] }, "21:00", "")?.checkOutNextDay, true);
+});
+
+test("「전체 기록 보기」 직원 — 필터에 걸린 기간 줄의 직원이 하나일 때만", () => {
+  const a = row({ staffMemberId: 1, name: "오세라" });
+  const b = row({ staffMemberId: 2, name: "김알바", phone: "01099998888" });
+  assert.equal(soleStaffOf([a, b], def), null);
+  assert.equal(soleStaffOf([a, b], { ...def, staff: "오세" }), 1);
+  assert.equal(soleStaffOf([a, { ...a, date: "2026-10-21" }], def), 1);
+  assert.equal(soleStaffOf([], def), null);
+});
+
+test("sortForBulk: 직원 이름 · 직원 ID · 날짜 오름차순", () => {
+  const rows = [
+    row({ staffMemberId: 2, name: "오세라", date: "2026-10-22" }),
+    row({ staffMemberId: 3, name: "김알바", date: "2026-10-22" }),
+    row({ staffMemberId: 1, name: "오세라", date: "2026-10-22" }),
+    row({ staffMemberId: 1, name: "오세라", date: "2026-10-21" }),
+  ];
+  assert.deepEqual(
+    sortForBulk(rows).map((r) => `${r.name}-${r.staffMemberId}-${r.date}`),
+    ["김알바-3-2026-10-22", "오세라-1-2026-10-21", "오세라-1-2026-10-22", "오세라-2-2026-10-22"],
+  );
+  // 원래 배열은 그대로 둔다
+  assert.equal(rows[0].staffMemberId, 2);
+});
+
+test("pairFrom: 응답 짝에 그 줄이 갖고 있던 확인 필요 사유를 잇는다", () => {
+  const old = { checkIn: punch("09:05", { attendanceRecordId: 11, reviewReason: "OUT_OF_RADIUS_CHECKIN" as const }), checkOut: punch("18:00", { attendanceRecordId: 12 }) };
+  const next = {
+    checkIn: { attendanceRecordId: 11, recordedAt: "2026-10-22T09:00:00+09:00", time: "09:00" },
+    checkOut: { attendanceRecordId: 12, recordedAt: "2026-10-22T18:30:00+09:00", time: "18:30" },
+  };
+  assert.deepEqual(pairFrom(next, old), {
+    checkIn: { ...next.checkIn, reviewReason: "OUT_OF_RADIUS_CHECKIN" },
+    checkOut: { ...next.checkOut, reviewReason: null },
+  });
+  // 응답에 없는 쪽은 null 그대로
+  assert.deepEqual(pairFrom({ checkIn: next.checkIn, checkOut: null }, { checkIn: old.checkIn, checkOut: null }), {
+    checkIn: { ...next.checkIn, reviewReason: "OUT_OF_RADIUS_CHECKIN" },
+    checkOut: null,
+  });
+});
+
+test("bulkFailureAction: 연속 3건 실패 뒤 남은 줄은 다시 시도할 수 있다 · 짝을 찾지 못한 줄 · 짝 없는 409 는 잠근다", () => {
+  const saveFailed = { statusCode: 500, code: "ATTENDANCE_SAVE_FAILED" as const, pair: null };
+  // 500 세 줄 · 그 뒤 시도하지 않은 줄 모두 ATTENDANCE_SAVE_FAILED · pair null — 잠그지 않는다
+  assert.deepEqual([saveFailed, saveFailed, saveFailed, saveFailed].map(bulkFailureAction), ["RETRY", "RETRY", "RETRY", "RETRY"]);
+  assert.equal(bulkFailureAction({ statusCode: 404, code: null, pair: null }), "LOCK");
+  // 409 ATTENDANCE_CHANGED 인데 다시 읽기에 실패해 짝이 없다 — 다시 보내면 또 409 라 잠근다(리뷰 판단 3 ⓑ)
+  assert.equal(bulkFailureAction({ statusCode: 409, code: "ATTENDANCE_CHANGED", pair: null }), "LOCK");
+  const pair = { checkIn: { attendanceRecordId: 1, recordedAt: "2026-10-22T09:10:00+09:00", time: "09:10" }, checkOut: null };
+  assert.equal(bulkFailureAction({ statusCode: 409, code: "ATTENDANCE_CHANGED", pair }), "REFRESH");
+  assert.equal(bulkFailureAction({ statusCode: 400, code: null, pair }), "REFRESH");
+});
+
+test("bulkLineView: [시각 고치기]에 덜 친 시각이 있는 줄은 요청에 넣지 않되 자동 제외로 보지 않는다(리뷰 판단 3 ⓒ)", () => {
+  const now = Date.parse("2026-10-24T00:00:00+09:00");
+  const pair = { checkIn: punch("09:00", { attendanceRecordId: 11 }), checkOut: punch("18:00", { attendanceRecordId: 12 }) };
+  const line = (own: { checkIn: string; checkOut: string } | null, on = true) => ({ row: { date: "2026-10-22" }, pair, on, own, result: null });
+  const common = { checkIn: "08:30", checkOut: "" };
+  // 개별 09:00 / 「18」 — 09:00 만 보면 「바뀐 값 없음」이지만 판정하지 않는다. 체크박스는 살고(skipped false) 요청에는 넣지 않는다
+  const partial = bulkLineView(line({ checkIn: "09:00", checkOut: "18" }), common, now);
+  assert.equal(partial.ownInvalid, true);
+  assert.equal(partial.skipped, false);
+  assert.equal(partial.item, null);
+  assert.equal(partial.preview?.unchanged, true);
+  // 끈 줄도 요청에 없다
+  assert.equal(bulkLineView(line({ checkIn: "09:00", checkOut: "18" }, false), common, now).item, null);
+  // 원래 퇴근보다 늦은 출근 · 미래가 될 시각이어도 덜 친 줄은 제외로 보지 않는다
+  assert.equal(bulkLineView(line({ checkIn: "20:00", checkOut: "1" }), common, now).skipped, false);
+  // 정상 줄 — 맞출 시각으로 요청에 들어간다
+  const normal = bulkLineView(line(null), common, now);
+  assert.equal(normal.ownInvalid, false);
+  assert.equal(normal.item?.recordId, 11);
+  assert.equal(normal.item?.checkInTime, "08:30");
+  // 다 친 개별 시각이 원래와 같으면 그대로 「바뀐 값 없음」 제외
+  const same = bulkLineView(line({ checkIn: "09:00", checkOut: "18:00" }), common, now);
+  assert.equal(same.skipped, true);
+  assert.equal(same.item, null);
+  // 잠긴 줄(완료)은 요청에 없다
+  const done = bulkLineView({ ...line(null), result: { kind: "done" as const, before: { checkIn: null, checkOut: null }, after: { checkIn: null, checkOut: null } } }, common, now);
+  assert.equal(done.locked, true);
+  assert.equal(done.item, null);
+});
+
+test("bulkSaveSummary: 서버 실패와 화면이 걸러 낸 줄을 나눠 센다(리뷰 판단 4)", () => {
+  // 1 저장 · 1 실패 · 1 미래
+  assert.equal(bulkSaveSummary(1, 1, 1), "1건을 보정했고 1건은 보정하지 못했으며 1건은 저장하지 않았습니다.");
+  // 걸러 낸 줄만
+  assert.equal(bulkSaveSummary(2, 0, 1), "2건을 보정했고 1건은 저장하지 않았습니다.");
+  // 실패만 — 지금 문장 그대로
+  assert.equal(bulkSaveSummary(2, 1, 0), "2건을 보정했고 1건은 보정하지 못했습니다.");
+});
+
+test("bulkLineView: 미래 시각 줄은 판정 시점(now)이 지나면 풀린다(리뷰 판단 5)", () => {
+  const pair = { checkIn: punch("09:00", { attendanceRecordId: 11 }), checkOut: punch("17:00", { attendanceRecordId: 12 }) };
+  const line = { row: { date: "2026-10-22" }, pair, on: true, own: null, result: null };
+  const common = { checkIn: "", checkOut: "18:00" };
+  // 오늘 퇴근 18:00 — 17:59 에는 아직 오지 않은 시각이라 빠진다
+  const before = bulkLineView(line, common, Date.parse("2026-10-22T17:59:00+09:00"));
+  assert.equal(before.preview?.future, true);
+  assert.equal(before.skipped, true);
+  assert.equal(before.item, null);
+  // 18:01 에 다시 판정하면 풀려 요청에 들어간다
+  const after = bulkLineView(line, common, Date.parse("2026-10-22T18:01:00+09:00"));
+  assert.equal(after.preview?.future, false);
+  assert.equal(after.item?.checkOutTime, "18:00");
+  // 관리자가 끈 미래 줄 — 시각이 지나도 요청에 넣지 않는다(리뷰 판단 7, 체크박스는 활성)
+  const off = { ...line, on: false };
+  assert.equal(bulkLineView(off, common, Date.parse("2026-10-22T17:59:00+09:00")).item, null);
+  assert.equal(bulkLineView(off, common, Date.parse("2026-10-22T18:01:00+09:00")).item, null);
+});
+
+test("bulkLineView: 넣을 시각이 하나도 없는 줄은 blank — 요청에 넣지 않고 자동 제외로도 보지 않는다(리뷰 판단 6)", () => {
+  const now = Date.parse("2026-10-24T00:00:00+09:00");
+  const pair = { checkIn: punch("09:05", { attendanceRecordId: 11 }), checkOut: punch("18:00", { attendanceRecordId: 12 }) };
+  const line = (own: { checkIn: string; checkOut: string } | null) => ({ row: { date: "2026-10-22" }, pair, on: true, own, result: null });
+  // [시각 고치기] 두 칸을 다 지운 줄 — 맞출 시각이 있어도 그 줄은 시각이 없다
+  const cleared = bulkLineView(line({ checkIn: "", checkOut: "" }), { checkIn: "08:30", checkOut: "" }, now);
+  assert.equal(cleared.blank, true);
+  assert.equal(cleared.skipped, false);
+  assert.equal(cleared.item, null);
+  // 맞출 시각이 비었고 개별 시각도 없는 줄
+  assert.equal(bulkLineView(line(null), { checkIn: "", checkOut: "" }, now).blank, true);
+  // 개별 09:00 + 맞출 시각 빔 — 시각이 있고 요청에 들어간다
+  const own = bulkLineView(line({ checkIn: "09:00", checkOut: "" }), { checkIn: "", checkOut: "" }, now);
+  assert.equal(own.blank, false);
+  assert.equal(own.item?.checkInTime, "09:00");
 });
