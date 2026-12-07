@@ -33,6 +33,18 @@ export const SEND_UNKNOWN = "발송됐는지 알 수 없습니다. 상세를 다
 /** 발송 대기 종료(WHALEERP-327)가 됐는지 모를 때의 문장 — 종료도 sendFailureOf 규칙으로 고른다 */
 export const END_UNKNOWN = "종료됐는지 확인하지 못했습니다. 상세를 다시 읽었으니 상태를 확인해 주세요.";
 /** 종료할 상태를 확인하지 못했다(화면이 본 상태가 없음 · 낡은 화면) — 닫지 않고 상세를 다시 읽는다 */
+/**
+ * 확인창을 연 뒤 계약이 바뀌었는가 — 상태나 마지막 발송 시각이 다르면 확인창이 안내한 계약이 아니다. 409 뒤 다시 읽은 값으로 같은
+ * 창에서 다시 누르면 새 발송 건을 닫게 되므로 막고 다시 열게 한다(front #365 PR-Agent).
+ */
+export const endSeenChanged = (
+  seen: { status: string; sentAt: string | null } | null,
+  now: { status: string; sentAt: string | null },
+): boolean => seen !== null && (seen.status !== now.status || seen.sentAt !== now.sentAt);
+
+/** 확인창을 연 뒤 계약이 바뀌었을 때 */
+export const END_CHANGED = "그사이 근로계약이 바뀌었습니다. 창을 닫고 [종료]를 다시 눌러 바뀐 내용을 확인해 주세요.";
+
 export const END_STALE = "화면이 오래되어 종료하지 않았습니다. 상세를 다시 읽었으니 상태를 확인하고 다시 눌러 주세요.";
 
 /**
