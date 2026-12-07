@@ -7,7 +7,7 @@ import { withBack } from "../contract-list";
 import { useCurrentBp } from "@/components/site/session-gate";
 import { bpPath } from "@/lib/bp-path";
 import { endContract, type EndContractResult } from "./actions";
-import { END_UNKNOWN, endDialogCopy, sendFailureOf } from "./send-model";
+import { END_UNKNOWN, endDialogCopy, sendFailureOf, type SeenContract } from "./send-model";
 
 // 보낸 계약 종료(WHALEERP-155 · 327, 2026-10-21 재영 A안 · 운영 정책 CTR-19 — 서명 요청 전, WHALEERP-800 — 직원 서명 대기 · 직원 수정
 // 요청). 채용을 접거나 잘못 보냈을 때 쓴다 — 종료로 닫고 나간 초대 코드 · 링크(서명 요청 전) 또는 직원이 받은 서명 요청(서명 대기 ·
@@ -25,7 +25,7 @@ export function EndContractButton({
   back,
 }: {
   contractId: number;
-  status: string;
+  status: NonNullable<SeenContract["status"]>;
   sentAt: string | null;
   staffJoined: boolean;
   name: string | null;
