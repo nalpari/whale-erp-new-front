@@ -29,11 +29,11 @@ test("지급 도움말 — 계산값, 고친 값, 직접 입력, 비과세", () 
   assert.equal(earningHelp({ ...item, itemCode: "MEAL_ALLOWANCE", isTaxFree: true, calculatedAmount: null }, true), "비과세");
 });
 
-test("가산을 끄면 연장수당은 1배로 계산하고 야간 · 휴일근무수당은 가산 대상 아님", () => {
-  assert.equal(earningHelp(item, false), "가산수당 미적용 · 1배로 계산 · 계산값");
-  assert.equal(earningHelp({ ...item, adjustedAmount: 128_000 }, false), "가산수당 미적용 · 1배로 계산 · 계산값 96,000 을 128,000 으로 고침");
-  assert.equal(earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null }, false), "가산 대상 아님 · 넣어도 가산하지 않는다.");
-  assert.equal(earningHelp({ ...item, itemCode: "HOLIDAY_WORK_PAY", calculatedAmount: null }, false), "가산 대상 아님 · 넣어도 가산하지 않는다.");
+test("가산을 끄면 연장수당은 1배로 계산하고 야간 · 휴일근무수당은 안내 없이 넣은 대로(2026-12-07 사용자 지정)", () => {
+  assert.equal(earningHelp(item, false), "계산값");
+  assert.equal(earningHelp({ ...item, adjustedAmount: 128_000 }, false), "계산값 96,000 을 128,000 으로 고침");
+  assert.equal(earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null }, false), "직접 입력");
+  assert.equal(earningHelp({ ...item, itemCode: "HOLIDAY_WORK_PAY", calculatedAmount: null }, false), "직접 입력");
 });
 
 test("지급 도움말 — api 의 한 줄 계산식이 있으면 「계산값」 자리에 그 식, 고쳤으면 고친 내용을 뒤에(WHALEERP-755)", () => {
@@ -45,29 +45,28 @@ test("지급 도움말 — api 의 한 줄 계산식이 있으면 「계산값�
     earningHelp({ ...formula, adjustedAmount: 130_000, calculationText: "8.0시간 · 직접 입력" }, true),
     "8.0시간 · 직접 입력 · 계산값 123,840 을 130,000 으로 고침",
   );
-  // 야간 · 휴일근무수당은 넣은 시간
-  assert.equal(earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null, calculationText: "2.0시간" }, true), "2.0시간");
-  // 가산을 꺼도 넣은 시간은 앞에 — 세 곳 글자가 같게
+  // 야간 · 휴일근무수당은 시간 칸이 옆에 있어 칸 아래 식을 두지 않는다(2026-12-07 사용자 지정)
+  assert.equal(earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null, calculationText: "2.0시간" }, true), "직접 입력");
   assert.equal(
     earningHelp({ ...item, itemCode: "HOLIDAY_WORK_PAY", calculatedAmount: null, calculationText: "2.0시간" }, false),
-    "2.0시간 · 가산 대상 아님 · 넣어도 가산하지 않는다.",
+    "직접 입력",
   );
   // 가산 스위치를 바꾸고 아직 저장하지 않았으면 연장수당의 저장된 식은 맞지 않아 지금 스위치의 글자로(PR #336 리뷰)
-  assert.equal(earningHelp(formula, false, true), "가산수당 미적용 · 1배로 계산 · 계산값");
+  assert.equal(earningHelp(formula, false, true), "계산값");
   assert.equal(earningHelp({ ...formula, calculationText: "8.0시간 × 10,320원 × 1배" }, true, false), "계산값");
   assert.equal(earningHelp(formula, true, true), "8.0시간 × 10,320원 × 1.5배");
-  // 야간 · 휴일근무수당은 지금 스위치로 가산 대상 아님을 알리고, 넣은 시간은 그대로
   assert.equal(
     earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null, calculationText: "2.0시간" }, false, true),
-    "2.0시간 · 가산 대상 아님 · 넣어도 가산하지 않는다.",
+    "직접 입력",
   );
   // 근무시간 칸을 바꿨으면 저장된 「2.0시간」 대신 지금 입력 — 맞으면 그 시간, 비었거나 잘못되면 식 없음(PR #336 재검사)
   const night = { ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null, adjustedAmount: 30_000, calculationText: "2.0시간", workMinutes: 120 };
-  assert.equal(earningHelp(night, true, true, 120), "2.0시간");
-  assert.equal(earningHelp(night, true, true, 210), "3.5시간");
+  // 칸 아래 글자(earningHelp)는 늘 「직접 입력」(보이지 않음), 시간 식(earningFormula)은 직원 앱 · PDF 와 견주려 남는다
+  assert.equal(earningHelp(night, true, true, 120), "직접 입력");
+  assert.equal(earningHelp(night, true, true, 210), "직접 입력");
   assert.equal(earningHelp(night, true, true, null), "직접 입력");
   assert.equal(earningHelp(night, true, true, Number.NaN), "직접 입력");
-  assert.equal(earningHelp(night, false, false, 210), "3.5시간 · 가산 대상 아님 · 넣어도 가산하지 않는다.");
+  assert.equal(earningHelp(night, false, false, 210), "직접 입력");
   assert.equal(earningFormula(night, true, true, 210), "3.5시간");
   // 시간 글자는 api 와 같은 규칙 — 6의 배수 분만 소수 한 자리
   assert.equal(earningFormula(night, true, true, 470), "7시간 50분");

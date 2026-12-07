@@ -5,6 +5,8 @@ export type DetailRow = {
   label: string;
   /** 라벨 옆 도움말 — 마우스를 올리면 뜬다(HelpTip floating). 문의사항 상세 「점포」(2026-11-05 사용자 지정) */
   help?: ReactNode;
+  /** 도움말을 눌러 열고 [×] · Esc 로 닫는다(HelpTip sticky) — 내용이 길어 읽는 동안 열려 있어야 하는 줄(근로계약 상세 「4대보험」, 2026-12-07 리뷰) */
+  helpSticky?: boolean;
   value: ReactNode;
   /** 값이 여러 줄인 줄(주소처럼). 높이를 46 최소로 두고 내용만큼 늘린다 — 이 줄만 고정 높이에서 잘리지 않는다. */
   multiline?: boolean;
@@ -52,7 +54,7 @@ export function DetailTable({
       <div className={aside ? "flex" : "contents"}>
         {aside && <div className="shrink-0 rounded-bl-[2px] border-b border-l border-erp-thead-line bg-white">{aside}</div>}
       <dl className={`flex min-w-0 w-full flex-col ${title === undefined && !attached ? "rounded-t-[2px] border-t border-erp-thead-line" : ""}`}>
-        {rows.map(({ label, help, value, multiline, labelTop }, i) => {
+        {rows.map(({ label, help, helpSticky, value, multiline, labelTop }, i) => {
           const last = i === rows.length - 1;
           const height = multiline ? "min-h-[46px]" : "h-[46px]";
           return (
@@ -65,7 +67,7 @@ export function DetailTable({
                 {help ? (
                   <span className="flex min-w-0 items-center gap-[4px]">
                     <span className="truncate">{label}</span>
-                    <HelpTip text={help} label={`${label} 도움말`} floating />
+                    <HelpTip text={help} label={`${label} 도움말`} floating sticky={helpSticky} />
                   </span>
                 ) : (
                   label

@@ -52,6 +52,9 @@ import {
   withStore,
   type ContractForm as Form,
   withAutoFields,
+  autoFieldsKey,
+  UNDER_15_ANNUAL_LEAVE_TERMS,
+  UNDER_15_SEVERANCE_PAY_TERMS,
   type CreateContractBody,
   type DayTimes,
   type HourField,
@@ -82,7 +85,7 @@ export interface ContractFormLabels {
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
 // 월 근로시간 칸 — 폼 키와 화면 이름(현업 요구사항, 2026-10-12 재영)
 const HOURS_FIELDS: [HourField, string][] = [
-  ["baseHours", "월 기본시간"],
+  ["baseHours", "월 기본시간(기본급)"],
   ["monthlyOvertimeHours", "월 고정 연장근로"],
   ["baseNightHours", "월 야간근로(기본시간 내)"],
 ];
@@ -519,7 +522,12 @@ export function ContractForm({
     initial ? withStore(editableForm(initial), initial.storeId, stores) : withStore(initialForm(), initialStoreIdOf(branches, stores, listStoreId), stores),
   );
   // 고칠 때마다 근무 시간 · 사업장 규모를 따르는 처음 값(연차 · 퇴직금 기본 문구)을 맞춘다(withAutoFields, 2026-12-07 사용자 지정)
-  const setForm = (update: Form | ((f: Form) => Form)) => setFormRaw((f) => withAutoFields(typeof update === "function" ? update(f) : update));
+  // 조건(주 15시간 미만 · 사업장 규모)이 바뀐 고침에만 맞춘다 — 여는 순간이나 상관없는 칸을 고칠 때 저장된 조항을 바꾸지 않는다(리뷰)
+  const setForm = (update: Form | ((f: Form) => Form)) =>
+    setFormRaw((prev) => {
+      const next = typeof update === "function" ? update(prev) : update;
+      return autoFieldsKey(prev) === autoFieldsKey(next) ? next : withAutoFields(next);
+    });
   // 저장을 한 번 누른 뒤부터 막는 이유를 보인다. 처음부터 빨간 줄을 띄우지 않는다.
   const router = useRouter();
   const toast = useToast();
@@ -735,8 +743,9 @@ export function ContractForm({
     });
   // 위 근무시간 · 휴게시간을 바꾸면 켜진 요일을 모두 그 값으로 다시 채운다 — 표에서 요일별로 고친 시간은 덮어쓴다.
   // 근무를 바꾸면 정직원 월 기본시간을 다시 계산한다(withSchedule)
-  // 주 15시간 미만 — 연차 · 퇴직금 조항 칸 아래 안내가 「실제 시간이 기준」으로 바뀐다(2026-12-07 사용자 지정)
-  const underFifteen = weeklyHours(form) > 0 && weeklyHours(form) < 15;
+  // 주 15시간 미만 문구가 들어 있으면 칸 아래 안내도 「실제 시간이 기준」으로 — 본문과 안내가 따로 놀지 않게 문구를 본다(2026-12-07 사용자 지정, 리뷰)
+  const underFifteenAnnual = form.annualLeaveTerms === UNDER_15_ANNUAL_LEAVE_TERMS;
+  const underFifteenSeverance = form.severancePayTerms === UNDER_15_SEVERANCE_PAY_TERMS;
   const setTop = (key: "work" | "rest", value: TimeSpan) => setForm((f) => withSchedule(f, { [key]: value, dayTimes: {} }));
   // 파트타이머 표에서 한 요일의 시간을 고친다
   const setDay = (d: Weekday, key: keyof DayTimes, value: TimeSpan) =>
@@ -1222,7 +1231,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
         <FormGroup roomy divided title="임금">
           {/* 연장 · 야간 가산은 임금 맨 위 — 시급보다 먼저 정하는 사업장 조건이라 아래 예상 월급 · 급여 표가 이 값으로 셈된다(2026-12-07 사용자 지정) */}
           <div className="grid grid-cols-4 gap-[18px]">
-            {/* 연장 · 야간 가산 — 급여 지급 방식과 같은 큰 선택 카드 두 칸. 정직원은 월급에 넣는 연장 · 야간 수당이, 파트타이머는 급여명세서 가산 처음 값이 따른다(2026-12-07 사용자 지정) */}
+            {/* 사업장 규모 — 급여 지급 방식과 같은 큰 선택 카드 두 칸. 정직원 고정 연장 · 야간 수당과 연차 기본 문구가 따른다. api 칸이 생기기 전이라 저장 · 급여명세서 연동은 아직 없다(2026-12-07 사용자 지정) */}
             <div className="col-span-2 flex">
               <Group label="사업장 규모" required>
                 <ChoiceCards
@@ -1388,7 +1397,18 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
           )}
           {/* 얼마를(시급 · 예상 금액 · 급여 표 · 가산) 정한 뒤 언제 · 어떻게 주나(임금지급일 · 급여 지급 방식)(2026-12-07 사용자 지정) */}
           <div className="grid grid-cols-4 gap-[18px]">
-            {/* 안내는 칸 이름 옆이 아니라 칸 아래(2026-12-02 사용자 지정). 옆은 급여 지급 방식 — 언제 · 어떻게 주나를 한 줄에(2026-12-07 사용자 지정) */}
+            {/* 고용 형태 · 계약 방식 · 수습 여부와 같은 큰 선택 카드, 폭은 두 칸(2026-11-16 사용자 지정) */}
+            <div className="col-span-2 flex">
+              <Group label="급여 지급 방식" required>
+                <ChoiceCards
+                  name="payMethod"
+                  value={form.payMethod}
+                  onChange={(v) => set("payMethod", v)}
+                  items={(["ACCOUNT", "CASH"] as const).map((v) => ({ value: v, title: labelOf(labels.payMethod, v), desc: PAY_METHOD_DESC[v] }))}
+                />
+              </Group>
+            </div>
+            {/* 안내는 칸 이름 옆이 아니라 칸 아래(2026-12-02 사용자 지정). 급여 지급 방식 뒤 — 어떻게 주나를 먼저, 언제 주나를 다음에(2026-12-07 사용자 지정) */}
             <Group label="임금지급일" errors={errs.payDay}>
               <span className="flex gap-[6px]">
                 <span className="w-[100px] shrink-0">
@@ -1414,17 +1434,6 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                 31일 입력 시 매월 말일에 지급합니다.
               </span>
             </Group>
-            {/* 고용 형태 · 계약 방식 · 수습 여부와 같은 큰 선택 카드, 폭은 두 칸(2026-11-16 사용자 지정) */}
-            <div className="col-span-2 flex">
-              <Group label="급여 지급 방식" required>
-                <ChoiceCards
-                  name="payMethod"
-                  value={form.payMethod}
-                  onChange={(v) => set("payMethod", v)}
-                  items={(["ACCOUNT", "CASH"] as const).map((v) => ({ value: v, title: labelOf(labels.payMethod, v), desc: PAY_METHOD_DESC[v] }))}
-                />
-              </Group>
-            </div>
           </div>
           {/* 계산 기준(노무사 확인 2026-10-14, 질문 1 · 2 · 12 · 13): 주휴는 주 15시간 이상이고 그 주 소정근로일을 다 나온 주에만, 주휴시간 = 주 근로시간 ÷ 5.
               초과근무는 단시간근로자여도 1.5배(5인 미만 사업장은 1.0배 가능), 연장과 야간이 겹치면 2.0배, 계약하지 않은 요일 근무는 연장으로 1.5배. */}
@@ -1485,7 +1494,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                 />
               }
               note={
-                underFifteen
+                underFifteenAnnual
                   ? "실제 근로시간이 4주 평균 주 15시간 이상이 되면 연차휴가 대상이 됩니다."
                   : "입력하지 않으면 ‘근로기준법에서 정한 바에 따라 연차유급휴가를 준다.’ 문구가 계약서에 자동으로 반영됩니다."
               }
@@ -1507,7 +1516,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                 />
               }
               note={
-                underFifteen
+                underFifteenSeverance
                   ? "실제 근로시간이 4주 평균 주 15시간 이상이 되면 퇴직금 대상이 됩니다."
                   : "입력하지 않으면 계약서에 퇴직금 관련 내용이 기재되지 않으나, 법정 지급 요건을 충족하는 경우 퇴직금을 지급해야 합니다."
               }

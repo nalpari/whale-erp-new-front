@@ -203,6 +203,13 @@ const span = (sh: string, eh: string): TimeSpan => ({ start: { hour: sh, minute:
  * - 연차휴가 · 퇴직금: 칸이 기본 문구(세 가지 중 하나)일 때만 지금 조건의 기본 문구로 바꾼다. 관리자가 고쳐 쓴 문구 · 비운 칸은 그대로 둔다.
  *   근무 요일을 고르기 전(주 0시간)은 보통 문구다.
  */
+/** 처음 값을 다시 정할 조건 — 주 15시간 미만인가 · 사업장 규모. 이 값이 바뀐 고침에만 withAutoFields 를 부른다(리뷰: 상관없는 칸을 고쳐도
+ * 저장된 조항이 말없이 바뀌었고, 직접 친 기본 문구가 덮어써졌다) */
+export function autoFieldsKey(f: ContractForm): string {
+  const weekly = weeklyHours(f);
+  return `${weekly > 0 && weekly < 15}/${f.isPremiumApplied !== false}`;
+}
+
 export function withAutoFields(f: ContractForm): ContractForm {
   const weekly = weeklyHours(f);
   const under15 = weekly > 0 && weekly < 15;
@@ -355,7 +362,9 @@ export function fromDetail(d: ContractDetail): ContractForm {
     dayTimes: d.employmentType === "PART_TIME" ? Object.fromEntries(d.workDays.map((w) => [w.weekday, timesFrom(w)])) : {},
     weeklyHoliday: d.weeklyHoliday ?? "",
     payMethod: d.payMethod ?? base.payMethod,
-    isPremiumApplied: base.isPremiumApplied,
+    // api 칸이 생기기 전까지는 저장된 연차 문구로 규모를 거꾸로 읽는다 — 5인 미만으로 임시저장한 계약을 이어 쓰면 5인 이상으로 열려, 다른 칸을 고칠 때
+    // 연차 문구가 말없이 「부여함」으로 돌아가고 상세 예상 급여도 1.5배로 셈했다(리뷰)
+    isPremiumApplied: d.annualLeaveTerms !== SMALL_BUSINESS_ANNUAL_LEAVE_TERMS,
     contractMethod: d.contractMethod ?? base.contractMethod,
     probation: d.probationMonths != null,
     probationMonths: d.probationMonths === 1 || d.probationMonths === 2 ? (String(d.probationMonths) as "1" | "2") : "3",

@@ -1,5 +1,6 @@
 "use client";
 
+import { TipBody } from "@/app/contracts/contract-tips";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Button, GuideNote, HelpTip, SummaryStrip, Checkbox, ConfirmDialog, DetailTable, Field, TextField, Toggle, useAction, useToast } from "@/components/common";
@@ -63,6 +64,16 @@ import { CellView } from "../../staff-members/staff-table";
 type Dialog = "save" | "confirm" | "cancel" | "send" | "resend" | "load" | "add" | "preview" | "recalc";
 
 const HELP = "text-[12px] leading-[1.5] text-erp-muted";
+/** 가산 스위치 도움말 — 근로계약서 툴팁(TipBody)과 같은 모양: 굵은 제목 · 아래 옅은 선, 가운뎃점 항목, 맨 아래 근거(2026-12-07 사용자 지정) */
+const PREMIUM_TIP = {
+  title: "상시 근로자 5인 이상 사업장",
+  items: [
+    "연장 · 야간 · 휴일근로에 통상시급의 50%를 더해 지급해야 합니다(휴일근로 8시간 초과분은 100%).",
+    "5인 미만 사업장은 가산하지 않아도 됩니다. 단, 근로계약서에서 가산하기로 정했다면 가산수당을 지급해야 합니다.",
+    "상시 근로자 수는 대표자를 빼고 정직원 · 파트타이머 · 일용직을 모두 포함한 지난 1개월 평균입니다.",
+  ],
+  source: "※ 근로기준법 제56조, 시행령 제7조의2 · 별표 1",
+};
 const textOf = (amount: number | null) => (amount === null ? "" : formatAmount(amount));
 
 /** 도움말이 있는 칸(데모 fieldH). 도움말 유무가 섞인 줄에서도 칸 위쪽이 맞게 위로 붙인다. */
@@ -423,7 +434,8 @@ export function PayslipReview({
           ? { value: hours.get(item.payslipItemId) ?? "", onChange: (text) => setHours((m) => new Map(m).set(item.payslipItemId, text)) }
           : undefined
       }
-      readOnly={!editable}
+      // 정직원 주휴수당은 기본급(시급 × 월 기본시간, 주휴 포함)에 들어 있어 따로 넣으면 두 번 준다 — 읽기 전용(2026-12-07 사용자 지정)
+      readOnly={!editable || (!isPartTime && item.itemCode === "WEEKLY_HOLIDAY_PAY")}
       onChange={(text) => setText(item.payslipItemId, text)}
       onRemove={editable && item.itemCategory === "ADDITIONAL" ? () => setItems((l) => removeLine(l, item.payslipItemId)) : undefined}
     />
@@ -653,27 +665,20 @@ export function PayslipReview({
             title="지급 항목"
             total={sumOf(earnings.filter((i) => !i.isTaxFree))}
             tools={
-              // 법 용어 「가산수당」 + 켜는 때(근로기준법 제56조는 상시근로자 5인 이상 사업장에만 적용) — 「가산 적용」만으로는 무엇을 더하는지 알기 어려웠다
+              // 법 용어 「가산수당」 + 켜는 때(근로기준법 제56조는 상시근로자 5인 이상 사업장에만 적용) — 「가산 적용」만으로는 무엇을 더하는지 알기 어려웠다.
+              // 이름은 근로계약서 「사업장 규모」 카드(「상시 근로자 5인 이상」)와 같은 말로 시작한다(2026-12-07 사용자 지정)
               // 도움말 상자를 스위치 왼쪽 끝에 맞춘다(alignGroup) — 아이콘에서 시작하면 오른쪽으로 치우쳤다(2026-11-19 사용자 지정)
               <span role="group" aria-label="가산수당 적용" className="flex items-center gap-[6px]">
-                <Toggle label="연장·야간·휴일 가산수당 적용(5인 이상 사업장 필수)" checked={premium} disabled={!editable} onChange={(e) => togglePremium(e.target.checked)} />
+                <Toggle label="상시 근로자 5인 이상(연장 · 야간 · 휴일 가산수당 적용)" checked={premium} disabled={!editable} onChange={(e) => togglePremium(e.target.checked)} />
                 {/* 상시근로자 수 세는 법 — 5인 이상인지 사장님이 스스로 가를 수 있게(2026-11-19 사용자 지정) */}
+                {/* 눌러 열고 [×]로 닫는다 · 말은 근로계약서 사업장 규모와 같게(「5인 이상 · 5인 미만」, 「근무」 대신 법 용어 「근로」, 2026-12-07 사용자 지정) */}
                 <HelpTip
                   floating
+                  sticky
                   alignGroup
                   label="5인 이상 사업장 도움말"
                   // 뜻 덩어리마다 줄을 바꾸고 묶음 사이는 한 줄 띄운다(2026-11-19 사용자 지정) — HelpTip 은 글 안의 줄바꿈을 그대로 보인다
-                  text={[
-                    "상시근로자가 5명 이상인 사업장은",
-                    "연장 · 야간 · 휴일 근무에 통상시급의 50%를 더해",
-                    "지급해야 합니다.",
-                    "",
-                    "4명 이하인 사업장은 선택입니다.",
-                    "단, 근로계약서에 가산수당을 지급하기로 했다면 켜 주세요.",
-                    "",
-                    "상시근로자 수는 대표자를 빼고",
-                    "파트타이머 · 일용직을 포함한 지난 1개월 평균입니다.",
-                  ].join("\n")}
+                  text={<TipBody {...PREMIUM_TIP} />}
                 />
               </span>
             }

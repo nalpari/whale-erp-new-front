@@ -46,7 +46,7 @@ function fullTimePayRows(c: ContractDetail) {
   const pay = fullTimePay(fromDetail(c));
   const amountOf = (key: string) => (c.wageAmount === null ? null : (pay.items.find((i) => i.key === key)?.amount ?? 0));
   const hourRows: PayTableRow[] = [
-    { key: "baseHours", label: "월 기본시간", hours: hoursOrDash(c.baseHours), amount: wonOrDash(c.baseHours === null ? null : amountOf("baseHours")) },
+    { key: "baseHours", label: "월 기본시간(기본급)", hours: hoursOrDash(c.baseHours), amount: wonOrDash(c.baseHours === null ? null : amountOf("baseHours")) },
     { key: "monthlyOvertimeHours", label: "월 고정 연장근로", tip: OVERTIME_TIP, hours: hoursOrDash(c.monthlyOvertimeHours), amount: wonOrDash(c.monthlyOvertimeHours === null ? null : amountOf("monthlyOvertimeHours")) },
     { key: "baseNightHours", label: "월 야간근로(기본시간 내)", tip: NIGHT_TIP, hours: hoursOrDash(c.baseNightHours), amount: wonOrDash(c.baseNightHours === null ? null : amountOf("baseNightHours")) },
     { key: "sum", label: "합계", amount: wonOrDash(c.wageAmount === null ? null : pay.payTotal) },
@@ -424,7 +424,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
         { label: "임금지급일", value: payDayText(c.payMonth ? labelOf(payMonths, c.payMonth) : null, c.payDay) },
         { label: "급여 지급 방식", value: c.payMethod ? labelOf(payMethods, c.payMethod) : "-" },
         // 줄 이름 옆 도움말 i — 작성 화면 「4대보험 가입 여부」와 같은 내용(2026-12-07 사용자 지정)
-        { label: "4대보험", help: INSURANCE_TIP, value: insuranceText(c.isHealthPensionInsured, c.isEmploymentInjuryInsured) },
+        { label: "4대보험", help: INSURANCE_TIP, helpSticky: true, value: insuranceText(c.isHealthPensionInsured, c.isEmploymentInjuryInsured) },
         // 계약서 조항 — 작성 화면의 연차휴가 · 퇴직금 칸. 비워 둔 연차는 api 가 계약서에 넣는 대체 문장(whale-erp-api contract-template.ts 제7조 — 작성 화면이 처음 채우는 DEFAULT_ANNUAL_LEAVE_TERMS 와 다르다, api 문장이 바뀌면 여기도 고친다)을 회색으로, 퇴직금은 계약서에 넣지 않는다(2026-12-04 사용자 지정)
         {
           label: "연차휴가",

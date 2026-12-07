@@ -224,7 +224,7 @@ export const INSURANCE_TIP: ReactNode = (
 // 계산식이 없는 줄(기본급)도 같은 폭을 비워 둔다
 export function SumLabel({ label, formula }: { label: string; formula?: string }) {
   return (
-    <span className="inline-grid grid-cols-[110px_130px] items-baseline gap-[8px] text-left">
+    <span className="inline-grid grid-cols-[120px_130px] items-baseline gap-[8px] text-left">
       <span className="font-semibold">{label}</span>
       <span className="text-[12px] font-normal text-[#956013]">{formula}</span>
     </span>

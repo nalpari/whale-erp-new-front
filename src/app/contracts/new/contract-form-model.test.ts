@@ -750,3 +750,10 @@ test("withAutoFields — 주 15시간 미만 · 5인 미만이면 연차 · 퇴�
   assert.equal(withAutoFields({ ...base, isPremiumApplied: false }).annualLeaveTerms, SMALL_BUSINESS_ANNUAL_LEAVE_TERMS);
   assert.equal(withAutoFields({ ...base, days: ["SAT"] as Weekday[], annualLeaveTerms: "매년 3일 부여" }).annualLeaveTerms, "매년 3일 부여");
 });
+
+test("fromDetail — 5인 미만 연차 문구로 저장한 계약은 5인 미만으로 열고, 다른 칸을 고쳐도 연차 문구를 지킨다(리뷰, 2026-12-07)", () => {
+  const saved = fromDetail(detailOf({ annualLeaveTerms: SMALL_BUSINESS_ANNUAL_LEAVE_TERMS }));
+  assert.equal(saved.isPremiumApplied, false);
+  assert.equal(withAutoFields({ ...saved, jobTitle: "매니저" }).annualLeaveTerms, SMALL_BUSINESS_ANNUAL_LEAVE_TERMS);
+  assert.equal(fromDetail(detailOf()).isPremiumApplied, true);
+});
