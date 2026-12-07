@@ -257,9 +257,9 @@ test("월 근로시간: 0 이상, 30분(0.5) 단위만 받는다", () => {
   assert.deepEqual(problems(filled({ baseHours: "209", baseNightHours: "0" })), []);
 });
 
-test("월 기본시간: 처음에는 209, 정직원은 1 이상을 넣어야 한다(임시저장은 비워도 된다)", () => {
+test("월 기본시간: 처음에는 209, 정직원은 1 이상이어야 한다(임시저장은 비워도 된다)", () => {
   assert.equal(initialForm().baseHours, "209");
-  const message = "월 기본시간은 1 이상으로 입력하세요.";
+  const message = "월 기본시간이 계산되지 않았습니다. 근무요일 · 근무시간을 확인하세요.";
   assert.ok(problems(filled({ baseHours: "" })).includes(message));
   assert.ok(problems(filled({ baseHours: "0" })).includes(message));
   assert.ok(problems(filled({ baseHours: "0.5" })).includes(message));
@@ -270,6 +270,8 @@ test("월 기본시간: 처음에는 209, 정직원은 1 이상을 넣어야 한
   assert.ok(!problems(filled({ baseHours: "" }), true).includes(message));
   assert.ok(problems(filled({ baseHours: "0" }), true).includes(message));
   assert.ok(!problems(filled({ employmentType: "PART_TIME", baseHours: "" })).includes(message));
+  // 근무요일이 없으면 근무요일 오류만 — 고칠 수 없는 읽기 전용 칸 오류를 겹쳐 띄우지 않는다
+  assert.ok(!problems(filled({ days: [], baseHours: "" })).includes(message));
 });
 
 test("정직원 급여: 현업 견본(시급 10,000)과 같게 셈한다", () => {
@@ -490,12 +492,12 @@ test("월 기본시간 — 재계약 · 이어 쓰기 화면은 저장값 대신
   const workDays = (["MON", "TUE", "WED", "THU"] as const).map((weekday) => ({
     weekday, startTime: "09:00", endTime: "18:00", breakStartTime: "12:00", breakEndTime: "13:00",
   })) as unknown as ContractDetail["workDays"];
-  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "PART_TIME", baseHours: null, workDays }), now).baseHours, "167");
-  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: null, workDays }), now).baseHours, "167");
+  assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "PART_TIME", baseHours: null, workDays }), now)).baseHours, "167");
+  assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: null, workDays }), now)).baseHours, "167");
   // 저장된 값(174)이 있어도 근무로 다시 센다
-  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 174, workDays }), now).baseHours, "167");
+  assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 174, workDays }), now)).baseHours, "167");
   // 1 이상 검사 전에 0 으로 저장한 계약도 계산한 값으로 연다
-  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 0, workDays }), now).baseHours, "167");
+  assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 0, workDays }), now)).baseHours, "167");
   // 상세 화면(fromDetail)은 저장값 그대로 — 계약서에 적힌 값이다
   assert.equal(fromDetail(detailOf({ employmentType: "FULL_TIME", baseHours: 174, workDays })).baseHours, "174");
   // 이어 쓰기 · 수정 요청 고치기 화면은 editableForm 으로 연다 — 계산값

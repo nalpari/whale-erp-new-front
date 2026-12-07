@@ -326,18 +326,18 @@ export function fromDetail(d: ContractDetail): ContractForm {
  * 재계약(WHALEERP-156) 작성 화면의 처음 값 — 직전 계약 값을 채우고 기간을 새로 잡는다. 시작일은 직전 계약 종료일 다음 날인데, 그 날이
  * 오늘(한국 날짜)보다 앞이면(기간이 끝난 지 오래된 계약) 비워 관리자가 고르게 한다 — 지난 날로 시작하는 계약이 그대로 나가지 않게.
  * 종료일은 비운다. 수습은 이어 일하는 직원이라 끈다(관리자가 다시 켤 수 있다). 월 기본시간은 직전 값 대신 근무로 계산한 값이다
- * (editableForm, 읽기 전용 칸). 파트타이머는 이 칸을 보내지 않는다.
+ * — 작성 화면이 열 때 editableForm 으로 맞춘다(읽기 전용 칸). 파트타이머는 이 칸을 보내지 않는다.
  */
 export function renewalFromDetail(d: ContractDetail, now = new Date()): ContractForm {
   const base = fromDetail(d);
   const today = new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
   const start = d.endDate ? nextDay(d.endDate) : "";
-  return editableForm({
+  return {
     ...base,
     startDate: start && start >= today ? start : "",
     endDate: "",
     probation: false,
-  });
+  };
 }
 
 /** 재계약 시작일 안내 — api 400 과 같은 문장 */
@@ -482,8 +482,8 @@ export const weeklyHoursOverLimit = (f: Schedule) =>
   Math.max(0, weeklyHours({ ...f, employmentType: "FULL_TIME" }) - regularWeeklyHours(f));
 
 /**
- * 정직원 월 기본시간 — (주 소정근로시간 + 주휴시간) × 4.345 를 정수로 반올림(주 40시간이면 208.56 → 209). 관리자가 고칠 수 있다
- * (2026-12-04 사용자 결정 — 예전엔 209 고정). 주 소정근로시간은 하루 8시간 · 주 40시간까지만 센다(regularWeeklyHours) — 넘는 시간은
+ * 정직원 월 기본시간 — (주 소정근로시간 + 주휴시간) × 4.345 를 정수로 반올림(주 40시간이면 208.56 → 209). 읽기 전용이다
+ * (2026-12-04 자동 계산 — 예전엔 209 고정, WHALEERP-804 · 2026-12-07 관리자가 고칠 수 없게). 주 소정근로시간은 하루 8시간 · 주 40시간까지만 센다(regularWeeklyHours) — 넘는 시간은
  * 월간 연장근무 칸 몫이라 두 번 들어가지 않게(2026-12-04 사용자 결정, 월 기본시간은 최대 209). 1 미만(근무 요일 없음)이면 비운다 —
  * 임시저장은 빈 칸을 받고, "0" 이면 1 이상 검사가 임시저장까지 막는다.
  */
@@ -670,8 +670,8 @@ export function fieldProblems(
       add("allowances", "비과세 수당은 2,147,483,647원 이하로 입력하세요.");
     if (HOUR_FIELDS.some((k) => Number.isNaN(hoursOf(f[k])))) add("hours", "월 근로시간은 0 이상, 30분(0.5시간) 단위로 입력하세요.");
     const base = hoursOf(f.baseHours), night = hoursOf(f.baseNightHours);
-    // 30분 단위가 아닌 값도 1 미만이면(0.3) 하한을 함께 알린다 — 0.5 로 고친 뒤 다시 막히지 않게. 209.3 처럼 1 이상이면 단위 안내만
-    if (base === null ? !temporary : Number(f.baseHours) < 1) add("hours", "월 기본시간은 1 이상으로 입력하세요.");
+    // 월 기본시간은 읽기 전용 계산값이라(WHALEERP-804) 고칠 곳인 근무를 가리킨다. 근무요일이 없으면 그 오류가 이미 떠서 겹치지 않게 뺀다
+    if (f.days.length > 0 && (base === null ? !temporary : Number(f.baseHours) < 1)) add("hours", "월 기본시간이 계산되지 않았습니다. 근무요일 · 근무시간을 확인하세요.");
     if (base !== null && night !== null && night > base) add("hours", "기본시간 중 야간근무는 월 기본시간보다 클 수 없습니다.");
   }
   need("weeklyHoliday", weeklyHolidayOf(f) === "NO_DAY_OFF", "주 15시간 이상이면 근무하지 않는 요일이 있어야 주휴일을 정할 수 있습니다.");

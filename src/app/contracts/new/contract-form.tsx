@@ -524,7 +524,7 @@ export function ContractForm({
   // 계약 · 관리자가 지운 계약)은 api 가 발송 · 서명 때 점포명을 넣어 칸이 빈 채라 재계약 화면에서 빈 칸으로 보였다(2026-12-04 사용자 지정).
   // 고쳐 쓴 장소는 그대로다(withStore 와 같은 규칙)
   const [form, setForm] = useState<Form>(() =>
-    // 이어 쓰기 · 수정 요청 고치기는 저장된 월 기본시간 대신 근무로 계산한 값으로 연다(읽기 전용 칸, WHALEERP-804)
+    // 이어 쓰기 · 수정 요청 고치기 · 재계약은 저장된 월 기본시간 대신 근무로 계산한 값으로 연다(읽기 전용 칸, WHALEERP-804) — 이 한 곳에서 맞춘다
     initial ? withStore(editableForm(initial), initial.storeId, stores) : withStore(initialForm(), initialStoreIdOf(branches, stores, listStoreId), stores),
   );
   // 저장을 한 번 누른 뒤부터 막는 이유를 보인다. 처음부터 빨간 줄을 띄우지 않는다.
@@ -814,7 +814,7 @@ export function ContractForm({
       // 월 기본시간은 근무로 계산한 값만 쓴다 — 읽기 전용(WHALEERP-804, 2026-12-07 사용자 결정)
       hours:
         key === "baseHours" ? (
-          <TextField aria-label={`${label} 시간`} value={form[key]} readOnly placeholder="0" />
+          <TextField aria-label={`${label} 시간`} value={form[key]} readOnly placeholder="-" />
         ) : (
           <TextField aria-label={`${label} 시간`} value={form[key]} inputMode="decimal" placeholder="0" onChange={(e) => set(key, formatHours(e.target.value))} />
         ),
