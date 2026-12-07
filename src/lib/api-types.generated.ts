@@ -8634,7 +8634,7 @@ export interface components {
             childcareAllowanceAmount?: number;
             /** @description 월 기본시간 — 시간, 30분 단위, 1 이상. 정직원은 필수다(임시저장은 비워도 된다). 보낸 값은 고용 형태와 상관없이 1 이상이어야 한다 */
             baseHours?: number;
-            /** @description 월 고정 연장근로 — 시간, 30분 단위. 정직원 월급에 미리 넣는 연장근로 시간 — 급여명세서 연장수당은 실제 연장에서 이 시간을 뺀 만큼만 준다(PAY-04) */
+            /** @description 월 고정 연장근로 — 시간, 30분 단위. 정직원 월급에 미리 넣는 연장근로 시간 — 급여명세서 연장수당은 실제 연장에서 이 시간을 뺀 만큼만 준다 — 달 중간 입 · 퇴사나 계약 변경이면 그 계약이 효력인 재직 날만큼 일할한 시간을 뺀다(PAY-04) */
             monthlyOvertimeHours?: number;
             /** @description 기본시간 중 야간근로 — 시간, 30분 단위 */
             baseNightHours?: number;
@@ -8768,7 +8768,7 @@ export interface components {
             childcareAllowanceAmount: number | null;
             /** @description 월 기본시간 — 시간(0.5 단위) */
             baseHours: number | null;
-            /** @description 월 고정 연장근로 — 시간. 정직원 월급에 미리 넣는 연장근로 시간 — 급여명세서 연장수당은 실제 연장에서 이 시간을 뺀 만큼만 준다(PAY-04) */
+            /** @description 월 고정 연장근로 — 시간. 정직원 월급에 미리 넣는 연장근로 시간 — 급여명세서 연장수당은 실제 연장에서 이 시간을 뺀 만큼만 준다 — 달 중간 입 · 퇴사나 계약 변경이면 그 계약이 효력인 재직 날만큼 일할한 시간을 뺀다(PAY-04) */
             monthlyOvertimeHours: number | null;
             /** @description 기본시간 중 야간근로 — 시간 */
             baseNightHours: number | null;
@@ -9112,7 +9112,7 @@ export interface components {
             childcareAllowanceAmount: number | null;
             /** @description 월 기본시간 — 시간(0.5 단위) */
             baseHours: number | null;
-            /** @description 월 고정 연장근로 — 시간. 정직원 월급에 미리 넣는 연장근로 시간 — 급여명세서 연장수당은 실제 연장에서 이 시간을 뺀 만큼만 준다(PAY-04) */
+            /** @description 월 고정 연장근로 — 시간. 정직원 월급에 미리 넣는 연장근로 시간 — 급여명세서 연장수당은 실제 연장에서 이 시간을 뺀 만큼만 준다 — 달 중간 입 · 퇴사나 계약 변경이면 그 계약이 효력인 재직 날만큼 일할한 시간을 뺀다(PAY-04) */
             monthlyOvertimeHours: number | null;
             /** @description 기본시간 중 야간근로 — 시간 */
             baseNightHours: number | null;
