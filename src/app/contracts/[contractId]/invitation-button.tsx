@@ -12,7 +12,8 @@ import { NameMarked } from "./name-marked";
 
 // 가입 초대 재발송(WHALEERP-803, CTR-23). 가입 전 직원을 종이 계약으로 등록하면 가입 초대가 가는데, 만료(30일)됐거나 나가지 못했을 때
 // 상세에서 다시 보낸다 — api canResendInvitation 이 참일 때만 보인다. 계약은 서명 완료 그대로다.
-// 접수 여부를 모르거나 그사이 보낼 수 없게 됐으면(recheck) 보내기를 막고 상세를 다시 읽는다 — 다시 눌러 두 번 가지 않게(재발송과 같다).
+// 접수 여부를 모르면(recheck) 보내기를 막고 상세를 다시 읽는다 — 다시 눌러 두 번 가지 않게(재발송과 같다). 그사이 보낼 수 없게 됐으면
+// (blocked — 가입 · 퇴직 처리) 보내기만 막고 까닭 문장을 남긴 뒤, 창을 닫을 때 다시 읽는다.
 export function InvitationResendButton({ contractId, name, back }: { contractId: number; name: string | null; back: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -21,6 +22,8 @@ export function InvitationResendButton({ contractId, name, back }: { contractId:
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [locked, setLocked] = useState(false);
+  // 그사이 보낼 수 없게 됐다(가입 · 퇴직 처리) — 창을 닫을 때 상세를 다시 읽어 낡은 버튼을 걷는다(재발송의 blocked 와 같다)
+  const [blocked, setBlocked] = useState(false);
   const [pending, start] = useTransition();
   const resend = useAction(resendInvitation, { text: "발송중입니다." });
   const copy = invitationResendCopy(name);
@@ -40,6 +43,10 @@ export function InvitationResendButton({ contractId, name, back }: { contractId:
           setOpen(false);
           setError("");
           setLocked(false);
+          if (blocked) {
+            setBlocked(false);
+            router.refresh();
+          }
         }}
         onConfirm={() =>
           start(async () => {
@@ -60,10 +67,9 @@ export function InvitationResendButton({ contractId, name, back }: { contractId:
               return;
             }
             setError(result.error);
-            if (result.recheck) {
-              setLocked(true);
-              router.refresh();
-            }
+            if (result.recheck || result.blocked) setLocked(true);
+            if (result.blocked) setBlocked(true);
+            if (result.recheck) router.refresh();
           })
         }
       >

@@ -88,7 +88,7 @@ export function invitationResendCopy(name: string | null | undefined): { title: 
   return {
     title: "가입 초대를 다시 보내시겠습니까?",
     body: [
-      `${name ? `${name} 님의 ` : "직원 "}휴대전화번호로 다시 보냅니다. 그 번호로 가입한 계정이 없으면 가입 초대 알림톡(초대 코드)을, 있으면 소속 추가 확인 요청(알림톡 · 메일)을 보냅니다.`,
+      `${name ? `${name} 님의 ` : "직원 "}휴대전화번호로 다시 보냅니다. 그 번호로 가입한 계정이 없으면 가입 초대 알림톡(초대 코드)을, 있으면 소속 추가 확인 · 복귀 확인 요청(알림톡 · 메일)을 보냅니다.`,
       "초대 코드와 요청은 보낸 날부터 30일 동안 유효하고, 앞서 보낸 것은 쓸 수 없습니다. 근로계약서는 서명 완료 그대로입니다.",
     ],
     done: "가입 초대를 다시 보냈습니다.",
@@ -214,6 +214,9 @@ export const SAVE_UNKNOWN_NEW =
 export function sendNoticeOf(raw: unknown, status: string | null, delivery?: unknown, failure?: unknown): string | null {
   const to = deliveryOf(delivery);
   const talk = to === "INVITE" ? "가입 초대 알림톡" : to === "AFFILIATION" ? "소속 추가 확인 요청 알림톡" : "알림톡";
+  // 종이 계약(서명 완료)은 [재발송]이 없고 [가입 초대 재발송]이다(WHALEERP-803)
+  if (raw === "unconfirmed" && status === "SIGNED")
+    return `종이 계약은 등록했지만 ${talk}이 접수됐는지 알 수 없습니다. 직원에게 받았는지 확인한 뒤 필요하면 [가입 초대 재발송]으로 보내 주세요 — 다시 보내면 두 번 갈 수 있습니다.`;
   if (raw === "unconfirmed")
     return `저장했지만 ${talk}이 접수됐는지 알 수 없습니다. 직원에게 받았는지 확인한 뒤 재발송해 주세요 — 다시 보내면 두 번 갈 수 있습니다.`;
   if (raw === "unknown")

@@ -100,7 +100,7 @@ export async function sendContract(contractId: number, seen: SeenContract): Prom
 /**
  * 가입 초대 재발송(WHALEERP-803) — 가입 전 직원의 서명 완료 종이 계약에서 직원 근무 앱 가입 초대를 다시 보낸다. api 가 그 번호를 다시
  * 판별해 계정이 없으면 가입 초대 알림톡, 있으면 소속 추가 확인 요청(알림톡 · 메일)이다. 계약은 서명 완료 그대로다. 실패는 재발송과 같은
- * 규칙(sendFailureOf)이고, 그사이 가입했거나 퇴직 처리돼 보낼 수 없게 됐으면(409 INVITATION_NOT_RESENDABLE) 다시 읽어 버튼을 걷는다.
+ * 규칙(sendFailureOf)이고, 그사이 가입했거나 퇴직 처리돼 보낼 수 없게 됐으면(409 INVITATION_NOT_RESENDABLE) 보내기를 막고(blocked) 창을 닫을 때 다시 읽는다.
  */
 export async function resendInvitation(contractId: number): Promise<SendContractResult> {
   if (!isContractId(contractId)) return { ok: false, error: "근로계약을 찾을 수 없습니다.", recheck: false };
@@ -111,7 +111,8 @@ export async function resendInvitation(contractId: number): Promise<SendContract
     if (expired) return { ok: false, error: expired.message, recheck: false, expired: true };
     if (e instanceof ApiError) {
       const code = (e.body as { code?: unknown } | null)?.code;
-      if (code === "INVITATION_NOT_RESENDABLE") return { ok: false, error: e.message, code, recheck: true };
+      // 보내기만 막고 까닭 문장을 남긴다 — 곧바로 다시 읽으면 버튼 · 확인창이 함께 사라져 문장이 보이지 않는다(재발송의 blocked 와 같다)
+      if (code === "INVITATION_NOT_RESENDABLE") return { ok: false, error: e.message, code, recheck: false, blocked: true };
       return sendFailureOf(e.status, typeof code === "string" ? code : undefined, e.message);
     }
     console.error("가입 초대 재발송 응답을 받지 못함", contractId, e);

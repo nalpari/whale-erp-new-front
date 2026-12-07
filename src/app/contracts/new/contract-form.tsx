@@ -700,12 +700,24 @@ export function ContractForm({
       if (files.employment) data.set("employmentContract", files.employment);
       if (files.wage) data.set("wageContract", files.wage);
       if (draftId) data.set("contractId", String(draftId));
-      let result: SaveResult & { ok?: boolean; contractId?: number | null; status?: string | null; draftAction?: string | null; sendFailed?: string };
+      let result: SaveResult & { ok?: boolean; contractId?: number | null; status?: string | null; draftAction?: string | null; sendFailed?: string; unknown?: boolean };
       try {
         const res = await postPaper(data);
-        result = (res.body ?? { error: `요청이 실패했습니다 (HTTP ${res.status})` }) as typeof result;
+        // 본문을 읽지 못한 5xx(앞단 502 · 504 등)도 결과 모름이다 — 등록 = 초대 발송이라 이미 등록됐을 수 있다
+        result = (res.body ?? (res.status >= 500 ? { error: "", unknown: true } : { error: `요청이 실패했습니다 (HTTP ${res.status})` })) as typeof result;
       } catch {
-        result = { error: "서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요." };
+        // 호출 자체가 끊겼다 — 등록됐을 수 있다(서버 액션 저장의 SAVE_CALL_LOST 와 같다)
+        result = { error: "", unknown: true };
+      }
+      // 결과를 모른다 — 이어 쓰기는 그 상세로 옮겨 알리고, 새 계약은 같은 폼으로 다시 등록하지 못하게 막는다(서버 액션 저장과 같다, front 리뷰)
+      if (result.unknown) {
+        if (draftId) {
+          router.replace(at(withBack(`/contracts/${draftId}?send=unknown`, back)));
+          return;
+        }
+        setLocked(true);
+        fail(SAVE_UNKNOWN_NEW);
+        return;
       }
       if (result.ok) {
         // 저장 뒤 안내는 서버 액션과 같이 저장 응답으로 고른다(종이 계약 등록이면 체결 완료 — 쿠키 savedCookieOf, WHALEERP-132)
