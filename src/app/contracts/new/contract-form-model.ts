@@ -338,7 +338,7 @@ export function renewalFromDetail(d: ContractDetail, now = new Date()): Contract
   const base = fromDetail(d);
   const today = new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
   const start = d.endDate ? nextDay(d.endDate) : "";
-  // 직전 야간근무는 그대로 둔다 — 새 월 기본시간보다 크면 「야간근무는 월 기본시간보다 클 수 없습니다」가 떠서 관리자가 야간근무 칸(고칠 수
+  // 직전 야간근로는 그대로 둔다 — 새 월 기본시간보다 크면 「기본시간 중 야간근로는 월 기본시간보다 클 수 없습니다」가 떠서 관리자가 야간근로 칸(고칠 수
   // 있다)을 다시 본다. 말없이 비우면 야간수당 없이 나갈 수 있다(PR-Agent 리뷰)
   return {
     ...base,
@@ -484,8 +484,8 @@ function regularWeeklyHours(f: Schedule): number {
 }
 
 /**
- * 정직원 주 근무 중 하루 8시간 · 주 40시간을 넘어 월 기본시간에 넣지 않은 시간(겹치는 시간은 한 번만) — 0 이면 없음. 화면이 월간
- * 연장근무 칸에 넣으라고 안내한다.
+ * 정직원 주 근무 중 하루 8시간 · 주 40시간을 넘어 월 기본시간에 넣지 않은 시간(겹치는 시간은 한 번만) — 0 이면 없음. 화면이 월 고정
+ * 연장근로 칸에 넣으라고 안내한다.
  */
 export const weeklyHoursOverLimit = (f: Schedule) =>
   Math.max(0, weeklyHours({ ...f, employmentType: "FULL_TIME" }) - regularWeeklyHours(f));

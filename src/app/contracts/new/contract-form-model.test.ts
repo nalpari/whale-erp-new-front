@@ -313,7 +313,7 @@ test("파트타이머 소계는 요일 소계의 합이다(주 시간 × 시급�
   assert.equal(pay.workPay, 46445 * 5);
 });
 
-test("정직원 칸 검사: 야간근무 ≤ 월 기본시간, 금액은 api integer 이하", () => {
+test("정직원 칸 검사: 기본시간 중 야간근로 ≤ 월 기본시간, 금액은 api integer 이하", () => {
   assert.ok(problems(filled({ baseHours: "100", baseNightHours: "120" })).includes("기본시간 중 야간근로는 월 기본시간보다 클 수 없습니다."));
   assert.deepEqual(problems(filled({ baseHours: "100", baseNightHours: "100" })), []);
   assert.ok(problems(filled({ mealAllowance: "2,147,483,648" })).includes("비과세 수당은 2,147,483,647원 이하로 입력하세요."));
@@ -500,7 +500,7 @@ test("월 기본시간 — 재계약은 계산값, 이어 쓰기 · 수정 요�
   // 재계약은 새 계약이라 직전 값(174 · 209 고정 시절 값)을 이어받지 않고 지금 근무로 센다
   assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 174, workDays }), now).baseHours, "167");
   assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 209, workDays }), now)).baseHours, "167");
-  // 직전 야간근무는 그대로 둔다 — 새 월 기본시간(167)보다 크면 고칠 수 있는 야간근무 칸 오류로 다시 보게 한다
+  // 직전 야간근로는 그대로 둔다 — 새 월 기본시간(167)보다 크면 고칠 수 있는 야간근로 칸 오류로 다시 보게 한다
   const renewed = renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 209, baseNightHours: 180, workDays }), now);
   assert.equal(renewed.baseNightHours, "180");
   assert.ok(problems(renewed).includes("기본시간 중 야간근로는 월 기본시간보다 클 수 없습니다."));
