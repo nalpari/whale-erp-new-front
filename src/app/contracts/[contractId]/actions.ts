@@ -6,7 +6,7 @@ import { actionFailure, ApiError, bpHref, expiredFailureOf, send } from "@/lib/a
 import type { components } from "@/lib/api-types.generated";
 import { listAfterSave, withBack } from "../contract-list";
 import { type SaveResult } from "../new/contract-form-model";
-import { END_UNKNOWN, canShowEnd, deleteFailureOf, saveFailureOf, sendBodyOf, sendFailureOf, type SeenContract, type SendFailure } from "./send-model";
+import { END_STALE, END_UNKNOWN, canShowEnd, deleteFailureOf, saveFailureOf, sendBodyOf, sendFailureOf, type SeenContract, type SendFailure } from "./send-model";
 import type { WorkerBody } from "./worker/worker-model";
 
 // 경로에 넣는 id — 1..2147483647 정수만. 서버 액션은 누구나 직접 부를 수 있어 TS 타입이 막아 주지 않는다.
@@ -106,14 +106,17 @@ export type EndContractResult = { ok: true } | SendFailure;
  * 고른다 — 지금 상태가 종료할 수 있는 상태가 아님 · 다른 요청이 먼저 고침(409), 또는
  * 닫혔는지 모름(코드 없는 502 · 504 · 응답 전에 끊김, 문장은 END_UNKNOWN)이면 다시 읽는다. 화면이 본 상태(seenStatus)를 실어 그
  * 상태일 때만 닫는다 — 종료할 수 있는 상태가 셋이라, 열어 둔 화면이 확인창과 다른 상태(그사이 가입해 서명 대기 · 다른 관리자가 고쳐
- * 다시 보냄)를 모르고 닫지 않게(api expectedStatus, 다르면 409 로 다시 읽는다). 서버 액션은 아무 값으로나 부를 수 있어 종료할 수 있는
- * 상태가 아니면 싣지 않는다.
+ * 다시 보냄)를 모르고 닫지 않게(api expectedStatus, 다르면 409 로 다시 읽는다). 본 상태가 없거나 종료할 수 있는 상태가 아니면 api 를
+ * 부르지 않고 다시 읽게 한다 — 대조 없이 닫는 길을 남기지 않는다(배포 중 옛 화면이 인자 없이 부르는 경우도, front #365 code-review).
  */
 export async function endContract(contractId: number, seenStatus?: unknown): Promise<EndContractResult> {
   if (!isContractId(contractId)) return { ok: false, error: "근로계약을 찾을 수 없습니다.", recheck: false };
-  const body = typeof seenStatus === "string" && canShowEnd(seenStatus) ? { expectedStatus: seenStatus } : {};
+  if (typeof seenStatus !== "string" || !canShowEnd(seenStatus)) {
+    console.error("근로계약 종료 — 화면이 본 상태가 없거나 종료할 수 없는 상태", contractId, seenStatus);
+    return { ok: false, error: END_STALE, recheck: true };
+  }
   try {
-    await send(`/contracts/${contractId}/end`, "POST", body);
+    await send(`/contracts/${contractId}/end`, "POST", { expectedStatus: seenStatus });
   } catch (e) {
     const expired = expiredFailureOf(e);
     if (expired) return { ok: false, error: expired.message, recheck: false, expired: true };
