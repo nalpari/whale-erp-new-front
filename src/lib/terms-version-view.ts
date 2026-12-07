@@ -137,11 +137,24 @@ export function validateTermsForm(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.effectiveDate)) errors.effectiveDate = "시행일을 선택해 주세요.";
   else if (form.effectiveDate <= today) errors.effectiveDate = "시행일은 내일 이후로 선택해 주세요.";
   else {
-    // 그 유형의 다른 버전 가운데 시행일이 같거나 늦은 것 — 가장 늦은 것을 문구에 쓴다(api 와 같다)
-    const later = versions
-      .filter((v) => v.termsVersionId !== editingId && v.effectiveDate >= form.effectiveDate)
+    // api effectiveDateError 와 같다 — 번호가 낮은 버전들보다 뒤(가장 늦은 것을 문구에), 높은 버전들보다 앞(가장 이른 것을 문구에).
+    // 등록은 늘 가장 높은 번호라(번호 검사가 따로 막는다) 다른 버전을 모두 낮은 쪽으로 본다. 시행 예정이 둘 이상일 때
+    // 앞 버전을 고치면 「앞」도 걸린다 — 수정은 버전을 보내지 않아 고치는 행의 번호로 가른다
+    const own = editingId === undefined ? null : versions.find((v) => v.termsVersionId === editingId);
+    const ownParts = own ? versionParts(own.version) : null;
+    const others = versions.filter((v) => v.termsVersionId !== editingId);
+    const isHigher = (v: { version: string }) => {
+      const parts = versionParts(v.version);
+      return ownParts !== null && parts !== null && compareVersion(parts, ownParts) > 0;
+    };
+    const lowerLatest = others
+      .filter((v) => !isHigher(v) && v.effectiveDate >= form.effectiveDate)
       .sort((a, b) => (a.effectiveDate < b.effectiveDate ? 1 : -1))[0];
-    if (later) errors.effectiveDate = `시행일은 ${later.version} 시행일(${later.effectiveDate}) 뒤로 선택해 주세요.`;
+    const higherEarliest = others
+      .filter((v) => isHigher(v) && v.effectiveDate <= form.effectiveDate)
+      .sort((a, b) => (a.effectiveDate < b.effectiveDate ? -1 : 1))[0];
+    if (lowerLatest) errors.effectiveDate = `시행일은 ${lowerLatest.version} 시행일(${lowerLatest.effectiveDate}) 뒤로 선택해 주세요.`;
+    else if (higherEarliest) errors.effectiveDate = `시행일은 ${higherEarliest.version} 시행일(${higherEarliest.effectiveDate}) 앞으로 선택해 주세요.`;
   }
   const content = form.content.trim();
   if (!content) errors.content = "본문을 입력해 주세요.";

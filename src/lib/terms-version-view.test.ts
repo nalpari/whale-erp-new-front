@@ -134,7 +134,7 @@ test("validateTermsForm — 제목 · 본문 길이", () => {
   assert.equal(validateTermsForm({ ...FORM, content: ` ${"가".repeat(100_000)} ` }, { today: TODAY, versions: LIST }).content, undefined);
 });
 
-test("validateTermsForm — 시행일: 내일 이후 · 다른 버전보다 뒤(가장 늦은 것을 문구에)", () => {
+test("validateTermsForm — 시행일: 내일 이후 · 낮은 번호보다 뒤 · 높은 번호보다 앞", () => {
   const check = (effectiveDate: string, versions = LIST, editingId?: number) =>
     validateTermsForm({ ...FORM, effectiveDate }, { today: TODAY, versions, editingId }).effectiveDate;
   assert.equal(check(TODAY), "시행일은 내일 이후로 선택해 주세요.");
@@ -142,9 +142,17 @@ test("validateTermsForm — 시행일: 내일 이후 · 다른 버전보다 뒤(
   // 늦은 버전이 여럿이면 가장 늦은 것(api 와 같다)
   const many = [version(3, "v1.2", "2027-02-01", "SCHEDULED"), ...LIST];
   assert.equal(check("2027-01-10", many), "시행일은 v1.2 시행일(2027-02-01) 뒤로 선택해 주세요.");
-  // 수정도 자기 말고 다른 모든 버전보다 뒤여야 한다 — 뒤에 시행 예정 버전(v1.2)이 있으면 그보다 앞 날짜로는 고칠 수 없다(api 와 같다)
-  assert.equal(check("2027-01-20", many, 2), "시행일은 v1.2 시행일(2027-02-01) 뒤로 선택해 주세요.");
-  assert.equal(check("2027-02-05", many, 2), undefined);
+  // 수정은 번호가 낮은 버전보다 뒤 · 높은 버전보다 앞(api effectiveDateError) — 시행 예정 v1.1 · v1.2 가 함께 있을 때 v1.1 을 고친다
+  assert.equal(check("2027-01-20", many, 2), undefined);
+  assert.equal(check("2026-12-20", many, 2), undefined); // 시행일을 그대로 두고 제목 · 본문만 고친다
+  assert.equal(check("2027-02-01", many, 2), "시행일은 v1.2 시행일(2027-02-01) 앞으로 선택해 주세요.");
+  assert.equal(check("2027-02-05", many, 2), "시행일은 v1.2 시행일(2027-02-01) 앞으로 선택해 주세요.");
+  // 높은 번호가 여럿이면 가장 이른 것
+  const three = [version(4, "v1.3", "2027-03-01", "SCHEDULED"), ...many];
+  assert.equal(check("2027-03-10", three, 2), "시행일은 v1.2 시행일(2027-02-01) 앞으로 선택해 주세요.");
+  // 가장 높은 번호를 고치면 낮은 번호들보다 뒤만 본다
+  assert.equal(check("2026-12-15", many, 3), "시행일은 v1.1 시행일(2026-12-20) 뒤로 선택해 주세요.");
+  assert.equal(check("2026-12-21", many, 3), undefined);
 });
 
 test("validateTermsForm — 수정은 버전을 보지 않고 자기 시행일은 빼고 본다", () => {
