@@ -3,7 +3,7 @@ import { deniedMessageOf, getEnum, screenPath } from "@/lib/api";
 import { getDailyAttendance, getPeriodAttendance } from "@/lib/attendance-records-api";
 import { kstToday } from "@/lib/staff-members";
 import { AttendanceFilter } from "./attendance-filter";
-import { addDays, editableFromOf, fixRowsOf, matchesFilter, matchesSummary, parseAttendanceQuery, storeParams, toAttendanceSearch, weekSummary, type AttendanceQuery } from "./attendance-query";
+import { addDays, editableFromOf, fixRowsOf, matchesFilter, matchesSummary, parseAttendanceQuery, soleStaffOf, storeParams, toAttendanceSearch, weekSummary, type AttendanceQuery } from "./attendance-query";
 import { BackdropInert } from "./backdrop-inert";
 import { DayFixProvider } from "./attendance-fix-list";
 import { DaySection, FixSection, SummarySection } from "./attendance-sections";
@@ -89,6 +89,7 @@ export default async function AttendanceRecordsPage({ searchParams }: { searchPa
             editableFrom={editableFromOf(today)}
             reasonLabels={reasonLabels}
             statusLabels={statusLabels}
+            soleStaff={soleStaffOf(fix.items, query)}
           />
         </main>
       </div>
