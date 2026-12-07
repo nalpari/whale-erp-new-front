@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-07
+* **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 약관 재동의 409 `TERMS_AGREEMENT_REQUIRED`(api #336 새 코드, 첫 로그인 동의가 먼저)를 `TERMS_CHANGED` 처럼 문구를 보이고 `login-info` 를 다시 받아 첫 로그인 동의로 넘긴다.
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 이용약관 관리 수정의 시행일 검사를 api `effectiveDateError` 와 맞췄다: 번호가 낮은 버전보다 뒤 · 높은 버전보다 앞(「… 앞으로 선택해 주세요.」). 전엔 다른 모든 버전보다 뒤를 요구해 시행 예정이 둘 이상일 때 앞 버전을 고칠 수 없었다(PR #356 코드 리뷰).
 
 ## 2026-12-03
