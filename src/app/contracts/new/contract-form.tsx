@@ -703,8 +703,10 @@ export function ContractForm({
       let result: SaveResult & { ok?: boolean; contractId?: number | null; status?: string | null; draftAction?: string | null; sendFailed?: string; unknown?: boolean };
       try {
         const res = await postPaper(data);
-        // 본문을 읽지 못한 5xx(앞단 502 · 504 등)도 결과 모름이다 — 등록 = 초대 발송이라 이미 등록됐을 수 있다
-        result = (res.body ?? (res.status >= 500 ? { error: "", unknown: true } : { error: `요청이 실패했습니다 (HTTP ${res.status})` })) as typeof result;
+        // 라우트는 결과를 200 으로 싣고, 5xx 로 답하는 것은 api 발송 설정 없음 503({ error })뿐이다. 그 밖의 5xx(앞단 502 · 504 — 본문이 JSON 이어도)는
+        // 라우트가 등록을 마쳤을 수 있어 결과 모름이다 — 등록 = 초대 발송이라 다시 등록하면 두 번 간다(PR-Agent)
+        const refusal = res.status === 503 && typeof (res.body as { error?: unknown } | null)?.error === "string";
+        result = (res.status >= 500 && !refusal ? { error: "", unknown: true } : (res.body ?? { error: `요청이 실패했습니다 (HTTP ${res.status})` })) as typeof result;
       } catch {
         // 호출 자체가 끊겼다 — 등록됐을 수 있다(서버 액션 저장의 SAVE_CALL_LOST 와 같다)
         result = { error: "", unknown: true };
@@ -895,7 +897,7 @@ export function ContractForm({
       {!correction && previousContractId === undefined && <GuideNote>
           {paper ? (
             <>
-              [종이 계약 등록]하면, <u>직원에게 직원 근무 앱 가입 초대가 발송</u>됩니다.
+              [종이 계약 등록]하면, 앱에 가입하지 않은 직원에게 <u>직원 근무 앱 가입 초대가 발송</u>됩니다.
             </>
           ) : (
             <>

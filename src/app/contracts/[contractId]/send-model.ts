@@ -242,7 +242,7 @@ export function sendNoticeOf(raw: unknown, status: string | null, delivery?: unk
   const talk = to === "INVITE" ? "가입 초대 알림톡" : to === "AFFILIATION" ? "소속 추가 확인 요청 알림톡" : "알림톡";
   // 종이 계약(서명 완료)은 [재발송]이 없고 [가입 초대 재발송]이다(WHALEERP-803)
   if (raw === "unconfirmed" && status === "SIGNED")
-    return `종이 계약은 등록했지만 ${talk}이 접수됐는지 알 수 없습니다. 직원에게 받았는지 확인한 뒤 필요하면 [가입 초대 재발송]으로 보내 주세요 — 다시 보내면 두 번 갈 수 있습니다.`;
+    return `종이 계약은 등록했지만 ${talk}이 접수됐는지 알 수 없습니다. 직원에게 받았는지 확인한 뒤 필요하면 상세의 [가입 초대 재발송]으로 보내 주세요 — 다시 보내면 두 번 갈 수 있습니다.`;
   if (raw === "unconfirmed")
     return `저장했지만 ${talk}이 접수됐는지 알 수 없습니다. 직원에게 받았는지 확인한 뒤 재발송해 주세요 — 다시 보내면 두 번 갈 수 있습니다.`;
   if (raw === "unknown")
@@ -251,7 +251,8 @@ export function sendNoticeOf(raw: unknown, status: string | null, delivery?: unk
   const check = failureKindOf(failure) === "NOT_SENT" ? "잠시 뒤" : "휴대전화번호를 확인하고";
   if (status === "DRAFT") return `${talk}을 보내지 못해 작성 중으로 두었습니다. ${check} 이어 쓰기에서 다시 저장해 주세요.`;
   // 종이 계약 등록은 됐고 가입 초대만 나가지 못했다(WHALEERP-803) — 상세의 [가입 초대 재발송]으로 다시 보낸다
-  if (status === "SIGNED") return `종이 계약은 등록했지만 ${talk}을 보내지 못했습니다. ${check} [가입 초대 재발송]으로 다시 보내 주세요.`;
+  // 그사이 가입 · 퇴직하면 버튼이 없다 — 「있으면」으로 말한다(PR-Agent)
+  if (status === "SIGNED") return `종이 계약은 등록했지만 ${talk}을 보내지 못했습니다. ${check} 상세에 [가입 초대 재발송]이 있으면 다시 보내 주세요.`;
   if (status === "CORRECTION_REQUESTED")
     return `고친 내용은 저장했지만 ${talk}을 보내지 못해 직원 수정 요청으로 두었습니다. ${check} 「수정」에서 다시 저장해 주세요.`;
   return `고친 내용은 저장했지만 ${talk}을 보내지 못했습니다. ${check} 재발송해 주세요.`;
