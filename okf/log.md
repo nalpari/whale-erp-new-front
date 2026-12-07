@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-07
+* **Update**: [Whale ERP Frontend](/whale-erp-front.md) — api PR #336 대조: 재동의 켜기 · 끄기 안내를 약관 종류로 갈랐다(직원 앱 재동의는 아직 없음 · 간주 동의는 관리자 사용 중 계정 · 직원 탈퇴 제외). 제목 · 본문 NUL 문자를 칸 아래로 먼저 막고, 「0시 배치」 주석을 매시 전환 배치로 고쳤다.
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 약관 재동의 409 `TERMS_AGREEMENT_REQUIRED`(api #336 새 코드, 첫 로그인 동의가 먼저)를 `TERMS_CHANGED` 처럼 문구를 보이고 `login-info` 를 다시 받아 첫 로그인 동의로 넘긴다.
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 이용약관 관리 수정의 시행일 검사를 api `effectiveDateError` 와 맞췄다: 번호가 낮은 버전보다 뒤 · 높은 버전보다 앞(「… 앞으로 선택해 주세요.」). 전엔 다른 모든 버전보다 뒤를 요구해 시행 예정이 둘 이상일 때 앞 버전을 고칠 수 없었다(PR #356 코드 리뷰).
 
