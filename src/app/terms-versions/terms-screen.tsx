@@ -30,7 +30,7 @@ import { VersionFormDialog, type FormMode } from "./version-form-dialog";
 
 // 이용약관 관리 화면 — 왼쪽 약관 유형 · 오른쪽 위 버전 목록 · 아래 고른 버전(목업 docs/mockup/system/terms.html).
 // 고치기 · 지우기는 시행 예정(state === "SCHEDULED")만 — 적용 중 · 지난 버전은 동의 이력이 가리켜 읽기만 한다(Q④). 버튼은 메뉴 권한(등록 · 수정 · 삭제)으로도 가른다.
-// 409(시행 예정 버전만 …)는 0시를 넘겨 이미 적용됐을 수 있어 목록을 다시 받는다.
+// 409(시행 예정 버전만 …)는 시행일이 되어 전환 배치(매시)가 이미 적용했을 수 있어 목록을 다시 받는다.
 
 const NIL = <span className="text-erp-muted">-</span>;
 
@@ -124,7 +124,7 @@ export function TermsScreen({
           return router.refresh();
         }
         setFailure(result.message);
-        // 0시를 넘겨 이미 적용됐다 — 최신 상태(적용 중)를 다시 받는다. 고른 버전은 그대로라 띠가 남는다
+        // 시행일이 되어 이미 적용됐다 — 최신 상태(적용 중)를 다시 받는다. 고른 버전은 그대로라 띠가 남는다
         if (isStaleStateMessage(result.message)) router.refresh();
         return;
       }
@@ -298,7 +298,7 @@ export function TermsScreen({
                       <dd>{scheduleLine(today, selected.effectiveDate, previousVersion)}</dd>
                       <dt className="text-erp-label">동의</dt>
                       <dd>
-                        <b className="font-medium">{agreementPlan(selected.isReagreementRequired).name}</b> · {agreementPlan(selected.isReagreementRequired).text}
+                        <b className="font-medium">{agreementPlan(selected.termsTypeCode, selected.isReagreementRequired).name}</b> · {agreementPlan(selected.termsTypeCode, selected.isReagreementRequired).text}
                       </dd>
                     </dl>
                   }

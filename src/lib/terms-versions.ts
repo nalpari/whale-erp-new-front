@@ -45,7 +45,7 @@ export async function getTermsAgreements(id: number, { page, pageSize, keyword, 
   return get(`/terms-versions/${id}/agreements?${query}`);
 }
 
-/** POST /terms-versions — 꺼진 채로 들어가고 시행일 0시 배치가 켠다 */
+/** POST /terms-versions — 꺼진 채로 들어가고 시행일에 전환 배치(매시 정각)가 켠다 */
 export async function createTermsVersion(body: CreateTermsVersionInput): Promise<{ termsVersionId: number }> {
   return send("/terms-versions", "POST", body);
 }

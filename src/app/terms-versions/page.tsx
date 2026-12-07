@@ -8,7 +8,7 @@ import { TermsScreen } from "./terms-screen";
 // 이용약관 관리(/terms-versions, 플랫폼 시스템관리 · F-OFBCVL). 목업 docs/mockup/system/terms.html · 데모 system/terms.mjs 를 옮겼다(결정은 목업 머리 주석 Q1~Q6).
 // 왼쪽은 약관 유형(공통코드 TERMS_TYPE), 오른쪽 위는 고른 유형의 버전 목록, 아래는 고른 버전의 정보 · 본문이다. 고른 유형 · 버전은 주소(?type · ?id)에 둔다.
 // 플랫폼 계정(PM · PA)만 들어온다 — BP 계정 · 메뉴 권한 없음은 api 가 403 을 주고 error.tsx 가 받는다. 메뉴는 api 마이그레이션이 넣는다.
-// 상태(적용 중 · 시행 예정 · 지난 버전)는 api 가 시행일로 셈해 주고 한글은 GET /enums/TermsVersionState 다. 새 버전은 시행일 0시 배치가 켠다.
+// 상태(적용 중 · 시행 예정 · 지난 버전)는 api 가 시행일로 셈해 주고 한글은 GET /enums/TermsVersionState 다. 새 버전은 시행일에 전환 배치(매시 정각)가 켠다.
 export default async function TermsVersionsPage({ searchParams }: PageProps<"/terms-versions">) {
   const params = await searchParams;
   const [types, states, channels] = await Promise.all([getTermsTypes(), getEnum("TermsVersionState"), getEnum("TermsAgreementChannel")]);

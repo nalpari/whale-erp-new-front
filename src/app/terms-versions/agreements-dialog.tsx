@@ -13,7 +13,7 @@ import { getTermsAgreementsAction } from "./actions";
 // 동의 이력 팝업(목업 #pop-tm-logs) — 그 버전에 동의한 줄을 늦게 동의한 것부터. 한 쪽 20 · 50, 제목 줄 오른쪽 끝에 총 건수 · 한 쪽 건수(1팀 변경이력 팝업과 같다).
 // 열은 유형에 따라 다르다 — BP 회원가입용 둘(관리자)은 아이디 · 권한, 직원 근무 앱 약관은 로그인 이메일 · 근무지.
 // 동의 경로 한글은 api(GET /enums/TermsAgreementChannel — 회원가입 · 최초 로그인 · 재동의 · 약관변경)로 통일한다. 목업의 직원 쪽 표기(앱 가입 · 첫 출퇴근 · 앱 설정)는 쓰지 않는다.
-// 위치정보는 동의 경로 · 접속 IP 를 남기지 않아 늘 비어 있다 — 경로 거르기를 두지 않고 안내한다. 약관변경(0시 배치) 줄은 접속 IP 가 없다.
+// 위치정보는 동의 경로 · 접속 IP 를 남기지 않아 늘 비어 있다 — 경로 거르기를 두지 않고 안내한다. 약관변경(전환 배치) 줄은 접속 IP 가 없다.
 
 const NIL = <span className="text-erp-muted">-</span>;
 const listOf = (names: string[]) => (names.length ? names.join(", ") : NIL);

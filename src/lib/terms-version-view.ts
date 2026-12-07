@@ -96,6 +96,9 @@ export function noticeWarning(today: string, effectiveDate: string): string | nu
   return days < NOTICE_DAYS ? `시행일까지 ${days}일 남았습니다. 표준안 제3조는 적용일 7일 전부터 공지하도록 합니다. 저장은 됩니다.` : null;
 }
 
+/** 제목 · 본문의 NUL 문자 — api 가 같은 문구로 막는데(NO_NUL) 어느 칸 것인지 문구로 가를 수 없어 저장 전에 칸 아래로 먼저 막는다 */
+const NUL_MESSAGE = "쓸 수 없는 문자가 있습니다.";
+
 export type TermsForm = { version: string; title: string; effectiveDate: string; content: string; isReagreementRequired: boolean };
 /** 검사하는 칸 — 화면 위→아래 순서(첫 오류 칸으로 옮길 때 이 순서로 찾는다) */
 export const TERMS_FORM_FIELDS = ["version", "title", "effectiveDate", "content"] as const satisfies readonly (keyof TermsForm)[];
@@ -133,6 +136,7 @@ export function validateTermsForm(
   }
   const title = form.title.trim();
   if (!title) errors.title = "제목을 입력해 주세요.";
+  else if (title.includes(" ")) errors.title = NUL_MESSAGE;
   else if (title.length > TITLE_MAX) errors.title = `제목은 ${TITLE_MAX}자까지 입력할 수 있습니다.`;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.effectiveDate)) errors.effectiveDate = "시행일을 선택해 주세요.";
   else if (form.effectiveDate <= today) errors.effectiveDate = "시행일은 내일 이후로 선택해 주세요.";
@@ -158,6 +162,7 @@ export function validateTermsForm(
   }
   const content = form.content.trim();
   if (!content) errors.content = "본문을 입력해 주세요.";
+  else if (content.includes(" ")) errors.content = NUL_MESSAGE;
   else if (content.length > CONTENT_MAX) errors.content = `본문은 ${CONTENT_MAX.toLocaleString("ko-KR")}자까지 입력할 수 있습니다.`;
   return errors;
 }
@@ -172,7 +177,7 @@ export function fieldOfMessage(message: string): TermsFormField | null {
   return null;
 }
 
-/** 시행 예정 버전만 고치고 지울 수 있다(api 409 「시행 예정 버전만 …」). 그 문구면 목록을 다시 받는다 — 0시를 넘겨 이미 적용됐을 수 있다 */
+/** 시행 예정 버전만 고치고 지울 수 있다(api 409 「시행 예정 버전만 …」). 그 문구면 목록을 다시 받는다 — 시행일이 되어 전환 배치(매시)가 이미 적용했을 수 있다 */
 export const isStaleStateMessage = (message: string) => message.startsWith("시행 예정 버전만");
 
 /**
@@ -233,9 +238,21 @@ export function scheduleLine(today: string, effectiveDate: string, previousVersi
  */
 export const isReagreementLocked = (termsTypeCode: string) => agreementKindOf(termsTypeCode) === "location";
 
-/** 시행 예정 버전의 동의 방식 — 재동의 여부로 가른다(Q1 · Q6) */
-export function agreementPlan(isReagreementRequired: boolean): { name: string; text: string } {
-  return isReagreementRequired
-    ? { name: "재동의", text: "시행 뒤 다음 로그인 때 다시 동의받습니다." }
-    : { name: "간주 동의", text: "시행일 0시에 동의해 있던 계정을 동의한 것으로 봅니다." };
+/**
+ * 시행 예정 버전의 동의 방식 — 재동의 여부와 약관 종류로 가른다(Q1 · Q6, api 전환 배치).
+ * - 재동의: 관리자 약관은 다음 login-info 때 관리자 웹 팝업으로 받는다. 직원 근무 앱 재동의는 api 에 아직 없어 직원 약관은 다시 묻지 않는다
+ *   (간주 동의도 남지 않는다). 위치정보는 늘 재동의다(isReagreementLocked).
+ * - 간주 동의: 시행일에 동의해 있던 계정을 동의로 본다 — 관리자는 사용 중 계정만(미사용으로 빠진 계정은 돌아와 로그인할 때 재동의 팝업),
+ *   직원은 탈퇴 계정을 뺀다.
+ */
+export function agreementPlan(termsTypeCode: string, isReagreementRequired: boolean): { name: string; text: string } {
+  const kind = agreementKindOf(termsTypeCode);
+  if (kind === "location") return { name: "재동의", text: "새 버전이 시행되면 모든 직원에게 다시 동의받습니다." };
+  if (isReagreementRequired)
+    return kind === "admin"
+      ? { name: "재동의", text: "시행 뒤 관리자 웹에서 다시 동의받습니다." }
+      : { name: "재동의", text: "직원 근무 앱 재동의는 아직 없어 시행 뒤 직원에게 다시 묻지 않습니다." };
+  return kind === "admin"
+    ? { name: "간주 동의", text: "시행일에 동의해 있던 사용 중 관리자 계정을 동의한 것으로 봅니다." }
+    : { name: "간주 동의", text: "시행일에 동의해 있던 직원(탈퇴 제외)을 동의한 것으로 봅니다." };
 }

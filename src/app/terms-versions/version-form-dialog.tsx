@@ -7,6 +7,7 @@ import { TermsMarkdown } from "@/components/site/terms-markdown";
 import { WideDialog } from "@/components/site/wide-dialog";
 import type { ManagedTermsVersion, ManagedTermsVersionDetail, TermsTypeSummary } from "@/lib/terms-versions";
 import {
+  agreementPlan,
   defaultEffectiveDate,
   fieldOfMessage,
   isReagreementLocked,
@@ -27,7 +28,7 @@ import { createTermsVersionAction, updateTermsVersionAction } from "./actions";
 // 위치정보는 재동의를 끌 수 없어(api reagreementError) 켠 채로 잠근다.
 // 검사는 api 와 같은 문구로 먼저 하고(validateTermsForm), api 가 준 칸 문구(400 · 409)는 그 칸 아래에(수정은 버전 칸이 읽기 전용이라
 // 버전 문구도 띠로), 그 밖은 띠로 보인다.
-// 수정 중 0시를 넘겨 이미 적용됐거나 그사이 지워졌으면 다시 눌러도 같은 실패다 — 고친 본문을 버리지 않게 창은 두고 띠로 알리며,
+// 수정 중 시행일이 되어 이미 적용됐거나 그사이 지워졌으면 다시 눌러도 같은 실패다 — 고친 본문을 버리지 않게 창은 두고 띠로 알리며,
 // 등록 권한이 있으면 [이 내용으로 새 버전 등록]으로 같은 내용을 새 버전 등록으로 잇는다. 목록은 창을 닫을 때 새로 받는다.
 // 시행일까지 7일이 안 남으면 경고만 하고 막지 않는다(표준안 제3조, 화면에서만 판단).
 
@@ -158,7 +159,7 @@ export function VersionFormDialog({
         setErrors(next);
         return focusFirst(next);
       }
-      // 0시를 넘겨 이미 적용됐거나 그 사이 지워졌다 — 다시 눌러도 같은 실패다. 고친 내용을 버리지 않게 창은 두고 띠로 알린다
+      // 시행일이 되어 이미 적용됐거나 그 사이 지워졌다 — 다시 눌러도 같은 실패다. 고친 내용을 버리지 않게 창은 두고 띠로 알린다
       if (editing && (isStaleStateMessage(result.message) || result.status === 404)) {
         setBlocked(true);
         refreshOnClose.current = true;
@@ -274,8 +275,8 @@ export function VersionFormDialog({
             {reagreementLocked
               ? "위치정보 약관은 새 버전이 시행되면 모든 직원에게 다시 동의받습니다 — 재동의를 끌 수 없습니다."
               : form.isReagreementRequired
-              ? "시행 뒤 다음 로그인 때 다시 동의받습니다. 수집 항목 · 목적이 늘거나 보유 기간이 길어지거나 제3자 제공이 생길 때 켭니다."
-              : "끄면 간주 동의입니다 — 시행일 0시에 동의해 있던 계정을 동의한 것으로 봅니다."}
+              ? `${agreementPlan(type.termsTypeCode, true).text} 수집 항목 · 목적이 늘거나 보유 기간이 길어지거나 제3자 제공이 생길 때 켭니다.`
+              : `끄면 간주 동의입니다 — ${agreementPlan(type.termsTypeCode, false).text}`}
           </p>
         </div>
 
