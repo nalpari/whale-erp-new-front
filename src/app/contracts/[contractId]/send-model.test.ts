@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { redirect, unstable_rethrow } from "next/navigation.js";
 import { ApiError } from "../../../lib/api-error.ts";
-import { callSave, deleteFailureOf, END_UNKNOWN, saveFailureOf, SAVE_CALL_LOST, saveOutcomeUnknown, SEND_UNKNOWN, sendFailedTarget, resendDialogCopy, inviteResendCopy, sendFailureOf, sendNoticeOf, signingResendCopy, canShowResend, sendBodyOf, canShowEnd, endDialogCopy, endSeenChanged } from "./send-model.ts";
+import { callSave, deleteFailureOf, END_UNKNOWN, saveFailureOf, SAVE_CALL_LOST, saveOutcomeUnknown, SEND_UNKNOWN, sendFailedTarget, resendDialogCopy, inviteResendCopy, invitationResendCopy, invitationFailureOf, invitationResentToast, paperOutcomeOf, sendFailureOf, sendNoticeOf, signingResendCopy, canShowResend, sendBodyOf, canShowEnd, endDialogCopy, endSeenChanged } from "./send-model.ts";
 
 test("sendFailureOf — 접수 여부 모름은 보내기를 막고 상세를 다시 읽는다", () => {
   assert.deepEqual(sendFailureOf(502, "SEND_UNCONFIRMED", "알림톡이 접수됐는지 알 수 없습니다"), {
@@ -46,6 +46,8 @@ test("sendFailureOf — 나가지 않은 실패는 api 문장 그대로, 다시 
 
 test("sendFailedTarget — 저장 뒤 보내기가 실패한 502 만 그 계약 상세로 옮긴다", () => {
   assert.equal(sendFailedTarget(502, { code: "SEND_FAILED", contractId: 7 }), "/contracts/7?send=failed");
+  // 종이 계약 등록은 됐고 가입 초대만 못 보냈다(api 본문 status SIGNED · delivery INVITE, WHALEERP-803)
+  assert.equal(sendFailedTarget(502, { code: "SEND_FAILED", contractId: 7, status: "SIGNED", delivery: "INVITE", failure: "REJECTED" }), "/contracts/7?send=failed&delivery=INVITE&failure=REJECTED");
   assert.equal(sendFailedTarget(502, { code: "SEND_UNCONFIRMED", contractId: 7 }), "/contracts/7?send=unconfirmed");
   for (const [status, body] of [
     [409, { code: "SEND_FAILED", contractId: 7 }],
@@ -61,7 +63,11 @@ test("sendFailedTarget — 저장 뒤 보내기가 실패한 502 만 그 계약 
 test("sendNoticeOf — 되돌아간 상태에 따라 다시 저장 · 재발송을 안내하고, 정해진 이름만 받는다", () => {
   assert.match(sendNoticeOf("failed", "DRAFT") ?? "", /작성 중으로 두었습니다/);
   assert.match(sendNoticeOf("failed", "PENDING_SEND") ?? "", /재발송해 주세요/);
+  // 종이 계약 등록은 됐고 가입 초대만 나가지 못했다(WHALEERP-803)
+  assert.match(sendNoticeOf("failed", "SIGNED", "INVITE") ?? "", /종이 계약은 등록했지만 가입 초대 알림톡을 보내지 못했습니다.*\[가입 초대 재발송\]/);
   assert.match(sendNoticeOf("unconfirmed", "PENDING_SEND") ?? "", /두 번 갈 수 있습니다/);
+  assert.match(sendNoticeOf("failed", "SIGNED", "AFFILIATION", "NOT_SENT") ?? "", /^종이 계약은 등록했지만 소속 추가 확인 요청 알림톡을 보내지 못했습니다\. 잠시 뒤/);
+  assert.match(sendNoticeOf("unconfirmed", "SIGNED", "INVITE") ?? "", /^종이 계약은 등록했지만 가입 초대 알림톡이 접수됐는지.*\[가입 초대 재발송\]/);
   for (const raw of [undefined, "", "toString", ["failed"]]) assert.equal(sendNoticeOf(raw, "DRAFT"), null);
 });
 
@@ -334,4 +340,32 @@ test("endSeenChanged — 확인창을 연 뒤 상태 · 마지막 발송 시각 
   // 가입 여부만 바뀌어도 문구가 달라진다 — 다시 열게 한다
   assert.equal(endSeenChanged(seen, { ...seen, staffJoined: false }), true);
   assert.equal(endSeenChanged({ status: "PENDING_SEND", sentAt: null, staffJoined: false }, { status: "PENDING_SEND", sentAt: null, staffJoined: false }), false);
+});
+
+test("invitationResendCopy — 이름이 있으면 그 직원, 없으면 「직원」, 계약은 서명 완료 그대로라고 알린다(WHALEERP-803)", () => {
+  assert.match(invitationResendCopy("남도현").body[0], /^남도현 님의 휴대전화번호로/);
+  assert.match(invitationResendCopy(null).body[0], /^직원 휴대전화번호로/);
+  assert.match(invitationResendCopy(null).body[1], /서명 완료 그대로/);
+});
+
+test("paperOutcomeOf — 종이 계약 등록의 502(계약 ID 있음)는 상세로, 그 밖의 5xx 는 결과 모름, 발송 설정 없음 503 · 4xx 는 오류 그대로(WHALEERP-803)", () => {
+  assert.deepEqual(paperOutcomeOf(502, { code: "SEND_FAILED", contractId: 7, delivery: "INVITE" }), { kind: "sendFailed", target: "/contracts/7?send=failed&delivery=INVITE" });
+  assert.deepEqual(paperOutcomeOf(502, { code: "SEND_UNCONFIRMED", contractId: 7 }), { kind: "sendFailed", target: "/contracts/7?send=unconfirmed" });
+  for (const [status, body] of [[502, null], [504, null], [500, { message: "Internal server error" }], [502, { code: "SEND_FAILED" }]] as const)
+    assert.deepEqual(paperOutcomeOf(status, body), { kind: "unknown" });
+  assert.equal(paperOutcomeOf(503, { statusCode: 503, message: "대체 문자 발신번호(BIZPPURIO_SMS_FROM)가 없어 가입 초대를 보낼 수 없습니다." }), null);
+  assert.equal(paperOutcomeOf(409, { code: "SEND_PHONE_NOT_MOBILE", message: "휴대폰 번호가 아니라" }), null);
+});
+
+test("invitationFailureOf — 그사이 보낼 수 없게 됐으면 보내기만 막고(blocked) 까닭을 남긴다, 그 밖은 재발송과 같다", () => {
+  assert.deepEqual(invitationFailureOf(409, "INVITATION_NOT_RESENDABLE", "직원이 이미 가입했습니다."), { ok: false, error: "직원이 이미 가입했습니다.", code: "INVITATION_NOT_RESENDABLE", recheck: false, blocked: true });
+  assert.equal(invitationFailureOf(409, undefined, "다른 요청").recheck, true);
+  assert.equal(invitationFailureOf(null, undefined, "").recheck, true);
+});
+
+test("invitationResentToast — 실제로 보낸 것으로 알린다", () => {
+  assert.equal(invitationResentToast("SIGNUP_INVITE"), "가입 초대를 다시 보냈습니다.");
+  assert.equal(invitationResentToast("AFFILIATION_CONFIRM"), "소속 추가 확인 요청을 다시 보냈습니다.");
+  assert.equal(invitationResentToast("RETURN_CONFIRM"), "복귀 확인 요청을 다시 보냈습니다.");
+  assert.equal(invitationResentToast(null), "가입 초대를 다시 보냈습니다.");
 });

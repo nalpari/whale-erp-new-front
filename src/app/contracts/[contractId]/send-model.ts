@@ -80,6 +80,20 @@ export function signingResendCopy(name: string | null | undefined): { title: str
   };
 }
 
+/**
+ * 가입 초대 재발송 확인창 문구(WHALEERP-803) — 가입 전 직원의 서명 완료 종이 계약. api 가 보낼 때 그 번호를 다시 판별해 가입 초대 알림톡
+ * 이거나 소속 추가 확인 요청이라 둘을 함께 알린다(inviteResendCopy 와 같은 까닭). 근로계약서는 서명 완료 그대로라 서명 기한은 말하지 않는다
+ */
+export function invitationResendCopy(name: string | null | undefined): { title: string; body: string[] } {
+  return {
+    title: "가입 초대를 다시 보내시겠습니까?",
+    body: [
+      `${name ? `${name} 님의 ` : "직원 "}휴대전화번호로 다시 보냅니다. 그 번호로 가입한 계정이 없으면 가입 초대 알림톡(초대 코드)을, 있으면 소속 추가 확인 · 복귀 확인 요청(알림톡 · 메일)을 보냅니다.`,
+      "초대 코드와 요청은 보낸 날부터 30일 동안 유효하고, 앞서 보낸 것은 쓸 수 없습니다. 근로계약서는 서명 완료 그대로입니다.",
+    ],
+  };
+}
+
 /** 재발송이 끝났을 때의 토스트 — 직원 목록 · 상세의 재발송과 근로계약 상세의 재발송이 같이 쓴다(통합테스트 IT-CONT-006, 2026-11-13 — 근로계약 상세만 알림이 없었다) */
 export const RESEND_DONE = "근로계약서를 다시 보냈습니다.";
 
@@ -171,6 +185,33 @@ export function sendFailedTarget(status: number, body: unknown): string | null {
   return `/contracts/${contractId}?send=${kind}${to ? `&delivery=${to}` : ""}${why ? `&failure=${why}` : ""}`;
 }
 
+/**
+ * 종이 계약 등록(라우트 /contracts/paper)의 api 실패 응답 가운데 「저장 실패가 아닌 것」(WHALEERP-803). 등록 = 초대 발송이라
+ * - 502 SEND_FAILED · SEND_UNCONFIRMED(계약 ID 있음): 등록은 됐고 알림톡만 — 그 상세로(sendFailedTarget)
+ * - 그 밖의 5xx(api 발송 설정 없음 503 은 빼고): 결과 모름 — 다시 등록하면 같은 계약서를 두 번 올린다(서버 액션 저장의 unknown 과 같다)
+ * 둘 다 아니면 null — 화면에 보일 오류다(4xx · 발송 설정 없음 503). 순서가 중요하다: 계약 ID 가 있는 502 를 결과 모름으로 먼저 잡으면
+ * 상세로 옮기지 못한다
+ */
+export function paperOutcomeOf(status: number, body: unknown): { kind: "sendFailed"; target: string } | { kind: "unknown" } | null {
+  const target = sendFailedTarget(status, body);
+  if (target) return { kind: "sendFailed", target };
+  if (status >= 500 && !isApiSendRefusal(status, body)) return { kind: "unknown" };
+  return null;
+}
+
+/** 가입 초대 재발송 실패(WHALEERP-803) — 그사이 보낼 수 없게 됐으면(가입 · 퇴직 처리, 409 INVITATION_NOT_RESENDABLE) 보내기만 막고 까닭을 남긴다(blocked). 그 밖은 재발송과 같다 */
+export function invitationFailureOf(status: number | null, code: string | undefined, message: string): SendFailure {
+  if (status === 409 && code === "INVITATION_NOT_RESENDABLE") return { ok: false, error: message, code, recheck: false, blocked: true };
+  return sendFailureOf(status, code, message);
+}
+
+/** 가입 초대 재발송 뒤 토스트 — api 가 다시 판별해 실제로 보낸 것(draftAction)으로 고른다. 모르면 가입 초대 */
+export function invitationResentToast(draftAction: string | null | undefined): string {
+  if (draftAction === "AFFILIATION_CONFIRM") return "소속 추가 확인 요청을 다시 보냈습니다.";
+  if (draftAction === "RETURN_CONFIRM") return "복귀 확인 요청을 다시 보냈습니다.";
+  return "가입 초대를 다시 보냈습니다.";
+}
+
 /** 못 보낸 알림톡 — 가입 초대 · 소속 추가 확인 요청(api 본문 delivery). 모르면 null */
 type Delivery = "INVITE" | "AFFILIATION";
 const deliveryOf = (raw: unknown): Delivery | null => (raw === "INVITE" || raw === "AFFILIATION" ? raw : null);
@@ -199,6 +240,9 @@ export const SAVE_UNKNOWN_NEW =
 export function sendNoticeOf(raw: unknown, status: string | null, delivery?: unknown, failure?: unknown): string | null {
   const to = deliveryOf(delivery);
   const talk = to === "INVITE" ? "가입 초대 알림톡" : to === "AFFILIATION" ? "소속 추가 확인 요청 알림톡" : "알림톡";
+  // 종이 계약(서명 완료)은 [재발송]이 없고 [가입 초대 재발송]이다(WHALEERP-803)
+  if (raw === "unconfirmed" && status === "SIGNED")
+    return `종이 계약은 등록했지만 ${talk}이 접수됐는지 알 수 없습니다. 직원에게 받았는지 확인한 뒤 필요하면 상세의 [가입 초대 재발송]으로 보내 주세요 — 다시 보내면 두 번 갈 수 있습니다.`;
   if (raw === "unconfirmed")
     return `저장했지만 ${talk}이 접수됐는지 알 수 없습니다. 직원에게 받았는지 확인한 뒤 재발송해 주세요 — 다시 보내면 두 번 갈 수 있습니다.`;
   if (raw === "unknown")
@@ -206,6 +250,9 @@ export function sendNoticeOf(raw: unknown, status: string | null, delivery?: unk
   if (raw !== "failed") return null;
   const check = failureKindOf(failure) === "NOT_SENT" ? "잠시 뒤" : "휴대전화번호를 확인하고";
   if (status === "DRAFT") return `${talk}을 보내지 못해 작성 중으로 두었습니다. ${check} 이어 쓰기에서 다시 저장해 주세요.`;
+  // 종이 계약 등록은 됐고 가입 초대만 나가지 못했다(WHALEERP-803) — 상세의 [가입 초대 재발송]으로 다시 보낸다
+  // 그사이 가입 · 퇴직하면 버튼이 없다 — 「있으면」으로 말한다(PR-Agent)
+  if (status === "SIGNED") return `종이 계약은 등록했지만 ${talk}을 보내지 못했습니다. ${check} 상세에 [가입 초대 재발송]이 있으면 다시 보내 주세요.`;
   if (status === "CORRECTION_REQUESTED")
     return `고친 내용은 저장했지만 ${talk}을 보내지 못해 직원 수정 요청으로 두었습니다. ${check} 「수정」에서 다시 저장해 주세요.`;
   return `고친 내용은 저장했지만 ${talk}을 보내지 못했습니다. ${check} 재발송해 주세요.`;

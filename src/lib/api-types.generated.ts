@@ -2461,6 +2461,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contracts/{contractId}/invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 가입 초대 재발송(WHALEERP-803, CTR-23) — 가입 전 재직 직원의 서명 완료 종이 계약에서 직원 근무 앱 가입 초대를 다시 보낸다. 그
+         *     번호에 계정이 없으면 새 초대 코드로 가입 초대 알림톡, 계정이 있으면 소속 추가 확인 요청(알림톡 · 메일)이다. 앞서 나간 초대는 무효다.
+         *     계약은 서명 완료 그대로다. 기존 직원에게 보내므로 수정 권한이다(재발송과 같다).
+         */
+        post: operations["ContractSendController_resendInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contracts/{contractId}/end": {
         parameters: {
             query?: never;
@@ -8563,6 +8584,12 @@ export interface components {
             canResend: boolean;
             /** @description 직원이 가입을 마쳤는가 — 서명 거절 · 계약 기간 만료 재발송이 앱(서명 대기)으로 가는지 가입 초대(서명 요청 전)로 가는지 확인창 문구를 가른다 */
             staffJoined: boolean;
+            /**
+             * @description 가입 초대를 다시 보낼 수 있는가(POST …/invitation, WHALEERP-803) — 종이 계약 · 서명 완료이고 직원이 아직 가입하지 않았고 재직
+             *     중(퇴직일 없음)이다. 상세 화면이 [가입 초대 재발송] 버튼을 이 값으로 보인다. 정책만 본다 — 유선번호 · 발송 설정 없음 · 그 계정이
+             *     이 점포에 재직 중은 true 여도 보낼 때 막힌다(재발송과 같다)
+             */
+            canResendInvitation: boolean;
             /** @description 직원의 신고 정보(주민등록번호 · 급여 계좌) — 읽기만. 풀 수 없어도 상세는 열리고 이 칸만 UNAVAILABLE 이다 */
             taxProfile: components["schemas"]["ContractTaxProfileDto"];
         };
@@ -8614,6 +8641,16 @@ export interface components {
             signDeadlineAt: string | null;
             contractId: number;
             /** @description 이번 발송 일시 */
+            sentAt: string;
+        };
+        ResendInvitationResponseDto: {
+            /**
+             * @description 보낸 것 — 가입 초대(계정 없는 번호) · 소속 추가 확인 요청 · 복귀 확인 요청(계정이 있는 번호)
+             * @enum {string}
+             */
+            draftAction: "SIGNUP_INVITE" | "AFFILIATION_CONFIRM" | "RETURN_CONFIRM";
+            contractId: number;
+            /** @description 이번 발송 일시 — 초대 코드 · 링크 · 요청은 이때부터 30일 쓸 수 있다 */
             sentAt: string;
         };
         EndContractDto: {
@@ -19776,6 +19813,72 @@ export interface operations {
                 content?: never;
             };
             /** @description 가입 초대 · 소속 추가 확인 요청 알림톡일 때만 — 직원 앱 주소(STAFF_APP_URL)가 없거나 https 가 아님(두 초대 모두 — 알림톡 버튼 링크) · 대체 문자 발신번호(BIZPPURIO_SMS_FROM)가 없음 · 그 알림톡 템플릿이 없거나 꺼졌거나 버튼 설정이 맞지 않음 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ContractSendController_resendInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                contractId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResendInvitationResponseDto"];
+                };
+            };
+            /** @description 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 근로계약 관리 수정 권한 없음 · 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 계약 · 업무 범위 밖 · 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVITATION_NOT_RESENDABLE(종이 계약 · 서명 완료 · 가입 전 · 재직 중이 아님 — 그사이 가입했거나 퇴직 처리됨, canResendInvitation) · SEND_PHONE_NOT_MOBILE(휴대폰 번호가 아님) · 코드 없음 「이 점포에 이미 재직 중인 직원입니다.」(그 번호의 계정이 이 점포에 재직 중) · 다른 요청이 먼저 고침 · STORE_NOT_OPERATING(근무지 점포가 운영 중이 아님) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 본문 contractId · delivery INVITE | AFFILIATION — SEND_FAILED(나가지 않음, 되돌렸고 다시 보낼 수 있음 — 본문 status 는 SIGNED 그대로) · SEND_UNCONFIRMED(접수 여부 모름 또는 되돌리기 실패 — 상세를 다시 읽을 것) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 주소(STAFF_APP_URL)가 없거나 https 가 아님 · 대체 문자 발신번호(BIZPPURIO_SMS_FROM)가 없음 · 그 알림톡 템플릿이 없거나 꺼졌거나 버튼 설정이 맞지 않음 */
             503: {
                 headers: {
                     [name: string]: unknown;

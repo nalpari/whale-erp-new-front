@@ -700,12 +700,28 @@ export function ContractForm({
       if (files.employment) data.set("employmentContract", files.employment);
       if (files.wage) data.set("wageContract", files.wage);
       if (draftId) data.set("contractId", String(draftId));
-      let result: SaveResult & { ok?: boolean; contractId?: number | null; status?: string | null; draftAction?: string | null };
+      let result: SaveResult & { ok?: boolean; contractId?: number | null; status?: string | null; draftAction?: string | null; sendFailed?: string; unknown?: boolean };
       try {
         const res = await postPaper(data);
-        result = (res.body ?? { error: `요청이 실패했습니다 (HTTP ${res.status})` }) as typeof result;
+        // 라우트는 결과를 200 으로 싣고, 5xx 로 답하는 것은 api 발송 설정 없음 503({ error })뿐이다. 그 밖의 5xx(앞단 502 · 504 — 본문이 JSON 이어도)는
+        // 라우트가 등록을 마쳤을 수 있어 결과 모름이다 — 등록 = 초대 발송이라 다시 등록하면 두 번 간다(PR-Agent)
+        // 라우트가 확인한 발송 설정 없음(refusal)만 — 앞단이 같은 모양의 503 을 줘도 결과 모름으로(PR-Agent)
+        const refusal = res.status === 503 && (res.body as { refusal?: unknown } | null)?.refusal === true;
+        result = (res.status >= 500 && !refusal ? { error: "", unknown: true } : (res.body ?? { error: `요청이 실패했습니다 (HTTP ${res.status})` })) as typeof result;
       } catch {
-        result = { error: "서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요." };
+        // 호출 자체가 끊겼다 — 등록됐을 수 있다(서버 액션 저장의 SAVE_CALL_LOST 와 같다)
+        result = { error: "", unknown: true };
+      }
+      // 결과를 모른다 — 이어 쓰기는 그 상세로 옮겨 알리고, 새 계약은 같은 폼으로 다시 등록하지 못하게 막는다(서버 액션 저장과 같다, front 리뷰)
+      if (result.unknown) {
+        if (draftId) {
+          // 업로드 중 다른 화면으로 떠났으면 끌고 오지 않는다(서버 액션 저장과 같다)
+          if (mounted.current) router.replace(at(withBack(`/contracts/${draftId}?send=unknown`, back)));
+          return;
+        }
+        setLocked(true);
+        fail(SAVE_UNKNOWN_NEW);
+        return;
       }
       if (result.ok) {
         // 저장 뒤 안내는 서버 액션과 같이 저장 응답으로 고른다(종이 계약 등록이면 체결 완료 — 쿠키 savedCookieOf, WHALEERP-132)
@@ -714,6 +730,13 @@ export function ContractForm({
         // 등록한 계약 상세로(2026-12-02 사용자 지정, 전엔 목록). 계약 ID 를 받지 못한 옛 응답이면 목록으로
         const list = draftId ? listAfterSave(back, body.storeId) : listAfterNewContract(back, body.storeId);
         router.push(at(result.contractId ? withBack(`/contracts/${result.contractId}`, list) : list));
+        return;
+      }
+      // 등록은 됐는데 가입 초대 알림톡이 나가지 못했다(WHALEERP-803) — 그 계약 상세가 까닭과 [가입 초대 재발송]을 보인다
+      if (result.sendFailed) {
+        const list = draftId ? listAfterSave(back, body.storeId) : listAfterNewContract(back, body.storeId);
+        // 업로드 중 다른 화면으로 떠났으면 끌고 오지 않는다(결과 모름 분기와 같다)
+        if (mounted.current) router.push(at(withBack(result.sendFailed, list)));
         return;
       }
       // 기간이 겹치는 체결 완료(SIGNED_CONTRACT_OVERLAP)면 바로잡기를 묻는다. 재계약은 api 가 RENEWAL_SIGNED_OVERLAP 으로 막기만 해
@@ -870,9 +893,18 @@ export function ContractForm({
         {actionButtons}
       </div>
       {/* 직원 초대로 들어와도 제목이 「근로계약서 초안 작성」이라 초대가 어떻게 되는지 안 보였다 — 무엇을 누르면 무엇이 가는지 한 줄로(2026-11-19 사용자 지정).
-          새 직원 · 전자계약일 때만 — 종이 계약 · 수정 요청 · 재계약은 가입 초대를 보내지 않는다 */}
-      {!paper && !correction && previousContractId === undefined && <GuideNote>
-          근로계약서를 작성해 [서명 요청]하면, <u>직원에게 직원 근무 앱 가입 초대가 발송</u>됩니다.
+          새 직원일 때만 — 수정 요청 · 재계약은 이미 앱에 가입한 직원이라 보내지 않는다. 종이 계약도 등록하면 가입 전 직원에게 가입 초대가
+          간다(WHALEERP-803, CTR-23 — 계약은 서명 완료로 남고 직원은 가입 뒤 날인 없이 신고 정보 입력으로 넘어간다) */}
+      {!correction && previousContractId === undefined && <GuideNote>
+          {paper ? (
+            <>
+              [종이 계약 등록]하면, 앱에 가입하지 않은 직원에게 <u>직원 근무 앱 가입 초대가 발송</u>됩니다.
+            </>
+          ) : (
+            <>
+              근로계약서를 작성해 [서명 요청]하면, <u>직원에게 직원 근무 앱 가입 초대가 발송</u>됩니다.
+            </>
+          )}
         </GuideNote>}
 
       {/* 묶음 사이 32px · 묶음 안 줄 사이 24px(2026-11-19 사용자 지정 정리안) */}

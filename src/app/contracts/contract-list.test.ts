@@ -14,6 +14,7 @@ import {
   savedCookieOf,
   savedKindOf,
   savedNoticeOf,
+  SAVED_TOASTS,
   sentText,
   statusNotes,
   toSearch,
@@ -239,7 +240,17 @@ test("api 가 가입 상태를 아직 싣지 않으면 발송 대기에 판별�
 
 test("저장 뒤 안내 — 임시저장 · 종이 계약은 상태로, 보낸 저장은 api 가 싣는 「실제로 한 처리」로 고른다", () => {
   assert.equal(savedKindOf({ status: "DRAFT", draftAction: null }), "DRAFT");
-  assert.equal(savedKindOf({ status: "SIGNED", draftAction: "SIGNUP_INVITE" }), "PAPER");
+  // 종이 계약 등록이 가입 초대를 보냈으면 그것까지(WHALEERP-803), 보낸 것이 없으면 등록만
+  assert.equal(savedKindOf({ status: "SIGNED", draftAction: "SIGNUP_INVITE" }), "PAPER_SIGNUP_INVITE");
+  assert.equal(savedKindOf({ status: "SIGNED", draftAction: "AFFILIATION_CONFIRM" }), "PAPER_AFFILIATION_CONFIRM");
+  assert.equal(savedKindOf({ status: "SIGNED", draftAction: "RETURN_CONFIRM" }), "PAPER_RETURN_CONFIRM");
+  assert.equal(savedKindOf({ status: "SIGNED", draftAction: "IMMEDIATE_SEND" }), "PAPER");
+  assert.equal(savedKindOf({ status: "SIGNED", draftAction: null }), "PAPER");
+  // 종이 계약 등록은 체결 완료라 초대를 보냈어도 토스트다
+  for (const k of ["PAPER_SIGNUP_INVITE", "PAPER_AFFILIATION_CONFIRM", "PAPER_RETURN_CONFIRM"]) {
+    assert.ok(SAVED_TOASTS.has(k));
+    assert.ok(savedNoticeOf(k));
+  }
   assert.equal(savedKindOf({ status: "PENDING_SEND", draftAction: "SIGNUP_INVITE" }), "SIGNUP_INVITE");
   assert.equal(savedKindOf({ status: "PENDING_SIGNATURE", draftAction: "AFFILIATION_CONFIRM" }), "AFFILIATION_CONFIRM");
   assert.equal(savedKindOf({ status: "PENDING_SIGNATURE", draftAction: "RETURN_CONFIRM" }), "RETURN_CONFIRM");

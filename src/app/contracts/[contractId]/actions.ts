@@ -6,7 +6,7 @@ import { actionFailure, ApiError, bpHref, expiredFailureOf, send } from "@/lib/a
 import type { components } from "@/lib/api-types.generated";
 import { listAfterSave, withBack } from "../contract-list";
 import { type SaveResult } from "../new/contract-form-model";
-import { END_STALE, END_UNKNOWN, canShowEnd, deleteFailureOf, saveFailureOf, sendBodyOf, sendFailureOf, type SeenContract, type SendFailure } from "./send-model";
+import { END_STALE, END_UNKNOWN, canShowEnd, deleteFailureOf, invitationFailureOf, saveFailureOf, sendBodyOf, sendFailureOf, type SeenContract, type SendFailure } from "./send-model";
 import type { WorkerBody } from "./worker/worker-model";
 
 // 경로에 넣는 id — 1..2147483647 정수만. 서버 액션은 누구나 직접 부를 수 있어 TS 타입이 막아 주지 않는다.
@@ -95,6 +95,34 @@ export async function sendContract(contractId: number, seen: SeenContract): Prom
   }
   refresh();
   return { ok: true };
+}
+
+/** 가입 초대 재발송 결과 — 성공이면 api 가 다시 판별해 실제로 보낸 것(가입 초대 · 소속 추가 확인 · 복귀 확인) */
+export type ResendInvitationResult = { ok: true; draftAction: string | null } | SendFailure;
+
+/**
+ * 가입 초대 재발송(WHALEERP-803) — 가입 전 직원의 서명 완료 종이 계약에서 직원 근무 앱 가입 초대를 다시 보낸다. api 가 그 번호를 다시
+ * 판별해 계정이 없으면 가입 초대 알림톡, 있으면 소속 추가 확인 요청(알림톡 · 메일)이다. 계약은 서명 완료 그대로다. 실패는 재발송과 같은
+ * 규칙(sendFailureOf)이고, 그사이 가입했거나 퇴직 처리돼 보낼 수 없게 됐으면(409 INVITATION_NOT_RESENDABLE) 보내기를 막고(blocked) 창을 닫을 때 다시 읽는다.
+ */
+export async function resendInvitation(contractId: number): Promise<ResendInvitationResult> {
+  if (!isContractId(contractId)) return { ok: false, error: "근로계약을 찾을 수 없습니다.", recheck: false };
+  let sent: components["schemas"]["ResendInvitationResponseDto"] | null;
+  try {
+    sent = await send<components["schemas"]["ResendInvitationResponseDto"]>(`/contracts/${contractId}/invitation`, "POST");
+  } catch (e) {
+    const expired = expiredFailureOf(e);
+    if (expired) return { ok: false, error: expired.message, recheck: false, expired: true };
+    if (e instanceof ApiError) {
+      const code = (e.body as { code?: unknown } | null)?.code;
+      // 그사이 보낼 수 없게 됐으면 보내기만 막고 까닭 문장을 남긴다 — 곧바로 다시 읽으면 버튼 · 확인창이 함께 사라진다(invitationFailureOf)
+      return invitationFailureOf(e.status, typeof code === "string" ? code : undefined, e.message);
+    }
+    console.error("가입 초대 재발송 응답을 받지 못함", contractId, e);
+    return sendFailureOf(null, undefined, "");
+  }
+  refresh();
+  return { ok: true, draftAction: sent?.draftAction ?? null };
 }
 
 /** 종료 결과. 실패면 화면에 보일 문장 · api 의 코드 · 다시 읽어야 하는지(send-model.ts) */
