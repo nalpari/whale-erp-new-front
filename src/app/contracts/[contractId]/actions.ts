@@ -114,7 +114,9 @@ export async function endContract(contractId: number, seen?: SeenContract): Prom
   if (!isContractId(contractId)) return { ok: false, error: "근로계약을 찾을 수 없습니다.", recheck: false };
   const body = sendBodyOf(seen);
   // 서버 액션은 아무 값으로나 부를 수 있다 — 받은 값은 로그에 싣지 않는다(줄바꿈으로 로그 줄을 꾸밀 수 없게, front #365 PR-Agent)
-  if (!body.expectedStatus || !canShowEnd(body.expectedStatus)) {
+  // 발송 시각은 아직 보낸 적 없으면 null 이다 — null 은 받고, 칸 자체가 빠진 호출은 대조할 수 없어 거절한다(front #365 PR-Agent)
+  const sentAtSeen = seen !== null && typeof seen === "object" && (seen.sentAt === null || typeof seen.sentAt === "string");
+  if (!body.expectedStatus || !canShowEnd(body.expectedStatus) || !sentAtSeen) {
     console.error("근로계약 종료 — 화면이 본 상태가 없거나 종료할 수 없는 상태", contractId);
     return { ok: false, error: END_STALE, recheck: true };
   }
