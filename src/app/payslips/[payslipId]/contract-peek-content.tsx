@@ -123,7 +123,7 @@ export function ContractPeekContent({
         ]}
       />
       <DetailTable labelWidth="w-[170px]" rows={rows} />
-      <GuideNote>이 급여명세서를 계산한 근로계약입니다.</GuideNote>
+      <GuideNote>이 급여명세서는 위 근로계약을 기준으로 작성되었습니다.</GuideNote>
     </>
   );
 }
