@@ -10,7 +10,7 @@ import type { AttendanceHistory, ProxyStaff } from "@/lib/attendance-records-api
 import { storeOptionLabel } from "@/lib/store-scope";
 import { bulkCorrectAttendanceAction, correctAttendanceAction, getAttendanceHistoryAction, getProxyStaffAction, proxyAttendanceAction, reviewAttendanceAction, type EditResult } from "./actions";
 import { StoreNameWithType } from "@/components/site/store-type-tag";
-import { applyBulkResult, BULK_CORRECTION_MAX, bulkLineView, bulkPickable, byLabel, editTail, fixPairIndex, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, leavesFixList, overnightNote, proxyPoints, shortDay, sortForBulk, type BulkLineResult, type BulkPickBlock, type BulkRow, type BulkTimes, type DayRow, type FixRow } from "./attendance-query";
+import { applyBulkResult, BULK_CORRECTION_MAX, bulkLineView, bulkPickable, bulkSaveSummary, byLabel, editTail, fixPairIndex, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, leavesFixList, overnightNote, proxyPoints, shortDay, sortForBulk, type BulkLineResult, type BulkPickBlock, type BulkRow, type BulkTimes, type DayRow, type FixRow } from "./attendance-query";
 
 // 보정이 필요한 기록의 표와 동작(데모 staff-sections.mjs fixList · fixForm · proxyForm · histDialog, WHALEERP-220). 기록이 있는 줄에는
 // 「보정」(정상 · 지각 · 보정됨 · 대신 등록한 기록도 다시 고친다 — 운영 정책 ATT-20 v283, WHALEERP-687), 확인 필요 사유가 남은 줄에는
@@ -746,25 +746,18 @@ function BulkFixForm({
       }
       router.refresh();
       onSaved(result.failed.length === 0 && heldBack === 0);
-      if (result.failed.length === 0 && heldBack > 0) {
-        // 저장된 줄은 「완료」로 잠그고, 걸러 낸 줄은 빨간 사유 그대로 두어 [시각 고치기]로 고쳐 다시 저장하게 한다
-        setLines((list) => applyBulkResult(list, sent, result));
-        setSummary(
-          `${result.corrected.length}건을 보정했고 ${heldBack}건은 저장하지 않았습니다.${result.isPayslipConfirmed ? ` ${BULK_PAYSLIP_TOAST}` : ""} ${BULK_RECALC}`,
-        );
-        return;
-      }
-      if (result.failed.length === 0) {
+      if (result.failed.length === 0 && heldBack === 0) {
         const head = result.corrected.length ? `${result.corrected.length}건을 보정했습니다.` : "바뀐 값이 없어 보정하지 않았습니다.";
         const tail = result.corrected.length ? ` ${result.isPayslipConfirmed ? `${BULK_PAYSLIP_TOAST} ` : ""}${BULK_RECALC}` : "";
         toast(head + tail);
         return;
       }
-      // 그사이 다른 관리자가 고친 줄(409)은 최신 값으로 보정 전을 다시 보인다. 짝을 찾지 못한 줄(404)은 잠근다.
-      // pair 가 null 이고 404 가 아닌 줄 — 보통 500, 연속 3건 실패 뒤 시도하지 않은 줄 포함 — 은 그대로 두어 다시 시도한다
+      // 저장된 줄은 「완료」로 잠그고, 걸러 낸 줄은 빨간 사유 그대로 두어 [시각 고치기]로 고쳐 다시 저장하게 한다.
+      // 그사이 다른 관리자가 고친 줄(409)은 최신 값으로 보정 전을 다시 보인다. 짝을 찾지 못한 줄(404 · 짝 없는 409)은 잠근다.
+      // pair 가 null 인 그 밖의 줄 — 보통 500, 연속 3건 실패 뒤 시도하지 않은 줄 포함 — 은 그대로 두어 다시 시도한다
       setLines((list) => applyBulkResult(list, sent, result));
       setSummary(
-        `${result.corrected.length}건을 보정했고 ${result.failed.length}건은 보정하지 못했습니다.${result.isPayslipConfirmed ? ` ${BULK_PAYSLIP_TOAST}` : ""} ${BULK_RECALC}`,
+        `${bulkSaveSummary(result.corrected.length, result.failed.length, heldBack)}${result.isPayslipConfirmed ? ` ${BULK_PAYSLIP_TOAST}` : ""} ${BULK_RECALC}`,
       );
     });
   };
@@ -909,7 +902,7 @@ function BulkFixForm({
           "보정한 기록의 확인 필요 사유가 해제됩니다.",
           "비워 둔 시각은 기록마다 원래 값을 유지합니다.",
           "퇴근 시각이 출근 시각과 같거나 이전인 경우, 다음 날 퇴근한 것으로 처리됩니다.",
-          "출근 시각이 퇴근 시각과 같거나 이후인 경우, 전날 출근한 것으로 처리됩니다.",
+          "출근 기록이 없던 기록에 출근을 채울 때, 출근 시각이 퇴근 시각과 같거나 이후이면 전날 출근한 것으로 처리됩니다.",
           BULK_RECALC,
         ]}
       />

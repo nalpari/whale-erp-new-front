@@ -497,6 +497,16 @@ export function bulkLineView(
   return { preview, locked, skipped, ownInvalid, item };
 }
 
+/**
+ * 패널을 두는 저장 결과의 요약 첫 문장 — 서버 실패(failed)와 체크된 채 화면이 걸러 낸 줄(heldBack: 미래 시각 · 원래 퇴근보다 늦은 출근)을 나눠 센다
+ * (계약 「리뷰 판단 3」 ⓓ · 「리뷰 판단 4」). 확정 명세서 경고 · 다시 계산 안내는 화면이 뒤에 붙인다
+ */
+export function bulkSaveSummary(corrected: number, failed: number, heldBack: number): string {
+  if (failed === 0) return `${corrected}건을 보정했고 ${heldBack}건은 저장하지 않았습니다.`;
+  if (heldBack === 0) return `${corrected}건을 보정했고 ${failed}건은 보정하지 못했습니다.`;
+  return `${corrected}건을 보정했고 ${failed}건은 보정하지 못했으며 ${heldBack}건은 저장하지 않았습니다.`;
+}
+
 /** 일괄 보정 요청 순서 — 직원 이름 · 직원 ID · 날짜 오름차순(api 가 앞 줄을 저장한 뒤 뒷 줄의 겹침을 본다, 계약) */
 export const sortForBulk = <T extends Pick<DayRow, "name" | "staffMemberId" | "date">>(rows: readonly T[]): T[] =>
   [...rows].sort((a, b) => a.name.localeCompare(b.name, "ko") || a.staffMemberId - b.staffMemberId || a.date.localeCompare(b.date));

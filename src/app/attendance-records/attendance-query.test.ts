@@ -1,7 +1,7 @@
 // node --test src/app/attendance-records/attendance-query.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyBulkResult, BULK_CORRECTION_MAX, bulkFailureAction, bulkItemOf, bulkLineView, CHANGED_NOT_RELOADED, bulkPickable, bulkPreviewOf, byLabel, type DayRow, defaultQuery, editTail, fixRowsOf, fixPairIndex, leavesFixList, lateMinutes, matchesFilter, matchesSummary, mondayOf, needsFix, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, overnightNote, pairFrom, parseAttendanceQuery, proxyPoints, soleStaffOf, sortForBulk, storeParams, toAttendanceSearch, weekSummary } from "./attendance-query.ts";
+import { applyBulkResult, BULK_CORRECTION_MAX, bulkFailureAction, bulkItemOf, bulkLineView, bulkSaveSummary, CHANGED_NOT_RELOADED, bulkPickable, bulkPreviewOf, byLabel, type DayRow, defaultQuery, editTail, fixRowsOf, fixPairIndex, leavesFixList, lateMinutes, matchesFilter, matchesSummary, mondayOf, needsFix, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, overnightNote, pairFrom, parseAttendanceQuery, proxyPoints, soleStaffOf, sortForBulk, storeParams, toAttendanceSearch, weekSummary } from "./attendance-query.ts";
 
 const TODAY = "2026-10-23";
 const def = defaultQuery(TODAY);
@@ -477,4 +477,13 @@ test("bulkLineView: [시각 고치기]에 덜 친 시각이 있는 줄은 요청
   const done = bulkLineView({ ...line(null), result: { kind: "done" as const, before: { checkIn: null, checkOut: null }, after: { checkIn: null, checkOut: null } } }, common, now);
   assert.equal(done.locked, true);
   assert.equal(done.item, null);
+});
+
+test("bulkSaveSummary: 서버 실패와 화면이 걸러 낸 줄을 나눠 센다(리뷰 판단 4)", () => {
+  // 1 저장 · 1 실패 · 1 미래
+  assert.equal(bulkSaveSummary(1, 1, 1), "1건을 보정했고 1건은 보정하지 못했으며 1건은 저장하지 않았습니다.");
+  // 걸러 낸 줄만
+  assert.equal(bulkSaveSummary(2, 0, 1), "2건을 보정했고 1건은 저장하지 않았습니다.");
+  // 실패만 — 지금 문장 그대로
+  assert.equal(bulkSaveSummary(2, 1, 0), "2건을 보정했고 1건은 보정하지 못했습니다.");
 });
