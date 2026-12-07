@@ -6,11 +6,11 @@ import { Blocked, Button, Checkbox, ConfirmDialog, RowButton, DataTable, DetailT
 import { usePagePermission } from "@/components/site/session-gate";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { BackdropInert } from "./backdrop-inert";
-import type { AttendanceHistory, BulkCorrectAttendanceItem, ProxyStaff } from "@/lib/attendance-records-api";
+import type { AttendanceHistory, ProxyStaff } from "@/lib/attendance-records-api";
 import { storeOptionLabel } from "@/lib/store-scope";
 import { bulkCorrectAttendanceAction, correctAttendanceAction, getAttendanceHistoryAction, getProxyStaffAction, proxyAttendanceAction, reviewAttendanceAction, type EditResult } from "./actions";
 import { StoreNameWithType } from "@/components/site/store-type-tag";
-import { applyBulkResult, BULK_CORRECTION_MAX, bulkItemOf, bulkPickable, bulkPreviewOf, byLabel, editTail, fixPairIndex, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, leavesFixList, overnightNote, proxyPoints, shortDay, sortForBulk, type BulkLineResult, type BulkPickBlock, type BulkRow, type BulkTimes, type DayRow, type FixRow } from "./attendance-query";
+import { applyBulkResult, BULK_CORRECTION_MAX, bulkLineView, bulkPickable, byLabel, editTail, fixPairIndex, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, leavesFixList, overnightNote, proxyPoints, shortDay, sortForBulk, type BulkLineResult, type BulkPickBlock, type BulkRow, type BulkTimes, type DayRow, type FixRow } from "./attendance-query";
 
 // 보정이 필요한 기록의 표와 동작(데모 staff-sections.mjs fixList · fixForm · proxyForm · histDialog, WHALEERP-220). 기록이 있는 줄에는
 // 「보정」(정상 · 지각 · 보정됨 · 대신 등록한 기록도 다시 고친다 — 운영 정책 ATT-20 v283, WHALEERP-687), 확인 필요 사유가 남은 줄에는
@@ -644,7 +644,7 @@ function FixForm({ fix, onPick, onClose, onDone }: { fix: Fix; onPick: (i: numbe
 
 // 출퇴근 기록 일괄 보정 패널(WHALEERP-792, 2026-12-04 사용자 결정). 「맞출 시각」(출근 · 퇴근, 하나 이상)과 사유 하나를 고른 줄 모두에 쓰고, 아래 체크 목록에서
 // 줄마다 보정 전 → 보정 후(fixPoints 로 api 가 저장할 순간과 같게 — bulkPreviewOf)를 보며 빼거나 [시각 고치기]로 그 줄만 다른 시각을 넣는다. 바뀐 값이 없는 줄 ·
-// 아직 오지 않은 시각인 줄 · 원래 퇴근보다 늦은 출근만 넣은 줄은 저장에서 빠진다. 저장은 되는 줄만 되고, 걸린 줄은 사유와 함께 남아 고쳐서 다시 저장한다.
+// 아직 오지 않은 시각인 줄 · 원래 퇴근보다 늦은 출근만 넣은 줄은 저장에서 빠진다. 저장은 되는 줄만 되고, 걸린 줄(서버 실패 · 화면이 걸러 낸 줄)은 사유와 함께 남아 고쳐서 다시 저장한다.
 
 /** 체크 목록 한 줄 — 짝은 저장 결과가 돌려준 지금 값으로 갈아 끼운다 */
 type BulkLine = {
@@ -656,7 +656,7 @@ type BulkLine = {
   /** [시각 고치기]로 넣은 그 줄만의 시각 — null 이면 「맞출 시각」 */
   own: { checkIn: string; checkOut: string } | null;
   editing: boolean;
-  /** 저장 결과(applyBulkResult) — 완료 · 바뀐 값 없음은 잠근다. 실패는 문장을 두고, 짝을 찾지 못한 줄(pair null · 404)만 잠근다 */
+  /** 저장 결과(applyBulkResult) — 완료 · 바뀐 값 없음은 잠근다. 실패는 문장을 두고, 짝을 찾지 못한 줄(pair null · 404, 짝 없는 409 ATTENDANCE_CHANGED)만 잠근다 */
   result: BulkLineResult | null;
 };
 
@@ -669,7 +669,6 @@ const BULK_RECALC = "급여명세서는 「출퇴근으로 다시 계산」을 �
 const BULK_UNKNOWN = "저장 결과를 확인하지 못했습니다. 화면을 새로 불러왔으니 확인해 주세요.";
 /** 실패 줄을 다시 받아 보니 맞출 값과 같다 — 500 이었지만 실제로는 저장된 줄 등 */
 const BULK_ALREADY = "이미 반영되어 있습니다.";
-const validTime = (t: string) => (TIME.test(t) ? t : "");
 const dayWithWeek = (day: string) => `${shortDay(day)}(${"일월화수목금토"[new Date(`${day}T00:00:00Z`).getUTCDay()]})`;
 
 function BulkFixForm({
@@ -703,18 +702,8 @@ function BulkFixForm({
   const patch = (key: string, next: Partial<BulkLine>) => setLines((list) => list.map((l) => (l.key === key ? { ...l, ...next } : l)));
 
   // 줄마다 넣을 시각 · 미리보기 · 저장 대상인가
-  const view = lines.map((line) => {
-    const times = line.own ?? { checkIn, checkOut };
-    const inTime = validTime(times.checkIn);
-    const outTime = validTime(times.checkOut);
-    const row = { date: line.row.date, pairs: [line.pair] };
-    const preview = bulkPreviewOf(row, inTime, outTime);
-    const locked = line.result?.kind === "done" || line.result?.kind === "unchanged" || (line.result?.kind === "failed" && line.result.locked);
-    const ownInvalid = !!line.own && [line.own.checkIn, line.own.checkOut].some((t) => t && !TIME.test(t));
-    const skipped = !!preview && (preview.unchanged || preview.future || preview.outBeforeIn);
-    const item: BulkCorrectAttendanceItem | null = locked || !line.on || !preview || skipped ? null : bulkItemOf(row, inTime, outTime);
-    return { line, preview, locked, skipped, ownInvalid, item };
-  });
+  // [시각 고치기]에 덜 친 시각이 있는 줄은 요청에 넣지 않되 자동 제외로 보지 않는다 — 체크박스를 살려 뺄 수 있게(bulkLineView)
+  const view = lines.map((line) => ({ line, ...bulkLineView(line, { checkIn, checkOut }) }));
   const targets = view.filter((v) => v.item);
   const staffCount = new Set(lines.map((l) => l.row.staffMemberId)).size;
   const confirmedCount = lines.filter((l) => l.row.isPayslipConfirmed).length;
@@ -737,6 +726,8 @@ function BulkFixForm({
       return setSummary("[시각 고치기]의 시각을 시 · 분까지 입력해 주세요.");
     }
     const sent = targets.map((v) => v.line.key);
+    // 체크된 채 화면이 걸러 낸 줄(미래 시각 · 원래 퇴근보다 늦은 출근) — 남아 있으면 failed 0건이어도 패널을 둔다(계약 「리뷰 판단 3」 ⓓ, ATT-38)
+    const heldBack = view.filter((v) => v.line.on && !v.locked && !v.ownInvalid && (v.preview?.future || v.preview?.outBeforeIn)).length;
     startTransition(async () => {
       // 서버 액션 호출 자체가 끊김(연결 실패 · 배포로 action ID 어긋남) — 결과를 모르는 5xx 와 같이 닫고 새로 받은 목록으로 확인하게 한다
       const result = await bulkCorrect({ items: targets.map((v) => v.item!), reason: reason.trim() }).catch(() => null);
@@ -754,7 +745,15 @@ function BulkFixForm({
         return;
       }
       router.refresh();
-      onSaved(result.failed.length === 0);
+      onSaved(result.failed.length === 0 && heldBack === 0);
+      if (result.failed.length === 0 && heldBack > 0) {
+        // 저장된 줄은 「완료」로 잠그고, 걸러 낸 줄은 빨간 사유 그대로 두어 [시각 고치기]로 고쳐 다시 저장하게 한다
+        setLines((list) => applyBulkResult(list, sent, result));
+        setSummary(
+          `${result.corrected.length}건을 보정했고 ${heldBack}건은 저장하지 않았습니다.${result.isPayslipConfirmed ? ` ${BULK_PAYSLIP_TOAST}` : ""} ${BULK_RECALC}`,
+        );
+        return;
+      }
       if (result.failed.length === 0) {
         const head = result.corrected.length ? `${result.corrected.length}건을 보정했습니다.` : "바뀐 값이 없어 보정하지 않았습니다.";
         const tail = result.corrected.length ? ` ${result.isPayslipConfirmed ? `${BULK_PAYSLIP_TOAST} ` : ""}${BULK_RECALC}` : "";
@@ -825,11 +824,13 @@ function BulkFixForm({
         <FormGroup title={`보정할 기록 ${targets.length}건`}>
           {/* 줄이 많아도(최대 100) 아래 안내 · 버튼이 멀어지지 않게 목록만 스크롤한다 */}
           <ul className="flex max-h-[420px] flex-col overflow-y-auto rounded-[2px] border border-erp-thead-line">
-            {view.map(({ line, preview, locked, skipped }) => {
+            {view.map(({ line, preview, locked, skipped, ownInvalid }) => {
               const failed = line.result?.kind === "failed" ? line.result : null;
+              // 덜 친 시각이 있는 줄은 바뀐 값 없음 · 미래 · 원래 퇴근보다 늦은 출근을 판정하지 않는다(계약 「리뷰 판단 3」 ⓒ)
+              const judged = ownInvalid ? null : preview;
               // 실패 줄을 다시 받아 보니 맞출 값과 같으면(500 이었지만 저장됨 등) 빨간 실패 대신 「이미 반영되어 있습니다.」
-              const already = !!failed && !failed.locked && !!preview?.unchanged;
-              const dim = locked || (!!preview && preview.unchanged);
+              const already = !!failed && !failed.locked && !!judged?.unchanged;
+              const dim = locked || !!judged?.unchanged;
               return (
                 <li key={line.key} className={`flex flex-col gap-[6px] border-b border-erp-thead-line px-[12px] py-[10px] last:border-b-0 ${dim ? "bg-erp-thead-bg" : ""}`}>
                   <div className="flex min-w-0 items-center gap-[6px]">
@@ -849,7 +850,7 @@ function BulkFixForm({
                       {line.row.isPayslipConfirmed && <Mark tone="warn">확정 명세서</Mark>}
                       {line.own && !locked && <Mark tone="info">개별</Mark>}
                       {line.result?.kind === "done" && <Mark tone="info">완료</Mark>}
-                      {(line.result?.kind === "unchanged" || (!locked && preview?.unchanged)) && <Mark tone="warn">바뀐 값 없음</Mark>}
+                      {(line.result?.kind === "unchanged" || (!locked && judged?.unchanged)) && <Mark tone="warn">바뀐 값 없음</Mark>}
                     </span>
                   </div>
                   {line.result?.kind === "done" ? (
@@ -858,8 +859,8 @@ function BulkFixForm({
                     // 잠긴 줄(바뀐 값 없음 · 404)은 저장하지 않으므로 맞출 시각을 바꿔도 보정 후를 그리지 않는다
                     <BulkTimesLine before={preview?.before ?? beforeOf(line)} after={locked ? null : (preview?.after ?? null)} />
                   )}
-                  {!locked && preview?.future && <p className="text-[13px] text-erp-off">{BULK_FUTURE}</p>}
-                  {!locked && preview?.outBeforeIn && <p className="text-[13px] text-erp-off">{BULK_OUT_BEFORE_IN}</p>}
+                  {!locked && judged?.future && <p className="text-[13px] text-erp-off">{BULK_FUTURE}</p>}
+                  {!locked && judged?.outBeforeIn && <p className="text-[13px] text-erp-off">{BULK_OUT_BEFORE_IN}</p>}
                   {failed && (already ? <p className="text-[13px] text-erp-label">{BULK_ALREADY}</p> : <p className="text-[13px] text-erp-off">{failed.message}</p>)}
                   {!locked && (
                     <div className="flex flex-col gap-[6px]">

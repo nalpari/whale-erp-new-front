@@ -473,6 +473,30 @@ export function bulkPreviewOf(row: BulkRow, inTime: string, outTime: string, now
   };
 }
 
+/**
+ * 일괄 보정 체크 목록 한 줄의 판정 — 넣을 시각(그 줄의 [시각 고치기] 값, 없으면 「맞출 시각」) · 미리보기 · 잠금 · 자동 제외 · 요청 본문.
+ * [시각 고치기]에 덜 친 시각이 있는 줄(ownInvalid)은 요청에 넣지 않지만 자동 제외(바뀐 값 없음 · 미래 · 원래 퇴근보다 늦은 출근)로 보지 않는다 —
+ * 체크박스를 살려 관리자가 뺄 수 있게 한다(계약 「리뷰 판단 3」 ⓒ). now 는 시험용
+ */
+export function bulkLineView(
+  line: Pick<BulkResultLine, "row" | "pair" | "on" | "result"> & { own: { checkIn: string; checkOut: string } | null },
+  common: { checkIn: string; checkOut: string },
+  now = Date.now(),
+) {
+  const hhmm = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+  const valid = (t: string) => (hhmm.test(t) ? t : "");
+  const times = line.own ?? common;
+  const inTime = valid(times.checkIn);
+  const outTime = valid(times.checkOut);
+  const row = { date: line.row.date, pairs: [line.pair] };
+  const preview = bulkPreviewOf(row, inTime, outTime, now);
+  const locked = line.result?.kind === "done" || line.result?.kind === "unchanged" || (line.result?.kind === "failed" && line.result.locked);
+  const ownInvalid = !!line.own && [line.own.checkIn, line.own.checkOut].some((t) => t && !hhmm.test(t));
+  const skipped = !ownInvalid && !!preview && (preview.unchanged || preview.future || preview.outBeforeIn);
+  const item = locked || ownInvalid || !line.on || !preview || skipped ? null : bulkItemOf(row, inTime, outTime);
+  return { preview, locked, skipped, ownInvalid, item };
+}
+
 /** 일괄 보정 요청 순서 — 직원 이름 · 직원 ID · 날짜 오름차순(api 가 앞 줄을 저장한 뒤 뒷 줄의 겹침을 본다, 계약) */
 export const sortForBulk = <T extends Pick<DayRow, "name" | "staffMemberId" | "date">>(rows: readonly T[]): T[] =>
   [...rows].sort((a, b) => a.name.localeCompare(b.name, "ko") || a.staffMemberId - b.staffMemberId || a.date.localeCompare(b.date));
@@ -488,12 +512,13 @@ export function pairFrom(next: BulkAttendancePair, old: BulkRow["pairs"][number]
 /** 일괄 보정 응답의 실패 줄 */
 export type BulkFailure = Schemas["BulkAttendanceCorrectionFailureDto"];
 /**
- * 일괄 보정 실패 줄을 어떻게 남기나 — 짝을 돌려받았으면(409 등) 그 값으로 보정 전을 갈아 끼우고(REFRESH), 짝을 찾지 못한 줄(pair null · 404)만 잠근다(LOCK).
- * pair 가 null 이고 404 가 아닌 줄 — 보통 500, 연속 3건 실패 뒤 시도하지 않은 줄 포함 — 은 지금 짝 그대로 체크를 두어 다시 시도하게 한다(RETRY)
+ * 일괄 보정 실패 줄을 어떻게 남기나 — 짝을 돌려받았으면(409 등) 그 값으로 보정 전을 갈아 끼우고(REFRESH), 짝을 찾지 못한 줄(pair null · 404)은 잠근다(LOCK).
+ * 409 ATTENDANCE_CHANGED 인데 pair 가 null(다시 읽기 실패)인 줄도 잠근다 — 같은 expected 로 다시 보내면 또 409 다(계약 「리뷰 판단 3」 ⓑ).
+ * 그 밖에 pair 가 null 인 줄 — 보통 500, 연속 3건 실패 뒤 시도하지 않은 줄 포함 — 은 지금 짝 그대로 체크를 두어 다시 시도하게 한다(RETRY)
  */
-export function bulkFailureAction(f: Pick<BulkFailure, "statusCode" | "pair">): "REFRESH" | "LOCK" | "RETRY" {
+export function bulkFailureAction(f: Pick<BulkFailure, "statusCode" | "code" | "pair">): "REFRESH" | "LOCK" | "RETRY" {
   if (f.pair) return "REFRESH";
-  return f.statusCode === 404 ? "LOCK" : "RETRY";
+  return f.statusCode === 404 || f.code === "ATTENDANCE_CHANGED" ? "LOCK" : "RETRY";
 }
 
 /** 짝의 출근 · 퇴근 글자 — 줄의 날 앞 출근은 「(전날)」, 뒤 퇴근은 「(다음날)」 · 「(+2일)」. 미리보기(bulkPreviewOf, fixPoints 로 만든 저장 순간)와 같은 글자다 */
@@ -512,14 +537,14 @@ export type BulkLineResult =
   | { kind: "failed"; message: string; locked: boolean };
 type BulkResultLine = { key: string; row: { date: string }; pair: BulkRow["pairs"][number]; on: boolean; editing: boolean; result: BulkLineResult | null };
 
-/** api 의 ATTENDANCE_CHANGED 문장 끝 — 짝을 실제로 돌려받았을 때(REFRESH)만 맞는 말이다 */
-const RELOADED = "최신 기록을 다시 불러왔습니다.";
+/** 409 ATTENDANCE_CHANGED 인데 짝을 돌려받지 못한 줄의 문장 — api 문장 끝 「최신 기록을 다시 불러왔습니다.」가 틀린 말이라 바꾸고, 그 줄은 잠근다(계약 「리뷰 판단 3」 ⓑ) */
+export const CHANGED_NOT_RELOADED = "최신 기록을 불러오지 못했습니다. 패널을 닫고 기록을 다시 골라 주세요.";
 
 /**
  * 일괄 보정 응답을 체크 목록 줄에 붙인다. 응답의 index 는 보낸 순서(sentKeys[index])라 줄 키로 찾는다 — 보내지 않은 줄 · 응답에 없는 줄은 그대로.
  * 완료 줄은 짝을 응답 값으로 갈아 끼우고 보정 전(보낸 짝) → 보정 후(응답 짝)를 bulkTimesOf 로 둔다. 실패 줄은 bulkFailureAction 으로 —
  * REFRESH 는 돌려받은 짝으로 보정 전 · expected · 줄의 날을 갈아 끼우고, LOCK 은 체크를 끄고 잠그고, RETRY 는 지금 짝 그대로 둔다.
- * 짝을 받지 못한 줄은 「최신 기록을 다시 불러왔습니다.」를 문장에서 뺀다
+ * 짝을 받지 못한 ATTENDANCE_CHANGED 줄은 문장을 CHANGED_NOT_RELOADED 로 바꾼다
  */
 export function applyBulkResult<L extends BulkResultLine>(
   lines: readonly L[],
@@ -539,7 +564,7 @@ export function applyBulkResult<L extends BulkResultLine>(
     const f = failed.get(l.key);
     if (!f) return l;
     const action = bulkFailureAction(f);
-    const message = action === "REFRESH" ? f.message : f.message.replace(RELOADED, "").trim();
+    const message = action === "REFRESH" || f.code !== "ATTENDANCE_CHANGED" ? f.message : CHANGED_NOT_RELOADED;
     if (action === "LOCK") return { ...l, on: false, editing: false, result: { kind: "failed", message, locked: true } };
     if (action === "REFRESH" && f.pair) {
       // 돌려받은 짝으로 줄의 날도 짝의 날(출근한 날, 출근이 없으면 퇴근한 날)로 갈아 끼운다 — 미리보기 · 저장 순간이 그 날로 계산되게(계약 「리뷰 판단 2」 ⑤)

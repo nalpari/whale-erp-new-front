@@ -1,7 +1,7 @@
 // node --test src/app/attendance-records/attendance-query.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyBulkResult, BULK_CORRECTION_MAX, bulkFailureAction, bulkItemOf, bulkPickable, bulkPreviewOf, byLabel, type DayRow, defaultQuery, editTail, fixRowsOf, fixPairIndex, leavesFixList, lateMinutes, matchesFilter, matchesSummary, mondayOf, needsFix, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, overnightNote, pairFrom, parseAttendanceQuery, proxyPoints, soleStaffOf, sortForBulk, storeParams, toAttendanceSearch, weekSummary } from "./attendance-query.ts";
+import { applyBulkResult, BULK_CORRECTION_MAX, bulkFailureAction, bulkItemOf, bulkLineView, CHANGED_NOT_RELOADED, bulkPickable, bulkPreviewOf, byLabel, type DayRow, defaultQuery, editTail, fixRowsOf, fixPairIndex, leavesFixList, lateMinutes, matchesFilter, matchesSummary, mondayOf, needsFix, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, overnightNote, pairFrom, parseAttendanceQuery, proxyPoints, soleStaffOf, sortForBulk, storeParams, toAttendanceSearch, weekSummary } from "./attendance-query.ts";
 
 const TODAY = "2026-10-23";
 const def = defaultQuery(TODAY);
@@ -321,7 +321,7 @@ test("일괄 보정 — 원래 퇴근보다 늦은 출근만 넣은 줄은 저�
   assert.deepEqual(kept.after, { checkIn: "23:00", checkOut: "06:00(다음날)" });
 });
 
-test("applyBulkResult: 응답 index 로 보낸 줄을 찾아 완료 · 바뀐 값 없음 · 실패(409 REFRESH · 404 LOCK · 500 RETRY)를 붙인다", () => {
+test("applyBulkResult: 응답 index 로 보낸 줄을 찾아 완료 · 바뀐 값 없음 · 실패(409 REFRESH · 404 · 짝 없는 409 LOCK · 500 RETRY)를 붙인다", () => {
   const at = (day: string, time: string) => `${day}T${time}:00+09:00`;
   const p = (id: number, day: string, time: string) => ({ attendanceRecordId: id, recordedAt: at(day, time), time, reviewReason: null });
   const line = (key: string, pair: { checkIn: ReturnType<typeof p> | null; checkOut: ReturnType<typeof p> | null }) => ({
@@ -372,8 +372,9 @@ test("applyBulkResult: 응답 index 로 보낸 줄을 찾아 완료 · 바뀐 �
   // 500 — 지금 짝 그대로 다시 시도
   assert.deepEqual(by.c.result, { kind: "failed", message: "저장하지 못했습니다.", locked: false });
   assert.equal(by.c.pair, lines[3].pair);
-  // 짝 없는 409 — 다시 불러왔다는 말은 빼고 서버 실패 문장만
-  assert.deepEqual(by.b.result, { kind: "failed", message: "그사이 다른 관리자가 이 기록을 고쳤습니다.", locked: false });
+  // 짝 없는 409(다시 읽기 실패) — 같은 expected 로 다시 보내면 또 409 라 잠그고 패널을 닫고 다시 고르라고 한다(리뷰 판단 3 ⓑ)
+  assert.deepEqual(by.b.result, { kind: "failed", message: CHANGED_NOT_RELOADED, locked: true });
+  assert.equal(by.b.on, false);
   assert.equal(by.b.pair, lines[2].pair);
 });
 
@@ -436,12 +437,44 @@ test("pairFrom: 응답 짝에 그 줄이 갖고 있던 확인 필요 사유를 �
   });
 });
 
-test("bulkFailureAction: 연속 3건 실패 뒤 남은 줄은 다시 시도할 수 있다 · 짝을 찾지 못한 줄만 잠근다", () => {
-  const saveFailed = { statusCode: 500, pair: null };
+test("bulkFailureAction: 연속 3건 실패 뒤 남은 줄은 다시 시도할 수 있다 · 짝을 찾지 못한 줄 · 짝 없는 409 는 잠근다", () => {
+  const saveFailed = { statusCode: 500, code: "ATTENDANCE_SAVE_FAILED" as const, pair: null };
   // 500 세 줄 · 그 뒤 시도하지 않은 줄 모두 ATTENDANCE_SAVE_FAILED · pair null — 잠그지 않는다
   assert.deepEqual([saveFailed, saveFailed, saveFailed, saveFailed].map(bulkFailureAction), ["RETRY", "RETRY", "RETRY", "RETRY"]);
-  assert.equal(bulkFailureAction({ statusCode: 404, pair: null }), "LOCK");
+  assert.equal(bulkFailureAction({ statusCode: 404, code: null, pair: null }), "LOCK");
+  // 409 ATTENDANCE_CHANGED 인데 다시 읽기에 실패해 짝이 없다 — 다시 보내면 또 409 라 잠근다(리뷰 판단 3 ⓑ)
+  assert.equal(bulkFailureAction({ statusCode: 409, code: "ATTENDANCE_CHANGED", pair: null }), "LOCK");
   const pair = { checkIn: { attendanceRecordId: 1, recordedAt: "2026-10-22T09:10:00+09:00", time: "09:10" }, checkOut: null };
-  assert.equal(bulkFailureAction({ statusCode: 409, pair }), "REFRESH");
-  assert.equal(bulkFailureAction({ statusCode: 400, pair }), "REFRESH");
+  assert.equal(bulkFailureAction({ statusCode: 409, code: "ATTENDANCE_CHANGED", pair }), "REFRESH");
+  assert.equal(bulkFailureAction({ statusCode: 400, code: null, pair }), "REFRESH");
+});
+
+test("bulkLineView: [시각 고치기]에 덜 친 시각이 있는 줄은 요청에 넣지 않되 자동 제외로 보지 않는다(리뷰 판단 3 ⓒ)", () => {
+  const now = Date.parse("2026-10-24T00:00:00+09:00");
+  const pair = { checkIn: punch("09:00", { attendanceRecordId: 11 }), checkOut: punch("18:00", { attendanceRecordId: 12 }) };
+  const line = (own: { checkIn: string; checkOut: string } | null, on = true) => ({ row: { date: "2026-10-22" }, pair, on, own, result: null });
+  const common = { checkIn: "08:30", checkOut: "" };
+  // 개별 09:00 / 「18」 — 09:00 만 보면 「바뀐 값 없음」이지만 판정하지 않는다. 체크박스는 살고(skipped false) 요청에는 넣지 않는다
+  const partial = bulkLineView(line({ checkIn: "09:00", checkOut: "18" }), common, now);
+  assert.equal(partial.ownInvalid, true);
+  assert.equal(partial.skipped, false);
+  assert.equal(partial.item, null);
+  assert.equal(partial.preview?.unchanged, true);
+  // 끈 줄도 요청에 없다
+  assert.equal(bulkLineView(line({ checkIn: "09:00", checkOut: "18" }, false), common, now).item, null);
+  // 원래 퇴근보다 늦은 출근 · 미래가 될 시각이어도 덜 친 줄은 제외로 보지 않는다
+  assert.equal(bulkLineView(line({ checkIn: "20:00", checkOut: "1" }), common, now).skipped, false);
+  // 정상 줄 — 맞출 시각으로 요청에 들어간다
+  const normal = bulkLineView(line(null), common, now);
+  assert.equal(normal.ownInvalid, false);
+  assert.equal(normal.item?.recordId, 11);
+  assert.equal(normal.item?.checkInTime, "08:30");
+  // 다 친 개별 시각이 원래와 같으면 그대로 「바뀐 값 없음」 제외
+  const same = bulkLineView(line({ checkIn: "09:00", checkOut: "18:00" }), common, now);
+  assert.equal(same.skipped, true);
+  assert.equal(same.item, null);
+  // 잠긴 줄(완료)은 요청에 없다
+  const done = bulkLineView({ ...line(null), result: { kind: "done" as const, before: { checkIn: null, checkOut: null }, after: { checkIn: null, checkOut: null } } }, common, now);
+  assert.equal(done.locked, true);
+  assert.equal(done.item, null);
 });
