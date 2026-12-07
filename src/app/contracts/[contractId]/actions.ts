@@ -97,6 +97,30 @@ export async function sendContract(contractId: number, seen: SeenContract): Prom
   return { ok: true };
 }
 
+/**
+ * 가입 초대 재발송(WHALEERP-803) — 가입 전 직원의 서명 완료 종이 계약에서 직원 근무 앱 가입 초대를 다시 보낸다. api 가 그 번호를 다시
+ * 판별해 계정이 없으면 가입 초대 알림톡, 있으면 소속 추가 확인 요청(알림톡 · 메일)이다. 계약은 서명 완료 그대로다. 실패는 재발송과 같은
+ * 규칙(sendFailureOf)이고, 그사이 가입했거나 퇴직 처리돼 보낼 수 없게 됐으면(409 INVITATION_NOT_RESENDABLE) 다시 읽어 버튼을 걷는다.
+ */
+export async function resendInvitation(contractId: number): Promise<SendContractResult> {
+  if (!isContractId(contractId)) return { ok: false, error: "근로계약을 찾을 수 없습니다.", recheck: false };
+  try {
+    await send(`/contracts/${contractId}/invitation`, "POST");
+  } catch (e) {
+    const expired = expiredFailureOf(e);
+    if (expired) return { ok: false, error: expired.message, recheck: false, expired: true };
+    if (e instanceof ApiError) {
+      const code = (e.body as { code?: unknown } | null)?.code;
+      if (code === "INVITATION_NOT_RESENDABLE") return { ok: false, error: e.message, code, recheck: true };
+      return sendFailureOf(e.status, typeof code === "string" ? code : undefined, e.message);
+    }
+    console.error("가입 초대 재발송 응답을 받지 못함", contractId, e);
+    return sendFailureOf(null, undefined, "");
+  }
+  refresh();
+  return { ok: true };
+}
+
 /** 종료 결과. 실패면 화면에 보일 문장 · api 의 코드 · 다시 읽어야 하는지(send-model.ts) */
 export type EndContractResult = { ok: true } | SendFailure;
 

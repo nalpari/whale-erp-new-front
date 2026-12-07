@@ -80,6 +80,21 @@ export function signingResendCopy(name: string | null | undefined): { title: str
   };
 }
 
+/**
+ * 가입 초대 재발송 확인창 문구(WHALEERP-803) — 가입 전 직원의 서명 완료 종이 계약. api 가 보낼 때 그 번호를 다시 판별해 가입 초대 알림톡
+ * 이거나 소속 추가 확인 요청이라 둘을 함께 알린다(inviteResendCopy 와 같은 까닭). 근로계약서는 서명 완료 그대로라 서명 기한은 말하지 않는다
+ */
+export function invitationResendCopy(name: string | null | undefined): { title: string; body: string[]; done: string } {
+  return {
+    title: "가입 초대를 다시 보내시겠습니까?",
+    body: [
+      `${name ? `${name} 님의 ` : "직원 "}휴대전화번호로 다시 보냅니다. 그 번호로 가입한 계정이 없으면 가입 초대 알림톡(초대 코드)을, 있으면 소속 추가 확인 요청(알림톡 · 메일)을 보냅니다.`,
+      "초대 코드와 요청은 보낸 날부터 30일 동안 유효하고, 앞서 보낸 것은 쓸 수 없습니다. 근로계약서는 서명 완료 그대로입니다.",
+    ],
+    done: "가입 초대를 다시 보냈습니다.",
+  };
+}
+
 /** 재발송이 끝났을 때의 토스트 — 직원 목록 · 상세의 재발송과 근로계약 상세의 재발송이 같이 쓴다(통합테스트 IT-CONT-006, 2026-11-13 — 근로계약 상세만 알림이 없었다) */
 export const RESEND_DONE = "근로계약서를 다시 보냈습니다.";
 
@@ -206,6 +221,8 @@ export function sendNoticeOf(raw: unknown, status: string | null, delivery?: unk
   if (raw !== "failed") return null;
   const check = failureKindOf(failure) === "NOT_SENT" ? "잠시 뒤" : "휴대전화번호를 확인하고";
   if (status === "DRAFT") return `${talk}을 보내지 못해 작성 중으로 두었습니다. ${check} 이어 쓰기에서 다시 저장해 주세요.`;
+  // 종이 계약 등록은 됐고 가입 초대만 나가지 못했다(WHALEERP-803) — 상세의 [가입 초대 재발송]으로 다시 보낸다
+  if (status === "SIGNED") return `종이 계약은 등록했지만 ${talk}을 보내지 못했습니다. ${check} [가입 초대 재발송]으로 다시 보내 주세요.`;
   if (status === "CORRECTION_REQUESTED")
     return `고친 내용은 저장했지만 ${talk}을 보내지 못해 직원 수정 요청으로 두었습니다. ${check} 「수정」에서 다시 저장해 주세요.`;
   return `고친 내용은 저장했지만 ${talk}을 보내지 못했습니다. ${check} 재발송해 주세요.`;

@@ -61,6 +61,8 @@ test("sendFailedTarget — 저장 뒤 보내기가 실패한 502 만 그 계약 
 test("sendNoticeOf — 되돌아간 상태에 따라 다시 저장 · 재발송을 안내하고, 정해진 이름만 받는다", () => {
   assert.match(sendNoticeOf("failed", "DRAFT") ?? "", /작성 중으로 두었습니다/);
   assert.match(sendNoticeOf("failed", "PENDING_SEND") ?? "", /재발송해 주세요/);
+  // 종이 계약 등록은 됐고 가입 초대만 나가지 못했다(WHALEERP-803)
+  assert.match(sendNoticeOf("failed", "SIGNED", "INVITE") ?? "", /종이 계약은 등록했지만 가입 초대 알림톡을 보내지 못했습니다.*\[가입 초대 재발송\]/);
   assert.match(sendNoticeOf("unconfirmed", "PENDING_SEND") ?? "", /두 번 갈 수 있습니다/);
   for (const raw of [undefined, "", "toString", ["failed"]]) assert.equal(sendNoticeOf(raw, "DRAFT"), null);
 });

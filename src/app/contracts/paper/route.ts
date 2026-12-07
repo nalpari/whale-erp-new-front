@@ -2,12 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authHeaders, requestRaw, SESSION_COOKIE } from "@/lib/api";
 import { sameOrigin } from "@/lib/paper-request";
 import { inProgressOf, signedOverlapOf } from "../new/contract-form-model";
+import { sendFailedTarget } from "../[contractId]/send-model";
 
 // 종이 계약 등록(CTR-23)의 창구. 화면이 multipart(data = 근로계약서 JSON, employmentContract 필수 · wageContract 선택)를 보내면
 // 쿠키의 접근 토큰을 붙여 api 의 POST /contracts/paper(이어 쓰기면 contractId 를 실어 PUT /contracts/:contractId/paper)로 넘긴다.
 // 서버 액션이 아니라 라우트 핸들러인 것은 본문 크기 때문이다 — 날인본은 하나에 10MB 라 서버 액션 한도(next.config 6MB)를 넘는다.
 // 성공하면 { ok: true }, 실패하면 화면에 보일 { error, inProgress?, signedOverlap? } 를 api 와 같은 상태 코드로 준다(같은 점포 진행 중
 // 계약은 409 CONTRACT_IN_PROGRESS, 기간이 겹치는 체결 완료는 409 SIGNED_CONTRACT_OVERLAP — WHALEERP-156).
+// 등록은 됐는데 가입 초대 알림톡이 나가지 못했으면(502 SEND_FAILED · SEND_UNCONFIRMED, WHALEERP-803) { ok: false, sendFailed: 상세 주소 } 로 답한다.
 
 const SERVER_DOWN = "서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
 // 경로에 넣는 id — 1..2147483647 정수만. 화면 밖에서 직접 부를 수 있어 api 의 다른 경로로 새지 않게 막는다.
@@ -49,6 +51,13 @@ export async function POST(req: NextRequest) {
   }
 
   const body: unknown = await response.json().catch(() => null);
+  // 등록은 됐는데 가입 초대 알림톡이 나가지 못했다(502 SEND_FAILED · SEND_UNCONFIRMED, WHALEERP-803) — 저장 실패가 아니다. 그 계약 상세로
+  // 옮겨 알린다(서버 액션 저장과 같은 sendFailedTarget). 여기서 실패로 답하면 화면이 다시 등록해 같은 계약서를 두 번 올리게 된다
+  const sendFailed = sendFailedTarget(response.status, body);
+  if (sendFailed) {
+    console.error("종이 계약은 등록했지만 가입 초대를 보내지 못함", response.status, body);
+    return NextResponse.json({ ok: false, sendFailed });
+  }
   const message = (body as { message?: unknown } | null)?.message;
   const text = Array.isArray(message) ? message.join(", ") : typeof message === "string" ? message : null;
   // 5xx 는 Nest 영문 문구라 연결 문구로 바꾼다(BFF 와 같은 규칙). 503(저장소 설정 없음)은 api 문장이 한글이라 그대로 둔다.
