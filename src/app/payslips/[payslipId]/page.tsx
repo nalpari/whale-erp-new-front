@@ -15,8 +15,8 @@ import { payrollAccountDigits, payrollAccountRows } from "../../staff-members/[i
 import { PayrollAccountValue } from "../../staff-members/[id]/payroll-account-value";
 import { confirmBlockedUntil } from "./payslip-edit";
 import { PayslipReview } from "./payslip-review";
-import { ContractPeek } from "./contract-peek";
-import { ContractPeekContent } from "./contract-peek-content";
+import { ContractPeekButton, ContractPeekProvider } from "./contract-peek";
+import { ContractPeekContent, ContractPeekTitle } from "./contract-peek-content";
 import type { ContractDetail } from "../../contracts/new/contract-form-model";
 
 /** [근로계약 보기] 팝업에 쓸 근로계약 상세 — 받지 못하면(권한 · 오류) null 이고 지금처럼 근로계약 상세로 옮기는 링크를 둔다 */
@@ -59,13 +59,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
   const { contract } = payslip;
   // [근로계약 보기] — 지금 화면 위 팝업으로 이 명세서를 계산한 근로계약 값을 보인다. 계약을 받지 못했으면 지금처럼 근로계약 상세로 옮긴다(2026-12-07 사용자 지정)
   const contractHref = at(`/contracts/${contract.contractId}`);
-  const contractLink = contractDetail ? (
-    <ContractPeek href={contractHref}>
-      <ContractPeekContent c={contractDetail} labels={{ employmentType: employmentTypes, contractStatus: contractStatuses, weekday: weekdays }} />
-    </ContractPeek>
-  ) : (
-    <RoundLink href={contractHref}>근로계약 보기</RoundLink>
-  );
+  const contractLink = contractDetail ? <ContractPeekButton /> : <RoundLink href={contractHref}>근로계약 보기</RoundLink>;
 
   // 오른쪽 상자는 모두 둥근 확인 상자(RoundBox — 8px · #c9d1de, 제목 15px 600) — 근로계약 상세와 같은 모양. 건수는 제목 줄 오른쪽 끝, 이동은 줄 오른쪽 끝
   // 점선 알약 링크(RoundLink). 왼쪽 입력 칸(회색 제목 줄 상자)과 모양으로 가른다(2026-11-19 사용자 지정, DESIGN.md 「상세 화면 틀」)
@@ -190,7 +184,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
     </>
   );
 
-  return (
+  const page = (
     <>
       <PageBar title="급여명세서 관리" />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-[24px]">
@@ -209,5 +203,17 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
         </div>
       </div>
     </>
+  );
+  // 카드는 한 번만 — 두 [근로계약 보기] 버튼이 같은 카드를 연다(리뷰)
+  return contractDetail ? (
+    <ContractPeekProvider
+      href={contractHref}
+      title={<ContractPeekTitle c={contractDetail} statuses={contractStatuses} />}
+      content={<ContractPeekContent c={contractDetail} labels={{ employmentType: employmentTypes, contractStatus: contractStatuses, weekday: weekdays }} />}
+    >
+      {page}
+    </ContractPeekProvider>
+  ) : (
+    page
   );
 }

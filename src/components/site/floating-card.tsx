@@ -20,7 +20,7 @@ export function FloatingCard({
 }: {
   open: boolean;
   title: ReactNode;
-  /** 접었을 때 알약 버튼 글자 */
+  /** 접었을 때 알약 버튼 글자 · 제목이 글자가 아닐 때 카드 이름(aria-label) */
   pillLabel: string;
   /** 머리 줄의 접기 버튼 글자 — 시작 가이드는 「접기」, 근로계약 보기는 「작게 보기」(2026-12-07 사용자 지정) */
   foldLabel?: string;
@@ -57,8 +57,12 @@ export function FloatingCard({
   // Esc 로 닫는다 — 접힌 알약일 때도
   useEffect(() => {
     if (!open) return;
+    // 가장 안쪽만 닫는다 — 확인창(<dialog> showModal) · 다른 팝업(data-dismiss-open)이 열려 있으면 그쪽이 먼저다. 다른 공통 팝업과 같은 조건(리뷰:
+    // 확인창을 Esc 로 취소하면 카드도 함께 닫혔다)
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector("[data-dismiss-open], dialog:modal")) return;
+      onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -139,7 +143,7 @@ export function FloatingCard({
         title="끌어서 옮길 수 있습니다"
         className="flex h-[46px] shrink-0 cursor-move touch-none items-center gap-[8px] border-b border-erp-panel-line px-[16px] select-none"
       >
-        <b className="min-w-0 flex-1 truncate text-[15px] font-semibold text-erp-ink">{title}</b>
+        <b className="flex min-w-0 flex-1 items-center truncate text-[15px] font-semibold text-erp-ink">{title}</b>
         <button ref={foldRef} type="button" aria-expanded onClick={() => toggle(false)} className="text-[13px] text-erp-label hover:text-erp-ink">
           {foldLabel}
         </button>

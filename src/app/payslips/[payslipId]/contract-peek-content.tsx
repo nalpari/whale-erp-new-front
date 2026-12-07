@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { DetailTable, DetailValues, GuideNote, SummaryStrip } from "@/components/common";
+import { DetailTable, DetailValues, GuideNote, SummaryStrip, Tag } from "@/components/common";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { fromDetail, fullTimePay, type ContractDetail } from "../../contracts/new/contract-form-model";
 import { insuranceText, partTimeRows, weeklyHoursOf } from "../../contracts/[contractId]/detail-format";
@@ -43,6 +43,16 @@ function Named({ name, children }: { name: string; children: ReactNode }) {
  * [근로계약 보기] 카드 안 — 급여명세서와 견줄 값(근무 · 시급 · 사업장 규모 · 급여 항목 · 비과세 항목 · 예상 금액 · 4대보험)만, 근로계약 상세와 같은
  * 요약 띠(SummaryStrip) · 상세 표(DetailTable)로 그린다. 금액은 상세와 같은 함수(fullTimePay · partTimeRows)로 셈한다(2026-12-07 사용자 지정)
  */
+/** 카드 제목 — 「근로계약」 옆에 상태 꼬리표. 요약 띠에 상태까지 다섯 칸이면 카드 폭에서 상태가 둘째 줄로 꺾여(2026-12-07 사용자 지적) 제목 옆으로 옮겼다 */
+export function ContractPeekTitle({ c, statuses }: { c: ContractDetail; statuses: EnumValue[] }) {
+  return (
+    <span className="flex items-center gap-[8px]">
+      근로계약
+      {c.status && <Tag>{labelOf(statuses, c.status)}</Tag>}
+    </span>
+  );
+}
+
 export function ContractPeekContent({
   c,
   labels,
@@ -119,7 +129,6 @@ export function ContractPeekContent({
           { label: "고용형태", value: c.employmentType ? labelOf(labels.employmentType, c.employmentType) : "-" },
           { label: "근무지", value: c.storeName ?? "-" },
           { label: "계약 기간", value: `${c.startDate ?? "-"} ~ ${c.endDate ?? "기간의 정함 없음"}` },
-          { label: "상태", value: c.status ? labelOf(labels.contractStatus, c.status) : "-" },
         ]}
       />
       <DetailTable labelWidth="w-[170px]" rows={rows} />
