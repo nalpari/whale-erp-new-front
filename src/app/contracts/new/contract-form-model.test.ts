@@ -500,9 +500,10 @@ test("월 기본시간 — 재계약은 계산값, 이어 쓰기 · 수정 요�
   // 재계약은 새 계약이라 직전 값(174 · 209 고정 시절 값)을 이어받지 않고 지금 근무로 센다
   assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 174, workDays }), now).baseHours, "167");
   assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 209, workDays }), now)).baseHours, "167");
-  // 직전 야간근무가 새 월 기본시간(167)보다 크면 비우고, 작으면 그대로 둔다
-  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 209, baseNightHours: 180, workDays }), now).baseNightHours, "");
-  assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 209, baseNightHours: 20, workDays }), now).baseNightHours, "20");
+  // 직전 야간근무는 그대로 둔다 — 새 월 기본시간(167)보다 크면 고칠 수 있는 야간근무 칸 오류로 다시 보게 한다
+  const renewed = renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 209, baseNightHours: 180, workDays }), now);
+  assert.equal(renewed.baseNightHours, "180");
+  assert.ok(problems(renewed).includes("기본시간 중 야간근무는 월 기본시간보다 클 수 없습니다."));
   // 1 이상 검사 전에 0 으로 저장한 계약도 계산한 값으로 연다
   assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 0, workDays }), now)).baseHours, "167");
   // 상세 화면(fromDetail)은 저장값 그대로 — 계약서에 적힌 값이다
