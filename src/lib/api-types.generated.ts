@@ -8344,7 +8344,7 @@ export interface components {
             childcareAllowanceAmount?: number;
             /** @description 월 기본시간 — 시간, 30분 단위, 1 이상. 정직원은 필수다(임시저장은 비워도 된다). 보낸 값은 고용 형태와 상관없이 1 이상이어야 한다 */
             baseHours?: number;
-            /** @description 월 고정 연장근로 — 시간, 30분 단위. 월급에 미리 넣는 연장근로(고정 연장수당), 비우면 비포괄 */
+            /** @description 월 고정 연장근로 — 시간, 30분 단위. 정직원 월급에 미리 넣는 연장근로(고정 연장수당), 비우면 비포괄 */
             monthlyOvertimeHours?: number;
             /** @description 기본시간 중 야간근로 — 시간, 30분 단위 */
             baseNightHours?: number;
@@ -8478,7 +8478,7 @@ export interface components {
             childcareAllowanceAmount: number | null;
             /** @description 월 기본시간 — 시간(0.5 단위) */
             baseHours: number | null;
-            /** @description 월 고정 연장근로 — 시간. 월급에 미리 넣는 연장근로(고정 연장수당), 없으면 비포괄 */
+            /** @description 월 고정 연장근로 — 시간. 정직원 월급에 미리 넣는 연장근로(고정 연장수당), 없으면 비포괄 */
             monthlyOvertimeHours: number | null;
             /** @description 기본시간 중 야간근로 — 시간 */
             baseNightHours: number | null;
@@ -8822,7 +8822,7 @@ export interface components {
             childcareAllowanceAmount: number | null;
             /** @description 월 기본시간 — 시간(0.5 단위) */
             baseHours: number | null;
-            /** @description 월 고정 연장근로 — 시간. 월급에 미리 넣는 연장근로(고정 연장수당), 없으면 비포괄 */
+            /** @description 월 고정 연장근로 — 시간. 정직원 월급에 미리 넣는 연장근로(고정 연장수당), 없으면 비포괄 */
             monthlyOvertimeHours: number | null;
             /** @description 기본시간 중 야간근로 — 시간 */
             baseNightHours: number | null;
