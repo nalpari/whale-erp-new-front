@@ -112,7 +112,8 @@ export type EndContractResult = { ok: true } | SendFailure;
  */
 export async function endContract(contractId: number, seen?: SeenContract): Promise<EndContractResult> {
   if (!isContractId(contractId)) return { ok: false, error: "근로계약을 찾을 수 없습니다.", recheck: false };
-  const body = sendBodyOf(seen);
+  // 재발송과 같은 본문 모양이다 — api 종료 본문(EndContractDto)으로 지정해 칸 이름이 바뀌면 tsc 가 잡게 한다(front #365 code-review)
+  const body: components["schemas"]["EndContractDto"] = sendBodyOf(seen);
   // 서버 액션은 아무 값으로나 부를 수 있다 — 받은 값은 로그에 싣지 않는다(줄바꿈으로 로그 줄을 꾸밀 수 없게, front #365 PR-Agent)
   // 발송 시각은 아직 보낸 적 없으면 null 이다 — null 은 받고, 칸 자체가 빠진 호출은 대조할 수 없어 거절한다(front #365 PR-Agent)
   const sentAtSeen = seen !== null && typeof seen === "object" && (seen.sentAt === null || typeof seen.sentAt === "string");
