@@ -6,7 +6,7 @@ import { actionFailure, ApiError, bpHref, expiredFailureOf, send } from "@/lib/a
 import type { components } from "@/lib/api-types.generated";
 import { listAfterSave, withBack } from "../contract-list";
 import { type SaveResult } from "../new/contract-form-model";
-import { END_UNKNOWN, deleteFailureOf, saveFailureOf, sendBodyOf, sendFailureOf, type SeenContract, type SendFailure } from "./send-model";
+import { END_UNKNOWN, canShowEnd, deleteFailureOf, saveFailureOf, sendBodyOf, sendFailureOf, type SeenContract, type SendFailure } from "./send-model";
 import type { WorkerBody } from "./worker/worker-model";
 
 // 경로에 넣는 id — 1..2147483647 정수만. 서버 액션은 누구나 직접 부를 수 있어 TS 타입이 막아 주지 않는다.
@@ -104,12 +104,16 @@ export type EndContractResult = { ok: true } | SendFailure;
  * 보낸 계약 종료(WHALEERP-327 · 155, 2026-10-21 재영 — 서명 요청 전, WHALEERP-800 — 직원 서명 대기 · 직원 수정 요청). 채용을 접거나
  * 잘못 보냈을 때 계약을 종료로 닫고 나간 초대(코드 · 링크) · 서명 요청을 무효로 한다. 실패는 재발송과 같은 규칙(sendFailureOf)으로
  * 고른다 — 지금 상태가 종료할 수 있는 상태가 아님 · 다른 요청이 먼저 고침(409), 또는
- * 닫혔는지 모름(코드 없는 502 · 504 · 응답 전에 끊김, 문장은 END_UNKNOWN)이면 다시 읽는다.
+ * 닫혔는지 모름(코드 없는 502 · 504 · 응답 전에 끊김, 문장은 END_UNKNOWN)이면 다시 읽는다. 화면이 본 상태(seenStatus)를 실어 그
+ * 상태일 때만 닫는다 — 종료할 수 있는 상태가 셋이라, 열어 둔 화면이 확인창과 다른 상태(그사이 가입해 서명 대기 · 다른 관리자가 고쳐
+ * 다시 보냄)를 모르고 닫지 않게(api expectedStatus, 다르면 409 로 다시 읽는다). 서버 액션은 아무 값으로나 부를 수 있어 종료할 수 있는
+ * 상태가 아니면 싣지 않는다.
  */
-export async function endContract(contractId: number): Promise<EndContractResult> {
+export async function endContract(contractId: number, seenStatus?: unknown): Promise<EndContractResult> {
   if (!isContractId(contractId)) return { ok: false, error: "근로계약을 찾을 수 없습니다.", recheck: false };
+  const body = typeof seenStatus === "string" && canShowEnd(seenStatus) ? { expectedStatus: seenStatus } : {};
   try {
-    await send(`/contracts/${contractId}/end`, "POST");
+    await send(`/contracts/${contractId}/end`, "POST", body);
   } catch (e) {
     const expired = expiredFailureOf(e);
     if (expired) return { ok: false, error: expired.message, recheck: false, expired: true };
