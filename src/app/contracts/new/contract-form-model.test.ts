@@ -86,7 +86,7 @@ const detailOf = (over: Partial<ContractDetail> = {}): ContractDetail => ({
   probationMonths: null, probationWageReductionRate: null,
   isHealthPensionInsured: null, isEmploymentInjuryInsured: null, draftAction: null, histories: [], workDays: [], documents: [],
   firstSentAt: null, lastSentAt: null, signDeadlineAt: null, lastProcessedAt: null, correctionReason: null, resendCount: 0,
-  previousContractId: null, registeredAt: null, registeredBy: null, modifiedAt: null, modifiedBy: null, canResend: false, renewedBy: null, staffJoined: false,
+  previousContractId: null, registeredAt: null, registeredBy: null, modifiedAt: null, modifiedBy: null, canResend: false, canResendInvitation: false, renewedBy: null, staffJoined: false,
   taxProfile: { status: "NONE", rrnMasked: null, bankName: null, accountNumber: null },
   ...over,
 });
@@ -506,7 +506,7 @@ test("월 기본시간 — 재계약은 계산값, 이어 쓰기 · 수정 요�
   // 재계약은 새 계약이라 직전 값(174 · 209 고정 시절 값)을 이어받지 않고 지금 근무로 센다
   assert.equal(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 174, workDays }), now).baseHours, "167");
   assert.equal(editableForm(renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 209, workDays }), now)).baseHours, "167");
-  // 직전 야간근무는 그대로 둔다 — 새 월 기본시간(167)보다 크면 고칠 수 있는 야간근무 칸 오류로 다시 보게 한다
+  // 직전 야간근로는 그대로 둔다 — 새 월 기본시간(167)보다 크면 고칠 수 있는 야간근로 칸 오류로 다시 보게 한다
   const renewed = renewalFromDetail(detailOf({ status: "SIGNED", employmentType: "FULL_TIME", baseHours: 209, baseNightHours: 180, workDays }), now);
   assert.equal(renewed.baseNightHours, "180");
   assert.ok(problems(renewed).includes("월 야간근로(기본시간 내)는 월 기본시간보다 클 수 없습니다."));

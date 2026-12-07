@@ -306,6 +306,10 @@ const SAVED_NOTICES: Record<string, string> = {
   // 임시저장은 보통 작성 화면에 머물고 토스트로 알린다 — 응답에 계약 ID 가 없어 목록으로 갈 때만 이 쿠키를 쓴다
   DRAFT: "임시저장되었습니다.",
   PAPER: "종이 계약이 등록되었습니다.",
+  // 가입 전 직원의 종이 계약 등록은 가입 초대 · 소속 추가 확인 · 복귀 확인 요청을 함께 보낸다(WHALEERP-803). 계약은 이미 체결 완료라 토스트다
+  PAPER_SIGNUP_INVITE: "종이 계약이 등록되었습니다. 직원에게 직원 근무 앱 가입 초대 알림톡을 보냈습니다.",
+  PAPER_AFFILIATION_CONFIRM: "종이 계약이 등록되었습니다. 이미 가입한 직원이라 소속 추가 확인 요청을 보냈습니다.",
+  PAPER_RETURN_CONFIRM: "종이 계약이 등록되었습니다. 이 점포에서 퇴직한 직원이라 복귀 확인 요청을 보냈습니다.",
   SIGNUP_INVITE: "직원에게 가입 초대 알림톡을 보냈습니다. 직원이 가입하면 서명을 요청합니다.",
   IMMEDIATE_SEND: "직원에게 서명을 요청했습니다.",
   AFFILIATION_CONFIRM: "이미 가입한 직원이라 소속 추가 확인을 기다립니다. 직원이 확인하면 서명을 요청합니다.",
@@ -313,7 +317,7 @@ const SAVED_NOTICES: Record<string, string> = {
 };
 
 /** 띠가 아니라 토스트로 알리는 결과 — 계약이 바로 진행된 것(임시저장 · 종이 계약 등록 · 앱으로 바로 보냄) */
-export const SAVED_TOASTS: ReadonlySet<string> = new Set(["DRAFT", "PAPER", "IMMEDIATE_SEND"]);
+export const SAVED_TOASTS: ReadonlySet<string> = new Set(["DRAFT", "PAPER", "PAPER_SIGNUP_INVITE", "PAPER_AFFILIATION_CONFIRM", "PAPER_RETURN_CONFIRM", "IMMEDIATE_SEND"]);
 
 /**
  * 저장 응답 → 안내 종류. 임시저장 · 종이 계약 등록은 상태로, 보낸 저장은 api 가 싣는 「시스템이 실제로 한 처리」(draftAction —
@@ -321,7 +325,11 @@ export const SAVED_TOASTS: ReadonlySet<string> = new Set(["DRAFT", "PAPER", "IMM
  */
 export function savedKindOf(saved: { status?: string | null; draftAction?: string | null } | null | undefined): string | null {
   if (saved?.status === "DRAFT") return "DRAFT";
-  if (saved?.status === "SIGNED") return "PAPER";
+  // 종이 계약 등록이 초대를 보냈으면(가입 전 직원, WHALEERP-803) 그것까지 알린다 — 보낸 것이 없으면(가입한 직원) 등록만
+  if (saved?.status === "SIGNED")
+    return saved.draftAction === "SIGNUP_INVITE" || saved.draftAction === "AFFILIATION_CONFIRM" || saved.draftAction === "RETURN_CONFIRM"
+      ? `PAPER_${saved.draftAction}`
+      : "PAPER";
   return saved?.draftAction ?? null;
 }
 

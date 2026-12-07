@@ -11,6 +11,7 @@ import { documentNoticeOf } from "./document-notice";
 import { documentRowsOf } from "./document-rows";
 import { EndContractButton } from "./end-button";
 import { SendContractButton } from "./send-button";
+import { InvitationResendButton } from "./invitation-button";
 import { canShowEnd, canShowResend, sendNoticeOf } from "./send-model";
 import { insuranceText, kstDateTime, PAY_SUMMARY_KEYS, partTimeRows, payDayText, probationText, processRows, TAX_PROFILE_UNAVAILABLE, taxProfileAccountDigits, taxProfileTexts, weeklyHoursOf, type PartTimeRow } from "./detail-format";
 import { SavedNotice } from "../saved-notice";
@@ -186,6 +187,12 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
         {canShowResend(status, c?.canResend) && (
           <ContractPermission action="update">
             <SendContractButton contractId={contractId} status={status} sentAt={c?.lastSentAt ?? null} name={c?.name ?? null} back={backHrefOf(query.back)} staffJoined={c?.staffJoined ?? false} />
+          </ContractPermission>
+        )}
+        {/* 가입 전 직원의 서명 완료 종이 계약 — 등록 때 나간 가입 초대가 만료됐거나 나가지 못했을 때 다시 보낸다(WHALEERP-803) */}
+        {c?.canResendInvitation && (
+          <ContractPermission action="update">
+            <InvitationResendButton contractId={contractId} name={c.name ?? null} back={backHrefOf(query.back)} />
           </ContractPermission>
         )}
         {/* 직원이 수정을 요청했다 — 계약서 전체를 고치면 곧바로 서명 대기로 다시 보낸다(WHALEERP-125 · 126) */}
