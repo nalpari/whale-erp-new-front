@@ -12,6 +12,7 @@ export function FloatingCard({
   open,
   title,
   pillLabel,
+  foldLabel = "접기",
   width = 640,
   onClose,
   footer,
@@ -21,6 +22,8 @@ export function FloatingCard({
   title: ReactNode;
   /** 접었을 때 알약 버튼 글자 */
   pillLabel: string;
+  /** 머리 줄의 접기 버튼 글자 — 시작 가이드는 「접기」, 근로계약 보기는 「작게 보기」(2026-12-07 사용자 지정) */
+  foldLabel?: string;
   width?: number;
   onClose: () => void;
   footer?: ReactNode;
@@ -138,7 +141,7 @@ export function FloatingCard({
       >
         <b className="min-w-0 flex-1 truncate text-[15px] font-semibold text-erp-ink">{title}</b>
         <button ref={foldRef} type="button" aria-expanded onClick={() => toggle(false)} className="text-[13px] text-erp-label hover:text-erp-ink">
-          접기
+          {foldLabel}
         </button>
         <button type="button" aria-label="닫기" onClick={onClose} className="text-[16px] leading-none text-erp-label hover:text-erp-ink">
           ×

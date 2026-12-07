@@ -21,7 +21,8 @@ export function ContractPeek({ href, children }: { href: string; children: React
       <FloatingCard
         open={open}
         title="근로계약"
-        pillLabel="근로계약 펼치기"
+        pillLabel="근로계약 크게 보기"
+        foldLabel="작게 보기"
         onClose={close}
         footer={
           <Link href={href} className="text-[14px] font-medium text-erp-brand hover:underline">
