@@ -2029,7 +2029,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 왼쪽 약관 유형 — 공통코드 `TERMS_TYPE` 순서, 유형마다 적용 중 · 시행 예정 버전. */
+        /** 왼쪽 약관 유형 — 공통코드 `TERMS_TYPE` 순서, 유형마다 적용 중 · 시행 예정 버전 · 버전 수 · 다음 번호. */
         get: operations["TermsVersionManagementController_types"];
         put?: never;
         post?: never;
@@ -2049,7 +2049,7 @@ export interface paths {
         /** 한 유형의 버전 목록 — 버전 번호가 높은 것부터, 페이지 없이. */
         get: operations["TermsVersionManagementController_list"];
         put?: never;
-        /** 새 버전 등록 — 꺼진 채로 들어가고 시행일 0시 배치가 켠다. */
+        /** 새 버전 등록 — 꺼진 채로 들어가고 시행일에 전환 배치(매시)가 켠다. */
         post: operations["TermsVersionManagementController_create"];
         delete?: never;
         options?: never;
@@ -7841,7 +7841,8 @@ export interface components {
             versionCount: number;
             /**
              * @description 등록 창에 미리 채울 다음 번호 — 지운 버전까지 포함한 가장 높은 번호의 다음(없으면 v1.0). 목록은 지운 버전을 주지 않으므로 화면이
-             *     셈하지 말고 이 값을 쓴다. 「더 높게」 검사의 하한도 이 값이다(이보다 낮으면 400 · 같은 번호면 409).
+             *     셈하지 말고 이 값을 쓴다. 「더 높게」 검사의 하한이 이 값이다 — 이 값 이상이면 받는다. 이보다 낮은데 이미 있는(지운 것 포함) 번호면
+             *     409, 없는 번호면 400.
              * @example v1.2
              */
             nextVersion: string;
@@ -7961,8 +7962,9 @@ export interface components {
             /** @description 본문(Markdown — `## 조 제목` · `1. 항` · `- 목록` · `| 표 |`). */
             content: string;
             /**
-             * @description 재동의 여부 — 켜면 시행 뒤 다음 로그인(앱 실행) 때 다시 동의받고, 끄면 시행일 0시에 그때 동의해 있던 사용 계정을 동의로 본다
-             *     (간주 동의, 동의 경로 「약관변경」).
+             * @description 재동의 여부 — 켜면 시행 뒤 다시 동의받고(관리자 웹은 다음 login-info 의 재동의 팝업, 직원 앱은 아직 없음), 끄면 시행일에 전환
+             *     배치가 이전 버전에 동의해 있던 계정(관리자는 사용 계정, 직원은 탈퇴 제외)을 동의로 본다(간주 동의, 동의 경로 「약관변경」).
+             *     배치가 밀려 건너뛴 버전 가운데 재동의 버전이 있으면 끈 버전도 재동의로 시행된다. 위치정보 약관은 켜야 한다(끄면 400).
              */
             isReagreementRequired: boolean;
         };
@@ -7980,8 +7982,9 @@ export interface components {
             /** @description 본문(Markdown — `## 조 제목` · `1. 항` · `- 목록` · `| 표 |`). */
             content: string;
             /**
-             * @description 재동의 여부 — 켜면 시행 뒤 다음 로그인(앱 실행) 때 다시 동의받고, 끄면 시행일 0시에 그때 동의해 있던 사용 계정을 동의로 본다
-             *     (간주 동의, 동의 경로 「약관변경」).
+             * @description 재동의 여부 — 켜면 시행 뒤 다시 동의받고(관리자 웹은 다음 login-info 의 재동의 팝업, 직원 앱은 아직 없음), 끄면 시행일에 전환
+             *     배치가 이전 버전에 동의해 있던 계정(관리자는 사용 계정, 직원은 탈퇴 제외)을 동의로 본다(간주 동의, 동의 경로 「약관변경」).
+             *     배치가 밀려 건너뛴 버전 가운데 재동의 버전이 있으면 끈 버전도 재동의로 시행된다. 위치정보 약관은 켜야 한다(끄면 400).
              */
             isReagreementRequired: boolean;
         };
@@ -8631,9 +8634,9 @@ export interface components {
             childcareAllowanceAmount?: number;
             /** @description 월 기본시간 — 시간, 30분 단위, 1 이상. 정직원은 필수다(임시저장은 비워도 된다). 보낸 값은 고용 형태와 상관없이 1 이상이어야 한다 */
             baseHours?: number;
-            /** @description 월간 연장근무 — 시간, 30분 단위 */
+            /** @description 월 고정 연장근로 — 시간, 30분 단위. 정직원 월급에 미리 넣는 연장근로 시간 — 급여명세서 연장수당은 실제 연장에서 이 시간을 뺀 만큼만 준다 — 달 중간 입 · 퇴사나 계약 변경이면 그 계약이 효력인 재직 날만큼 일할한 시간을 뺀다(PAY-04) */
             monthlyOvertimeHours?: number;
-            /** @description 기본시간 중 야간근무 — 시간, 30분 단위 */
+            /** @description 기본시간 중 야간근로 — 시간, 30분 단위 */
             baseNightHours?: number;
             /** @description 기본시간 중 휴일근무 — 시간, 30분 단위. 화면(front #15)에서는 받지 않는다. 칸은 남아 있다 */
             baseHolidayHours?: number;
@@ -8765,9 +8768,9 @@ export interface components {
             childcareAllowanceAmount: number | null;
             /** @description 월 기본시간 — 시간(0.5 단위) */
             baseHours: number | null;
-            /** @description 월간 연장근무 — 시간 */
+            /** @description 월 고정 연장근로 — 시간. 정직원 월급에 미리 넣는 연장근로 시간 — 급여명세서 연장수당은 실제 연장에서 이 시간을 뺀 만큼만 준다 — 달 중간 입 · 퇴사나 계약 변경이면 그 계약이 효력인 재직 날만큼 일할한 시간을 뺀다(PAY-04) */
             monthlyOvertimeHours: number | null;
-            /** @description 기본시간 중 야간근무 — 시간 */
+            /** @description 기본시간 중 야간근로 — 시간 */
             baseNightHours: number | null;
             /** @description 기본시간 중 휴일근무 — 시간. 화면(front #15)에서는 받지 않는다. 칸은 남아 있다 */
             baseHolidayHours: number | null;
@@ -9109,9 +9112,9 @@ export interface components {
             childcareAllowanceAmount: number | null;
             /** @description 월 기본시간 — 시간(0.5 단위) */
             baseHours: number | null;
-            /** @description 월간 연장근무 — 시간 */
+            /** @description 월 고정 연장근로 — 시간. 정직원 월급에 미리 넣는 연장근로 시간 — 급여명세서 연장수당은 실제 연장에서 이 시간을 뺀 만큼만 준다 — 달 중간 입 · 퇴사나 계약 변경이면 그 계약이 효력인 재직 날만큼 일할한 시간을 뺀다(PAY-04) */
             monthlyOvertimeHours: number | null;
-            /** @description 기본시간 중 야간근무 — 시간 */
+            /** @description 기본시간 중 야간근로 — 시간 */
             baseNightHours: number | null;
             /** @description 기본시간 중 휴일근무 — 시간. 화면(front #15)에서는 받지 않는다. 칸은 남아 있다 */
             baseHolidayHours: number | null;

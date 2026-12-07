@@ -338,7 +338,7 @@ export function renewalFromDetail(d: ContractDetail, now = new Date()): Contract
   const base = fromDetail(d);
   const today = new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
   const start = d.endDate ? nextDay(d.endDate) : "";
-  // 직전 야간근무는 그대로 둔다 — 새 월 기본시간보다 크면 「야간근무는 월 기본시간보다 클 수 없습니다」가 떠서 관리자가 야간근무 칸(고칠 수
+  // 직전 야간근로는 그대로 둔다 — 새 월 기본시간보다 크면 「기본시간 중 야간근로는 월 기본시간보다 클 수 없습니다」가 떠서 관리자가 야간근로 칸(고칠 수
   // 있다)을 다시 본다. 말없이 비우면 야간수당 없이 나갈 수 있다(PR-Agent 리뷰)
   return {
     ...base,
@@ -484,8 +484,8 @@ function regularWeeklyHours(f: Schedule): number {
 }
 
 /**
- * 정직원 주 근무 중 하루 8시간 · 주 40시간을 넘어 월 기본시간에 넣지 않은 시간(겹치는 시간은 한 번만) — 0 이면 없음. 화면이 월간
- * 연장근무 칸에 넣으라고 안내한다.
+ * 정직원 주 근무 중 하루 8시간 · 주 40시간을 넘어 월 기본시간에 넣지 않은 시간(겹치는 시간은 한 번만) — 0 이면 없음. 화면이 월 고정
+ * 연장근로 칸에 넣으라고 안내한다.
  */
 export const weeklyHoursOverLimit = (f: Schedule) =>
   Math.max(0, weeklyHours({ ...f, employmentType: "FULL_TIME" }) - regularWeeklyHours(f));
@@ -493,7 +493,7 @@ export const weeklyHoursOverLimit = (f: Schedule) =>
 /**
  * 정직원 월 기본시간 — (주 소정근로시간 + 주휴시간) × 4.345 를 정수로 반올림(주 40시간이면 208.56 → 209). 읽기 전용이다
  * (2026-12-04 자동 계산 — 예전엔 209 고정, WHALEERP-804 · 2026-12-07 관리자가 고칠 수 없게). 주 소정근로시간은 하루 8시간 · 주 40시간까지만 센다(regularWeeklyHours) — 넘는 시간은
- * 월간 연장근무 칸 몫이라 두 번 들어가지 않게(2026-12-04 사용자 결정, 월 기본시간은 최대 209). 1 미만(근무 요일 없음)이면 비운다 —
+ * 월 고정 연장근로 칸 몫이라 두 번 들어가지 않게(2026-12-04 사용자 결정, 월 기본시간은 최대 209). 1 미만(근무 요일 없음)이면 비운다 —
  * 임시저장은 빈 칸을 받고, "0" 이면 1 이상 검사가 임시저장까지 막는다.
  */
 export function baseHoursOf(f: Schedule): string {
@@ -681,7 +681,7 @@ export function fieldProblems(
     const base = hoursOf(f.baseHours), night = hoursOf(f.baseNightHours);
     // 월 기본시간은 읽기 전용 계산값이라(WHALEERP-804) 고칠 곳인 근무를 가리킨다. 근무요일 · 근무시간 · 휴게시간 오류가 이미 떴으면 겹치지 않게 뺀다
     if (f.days.length > 0 && top.work.length + top.rest.length === 0 && (base === null ? !temporary : Number(f.baseHours) < 1)) add("hours", "월 기본시간이 계산되지 않았습니다. 근무요일 · 근무시간을 확인하세요.");
-    if (base !== null && night !== null && night > base) add("hours", "기본시간 중 야간근무는 월 기본시간보다 클 수 없습니다.");
+    if (base !== null && night !== null && night > base) add("hours", "기본시간 중 야간근로는 월 기본시간보다 클 수 없습니다.");
   }
   need("weeklyHoliday", weeklyHolidayOf(f) === "NO_DAY_OFF", "주 15시간 이상이면 근무하지 않는 요일이 있어야 주휴일을 정할 수 있습니다.");
   const payDay = Number(f.payDay);
