@@ -4,7 +4,7 @@ title: 급여명세서 관리 화면 (구현)
 description: /payslips 목록(급여명세서 작성 팝업 포함)과 /payslips/[payslipId] 검토 화면. 데이터는 급여명세서 api(GET /payslips · GET /payslips/:id · GET /payslips/candidates · POST /payslips · POST /payslips/bulk)이고, api 에 칸이 없어 뺀 것과 아직 동작이 없는 버튼.
 tags: [staff, payroll, screen]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-07T09:30:00Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-07T11:00:00Z }
 sources:
   - id: payslips-lib
     resource: ../../src/lib/payslips.ts
@@ -230,3 +230,7 @@ page 가 `updatedAt` 을 `PayslipReview` 의 key 로 줘 금액 칸 · 스위치
 
 공통 틀은 메뉴 url 아래 주소만 연다. MN000009 url 은 api 마이그레이션 `20261015110333_team3_menu_single_level_urls` 로 `/payslips` 가 됐다(그 전 초기 데이터는
 `/staff/payrolls` 라 「접근 권한이 없는 메뉴」로 막혔다, #592 결정).
+
+## 근로계약 보기 카드(2026-12-07)
+
+[근로계약 보기](검토 사유 「근로계약 변경」 · 급여 산정 기준 「근로계약」 줄)는 근로계약 상세로 옮기지 않고 떠 있는 카드(`src/components/site/floating-card.tsx`)를 연다. 페이지가 `GET /contracts/:id`(명세서의 contractId)를 함께 받아 `contract-peek-content.tsx` 가 그리고, 받지 못하면(권한 · 오류) 예전처럼 상세로 옮기는 링크다. 금액은 근로계약 상세와 같은 `fullTimePay` · `partTimeRows`. 사업장 규모는 api 저장(WHALEERP-805) 전이라 보이지 않는다.
