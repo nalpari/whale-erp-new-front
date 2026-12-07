@@ -233,4 +233,4 @@ page 가 `updatedAt` 을 `PayslipReview` 의 key 로 줘 금액 칸 · 스위치
 
 ## 근로계약 보기 카드(2026-12-07)
 
-[근로계약 보기](검토 사유 「근로계약 변경」 · 급여 산정 기준 「근로계약」 줄)는 근로계약 상세로 옮기지 않고 떠 있는 카드(`src/components/site/floating-card.tsx`)를 연다. 페이지가 `GET /contracts/:id`(명세서의 contractId)를 함께 받아 `contract-peek-content.tsx` 가 그리고, 받지 못하면(권한 · 오류) 예전처럼 상세로 옮기는 링크다. 금액은 근로계약 상세와 같은 `fullTimePay` · `partTimeRows`. 사업장 규모는 api 저장(WHALEERP-805) 전이라 보이지 않는다.
+[근로계약 보기](검토 사유 「근로계약 변경」 · 급여 산정 기준 「근로계약」 줄)는 근로계약 상세로 옮기지 않고 떠 있는 카드(`src/components/site/floating-card.tsx`)를 연다. 페이지가 `GET /contracts/:id`(명세서의 contractId)를 함께 받아 `contract-peek-content.tsx` 가 그리고, 받지 못하면(권한 · 오류) 예전처럼 상세로 옮기는 링크다. 금액은 근로계약 상세와 같은 `fullTimePay` · `partTimeRows`. 사업장 규모는 표 맨 위 첫 줄이고, api 저장(WHALEERP-805) 전에는 연차 문구로 짐작한 값이다.

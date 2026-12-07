@@ -60,6 +60,9 @@ export function ContractPeekContent({
   const workGroups = workDayGroups(c.workDays, dayLabel);
   const hoursAndPay = (h: number | null | undefined, amount: number | null) => <DetailValues items={[hours(h), won(amount)]} />;
   const rows = [
+    // 사업장 규모는 표 맨 위 — 아래 연장 · 야간 금액(1배 · 1.5배)과 급여명세서 가산 스위치를 정하는 전제라서. 근로 정보 사이에 두면 흐름이 끊겼다(2026-12-07 사용자 지정).
+    // api 에 저장되기 전(WHALEERP-805)에는 fromDetail 이 연차 문구로 짐작한 값이다
+    { label: "사업장 규모", value: form.isPremiumApplied ? "상시 근로자 5인 이상" : "상시 근로자 5인 미만" },
     {
       label: "근무요일 · 시간",
       multiline: true,
@@ -82,7 +85,6 @@ export function ContractPeekContent({
       ),
     },
     { label: "주휴일", value: c.weeklyHoliday ? `${dayLabel(c.weeklyHoliday)}요일` : "-" },
-    // 사업장 규모는 두지 않는다 — api 에 저장되기 전(WHALEERP-805)이라 연차 문구로 짐작한 값이 틀릴 수 있다. 저장되면 급여 항목 바로 위에 둔다(2026-12-07 사용자 지정)
     { label: "시급", value: won(c.wageAmount) },
     ...(fullTime
       ? [
