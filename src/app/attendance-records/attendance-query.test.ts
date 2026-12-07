@@ -502,3 +502,20 @@ test("bulkLineView: 미래 시각 줄은 판정 시점(now)이 지나면 풀린�
   assert.equal(after.preview?.future, false);
   assert.equal(after.item?.checkOutTime, "18:00");
 });
+
+test("bulkLineView: 넣을 시각이 하나도 없는 줄은 blank — 요청에 넣지 않고 자동 제외로도 보지 않는다(리뷰 판단 6)", () => {
+  const now = Date.parse("2026-10-24T00:00:00+09:00");
+  const pair = { checkIn: punch("09:05", { attendanceRecordId: 11 }), checkOut: punch("18:00", { attendanceRecordId: 12 }) };
+  const line = (own: { checkIn: string; checkOut: string } | null) => ({ row: { date: "2026-10-22" }, pair, on: true, own, result: null });
+  // [시각 고치기] 두 칸을 다 지운 줄 — 맞출 시각이 있어도 그 줄은 시각이 없다
+  const cleared = bulkLineView(line({ checkIn: "", checkOut: "" }), { checkIn: "08:30", checkOut: "" }, now);
+  assert.equal(cleared.blank, true);
+  assert.equal(cleared.skipped, false);
+  assert.equal(cleared.item, null);
+  // 맞출 시각이 비었고 개별 시각도 없는 줄
+  assert.equal(bulkLineView(line(null), { checkIn: "", checkOut: "" }, now).blank, true);
+  // 개별 09:00 + 맞출 시각 빔 — 시각이 있고 요청에 들어간다
+  const own = bulkLineView(line({ checkIn: "09:00", checkOut: "" }), { checkIn: "", checkOut: "" }, now);
+  assert.equal(own.blank, false);
+  assert.equal(own.item?.checkInTime, "09:00");
+});

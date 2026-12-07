@@ -494,7 +494,9 @@ export function bulkLineView(
   const ownInvalid = !!line.own && [line.own.checkIn, line.own.checkOut].some((t) => t && !hhmm.test(t));
   const skipped = !ownInvalid && !!preview && (preview.unchanged || preview.future || preview.outBeforeIn);
   const item = locked || ownInvalid || !line.on || !preview || skipped ? null : bulkItemOf(row, inTime, outTime);
-  return { preview, locked, skipped, ownInvalid, item };
+  // 넣을 시각이 하나도 없는 줄 — [시각 고치기] 두 칸을 다 지웠거나, 개별 시각 없이 「맞출 시각」이 비었다. 체크된 채면 화면이 저장을 막는다(계약 「리뷰 판단 6」)
+  const blank = line.own ? !line.own.checkIn && !line.own.checkOut : !common.checkIn && !common.checkOut;
+  return { preview, locked, skipped, ownInvalid, blank, item };
 }
 
 /**

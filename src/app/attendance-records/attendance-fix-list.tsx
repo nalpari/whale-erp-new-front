@@ -717,7 +717,10 @@ function BulkFixForm({
   const confirmedCount = lines.filter((l) => l.row.isPayslipConfirmed).length;
   const noTime = !checkIn && !checkOut && lines.every((l) => !l.own);
   // 덜 친 시각(맞출 시각 · [시각 고치기])이 있으면 저장 대상이 0건이어도 버튼을 열어 save() 검사가 칸을 짚게 한다
-  const partial = [checkIn, checkOut].some((t) => t && !TIME.test(t)) || view.some((v) => v.ownInvalid && v.line.on && !v.locked);
+  // 체크된 채 넣을 시각이 하나도 없는 줄 — 저장을 막고 짚는다(모든 줄이 그렇다면 noTime 으로 버튼을 막는다, 계약 「리뷰 판단 6」)
+  const blankOn = view.filter((v) => v.blank && v.line.on && !v.locked);
+  const partial =
+    [checkIn, checkOut].some((t) => t && !TIME.test(t)) || view.some((v) => v.ownInvalid && v.line.on && !v.locked) || (!noTime && blankOn.length > 0);
 
   const save = () => {
     const next = pickErrors({
@@ -732,6 +735,11 @@ function BulkFixForm({
     if (badOwn.length) {
       setLines((list) => list.map((l) => (badOwn.some((v) => v.line.key === l.key) ? { ...l, editing: true } : l)));
       return setSummary("[시각 고치기]의 시각을 시 · 분까지 입력해 주세요.");
+    }
+    // 시각이 없는 줄이 체크돼 있으면 보내지 않는다 — 개별 시각 줄은 펼친다
+    if (blankOn.length) {
+      setLines((list) => list.map((l) => (l.own && blankOn.some((v) => v.line.key === l.key) ? { ...l, editing: true } : l)));
+      return setSummary("시각이 없는 기록이 있습니다. [시각 고치기]로 시각을 넣거나 체크를 꺼 주세요.");
     }
     const sent = targets.map((v) => v.line.key);
     // 체크된 채 화면이 걸러 낸 줄(미래 시각 · 원래 퇴근보다 늦은 출근) — 남아 있으면 failed 0건이어도 패널을 둔다(계약 「리뷰 판단 3」 ⓓ, ATT-38)
