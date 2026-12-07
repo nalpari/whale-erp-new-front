@@ -174,24 +174,23 @@ export function replaceConfirmBody(body: CreateContractBody, list: InProgressCon
 
 const span = (sh: string, eh: string): TimeSpan => ({ start: { hour: sh, minute: "00" }, end: { hour: eh, minute: "00" } });
 
-/** 월 기본시간 칸이 비었거나 1 미만이면 근무로 계산한 값으로 채운다(근무 요일이 없으면 빈 칸) — 정직원 필수 검사(1 이상)에 그대로 걸리는 값을 들고 열지 않게 */
-const baseHoursOrComputed = (f: ContractForm) => (Number(f.baseHours) >= 1 && f.baseHours.trim() ? f.baseHours : baseHoursOf(f));
-
 /**
- * 근무 요일 · 시간을 바꾼다. 정직원 월 기본시간은 바뀐 근무로 다시 계산한다(baseHoursOf) — 관리자가 칸을 고친 값은 근무를 다시 바꿀
- * 때까지 그대로 둔다(2026-12-04 사용자 결정: 자동 계산 + 수정 가능).
+ * 작성 화면에 여는 값 — 정직원 월 기본시간은 읽기 전용이라 저장값 대신 지금 근무로 계산한 값을 쓴다(WHALEERP-804, 2026-12-07 사용자
+ * 결정 — 전엔 고칠 수 있었다). 이어 쓰기 · 수정 요청 고치기 · 재계약이 이 값으로 열고 저장한다. 상세 화면은 fromDetail 의 저장값을 보인다.
  */
+export const editableForm = (f: ContractForm): ContractForm => ({ ...f, baseHours: baseHoursOf(f) });
+
+/** 근무 요일 · 시간을 바꾼다. 정직원 월 기본시간은 바뀐 근무로 다시 계산한다(baseHoursOf, 읽기 전용 칸) */
 export function withSchedule(f: ContractForm, patch: Partial<Pick<ContractForm, "days" | "work" | "rest" | "dayTimes">>): ContractForm {
   const next = { ...f, ...patch };
   return { ...next, baseHours: baseHoursOf(next) };
 }
 
 /**
- * 고용 형태를 바꾼다. 정직원으로 바꿀 때 월 기본시간이 비었거나 1 미만이면(파트타이머로 임시저장한 계약 등) 근무로 계산한 값을 채운다 —
- * 숨어 있던 칸이 빈 채로 필수 검사에 걸리지 않게. 파트타이머는 이 칸을 보내지 않으므로 그대로 둔다.
+ * 고용 형태를 바꾼다. 정직원으로 바꾸면 월 기본시간을 근무로 다시 계산한다(읽기 전용 칸). 파트타이머는 이 칸을 보내지 않으므로 그대로 둔다.
  */
 export function withEmploymentType(f: ContractForm, employmentType: EmploymentType): ContractForm {
-  return { ...f, employmentType, baseHours: employmentType === "FULL_TIME" ? baseHoursOrComputed(f) : f.baseHours };
+  return { ...f, employmentType, baseHours: employmentType === "FULL_TIME" ? baseHoursOf(f) : f.baseHours };
 }
 
 /** 처음 열었을 때의 값. 정직원 · 월~금 09~18 · 휴게 12~13 · 익월 10일(데모와 같다), 월 기본시간은 그 근무로 계산한 209. 주휴일은 근무로 정해진다 */
@@ -326,21 +325,19 @@ export function fromDetail(d: ContractDetail): ContractForm {
 /**
  * 재계약(WHALEERP-156) 작성 화면의 처음 값 — 직전 계약 값을 채우고 기간을 새로 잡는다. 시작일은 직전 계약 종료일 다음 날인데, 그 날이
  * 오늘(한국 날짜)보다 앞이면(기간이 끝난 지 오래된 계약) 비워 관리자가 고르게 한다 — 지난 날로 시작하는 계약이 그대로 나가지 않게.
- * 종료일은 비운다. 수습은 이어 일하는 직원이라 끈다(관리자가 다시 켤 수 있다). 월 기본시간이 비었거나 1 미만이면(파트타이머였던 계약,
- * 1 이상 검사 전에 0 으로 저장한 계약) 새 계약처럼 근무로 계산한 값을 채운다 — 첫 저장이 바로 필수 검사에 걸리지 않게. 파트타이머는 이 칸을 보내지 않는다.
- * 임시저장 이어 쓰기(fromDetail)는 비운 칸을 그대로 둔다.
+ * 종료일은 비운다. 수습은 이어 일하는 직원이라 끈다(관리자가 다시 켤 수 있다). 월 기본시간은 직전 값 대신 근무로 계산한 값이다
+ * (editableForm, 읽기 전용 칸). 파트타이머는 이 칸을 보내지 않는다.
  */
 export function renewalFromDetail(d: ContractDetail, now = new Date()): ContractForm {
   const base = fromDetail(d);
   const today = new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
   const start = d.endDate ? nextDay(d.endDate) : "";
-  return {
+  return editableForm({
     ...base,
     startDate: start && start >= today ? start : "",
     endDate: "",
     probation: false,
-    baseHours: baseHoursOrComputed(base),
-  };
+  });
 }
 
 /** 재계약 시작일 안내 — api 400 과 같은 문장 */
