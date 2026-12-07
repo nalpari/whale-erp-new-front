@@ -34,13 +34,14 @@ export const SEND_UNKNOWN = "발송됐는지 알 수 없습니다. 상세를 다
 export const END_UNKNOWN = "종료됐는지 확인하지 못했습니다. 상세를 다시 읽었으니 상태를 확인해 주세요.";
 /** 종료할 상태를 확인하지 못했다(화면이 본 상태가 없음 · 낡은 화면) — 닫지 않고 상세를 다시 읽는다 */
 /**
- * 확인창을 연 뒤 계약이 바뀌었는가 — 상태나 마지막 발송 시각이 다르면 확인창이 안내한 계약이 아니다. 409 뒤 다시 읽은 값으로 같은
+ * 확인창을 연 뒤 계약이 바뀌었는가 — 상태 · 마지막 발송 시각 · 직원 가입 여부가 다르면 확인창이 안내한 계약이 아니다(가입 여부는
+ * 문구를 가른다 — 가입 초대 무효 / 받은 서명 요청 무효). 409 뒤 다시 읽은 값으로 같은
  * 창에서 다시 누르면 새 발송 건을 닫게 되므로 막고 다시 열게 한다(front #365 PR-Agent).
  */
 export const endSeenChanged = (
-  seen: { status: string; sentAt: string | null } | null,
-  now: { status: string; sentAt: string | null },
-): boolean => seen !== null && (seen.status !== now.status || seen.sentAt !== now.sentAt);
+  seen: { status: string; sentAt: string | null; staffJoined: boolean } | null,
+  now: { status: string; sentAt: string | null; staffJoined: boolean },
+): boolean => seen !== null && (seen.status !== now.status || seen.sentAt !== now.sentAt || seen.staffJoined !== now.staffJoined);
 
 /** 확인창을 연 뒤 계약이 바뀌었을 때 */
 export const END_CHANGED = "그사이 근로계약이 바뀌었습니다. 창을 닫고 [종료]를 다시 눌러 바뀐 내용을 확인해 주세요.";

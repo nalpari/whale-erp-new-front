@@ -325,11 +325,13 @@ test("endDialogCopy — 서명 요청 전 · 가입 전 직원은 가입 초대 
   assert.equal(endDialogCopy("PENDING_SIGNATURE", null, true)[0], "잘못 보냈거나 채용을 접을 때 씁니다. 받은 서명 요청이 무효가 되어 서명할 수 없고, 종료한 계약은 다시 열 수 없습니다.");
 });
 
-test("endSeenChanged — 확인창을 연 뒤 상태나 마지막 발송 시각이 바뀌면 그 창에서 다시 누르지 못한다(front #365 PR-Agent)", () => {
-  const seen = { status: "PENDING_SIGNATURE", sentAt: "2026-12-07T01:00:00Z" };
+test("endSeenChanged — 확인창을 연 뒤 상태 · 마지막 발송 시각 · 가입 여부가 바뀌면 그 창에서 다시 누르지 못한다(front #365 PR-Agent)", () => {
+  const seen = { status: "PENDING_SIGNATURE", sentAt: "2026-12-07T01:00:00Z", staffJoined: true };
   assert.equal(endSeenChanged(null, seen), false);
   assert.equal(endSeenChanged(seen, { ...seen }), false);
   assert.equal(endSeenChanged(seen, { ...seen, sentAt: "2026-12-07T02:00:00Z" }), true);
   assert.equal(endSeenChanged(seen, { ...seen, status: "CORRECTION_REQUESTED" }), true);
-  assert.equal(endSeenChanged({ status: "PENDING_SEND", sentAt: null }, { status: "PENDING_SEND", sentAt: null }), false);
+  // 가입 여부만 바뀌어도 문구가 달라진다 — 다시 열게 한다
+  assert.equal(endSeenChanged(seen, { ...seen, staffJoined: false }), true);
+  assert.equal(endSeenChanged({ status: "PENDING_SEND", sentAt: null, staffJoined: false }, { status: "PENDING_SEND", sentAt: null, staffJoined: false }), false);
 });

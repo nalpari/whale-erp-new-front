@@ -38,7 +38,7 @@ export function EndContractButton({
   // 확인창을 열 때 본 계약 — 확인창 문구와 api 대조(expectedStatus · expectedSentAt)는 이 값으로 한다. 409 뒤 다시 읽어 바뀌었으면
   // 같은 창에서 다시 누르지 못하게 한다(새 발송 건을 모르고 닫지 않게)
   const [seen, setSeen] = useState<{ status: typeof status; sentAt: string | null; staffJoined: boolean } | null>(null);
-  const changed = endSeenChanged(seen, { status, sentAt });
+  const changed = endSeenChanged(seen, { status, sentAt, staffJoined });
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const end = useAction(endContract, { text: "종료중입니다." });
