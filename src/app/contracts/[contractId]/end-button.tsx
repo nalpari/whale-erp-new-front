@@ -19,12 +19,14 @@ import { END_UNKNOWN, endDialogCopy, sendFailureOf } from "./send-model";
 export function EndContractButton({
   contractId,
   status,
+  sentAt,
   staffJoined,
   name,
   back,
 }: {
   contractId: number;
   status: string;
+  sentAt: string | null;
   staffJoined: boolean;
   name: string | null;
   back: string;
@@ -55,7 +57,7 @@ export function EndContractButton({
           start(async () => {
             let result: EndContractResult;
             try {
-              result = await end(contractId, status);
+              result = await end(contractId, { status, sentAt });
             } catch (e) {
               console.error("근로계약 종료 호출이 끊김", contractId, e);
               // 서버 액션 호출 자체가 끊겼다(브라우저 ↔ Next, 배포 중 재시작) — api 는 이미 닫았을 수 있다

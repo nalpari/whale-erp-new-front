@@ -104,19 +104,22 @@ export type EndContractResult = { ok: true } | SendFailure;
  * 보낸 계약 종료(WHALEERP-327 · 155, 2026-10-21 재영 — 서명 요청 전, WHALEERP-800 — 직원 서명 대기 · 직원 수정 요청). 채용을 접거나
  * 잘못 보냈을 때 계약을 종료로 닫고 나간 초대(코드 · 링크) · 서명 요청을 무효로 한다. 실패는 재발송과 같은 규칙(sendFailureOf)으로
  * 고른다 — 지금 상태가 종료할 수 있는 상태가 아님 · 다른 요청이 먼저 고침(409), 또는
- * 닫혔는지 모름(코드 없는 502 · 504 · 응답 전에 끊김, 문장은 END_UNKNOWN)이면 다시 읽는다. 화면이 본 상태(seenStatus)를 실어 그
- * 상태일 때만 닫는다 — 종료할 수 있는 상태가 셋이라, 열어 둔 화면이 확인창과 다른 상태(그사이 가입해 서명 대기 · 다른 관리자가 고쳐
- * 다시 보냄)를 모르고 닫지 않게(api expectedStatus, 다르면 409 로 다시 읽는다). 본 상태가 없거나 종료할 수 있는 상태가 아니면 api 를
- * 부르지 않고 다시 읽게 한다 — 대조 없이 닫는 길을 남기지 않는다(배포 중 옛 화면이 인자 없이 부르는 경우도, front #365 code-review).
+ * 닫혔는지 모름(코드 없는 502 · 504 · 응답 전에 끊김, 문장은 END_UNKNOWN)이면 다시 읽는다. 화면이 본 상태 · 마지막 발송 시각(seen)을
+ * 실어 그때와 같을 때만 닫는다 — 종료할 수 있는 상태가 셋이라, 열어 둔 화면이 확인창과 다른 계약(그사이 가입해 서명 대기 · 수정
+ * 요청을 고쳐 다시 보냄 · 같은 상태로 다시 보냄)을 모르고 닫지 않게(api expectedStatus · expectedSentAt, 다르면 409 로 다시 읽는다,
+ * 재발송 sendBodyOf 와 같은 대조). 본 상태가 없거나 종료할 수 있는 상태가 아니면 api 를 부르지 않고 다시 읽게 한다 — 대조 없이
+ * 닫는 길을 남기지 않는다(배포 중 옛 화면이 인자 없이 부르는 경우도, front #365 code-review).
  */
-export async function endContract(contractId: number, seenStatus?: unknown): Promise<EndContractResult> {
+export async function endContract(contractId: number, seen?: SeenContract): Promise<EndContractResult> {
   if (!isContractId(contractId)) return { ok: false, error: "근로계약을 찾을 수 없습니다.", recheck: false };
-  if (typeof seenStatus !== "string" || !canShowEnd(seenStatus)) {
-    console.error("근로계약 종료 — 화면이 본 상태가 없거나 종료할 수 없는 상태", contractId, seenStatus);
+  const body = sendBodyOf(seen);
+  // 서버 액션은 아무 값으로나 부를 수 있다 — 받은 값은 로그에 싣지 않는다(줄바꿈으로 로그 줄을 꾸밀 수 없게, front #365 PR-Agent)
+  if (!body.expectedStatus || !canShowEnd(body.expectedStatus)) {
+    console.error("근로계약 종료 — 화면이 본 상태가 없거나 종료할 수 없는 상태", contractId);
     return { ok: false, error: END_STALE, recheck: true };
   }
   try {
-    await send(`/contracts/${contractId}/end`, "POST", { expectedStatus: seenStatus });
+    await send(`/contracts/${contractId}/end`, "POST", body);
   } catch (e) {
     const expired = expiredFailureOf(e);
     if (expired) return { ok: false, error: expired.message, recheck: false, expired: true };
