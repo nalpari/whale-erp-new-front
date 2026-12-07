@@ -4190,6 +4190,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/attendance-records/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 출퇴근 기록 일괄 보정(WHALEERP-792) — 여러 짝을 공통 사유 하나로 보정한다. 줄 하나는 단건 보정(`:recordId/correction`) 한 건과
+         *     같은 검사 · 저장이고 줄마다 따로 저장한다(되는 줄만 저장). 줄의 거절(3개월 · 미래 시각 · 겹침 · 그사이 고침 · 없는 기록 등)은
+         *     요청 전체 오류가 아니라 200 안의 `failed` 로, 바뀐 값이 없는 줄은 `unchanged` 로 돌려준다 — 줄이 전부 실패해도 200 이다
+         */
+        post: operations["AttendanceRecordsController_bulkCorrect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/attendance-records/{recordId}/correction": {
         parameters: {
             query?: never;
@@ -11247,6 +11268,81 @@ export interface components {
         };
         AttendanceEditResultDto: {
             /** @description 그 날짜가 확정 · 발송된 급여명세서 기간 안이다 — 급여에 영향이 갈 수 있다(218) */
+            isPayslipConfirmed: boolean;
+        };
+        BulkCorrectAttendanceItemDto: {
+            /** @description 짝의 기준 기록 — 출근 기록 ID, 출근이 없으면 퇴근 기록 ID */
+            recordId: number;
+            /** @description 출근 HH:mm. 짝에 출근이 있으면 필수(지우지 않는다) — 바꾸지 않을 때도 원래 시각을 보낸다 */
+            checkInTime?: string;
+            /** @description 퇴근 HH:mm. 짝에 퇴근이 있으면 필수 — 바꾸지 않을 때도 원래 시각을 보낸다. 없던 퇴근을 비워 두면 계속 없다 */
+            checkOutTime?: string;
+            /** @description 퇴근이 출근한 다음 날인가 — 단건과 같다(출근이 있는 짝에서만 쓰고, null 은 생략으로 본다) */
+            checkOutNextDay?: boolean;
+            /** @description 화면이 본 출근 기록 시각(ISO). 출근이 없던 짝이면 생략. 다르면 그 줄만 409 ATTENDANCE_CHANGED */
+            expectedCheckInAt?: string;
+            /** @description 화면이 본 퇴근 기록 시각(ISO). 퇴근이 없던 짝이면 생략 */
+            expectedCheckOutAt?: string;
+        };
+        BulkCorrectAttendanceDto: {
+            /** @description 보정할 짝. 1~100줄. 같은 recordId 가 두 번 오면 400 */
+            items: components["schemas"]["BulkCorrectAttendanceItemDto"][];
+            /** @description 보정 사유 — 모든 짝의 이력에 같은 글로 남는다. 앞뒤 공백 제거, 1~500자 */
+            reason: string;
+        };
+        BulkAttendancePunchDto: {
+            attendanceRecordId: number;
+            /** @description 기록 시각(ISO) */
+            recordedAt: string;
+            /** @description 기록 시각 HH:mm(한국) */
+            time: string;
+        };
+        BulkAttendancePairDto: {
+            checkIn: components["schemas"]["BulkAttendancePunchDto"] | null;
+            checkOut: components["schemas"]["BulkAttendancePunchDto"] | null;
+        };
+        BulkCorrectedAttendanceDto: {
+            /** @description 요청 items 의 순번(0부터) */
+            index: number;
+            /** @description 요청의 recordId 그대로 */
+            recordId: number;
+            /** @description 단건 보정 결과와 같은 계산 — 짝의 날(출근을 전날로 옮겼으면 두 날 모두)이 확정 · 발송된 급여명세서 기간 안 */
+            isPayslipConfirmed: boolean;
+            /** @description 저장 뒤 짝 */
+            pair: components["schemas"]["BulkAttendancePairDto"];
+        };
+        BulkUnchangedAttendanceDto: {
+            /** @description 요청 items 의 순번(0부터) */
+            index: number;
+            recordId: number;
+        };
+        BulkAttendanceCorrectionFailureDto: {
+            /**
+             * @description 단건 응답 본문의 code. 없는 거절(400 · 404)은 null
+             * @enum {string|null}
+             */
+            code: "ATTENDANCE_OVERLAP" | "ATTENDANCE_CHANGED" | "ATTENDANCE_SAVE_FAILED" | null;
+            /** @description 요청 items 의 순번(0부터) */
+            index: number;
+            recordId: number;
+            /** @description 단건 보정이었으면 받았을 HTTP 상태 — 400 · 404 · 409, 예상 못 한 저장 오류는 500 */
+            statusCode: number;
+            /** @description 단건과 같은 한국어 문장 */
+            message: string;
+            /**
+             * @description 지금 짝(실패해서 바뀌지 않은 값) — 다시 저장할 때 보정 전 · expected 값으로 쓴다. ATTENDANCE_CHANGED 면 다른 관리자가 고친 최신
+             *     값이다. 짝을 찾지 못했거나(404), 다시 읽기에 실패했거나, 연속 저장 실패로 시도하지 않은 줄이면 null
+             */
+            pair: components["schemas"]["BulkAttendancePairDto"] | null;
+        };
+        BulkCorrectAttendanceResponseDto: {
+            /** @description 저장한 줄(요청 순서) */
+            corrected: components["schemas"]["BulkCorrectedAttendanceDto"][];
+            /** @description 바뀐 값이 없어 건너뛴 줄(요청 순서) — 실패가 아니다. 이력 · 연필 · 확인 필요 해제 없음 */
+            unchanged: components["schemas"]["BulkUnchangedAttendanceDto"][];
+            /** @description 저장하지 못한 줄(요청 순서) */
+            failed: components["schemas"]["BulkAttendanceCorrectionFailureDto"][];
+            /** @description corrected 중 하나라도 isPayslipConfirmed — 단건 AttendanceEditResultDto.isPayslipConfirmed 와 같은 뜻 */
             isPayslipConfirmed: boolean;
         };
         CorrectAttendanceDto: {
@@ -25504,6 +25600,53 @@ export interface operations {
             };
             /** @description PROXY_NOT_ALLOWED — 위치정보 동의가 있는 직원 · 위치를 보지 않는 점포 / NO_CONTRACT — 그날 서명 완료 계약 없음 · 퇴직 뒤 */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AttendanceRecordsController_bulkCorrect: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkCorrectAttendanceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkCorrectAttendanceResponseDto"];
+                };
+            };
+            /** @description 본문 형식 오류 · 0줄 · 100줄 넘음 · recordId 중복 · 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 출·퇴근 현황 조회 권한 없음 · 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
