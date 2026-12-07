@@ -47,8 +47,8 @@ function fullTimePayRows(c: ContractDetail) {
   const amountOf = (key: string) => (c.wageAmount === null ? null : (pay.items.find((i) => i.key === key)?.amount ?? 0));
   const hourRows: PayTableRow[] = [
     { key: "baseHours", label: "월 기본시간", hours: hoursOrDash(c.baseHours), amount: wonOrDash(c.baseHours === null ? null : amountOf("baseHours")) },
-    { key: "monthlyOvertimeHours", label: "월간 연장근무", hours: hoursOrDash(c.monthlyOvertimeHours), amount: wonOrDash(c.monthlyOvertimeHours === null ? null : amountOf("monthlyOvertimeHours")) },
-    { key: "baseNightHours", label: "기본시간 중 야간근무", hours: hoursOrDash(c.baseNightHours), amount: wonOrDash(c.baseNightHours === null ? null : amountOf("baseNightHours")) },
+    { key: "monthlyOvertimeHours", label: "월 고정 연장근로", hours: hoursOrDash(c.monthlyOvertimeHours), amount: wonOrDash(c.monthlyOvertimeHours === null ? null : amountOf("monthlyOvertimeHours")) },
+    { key: "baseNightHours", label: "기본시간 중 야간근로", hours: hoursOrDash(c.baseNightHours), amount: wonOrDash(c.baseNightHours === null ? null : amountOf("baseNightHours")) },
     { key: "sum", label: "합계", amount: wonOrDash(c.wageAmount === null ? null : pay.payTotal) },
   ];
   const taxFreeRows: PayTableRow[] = [

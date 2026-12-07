@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-07
+* **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 월 근로시간 칸 이름 통일(WHALEERP-802, 2026-12-04 사용자 지정): 근로계약 작성 · 상세 급여 항목 표와 검사 문구를 「월 기본시간 · 월 고정 연장근로 · 기본시간 중 야간근로」로(전엔 월간 연장근무 · 기본시간 중 야간근무 — 「이번 달 예상 연장」으로 읽혔다). 데모 · 목업 같이. 값 · 계산은 그대로.
 * **Update**: [Whale ERP Front](/whale-erp-front.md) — 종이 계약 가입 초대(WHALEERP-803, api 짝 PR 먼저 배포): 근로계약 상세 [가입 초대 재발송](`canResendInvitation`), 작성 화면 종이 계약 안내, 등록 뒤 토스트 `PAPER_*`, 종이 계약 라우트의 502(등록됨 · 알림톡 실패 → 상세) · 결과 모름(폼 잠금) 처리(`paperOutcomeOf`).
 * **Update**: [Whale ERP Front](/whale-erp-front.md) — 근로계약 상세 [종료]를 직원 서명 대기 · 직원 수정 요청에도(WHALEERP-800, api 짝 PR 먼저 배포): `canShowEnd`, 확인창 본문 `endDialogCopy` 는 가입 여부를 먼저 본다(가입 전 직원 · 서명 요청 전은 가입 초대 무효 · 퇴직 처리 정리, 가입한 직원의 서명 대기 · 수정 요청은 받은 서명 요청 무효 · 직원 앱 내 계약 목록에서 빠짐).
 * **Update**: [출·퇴근 현황](/screens/attendance-records.md) — 일괄 보정 리뷰 판단 7 반영(WHALEERP-792, 2026-12-07 사용자 승인): 미래 시각 · 원래 퇴근보다 늦은 출근 줄의 체크박스를 활성으로 두어 관리자가 끄고 정상 줄만 저장 · 닫을 수 있게 — 「바뀐 값 없음」 · 잠긴 줄만 꺼짐 · 비활성.
