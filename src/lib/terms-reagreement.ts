@@ -41,6 +41,8 @@ export function reagreementFailureOf(failure: ActionFailure): ActionFailure {
  * - closed: 409 TERMS_ALREADY_AGREED — 다시 보낸 요청이거나 다른 탭에서 먼저 동의했다. 다시 동의할 것이 없어 팝업만 닫는다
  *   (api 는 이 검사를 TERMS_CHANGED 보다 먼저 한다).
  * - changed: 409 TERMS_CHANGED — api 문구를 보이고 login-info 를 다시 받아 팝업을 다시 그린다.
+ *   409 TERMS_AGREEMENT_REQUIRED(첫 로그인 약관 동의를 먼저)도 같다 — 저장한 로그인 정보가 옛 값이다. 다시 받은 login-info 가 첫 로그인
+ *   동의 대상이면 reagreementTerms 가 비어 팝업이 내려가고 첫 로그인 동의(강제 비밀번호 변경 팝업)로 넘어간다.
  * - signout: 403 — 사용할 수 없는 계정(사용중지 · 탈퇴). 이 경로는 비밀번호 강제 변경 중에도 열려 있어 403 은 이것뿐이다.
  * - expired: 로그인 만료 — 방어용. useAction 은 만료면 끝나지 않는 Promise 를 돌려줘 실제로는 닿지 않는다(「로그인 만료」 팝업이 뜬다).
  * - error: 그 밖 — 문구를 팝업 안에 보이고 다시 누를 수 있게 둔다.
@@ -51,7 +53,7 @@ export function reagreementOutcomeOf(result: { ok: true } | Pick<ActionFailure, 
   if (result.ok) return { kind: "done" };
   if (result.expired) return { kind: "expired" };
   if (result.status === 409 && result.code === "TERMS_ALREADY_AGREED") return { kind: "closed" };
-  if (result.status === 409 && result.code === "TERMS_CHANGED") return { kind: "changed", message: result.message };
+  if (result.status === 409 && (result.code === "TERMS_CHANGED" || result.code === "TERMS_AGREEMENT_REQUIRED")) return { kind: "changed", message: result.message };
   if (result.status === 403) return { kind: "signout" };
   return { kind: "error", message: result.message };
 }

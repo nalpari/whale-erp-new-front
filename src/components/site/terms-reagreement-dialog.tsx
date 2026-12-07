@@ -22,7 +22,7 @@ export function TermsReagreementDialog({
   terms: ReagreementTerm[];
   /** 동의했거나 이미 동의한 상태다 — 팝업을 내린다 */
   onAgreed: () => void;
-  /** 그사이 약관이 바뀌었다(409 TERMS_CHANGED) — login-info 를 다시 받아 팝업을 다시 그린다. 받지 못했으면 false */
+  /** 그사이 약관이 바뀌었거나(409 TERMS_CHANGED) 첫 로그인 동의가 먼저다(409 TERMS_AGREEMENT_REQUIRED) — login-info 를 다시 받아 팝업을 다시 그린다. 받지 못했으면 false */
   onChanged: () => Promise<boolean>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);

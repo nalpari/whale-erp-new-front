@@ -52,6 +52,8 @@ test("reagreementOutcomeOf — 결과마다 할 일, 문구를 보일 경우만 
   assert.deepEqual(reagreementOutcomeOf({ ok: true }), { kind: "done" });
   assert.deepEqual(reagreementOutcomeOf(fail({ status: 409, code: "TERMS_ALREADY_AGREED" })), { kind: "closed" });
   assert.deepEqual(reagreementOutcomeOf(fail({ status: 409, code: "TERMS_CHANGED" })), { kind: "changed", message: "api 문구" });
+  // 첫 로그인 동의가 먼저(저장값이 옛 값) — login-info 를 다시 받아 첫 로그인 동의로 넘긴다
+  assert.deepEqual(reagreementOutcomeOf(fail({ status: 409, code: "TERMS_AGREEMENT_REQUIRED" })), { kind: "changed", message: "api 문구" });
   assert.deepEqual(reagreementOutcomeOf(fail({ status: 403 })), { kind: "signout" });
   assert.deepEqual(reagreementOutcomeOf(fail({ status: 401, expired: true })), { kind: "expired" });
   assert.deepEqual(reagreementOutcomeOf(fail({ status: 400 })), { kind: "error", message: "api 문구" });
