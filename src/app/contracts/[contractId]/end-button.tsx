@@ -11,7 +11,7 @@ import { END_UNKNOWN, endDialogCopy, sendFailureOf } from "./send-model";
 
 // 보낸 계약 종료(WHALEERP-155 · 327, 2026-10-21 재영 A안 · 운영 정책 CTR-19 — 서명 요청 전, WHALEERP-800 — 직원 서명 대기 · 직원 수정
 // 요청). 채용을 접거나 잘못 보냈을 때 쓴다 — 종료로 닫고 나간 초대 코드 · 링크(서명 요청 전) 또는 직원이 받은 서명 요청(서명 대기 ·
-// 수정 요청)을 무효로 한다. 행은 남고 상태 이력에 남는다. 확인창 본문은 상태로 고른다(endDialogCopy). 확인창으로 한 번 더 묻고, 닫으면 상세를 다시 읽는다.
+// 수정 요청)을 무효로 한다. 행은 남고 상태 이력에 남는다. 확인창 본문은 가입 여부 · 상태로 고른다(endDialogCopy). 확인창으로 한 번 더 묻고, 닫으면 상세를 다시 읽는다.
 // 화면이 낡았거나(409 — 종료할 수 있는 상태가 아님 · 다른 요청이 먼저 고침) 닫혔는지 모르면(코드 없는 502 · 504 · 응답 전 끊김 · 서버 액션
 // 호출 자체가 끊김) 문장을 보이고 상세를 다시 읽는다. 다시 읽어 종료할 수 있는 상태가 아니면 버튼째 확인창이 사라져 바뀐 상태가
 // 보이고, 아직 그 상태면 확인창에서 다시 누를 수 있다 — 재발송과 달리 막지 않는다(이미 닫혔으면 둘째는 409 라 두 번 닫히지 않는다).
@@ -19,11 +19,13 @@ import { END_UNKNOWN, endDialogCopy, sendFailureOf } from "./send-model";
 export function EndContractButton({
   contractId,
   status,
+  staffJoined,
   name,
   back,
 }: {
   contractId: number;
   status: string;
+  staffJoined: boolean;
   name: string | null;
   back: string;
 }) {
@@ -71,7 +73,7 @@ export function EndContractButton({
           })
         }
       >
-        {endDialogCopy(status, name).map((line, i) => (
+        {endDialogCopy(status, name, staffJoined).map((line, i) => (
           <p key={line} className={i > 0 ? "mt-[6px]" : undefined}>
             {line}
           </p>

@@ -113,13 +113,14 @@ export const canShowEnd = (status: string | null | undefined): boolean =>
   status === "PENDING_SEND" || status === "PENDING_SIGNATURE" || status === "CORRECTION_REQUESTED";
 
 /**
- * 「종료」 확인창 본문 — 무엇이 무효가 되는지 상태로 고른다. 서명 요청 전은 나간 가입 초대(코드 · 링크)이고 남은 직원 정보는 퇴직
- * 처리로 정리한다. 서명 대기 · 수정 요청은 직원이 받은 서명 요청이다 — 직원 앱에서 서명할 수 없고 내 계약 목록에서도 빠진다
- * (WHALEERP-800, 2026-12-07 결정). 본문은 문단마다 한 줄
+ * 「종료」 확인창 본문 — 무엇이 무효가 되는지 고른다. 재발송 확인창(resendDialogCopy)처럼 가입 여부(api staffJoined)를 먼저 본다: 가입
+ * 전 직원이면 서명 대기여도 앱이 아니라 가입 초대 · 요청으로 받았으니 나간 초대(코드 · 링크)가 무효가 되고 남은 직원 정보는 퇴직
+ * 처리로 정리한다(서명 요청 전과 같다). 가입한 직원의 서명 대기 · 수정 요청은 직원이 받은 서명 요청이 무효가 된다 — 직원 앱에서
+ * 서명할 수 없고 내 계약 목록에서도 빠진다(WHALEERP-800, 2026-12-07 결정). 본문은 문단마다 한 줄
  */
-export function endDialogCopy(status: string | null | undefined, name: string | null | undefined): string[] {
+export function endDialogCopy(status: string | null | undefined, name: string | null | undefined, staffJoined: boolean): string[] {
   const who = name ? `${name} 님` : "";
-  if (status === "PENDING_SEND")
+  if (status === "PENDING_SEND" || !staffJoined)
     return [
       `채용을 접을 때 씁니다. ${who ? `${who}에게 ` : ""}보낸 가입 초대(초대 코드 · 링크)를 쓸 수 없게 되고, 종료한 계약은 다시 열 수 없습니다.`,
       "계약은 지우지 않고 상태 변경이력에 남습니다. 남은 직원 정보는 직원정보 관리에서 퇴직 처리로 정리합니다.",

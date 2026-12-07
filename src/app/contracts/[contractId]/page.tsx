@@ -188,7 +188,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
         {/* 채용을 접거나 잘못 보냈을 때 — 종료로 닫고 나간 초대 · 서명 요청을 무효로 한다(WHALEERP-327 · 800) */}
         {status && canShowEnd(status) && (
           <ContractPermission action="update">
-            <EndContractButton contractId={contractId} status={status} name={c?.name ?? null} back={backHrefOf(query.back)} />
+            <EndContractButton contractId={contractId} status={status} staffJoined={c?.staffJoined ?? false} name={c?.name ?? null} back={backHrefOf(query.back)} />
           </ContractPermission>
         )}
         {c && canRenew(c) && (

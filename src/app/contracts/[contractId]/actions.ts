@@ -101,8 +101,9 @@ export async function sendContract(contractId: number, seen: SeenContract): Prom
 export type EndContractResult = { ok: true } | SendFailure;
 
 /**
- * 발송 대기 계약 종료(WHALEERP-327 · 155, 2026-10-21 재영). 채용을 접을 때 계약을 종료로 닫고 나간 초대(코드 · 링크)를 무효로
- * 한다. 실패는 재발송과 같은 규칙(sendFailureOf)으로 고른다 — 지금 상태가 발송 대기가 아님 · 다른 요청이 먼저 고침(409), 또는
+ * 보낸 계약 종료(WHALEERP-327 · 155, 2026-10-21 재영 — 서명 요청 전, WHALEERP-800 — 직원 서명 대기 · 직원 수정 요청). 채용을 접거나
+ * 잘못 보냈을 때 계약을 종료로 닫고 나간 초대(코드 · 링크) · 서명 요청을 무효로 한다. 실패는 재발송과 같은 규칙(sendFailureOf)으로
+ * 고른다 — 지금 상태가 종료할 수 있는 상태가 아님 · 다른 요청이 먼저 고침(409), 또는
  * 닫혔는지 모름(코드 없는 502 · 504 · 응답 전에 끊김, 문장은 END_UNKNOWN)이면 다시 읽는다.
  */
 export async function endContract(contractId: number): Promise<EndContractResult> {
