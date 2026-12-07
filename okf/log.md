@@ -1,5 +1,8 @@
 # Bundle history
 
+## 2026-12-07
+* **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 이용약관 관리 수정의 시행일 검사를 api `effectiveDateError` 와 맞췄다: 번호가 낮은 버전보다 뒤 · 높은 버전보다 앞(「… 앞으로 선택해 주세요.」). 전엔 다른 모든 버전보다 뒤를 요구해 시행 예정이 둘 이상일 때 앞 버전을 고칠 수 없었다(PR #356 코드 리뷰).
+
 ## 2026-12-03
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 이용약관 관리 · 재동의 리뷰 반영: 결과를 모르는 실패(5xx · 끊김 · 호출 예외)는 「결과를 확인하지 못했습니다」로 알리고 목록을 새로 받는다. 수정 중 이미 적용 · 삭제되면 창을 두고 [이 내용으로 새 버전 등록]으로 잇는다. 본문 조회 실패는 4xx 면 api 문구, 동의 이력 조건은 `agreementQueryOf` 로 정리, 재동의는 결과 모름이면 다시 누르라는 문구 · 다시 받기 실패를 팝업에 알린다. Layout 에 `/terms-versions` 줄을 더하고 「api 권장」 순서 문구를 바로잡았다.
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 이용약관 관리 — 새 버전 칸은 api `GET /terms-versions/types` 의 유형별 `nextVersion`(지운 버전까지 본 다음 번호)으로 채우고, 화면 번호 검사도 그 값을 하한으로 본다(「버전은 vX 이상으로 입력해 주세요.」 — 목록에 없는 지운 번호를 말하지 않게). 동의 이력의 경로 · 검색 조건이 어긋나던 것과 시행일 오류 칸 연결 · 첫 오류 초점을 고쳤다.
