@@ -174,23 +174,34 @@ export function replaceConfirmBody(body: CreateContractBody, list: InProgressCon
 
 const span = (sh: string, eh: string): TimeSpan => ({ start: { hour: sh, minute: "00" }, end: { hour: eh, minute: "00" } });
 
-/** 정직원 월 기본시간의 처음 값 — 주 40시간 + 주휴 8시간의 월 환산. 관리자가 고칠 수 있다 */
-export const DEFAULT_BASE_HOURS = "209";
-
-/** 월 기본시간 칸이 비었거나 1 미만이면 처음 값으로 채운다 — 정직원 필수 검사(1 이상)에 그대로 걸리는 값을 들고 열지 않게 */
-const baseHoursOrDefault = (text: string) => (Number(text) >= 1 && text.trim() ? text : DEFAULT_BASE_HOURS);
-
 /**
- * 고용 형태를 바꾼다. 정직원으로 바꿀 때 월 기본시간이 비어 있으면(파트타이머로 임시저장한 계약 등) 처음 값을 채운다 —
- * 숨어 있던 칸이 빈 채로 필수 검사에 걸리지 않게. 파트타이머는 이 칸을 보내지 않으므로 그대로 둔다.
+ * 작성 화면에 여는 값. 정직원 월 기본시간은 읽기 전용이라(WHALEERP-804, 2026-12-07 사용자 결정 — 전엔 고칠 수 있었다) 비었거나 1 미만이면
+ * 근무로 계산한 값을 채운다 — 고칠 수 없는 칸이 빈 채로 필수 검사에 걸리지 않게. 30분 단위가 아니거나 상한을 넘는 값도 계산값으로
+ * 바꾼다 — 고칠 수 없는 칸의 형식 오류로 저장이 막히지 않게. 그 밖의 저장된 값은 그대로 연다 — 이름만 고치려고 연 계약의 월급이 안내
+ * 없이 바뀌지 않게(2026-12-07 사용자 결정, 근무를 바꾸거나 정직원으로 바꿀 때만 다시 계산). 이어 쓰기 · 수정 요청 고치기가 이 값으로
+ * 연다. 재계약은 새 계약이라 renewalFromDetail 이 계산값으로 연다.
  */
-export function withEmploymentType(f: ContractForm, employmentType: EmploymentType): ContractForm {
-  return { ...f, employmentType, baseHours: employmentType === "FULL_TIME" && !f.baseHours.trim() ? DEFAULT_BASE_HOURS : f.baseHours };
+export function editableForm(f: ContractForm): ContractForm {
+  const saved = hoursOf(f.baseHours);
+  return saved !== null && !Number.isNaN(saved) && saved >= 1 ? f : { ...f, baseHours: baseHoursOf(f) };
 }
 
-/** 처음 열었을 때의 값. 정직원 · 월~금 09~18 · 휴게 12~13 · 익월 10일(데모와 같다), 월 기본시간 209. 주휴일은 근무로 정해진다 */
+/** 근무 요일 · 시간을 바꾼다. 정직원 월 기본시간은 바뀐 근무로 다시 계산한다(baseHoursOf, 읽기 전용 칸) */
+export function withSchedule(f: ContractForm, patch: Partial<Pick<ContractForm, "days" | "work" | "rest" | "dayTimes">>): ContractForm {
+  const next = { ...f, ...patch };
+  return { ...next, baseHours: baseHoursOf(next) };
+}
+
+/**
+ * 고용 형태를 바꾼다. 정직원으로 바꾸면 월 기본시간을 근무로 다시 계산한다(읽기 전용 칸). 파트타이머는 이 칸을 보내지 않으므로 그대로 둔다.
+ */
+export function withEmploymentType(f: ContractForm, employmentType: EmploymentType): ContractForm {
+  return { ...f, employmentType, baseHours: employmentType === "FULL_TIME" ? baseHoursOf(f) : f.baseHours };
+}
+
+/** 처음 열었을 때의 값. 정직원 · 월~금 09~18 · 휴게 12~13 · 익월 10일(데모와 같다), 월 기본시간은 그 근무로 계산한 209. 주휴일은 근무로 정해진다 */
 export function initialForm(storeId = ""): ContractForm {
-  return {
+  const f: ContractForm = {
     name: "",
     phone: "",
     birthDate: "",
@@ -213,7 +224,7 @@ export function initialForm(storeId = ""): ContractForm {
     mealAllowance: "",
     carAllowance: "",
     childcareAllowance: "",
-    baseHours: DEFAULT_BASE_HOURS,
+    baseHours: "",
     monthlyOvertimeHours: "",
     baseNightHours: "",
     annualLeaveTerms: DEFAULT_ANNUAL_LEAVE_TERMS,
@@ -226,6 +237,7 @@ export function initialForm(storeId = ""): ContractForm {
     probationMonths: "3",
     probationRate: "10",
   };
+  return { ...f, baseHours: baseHoursOf(f) };
 }
 
 /**
@@ -319,20 +331,21 @@ export function fromDetail(d: ContractDetail): ContractForm {
 /**
  * 재계약(WHALEERP-156) 작성 화면의 처음 값 — 직전 계약 값을 채우고 기간을 새로 잡는다. 시작일은 직전 계약 종료일 다음 날인데, 그 날이
  * 오늘(한국 날짜)보다 앞이면(기간이 끝난 지 오래된 계약) 비워 관리자가 고르게 한다 — 지난 날로 시작하는 계약이 그대로 나가지 않게.
- * 종료일은 비운다. 수습은 이어 일하는 직원이라 끈다(관리자가 다시 켤 수 있다). 월 기본시간이 비었거나 1 미만이면(파트타이머였던 계약,
- * 1 이상 검사 전에 0 으로 저장한 계약) 새 계약처럼 209 를 채운다 — 첫 저장이 바로 필수 검사에 걸리지 않게. 파트타이머는 이 칸을 보내지 않는다.
- * 임시저장 이어 쓰기(fromDetail)는 비운 칸을 그대로 둔다.
+ * 종료일은 비운다. 수습은 이어 일하는 직원이라 끈다(관리자가 다시 켤 수 있다). 월 기본시간은 직전 값 대신 지금 근무로 계산한 값이다
+ * — 새 계약이라 예전 값(209 고정 시절 등)을 고칠 수 없는 칸에 이어받지 않게(2026-12-07 사용자 결정). 파트타이머는 이 칸을 보내지 않는다.
  */
 export function renewalFromDetail(d: ContractDetail, now = new Date()): ContractForm {
   const base = fromDetail(d);
   const today = new Date(now.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
   const start = d.endDate ? nextDay(d.endDate) : "";
+  // 직전 야간근무는 그대로 둔다 — 새 월 기본시간보다 크면 「야간근무는 월 기본시간보다 클 수 없습니다」가 떠서 관리자가 야간근무 칸(고칠 수
+  // 있다)을 다시 본다. 말없이 비우면 야간수당 없이 나갈 수 있다(PR-Agent 리뷰)
   return {
     ...base,
     startDate: start && start >= today ? start : "",
     endDate: "",
     probation: false,
-    baseHours: baseHoursOrDefault(base.baseHours),
+    baseHours: baseHoursOf(base),
   };
 }
 
@@ -453,6 +466,42 @@ export function weeklyHours(f: Schedule): number {
 /** 월 소정근로시간(시간) — 주 시간 × 4.345. 60시간 이상이면 4대보험 가입이 원칙이다(노무사 확인 2026-10-14, 질문 6) */
 export const monthlyHours = (f: Schedule) => weeklyHours(f) * WEEKS_PER_MONTH;
 
+/** 정직원 월 기본시간에 넣는 소정근로시간 상한 — 1일 8시간 · 1주 40시간(근로기준법 제50조). 넘는 시간은 연장근로다 */
+const MAX_DAILY_HOURS = 8;
+const MAX_WEEKLY_HOURS = 40;
+
+/** 주휴시간 — 주 15시간 이상이면 주 시간 ÷ 5(8시간까지), 미만이면 0(노무사 확인 2026-10-14, 질문 1) */
+export const weeklyHolidayHours = (weekly: number) => (weekly >= 15 ? Math.min(8, weekly / 5) : 0);
+
+/**
+ * 정직원 주 소정근로시간 — 요일마다 8시간까지만 더하고 그 합을 40시간으로 자른다. 정직원만 쓰는 칸이라 늘 정직원 근무(위 근무 ·
+ * 휴게시간, 요일별 시간표 없음)로 센다 — 파트타이머로 고친 요일별 시간이 정직원으로 바꾼 뒤 칸에 남지 않게.
+ */
+function regularWeeklyHours(f: Schedule): number {
+  const fullTime = { ...f, employmentType: "FULL_TIME" as const };
+  const daily = f.days.reduce((sum, d) => sum + Math.min(MAX_DAILY_HOURS, dailyHours(timesOf(fullTime, d))), 0);
+  return Math.min(MAX_WEEKLY_HOURS, daily);
+}
+
+/**
+ * 정직원 주 근무 중 하루 8시간 · 주 40시간을 넘어 월 기본시간에 넣지 않은 시간(겹치는 시간은 한 번만) — 0 이면 없음. 화면이 월간
+ * 연장근무 칸에 넣으라고 안내한다.
+ */
+export const weeklyHoursOverLimit = (f: Schedule) =>
+  Math.max(0, weeklyHours({ ...f, employmentType: "FULL_TIME" }) - regularWeeklyHours(f));
+
+/**
+ * 정직원 월 기본시간 — (주 소정근로시간 + 주휴시간) × 4.345 를 정수로 반올림(주 40시간이면 208.56 → 209). 읽기 전용이다
+ * (2026-12-04 자동 계산 — 예전엔 209 고정, WHALEERP-804 · 2026-12-07 관리자가 고칠 수 없게). 주 소정근로시간은 하루 8시간 · 주 40시간까지만 센다(regularWeeklyHours) — 넘는 시간은
+ * 월간 연장근무 칸 몫이라 두 번 들어가지 않게(2026-12-04 사용자 결정, 월 기본시간은 최대 209). 1 미만(근무 요일 없음)이면 비운다 —
+ * 임시저장은 빈 칸을 받고, "0" 이면 1 이상 검사가 임시저장까지 막는다.
+ */
+export function baseHoursOf(f: Schedule): string {
+  const weekly = regularWeeklyHours(f);
+  const hours = Math.round((weekly + weeklyHolidayHours(weekly)) * WEEKS_PER_MONTH);
+  return hours >= 1 ? String(hours) : "";
+}
+
 // 급여 계산(현업 엑셀 견본, 2026-10-13). 저장하지 않고 화면에만 보인다 — api 는 시급과 입력 칸만 받는다.
 const wageOf = (f: Pick<ContractForm, "wage">) => Number(digits(f.wage)) || 0;
 const wonOf = (text: string) => Number(digits(text)) || 0;
@@ -492,7 +541,7 @@ export function partTimePay(f: ContractForm) {
   });
   const workHours = weeklyHours(f);
   const workPay = days.reduce((sum, d) => sum + (d.amount ?? 0), 0);
-  const holidayHours = workHours >= 15 ? Math.min(8, workHours / 5) : 0;
+  const holidayHours = weeklyHolidayHours(workHours);
   const holidayPay = Math.round(holidayHours * wage);
   const weekly = workPay + holidayPay;
   return { days, workHours, workPay, holidayHours, holidayPay, weekly, monthly: Math.round(weekly * WEEKS_PER_MONTH) };
@@ -630,8 +679,8 @@ export function fieldProblems(
       add("allowances", "비과세 수당은 2,147,483,647원 이하로 입력하세요.");
     if (HOUR_FIELDS.some((k) => Number.isNaN(hoursOf(f[k])))) add("hours", "월 근로시간은 0 이상, 30분(0.5시간) 단위로 입력하세요.");
     const base = hoursOf(f.baseHours), night = hoursOf(f.baseNightHours);
-    // 30분 단위가 아닌 값도 1 미만이면(0.3) 하한을 함께 알린다 — 0.5 로 고친 뒤 다시 막히지 않게. 209.3 처럼 1 이상이면 단위 안내만
-    if (base === null ? !temporary : Number(f.baseHours) < 1) add("hours", "월 기본시간은 1 이상으로 입력하세요.");
+    // 월 기본시간은 읽기 전용 계산값이라(WHALEERP-804) 고칠 곳인 근무를 가리킨다. 근무요일 · 근무시간 · 휴게시간 오류가 이미 떴으면 겹치지 않게 뺀다
+    if (f.days.length > 0 && top.work.length + top.rest.length === 0 && (base === null ? !temporary : Number(f.baseHours) < 1)) add("hours", "월 기본시간이 계산되지 않았습니다. 근무요일 · 근무시간을 확인하세요.");
     if (base !== null && night !== null && night > base) add("hours", "기본시간 중 야간근무는 월 기본시간보다 클 수 없습니다.");
   }
   need("weeklyHoliday", weeklyHolidayOf(f) === "NO_DAY_OFF", "주 15시간 이상이면 근무하지 않는 요일이 있어야 주휴일을 정할 수 있습니다.");
