@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Button, PageBar } from "@/components/common";
 import { ApiError, authHeaders, bpHref, deniedMessageOf, request } from "@/lib/api";
-import { backHrefOf, withBack } from "../contract-list";
+import { backHrefOf, pickedIdsOf, readListQuery, withBack } from "../contract-list";
 import { cancelHrefOf } from "./cancel-href";
 import { ContractPermission } from "../contract-permission";
 import { ContractForm } from "./contract-form";
@@ -19,6 +19,9 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
   const from = typeof query.from === "string" ? Number(query.from) : undefined;
   if (from !== undefined && !(Number.isInteger(from) && from >= 1 && from <= 2_147_483_647)) notFound();
   const cancelHref = cancelHrefOf(from, query.entry, query.back);
+  // 목록에서 점포를 하나만 걸어 두고 들어왔으면 그 점포 — 새 작성의 근무지를 미리 채운다(2026-12-03 사용자 지정)
+  const picked = pickedIdsOf(readListQuery(Object.fromEntries(new URLSearchParams(back.split("?")[1] ?? ""))));
+  const listStoreId = picked.length === 1 ? picked[0] : undefined;
   // 직전 계약은 작성 화면 재료와 함께 읽는다. 근로계약 관리 조회 권한이 없거나 사용 중이 아닌 계정(403) · BP 를 고르지 않은 플랫폼
   // 계정(400)이면 api 문장을 그대로 보인다(이어 쓰기와 같다). 로그인 만료는 request() 가 로그인 화면으로 보낸다
   const readPrevious = async (): Promise<{ previous: ContractDetail | null; notice: string }> => {
@@ -51,7 +54,7 @@ export default async function NewContractPage({ searchParams }: PageProps<"/cont
             {denied !== null && (from === undefined || previous) ? (
               <Notice title={denied} back={back} />
             ) : from === undefined ? (
-              <ContractForm stores={stores} labels={labels} minimumWage={minimumWage} signedIn={signedIn} back={back} cancelHref={cancelHref} />
+              <ContractForm stores={stores} labels={labels} minimumWage={minimumWage} signedIn={signedIn} back={back} cancelHref={cancelHref} listStoreId={listStoreId} />
             ) : !previous ? (
               <Notice title={notice} back={back} />
             ) : previous.renewedBy != null ? (

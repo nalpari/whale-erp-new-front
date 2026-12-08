@@ -98,7 +98,10 @@ export function ContractFilters({
       headerScope,
     );
   // 그 조건과 다르면 「필터 적용 중」(FilterPanel 빨간 점) — 쪽은 조건이 아니다. 점포 조건이 없으면(범위 「전체」는 주소에 채우지 않는다) 헤더 범위로 본다
-  const applied = toSearch({ ...query, page: 1, scope: query.scope ?? (noCondition ? headerScope : null) }) !== toSearch(resetQuery());
+  // 저장 뒤 목록(listAfterSave)은 점포 조건을 「전체」로 비운 주소(storeIds=)로 온다 — 헤더 범위도 「전체」면 초기화와 같은 조건이라 점을 켜지 않는다
+  // (주소 글자만 달라 필터를 열면 초기화와 똑같은데 「필터 적용 중」이었다, 2026-12-02 사용자 지적). 헤더가 직영 · 가맹 · 점포 하나면 「전체」로 넓힌 다른 조건이다
+  const shownQuery = query.storesCleared && headerScope.type === "ALL" ? withScopeCondition(query, headerScope) : { ...query, scope: query.scope ?? (noCondition ? headerScope : null) };
+  const applied = toSearch({ ...shownQuery, page: 1 }) !== toSearch(resetQuery());
 
   return (
     <FilterPanel

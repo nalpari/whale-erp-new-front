@@ -135,7 +135,7 @@
       cur = key;
       var day = dayOf(dd.getDay());
       pane.querySelector("[data-daytitle]").textContent = (dd.getMonth() + 1) + "월 " + dd.getDate() + "일 (" + DOW[dd.getDay()] + ")";
-      pane.querySelector("[data-daysum]").innerHTML = "근무 <b>" + work(day, key) + "명</b>" + (key === TODAY_ISO ? " · 오늘" : key < TODAY_ISO ? " · 지난 날" : " · 예정");
+      pane.querySelector("[data-daysum]").innerHTML = "근무 <b>" + work(day, key) + "명</b>" + (key === TODAY_ISO ? " · 오늘" : "");
       pane.querySelector("[data-daylist]").innerHTML = staffOn(key).map(function (p) {
         var s = day.shifts[p.name];
         var end = s ? '<span class="mono subtle">' + shiftText(s) + "</span>" : '<span class="subtle">휴무</span>';

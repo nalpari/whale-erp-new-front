@@ -29,7 +29,7 @@
 - `docs/mockup/system/` 9개 HTML (admins, admins-detail, admins-new, admins-edit, roles, menus, codes, holidays, overview)
 - `docs/mockup/stores/` 시설물·장비 8개 HTML (facilities, facilities-detail, facilities-new, facilities-edit, repairs, repairs-detail, repairs-new, repairs-edit) · claude.ai 문서 「시설물·장비 관리 정책서」(2026-11-11)
 - `docs/mockup/master/` 기초정보관리 HTML(products · categories · prices · option-products · store-products 와 UI 보완안 `*-easy.html`) · 데모 `docs/demo/master/` · 정책서 `docs/raw/2026-11-26-기초정보-정책서.md` · `okf/master.md` (2026-12-01, 2차 · 논리 모델만)
-- `docs/mockup/system/terms.html` 이용약관 관리(1팀 새 화면 제안) 머리 주석 「정한 것」 Q1~Q6 — 약관 개정 간주 동의 · 다시 동의 필요 · 불리한 개정 안내 메일 (2026-12-01)
+- `docs/mockup/system/terms.html` 이용약관 관리(1팀 새 화면 제안) 머리 주석 「정한 것」 Q1~Q6 — 약관 개정 간주 동의 · 재동의 여부 (2026-12-01, 같은 날 불리한 개정 안내 메일은 뺐다)
 - Manyfast 기능·명세 참조 코드: R-LYZWGG, R-QTPRUQ, R-DJGLEO, R-NMDCYH, R-KJGJXP
 
 ## 3팀과 맞닿는 곳
@@ -82,8 +82,8 @@
 
 개정은 기본이 공지 + 간주 동의다(목업 `docs/mockup/system/terms.html` 「정한 것」 Q1~Q6, 2026-12-01 사용자). 매일 0시 배치가 시행일이 된 버전의 `is_active` 를 켜고 이전 버전을 끄며, 그때 사용 상태인 관리자 계정마다 `terms_agreement_logs` 에 `channel = TERMS_CHANGED` 이력을 남기고 `admin_accounts` 의 동의 버전 칸을 새 버전으로 바꾼다. 거부 버튼은 없고 시행일 전 회원 탈퇴가 거부다.
 
-- 다시 동의 필요(`is_reagreement_required`)는 개인정보 · 마케팅 · 위치정보 유형(`PRIVACY_COLLECT` · `STAFF_PRIVACY` · `MARKETING` · `LOCATION`)만 켤 수 있다. 켠 버전은 시행 뒤 다음 로그인 때 다시 동의받고 `channel = REAGREEMENT` 로 남긴다. 이용약관 둘(`TERMS_SERVICE` · `STAFF_TERMS_SERVICE`)은 늘 간주 동의다(CHECK `terms_versions_is_reagreement_required_type_allowed`).
-- 회원에게 불리한 개정(`is_unfavorable_change`)이면 개정 사유 · 개정 후 내용이 있어야 하고(CHECK `terms_versions_is_unfavorable_change_revision_required`), 개정 전 내용은 새 조항이면 비운다. 시행일이 등록일부터 30일 뒤 이후여야 한다 — 등록일 기준이라 DB CHECK 가 아니라 api 가 검사한다. 시행 30일 전 배치가 개정 안내 메일(제안 템플릿 `EMAIL_TERMS_CHANGE_NOTICE`, 3팀 알림 템플릿)을 보내고 `notice_mail_sent_at` 을 채워 두 번 보내지 않는다. 불리하지 않은 개정은 메일 없이 공지사항만이다.
+- 재동의 여부(`is_reagreement_required`)는 모든 유형에서 켤 수 있다(2026-12-01 사용자 지정 — 전엔 「다시 동의 필요」, 개인정보 · 마케팅 · 위치정보 유형만). 켠 버전은 시행 뒤 다음 로그인 때 다시 동의받고 `channel = REAGREEMENT` 로 남긴다. 끈 버전은 간주 동의다.
+- 개정 안내는 공지사항으로만 한다. 「회원에게 불리한 개정」 칸(개정 사유 · 개정 전후 내용 · 안내 메일)은 두지 않는다(2026-12-01 사용자 지정 — 화면에서 뺐다).
 - 직원 근무 앱 약관 넷의 동의 이력 테이블은 3팀에 요청한다(Q3).
 
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
@@ -95,12 +95,7 @@
 |  | 제목 | text | `title` |  |
 |  | 시행일 | date | `effective_date` |  |
 |  | 사용 여부 | bool | `is_active` | 현재 적용 중인 버전. 매일 0시 배치가 시행일로 바꾼다 — 시행일이 된 버전을 켜고 이전 버전을 끈다 |
-|  | 불리한 개정 여부 | bool | `is_unfavorable_change` | 회원에게 불리한 개정. true 면 시행 30일 전 개정 안내 메일을 보낸다. 시행일이 등록일부터 30일 뒤 이후여야 하는 규칙은 api 가 검사한다(DB CHECK 아님) |
-|  | 개정 사유 | text | `revision_reason` | 불리한 개정이면 필수 |
-|  | 개정 전 내용 | text | `revision_before_text` | 새 조항이면 비운다 |
-|  | 개정 후 내용 | text | `revision_after_text` | 불리한 개정이면 필수 |
-|  | 다시 동의 필요 | bool | `is_reagreement_required` | 개인정보 · 마케팅 · 위치정보 유형(`PRIVACY_COLLECT` · `STAFF_PRIVACY` · `MARKETING` · `LOCATION`)만 true. 시행 뒤 다음 로그인 때 다시 동의받는다 |
-|  | 안내 메일 발송 일시 | datetime | `notice_mail_sent_at` | 개정 안내 메일을 보낸 일시. 배치가 두 번 보내지 않게 |
+|  | 재동의 여부 | bool | `is_reagreement_required` | 모든 유형, 기본 false. true 면 시행 뒤 다음 로그인 때 다시 동의받는다 |
 |  | 삭제 여부 | bool | `is_deleted` |  |
 |  | 등록 일시 | datetime | `created_at` |  |
 | FK | 등록자 | id | `created_by` | admin_accounts FK |
@@ -154,7 +149,7 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 | FK | 권한 그룹 | id | `role_group_id` | 한 명에 하나 |
 | FK | 이용약관 최근 동의 버전 | id | `terms_of_use_version_id` | terms_versions FK, 동의 전(플랫폼등록 계정 첫 로그인 전)은 비움. 시행일 0시 배치(간주 동의)가 새 버전으로 바꾼다 |
 |  | 이용약관 동의 일시 | datetime | `terms_of_use_agreed_at` |  |
-| FK | 개인정보 최근 동의 버전 | id | `privacy_version_id` | terms_versions FK, 동의 전은 비움. 시행일 0시 배치(간주 동의)가 새 버전으로 바꾸고, 다시 동의 필요 버전이면 다음 로그인 때 재동의하면서 바꾼다 |
+| FK | 개인정보 최근 동의 버전 | id | `privacy_version_id` | terms_versions FK, 동의 전은 비움. 시행일 0시 배치(간주 동의)가 새 버전으로 바꾸고, 재동의 버전이면 다음 로그인 때 재동의하면서 바꾼다 |
 |  | 개인정보 동의 일시 | datetime | `privacy_agreed_at` |  |
 |  | 약관 최근 동의 일시 | datetime | `terms_agreed_at` | 이용약관과 개인정보 수집·이용 동의한 일시 |
 |  | 강제 비밀번호 변경 대상 | bool | `is_password_change_required` | 초기·임시 비밀번호 발급 시 true |
@@ -250,7 +245,7 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 | FK | 약관 버전 | id | `terms_version_id` | terms_versions FK |
 |  | 동의 여부 | bool | `is_agreed` |  |
 |  | 동의 일시 | datetime | `agreed_at` |  |
-|  | 동의 경로 | enum | `channel` | 회원가입·최초 로그인·재동의·약관변경. `TERMS_CHANGED`(약관변경)는 시행일 0시 배치가 남기는 간주 동의, `REAGREEMENT`(재동의)는 다시 동의 필요를 켠 버전에 다음 로그인 때 동의한 것 |
+|  | 동의 경로 | enum | `channel` | 회원가입·최초 로그인·재동의·약관변경. `TERMS_CHANGED`(약관변경)는 시행일 0시 배치가 남기는 간주 동의, `REAGREEMENT`(재동의)는 재동의 여부를 켠 버전에 다음 로그인 때 동의한 것 |
 |  | 접속 IP | text | `client_address` |  |
 
 ### 메일 발송 이력 `mail_send_logs` · 이력
@@ -298,7 +293,7 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 
 ## 점포관리
 
-직영점포와 가맹점포를 같은 구조로 다룬다. 상태는 미운영 -> 운영 -> 폐점 한 방향이고, 운영 전환은 사업자정보 인증 완료 · 필수 항목 입력 · 좌표(위도·경도) 입력 · 소속 BP 사용 상태가 조건이다. 사업자정보는 `store_business_profiles`, 층별정보(매장평수·좌석수·층수 등)는 `store_floors`, 대표 이미지는 `store_image_files` 테이블로 분리하여 관리한다.
+직영점포와 가맹점포를 같은 구조로 다룬다. 상태는 미운영 -> 운영 -> 폐점 한 방향이고, 운영 전환은 사업자정보 인증 완료 · 필수 항목 입력 · 좌표(위도·경도) 입력 · 소속 BP 사용 상태가 조건이다. 사업자정보는 `store_business_profiles`, 층별정보(매장평수·좌석수·층수 등)는 `store_floors`, 대표 · 서브 이미지는 `store_image_files` 테이블로 분리하여 관리한다. 픽업오더 앱이 읽는 영업시간 · 편의시설은 `store_business_hours` · `store_amenities` 로 이 절 끝에 둔다(점포 운영정보).
 
 ### 점포 `stores` · 중심
 
@@ -309,6 +304,7 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 | FK | BP | id | `bp_code_id` | 소속 BP, bp_codes FK |
 |  | 점포 유형 코드 | code | `store_type_code` | 공통코드 `STORE_TYPE`(DIRECT 직영점포·FRANCHISE 가맹점포), 변경 불가 |
 |  | 점포명 | text | `name` | 1~50자, 필수 |
+|  | 점포 소개 | text | `introduction` | 500자, 선택, 줄바꿈 보존. 픽업오더 앱 점포 정보에 보인다(2026-11-30 · spec-store S-STRINF 제안, api 마이그레이션 전) |
 |  | 점포 연락처 | text | `phone` | 숫자 9~12자리(050X 평생번호 12자리 · api 마이그레이션 `20261023103403_team1_stores_phone_twelve_digits`) |
 |  | 우편번호 | text | `zip_code` |  |
 |  | 기본주소 | text | `address` |  |
@@ -343,14 +339,16 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 |  | 최근 수정 일시 | datetime | `updated_at` |  |
 | FK | 수정자 | id | `updated_by` | admin_accounts FK |
 
-### 점포 대표 이미지 파일 `store_image_files` · 엔티티
+### 점포 이미지 파일 `store_image_files` · 엔티티
 
-점포 대표 이미지 파일의 정보를 관리하는 테이블이다. 파일 자체는 파일 저장소에 두고 이 테이블에는 저장 위치와 파일 정보만 둔다. 대표 이미지는 선택이고 점포당 1장이라, 삭제되지 않은 행은 점포마다 최대 하나다(부분 유일). 이미지를 바꾸면 기존 행을 삭제 처리하고 새 행을 만든다.
+점포 이미지 파일의 정보를 관리하는 테이블이다. 파일 자체는 파일 저장소에 두고 이 테이블에는 저장 위치와 파일 정보만 둔다. 대표 이미지는 선택이고 점포당 1장이라, 삭제되지 않은 대표 이미지 행은 점포마다 최대 하나다(부분 유일). 서브 이미지(2026-11-27 · spec-store S-STRINF 제안, api 마이그레이션 전)는 같은 테이블에 이미지 구분 `SUB` 로 점포당 최대 9장 두고 표시 순서로 정렬한다 — 픽업오더 앱 점포 사진은 대표 다음 서브 순서다. 이미지를 바꾸면 기존 행을 삭제 처리하고 새 행을 만든다.
 
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
 |---|---|---|---|---|
 | PK | 파일 ID | id | `file_id` |  |
-| FK | 점포 | id | `store_id` | stores FK, 삭제되지 않은 행은 점포당 1개 |
+| FK | 점포 | id | `store_id` | stores FK, 삭제되지 않은 대표 이미지는 점포당 1개 · 서브 이미지는 9개까지(앱 검사) |
+|  | 이미지 구분 | enum | `image_kind` | 대표(MAIN) · 서브(SUB), 기본 대표 |
+|  | 표시 순서 | int | `display_order` | 서브 이미지만 1~9, 대표는 비운다 |
 |  | 원본 파일명 | text | `file_name` |  |
 |  | 파일 구분 | enum | `file_type` | JPG·PNG |
 |  | 파일 크기 | int | `size_bytes` | 5MB 이하 |
@@ -411,17 +409,50 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 |  | 최근 수정 일시 | datetime | `updated_at` |  |
 | FK | 수정자 | id | `updated_by` | admin_accounts FK |
 
+**점포 운영정보** — 아래 두 테이블과 점포 소개(`stores.introduction`) · 서브 이미지(`store_image_files`)는 픽업오더 앱이 읽는 점포 정보다(픽업오더 App Lite 화면정의서 검토 2026-11-27 · 배치 · 편의시설 2026-11-30, spec-store `S-STRINF` 제안, **1팀 확인 필요**). 점포 등록 · 수정에서 입력하고 모두 선택이며 운영 전환 조건이 아니다. 영업시간 · 편의시설은 api DDL 이 아직 없어 논리 ERD 에만 두고 물리 모델 · 스키마에는 넣지 않는다. 앱에 보이는 점포는 운영 · 본사 점포 아님 · 픽업오더 부가서비스 구독 점포다 — 부가서비스 구독 테이블은 3팀이 만든다(2026-12-01 류제영)라 이 ERD 에 두지 않는다. 영업중 · 준비중 전환은 별도 메뉴라 아직 테이블을 두지 않는다.
+
+### 점포 영업시간 `store_business_hours` · 엔티티
+
+점포별 요일마다 한 행이다(점포 · 요일 복합 PK). 정기 휴무는 매주 요일만 받고 임시 휴무는 받지 않는다 — BP 휴일과 따로이고 서로 반영하지 않는다. 정기 휴무 요일이 하나도 없으면 연중무휴로 본다. 정기 휴무는 앱에 보여 주는 표시일 뿐이라 영업 · 브레이크 시각과 따로다 — 휴무 요일에도 시각을 받는다(2026-12-01). 고칠 때마다 점포의 일곱 행을 바꾸고 바뀐 값은 점포 변경 이력에 남긴다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 점포 | id | `store_id` | stores FK |
+| PK | 요일 | enum | `day_of_week` | MON · TUE · WED · THU · FRI · SAT · SUN |
+|  | 정기 휴무 여부 | bool | `is_regular_holiday` | 표시용. 영업 · 브레이크 시각과 따로다 |
+|  | 영업 시작 시각 | time | `open_time` | 10분 단위 HH:MM, 선택(끝과 함께), 휴무 여부와 상관없이 받는다 |
+|  | 영업 끝 시각 | time | `close_time` | 시작보다 뒤(자정 넘김은 미정) |
+|  | 브레이크 시작 시각 | time | `break_start_time` | 선택, 끝과 함께. 화면은 평일(월~금) · 주말(토 · 일) 두 값으로 받아 그 묶음 요일 행에 같은 값을 넣는다(2026-12-01) — 별도 테이블 없음 |
+|  | 브레이크 끝 시각 | time | `break_end_time` | 선택, 영업시간 안 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+|  | 최근 수정 일시 | datetime | `updated_at` |  |
+| FK | 수정자 | id | `updated_by` | admin_accounts FK |
+
+### 점포 편의시설 `store_amenities` · 엔티티
+
+점포가 고른 편의시설이다(점포 · 편의시설 복합 PK). 편의시설은 공통코드가 아니라 api 고정 목록(enum)이고 아이콘은 픽업오더 앱이 값마다 갖는다. 두 표를 잇는 부속 관계 표라 `is_deleted` 없이 고칠 때마다 행을 지우고 다시 넣는다(`post_audiences` 와 같은 방식) — 바뀐 값은 점포 변경 이력에 남긴다. 서로 맞지 않는 값(유아의자 · 노키즈존)도 막지 않는다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 점포 | id | `store_id` | stores FK |
+| PK | 편의시설 | enum | `amenity` | 가칭 `store_amenity` 17개 — PARKING 주차 · VALET_PARKING 발렛파킹 · WIFI 무선 인터넷 · RESTROOM 화장실 · SEPARATE_RESTROOMS 남녀 화장실 구분 · POWER_OUTLET 콘센트 · GROUP_SEATING 단체석 · OUTDOOR_SEATING 야외 좌석 · HIGH_CHAIR 유아의자 · PET_FRIENDLY 반려동물 동반 · NO_KIDS_ZONE 노키즈존 · WHEELCHAIR_ACCESSIBLE 휠체어 이용 · DELIVERY 배달 · DRIVE_THROUGH 드라이브스루 · RESERVATION 예약 · CORKAGE 콜키지 · PRIVATE_ROOM_RENTAL 대관 |
+|  | 등록 일시 | datetime | `created_at` |  |
+| FK | 등록자 | id | `created_by` | admin_accounts FK |
+
 **관계**
 
 - BP 코드 `1` -- `N` 점포 · 소속
 - 점포 `1` -- `N` 점포 층별정보
 - 점포 `1` -- `0..1` 점포 사업자정보
-- 점포 `1` -- `0..1` 점포 대표 이미지 파일
+- 점포 `1` -- `N` 점포 이미지 파일 · 대표 0..1 + 서브 0~9
 - 점포 `1` -- `N` 점포 변경 이력
 - 관리자 계정 `1` -- `N` 관리자 점포 매핑
 - 점포 `1` -- `N` 관리자 점포 매핑
 - 관리자 계정 `1` -- `N` 점포 · 등록자
 - 관리자 계정 `1` -- `N` 점포 변경 이력 · 변경자
+- 점포 `1` -- `0..7` 점포 영업시간 · 요일마다 한 행
+- 점포 `1` -- `N` 점포 편의시설
 
 ---
 
@@ -1088,7 +1119,7 @@ BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리
 
 ### 부가서비스별 가격 `price_list_item_service_prices` · 엔티티
 
-가격 줄의 부가서비스별 칸이다(PL-32, 쟁점 2 · 문의 Q7). 칸을 비우면(행이 없으면) 그 줄의 기본 가격을 따른다. 비우면 행을 지운다.
+가격 줄의 부가서비스별 칸이다(PL-32). 프로모션 가격 리스트의 가격 줄만 갖는다 — 일반 가격 리스트는 부가서비스별 가격을 입력할 수 없다(2026-12-01 사용자 지정, 쟁점 2 · 문의 Q7 확정, 앱 검사). 칸을 비우면(행이 없으면) 그 줄의 기본 가격을 따른다. 비우면 행을 지운다.
 
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
 |---|---|---|---|---|

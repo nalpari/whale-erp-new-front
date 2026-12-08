@@ -9,11 +9,17 @@ import {
   createSchedule,
   deleteSchedule,
   getScheduleDefaults,
+  getScheduleRangeCount,
   getScheduleStaff,
   rangeCreateSchedules,
+  rangeDeleteSchedules,
+  rangeUpdateSchedules,
   updateSchedule,
   type BulkResult,
   type RangeResult,
+  type RangeRow,
+  type RangeUpdateResult,
+  type ScheduleRangeQuery,
   type ScheduleDefaults,
   type ScheduleFields,
   type ScheduleStaff,
@@ -28,6 +34,8 @@ const validId = (id: unknown): id is number => typeof id === "number" && Number.
 const validDate = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d);
 const NOT_FOUND: ActionFailure = { ok: false, status: 404, message: "근무스케줄을 찾을 수 없습니다." };
 const BAD_INPUT: ActionFailure = { ok: false, status: 400, message: "직원과 근무일을 선택해 주세요." };
+const BAD_RANGE: ActionFailure = { ok: false, status: 400, message: "기간과 요일이 올바르지 않습니다." };
+type ScheduleShift = Omit<ScheduleFields, "workDate">;
 /** 등록 결과를 모를 때 — 이미 저장됐을 수 있어 다시 저장하게 두지 않는다(같은 시각이면 겹침으로 막히지만, 화면을 새로 받아 확인하게 한다) */
 const SAVE_UNKNOWN = "저장 결과를 확인하지 못했습니다. 화면을 새로 불러왔으니 확인해 주세요.";
 
@@ -60,12 +68,13 @@ function refresh() {
   }
 }
 
-export async function getScheduleStaffAction(storeId: unknown, workDate: unknown): Promise<ActionResult<{ staff: ScheduleStaff[] }>> {
-  if (!validId(storeId) || !validDate(workDate)) return BAD_INPUT;
+/** 직원 목록 — 종료일(toDate)을 주면 기간 안 하루라도 받을 수 있는 직원과 계약 구간(WHALEERP-787) */
+export async function getScheduleStaffAction(storeId: unknown, workDate: unknown, toDate?: unknown): Promise<ActionResult<{ staff: ScheduleStaff[] }>> {
+  if (!validId(storeId) || !validDate(workDate) || (toDate !== undefined && !validDate(toDate))) return BAD_INPUT;
   try {
-    return { ok: true, staff: await getScheduleStaff(storeId, workDate) };
+    return { ok: true, staff: await getScheduleStaff(storeId, workDate, toDate) };
   } catch (error) {
-    return failureOf(error, "직원 목록 조회", { storeId, workDate });
+    return failureOf(error, "직원 목록 조회", { storeId, workDate, toDate });
   }
 }
 
@@ -108,31 +117,71 @@ export async function bulkCreateSchedulesAction(
   }
 }
 
-/** 기간 등록(WHALEERP-730) — 시작일 ~ 종료일의 고른 요일마다. 넣을 수 없는 날은 failed 로 돌려주고 나머지는 저장된다 */
-export async function rangeCreateSchedulesAction(
-  fromDate: unknown,
-  toDate: unknown,
-  weekdays: unknown,
-  rows: { staffMemberId: number; startTime: string; endTime: string; breakMinutes: number }[],
-): Promise<ActionResult<{ result: RangeResult }>> {
+const validWeekdays = (w: unknown) => Array.isArray(w) && w.length > 0 && w.every((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+
+/** 기간 등록(WHALEERP-730) — 시작일 ~ 종료일 안에서 줄마다 그 줄의 요일 · 구간의 날. 넣을 수 없는 날은 failed 로 돌려주고 나머지는 저장된다 */
+export async function rangeCreateSchedulesAction(fromDate: unknown, toDate: unknown, rows: RangeRow[]): Promise<ActionResult<{ result: RangeResult }>> {
   if (
     !validDate(fromDate) ||
     !validDate(toDate) ||
-    !Array.isArray(weekdays) ||
-    !weekdays.every((w) => Number.isInteger(w) && w >= 0 && w <= 6) ||
     !Array.isArray(rows) ||
     rows.length === 0 ||
     // 인자는 브라우저가 마음대로 보낼 수 있다 — 줄이 객체가 아니면 try 밖에서 터지지 않게 먼저 거른다(PR Agent 지적)
-    !rows.every((r: unknown) => !!r && typeof r === "object" && validId((r as { staffMemberId?: unknown }).staffMemberId))
+    !rows.every((r: unknown) => !!r && typeof r === "object" && validId((r as { staffMemberId?: unknown }).staffMemberId) && validWeekdays((r as { weekdays?: unknown }).weekdays))
   )
     return BAD_INPUT;
   try {
-    const result = withMessages(await rangeCreateSchedules({ fromDate, toDate, weekdays: weekdays as number[], rows }));
+    const result = withMessages(await rangeCreateSchedules({ fromDate, toDate, rows }));
     refresh();
     return { ok: true, result };
   } catch (error) {
     const failure = failureOf(error, "기간 등록", { fromDate, toDate, count: rows.length });
     if (failure.status === undefined) refresh();
+    return failure;
+  }
+}
+
+/** 기간 수정 · 삭제의 기간 모양(WHALEERP-791) — 인자는 브라우저가 마음대로 보낼 수 있다 */
+const validRange = (q: unknown): q is ScheduleRangeQuery =>
+  !!q && typeof q === "object" && validDate((q as ScheduleRangeQuery).fromDate) && validDate((q as ScheduleRangeQuery).toDate) && validWeekdays((q as ScheduleRangeQuery).weekdays);
+
+/** 기간 수정 · 삭제의 대상 건수 */
+export async function getScheduleRangeCountAction(id: unknown, q: unknown): Promise<ActionResult<{ count: number }>> {
+  if (!validId(id)) return NOT_FOUND;
+  if (!validRange(q)) return BAD_RANGE;
+  try {
+    return { ok: true, count: await getScheduleRangeCount(id, q) };
+  } catch (error) {
+    return failureOf(error, "기간 건수 조회", { id });
+  }
+}
+
+/** 기간 수정 — 쪼갠 근무 날 · 바꿀 수 없는 날은 skipped 로 돌려주고 나머지는 저장된다 */
+export async function rangeUpdateSchedulesAction(id: unknown, q: unknown, shift: ScheduleShift): Promise<ActionResult<{ result: RangeUpdateResult }>> {
+  if (!validId(id)) return NOT_FOUND;
+  if (!validRange(q) || !shift || typeof shift !== "object") return BAD_RANGE;
+  try {
+    const result = await rangeUpdateSchedules(id, { fromDate: q.fromDate, toDate: q.toDate, weekdays: q.weekdays, startTime: shift.startTime, endTime: shift.endTime, breakMinutes: shift.breakMinutes });
+    refresh();
+    return { ok: true, result: { ...result, skipped: result.skipped.map((f) => ({ ...f, message: messageOf(f.code, f.message) })) } };
+  } catch (error) {
+    const failure = failureOf(error, "기간 수정", { id });
+    if (failure.status === undefined || failure.status === 404) refresh();
+    return failure;
+  }
+}
+
+/** 기간 삭제 — 지운 건수 */
+export async function rangeDeleteSchedulesAction(id: unknown, q: unknown): Promise<ActionResult<{ deleted: number }>> {
+  if (!validId(id)) return NOT_FOUND;
+  if (!validRange(q)) return BAD_RANGE;
+  try {
+    const deleted = await rangeDeleteSchedules(id, q);
+    refresh();
+    return { ok: true, deleted };
+  } catch (error) {
+    const failure = failureOf(error, "기간 삭제", { id });
+    if (failure.status === undefined || failure.status === 404) refresh();
     return failure;
   }
 }

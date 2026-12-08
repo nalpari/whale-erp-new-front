@@ -85,8 +85,9 @@ export function ResendInvitationButton({ contractId, name, status, lastSentAt }:
           })
         }
       >
+        {/* 줄 사이를 띄우지 않는다 — 근로계약 재발송 확인창과 같다(2026-12-02 사용자 지정) */}
         {copy.body.map((line, i) => (
-          <p key={i} className={i ? "mt-[6px]" : undefined}>
+          <p key={i}>
             <NameMarked line={line} name={name} />
           </p>
         ))}

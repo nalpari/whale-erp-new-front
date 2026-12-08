@@ -1,9 +1,9 @@
 import { ClampText } from "./clamp-text";
 import { formatAmount } from "@/lib/payslips";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, unstable_rethrow } from "next/navigation";
 import { Badge, PageBar, RoundBox, RoundEmpty, RoundLink, RoundRows } from "@/components/common";
-import { getEnum, screenPath } from "@/lib/api";
+import { authHeaders, getEnum, request, screenPath } from "@/lib/api";
 import { labelOf } from "@/lib/enums";
 import { formatDateTime } from "@/lib/format";
 import { getPayslip } from "@/lib/payslips-api";
@@ -15,6 +15,19 @@ import { payrollAccountDigits, payrollAccountRows } from "../../staff-members/[i
 import { PayrollAccountValue } from "../../staff-members/[id]/payroll-account-value";
 import { confirmBlockedUntil } from "./payslip-edit";
 import { PayslipReview } from "./payslip-review";
+import { ContractPeekButton, ContractPeekProvider } from "./contract-peek";
+import { ContractPeekContent, ContractPeekTitle } from "./contract-peek-content";
+import type { ContractDetail } from "../../contracts/new/contract-form-model";
+
+/** [근로계약 보기] 팝업에 쓸 근로계약 상세 — 받지 못하면(권한 · 오류) null 이고 지금처럼 근로계약 상세로 옮기는 링크를 둔다 */
+async function loadContract(contractId: number): Promise<ContractDetail | null> {
+  try {
+    return await request<ContractDetail>(`/contracts/${contractId}`, { headers: await authHeaders() });
+  } catch (error) {
+    unstable_rethrow(error);
+    return null;
+  }
+}
 
 export const metadata: Metadata = {
   title: "급여명세서 관리 · Whale ERP",
@@ -34,6 +47,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
     getEnum("PayslipStatus"),
     getEnum("EmploymentType"),
   ]);
+  const [contractDetail, weekdays] = payslip ? await Promise.all([loadContract(payslip.contract.contractId), getEnum("Weekday")]) : [null, []];
   if (!payslip) notFound();
   // 링크는 옛 경로에 탭 BP 를 붙여 그린다(WHALEERP-637). 근로계약도 탭 BP 주소 화면이다
   const at = await screenPath();
@@ -43,6 +57,9 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
   // 공제 미입력은 사유 줄로 저장되지 않아 저장된 공제 칸으로 판정해 더한다 — 목록의 검토 대기 사유와 같다(v221 PAY-06).
   const reviewReasons = detailReviewReasons(payslip);
   const { contract } = payslip;
+  // [근로계약 보기] — 지금 화면 위 팝업으로 이 명세서를 계산한 근로계약 값을 보인다. 계약을 받지 못했으면 지금처럼 근로계약 상세로 옮긴다(2026-12-07 사용자 지정)
+  const contractHref = at(`/contracts/${contract.contractId}`);
+  const contractLink = contractDetail ? <ContractPeekButton /> : <RoundLink href={contractHref}>근로계약 보기</RoundLink>;
 
   // 오른쪽 상자는 모두 둥근 확인 상자(RoundBox — 8px · #c9d1de, 제목 15px 600) — 근로계약 상세와 같은 모양. 건수는 제목 줄 오른쪽 끝, 이동은 줄 오른쪽 끝
   // 점선 알약 링크(RoundLink). 왼쪽 입력 칸(회색 제목 줄 상자)과 모양으로 가른다(2026-11-19 사용자 지정, DESIGN.md 「상세 화면 틀」)
@@ -65,7 +82,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
                     {r.reviewReason === "DEDUCTION_MISSING" ? (
                       <RoundLink href={deductionAnchor(payslip)}>공제 칸으로 이동</RoundLink>
                     ) : r.reviewReason === "CONTRACT_CHANGED" ? (
-                      <RoundLink href={at(`/contracts/${contract.contractId}`)}>근로계약 보기</RoundLink>
+                      contractLink
                     ) : (
                       <RoundLink href={at(attendanceHref(payslip))}>출퇴근 기록 보기</RoundLink>
                     )}
@@ -110,7 +127,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
                 // 「상태 · [근로계약 보기]」 — 내부 번호(「근로계약 #30」)는 고객이 다른 화면에서 찾을 수 없는 숫자라 뺐다(2026-11-06 사용자 지정)
                 <span className="flex items-center gap-[8px]">
                   <span className="flex-1">{contract.status ? labelOf(contractStatuses, contract.status) : "-"}</span>
-                  <RoundLink href={at(`/contracts/${contract.contractId}`)}>근로계약 보기</RoundLink>
+                  {contractLink}
                 </span>
               ),
             },
@@ -167,7 +184,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
     </>
   );
 
-  return (
+  const page = (
     <>
       <PageBar title="급여명세서 관리" />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-[24px]">
@@ -186,5 +203,25 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
         </div>
       </div>
     </>
+  );
+  // 카드는 한 번만 — 두 [근로계약 보기] 버튼이 같은 카드를 연다(리뷰)
+  return contractDetail ? (
+    <ContractPeekProvider
+      href={contractHref}
+      title={<ContractPeekTitle c={contractDetail} statuses={contractStatuses} />}
+      content={
+        <ContractPeekContent
+          c={contractDetail}
+          labels={{ employmentType: employmentTypes, contractStatus: contractStatuses, weekday: weekdays }}
+          contractChanged={reviewReasons.some((r) => r.reviewReason === "CONTRACT_CHANGED")}
+          // api 는 고용형태가 섞이거나 시급 없는 계약이 있으면 기본급 · 주휴 · 연장을 모두 비운다 — 셋 다 비었을 때만 「계산되지 않음」(기본급만 빈 달과 가른다, 리뷰)
+          calculated={["BASE_PAY", "WEEKLY_HOLIDAY_PAY", "OVERTIME_PAY"].some((code) => payslip.items.find((i) => i.itemCode === code)?.calculatedAmount != null)}
+        />
+      }
+    >
+      {page}
+    </ContractPeekProvider>
+  ) : (
+    page
   );
 }

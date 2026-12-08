@@ -7,12 +7,21 @@ export function TextField(props: Omit<ComponentProps<"input">, "className" | "st
 }
 
 // 여러 줄 입력. 높이는 rows 로 정한다 — 8줄 × (14 × 1.6) + 위아래 12 + 테두리 1 ≈ 205 로 Figma 점포 소개(204)와 맞는다.
-// grow 를 주면 한 줄 입력칸(TextField)과 같은 34px 에서 시작해 Enter 로 줄을 더한 만큼 늘어난다(최대 grow 줄, 넘으면 칸 안에서 스크롤) —
+// grow 를 주면 한 줄 입력칸(TextField)과 같은 34px 에서 시작해 Enter 로 줄을 더한 만큼 늘어난다(최대 grow 줄, 넘으면 칸 안에서 스크롤).
+// 엔터 없이 긴 글이 칸 폭에서 줄바꿈돼도 늘어나게 field-sizing: content 를 쓰고 최대 높이를 grow 줄로 묶는다 — 줄 수를 줄바꿈 문자로만 세면 긴 한 줄이
+// 34px 칸에 가려졌다(근로계약서 작성 계약서 조항, 리뷰). field-sizing 을 모르는 브라우저(Safari 등)는 rows(줄바꿈 문자 개수)대로 —
 // 여백 · 줄 높이를 한 줄 칸에 맞춘다: 22 + 위아래 5×2 + 테두리 1×2 = 34(BP 휴일 설명, 2026-10-30 사용자 지정)
 export function Textarea({ rows = 8, grow, ...props }: Omit<ComponentProps<"textarea">, "className" | "style"> & { grow?: number }) {
   if (grow) {
     const lines = Math.min(Math.max(String(props.value ?? "").split("\n").length, 1), grow);
-    return <textarea {...props} rows={lines} className={`${FIELD_BOX} resize-none px-[10px] py-[5px] leading-[22px]`} />;
+    return (
+      <textarea
+        {...props}
+        rows={lines}
+        className={`${FIELD_BOX} resize-none px-[10px] py-[5px] leading-[22px] [field-sizing:content]`}
+        style={{ minHeight: 34, maxHeight: grow * 22 + 12 }}
+      />
+    );
   }
   return <textarea {...props} rows={rows} className={`${FIELD_BOX} resize-none px-[16px] py-[12px] leading-[1.6]`} />;
 }
@@ -120,12 +129,14 @@ export function FormRow({ children }: { children: ReactNode }) {
 // Figma Row group. 제목과 그 아래 입력칸 카드. title 은 보통 글자 하나지만, 필수 표시 같은 꾸민 안내문구가
 // 섞일 수 있어 ReactNode 로 받는다(2026-10-12 코드리뷰 — 화면 변화 없는 타입 변경).
 // roomy — 칸 줄 사이를 18 대신 24px 로(근로계약서 작성 — 줄마다 칸 이름 · 안내가 있어 18px 은 위아래가 붙어 보였다, 2026-11-19 사용자 지정. 공지 · FAQ 등록과 같은 24px)
-export function FormGroup({ title, children, roomy = false }: { title: ReactNode; children: ReactNode; roomy?: boolean }) {
+// divided — 줄(바로 아래 자식)마다 옅은 가로선(erp-divider)으로 가르고 선 아래도 줄 사이만큼 띄운다. 칸이 많아 줄끼리 붙어 보이는 묶음이
+// 「가로 한 줄이 한 묶음」으로 읽히게 한다(근로계약서 작성 「근로 조건」, 2026-12-02 사용자 지정)
+export function FormGroup({ title, children, roomy = false, divided = false }: { title: ReactNode; children: ReactNode; roomy?: boolean; divided?: boolean }) {
   return (
     <section className="flex w-full flex-col gap-[10px]">
       <h3 className="text-[15px] font-semibold text-erp-ink">{title}</h3>
       {/* flex-1 로 둬 나란한 두 묶음이 그리드에서 같은 선에 맞춰 늘어나게 둔다(부모가 stretch 일 때만 뜻이 있다) */}
-      <div className={`flex flex-1 flex-col ${roomy ? "gap-[24px]" : "gap-[18px]"} rounded-[2px] border border-erp-panel-line bg-white px-[16px] py-[20px]`}>{children}</div>
+      <div className={`flex flex-1 flex-col ${roomy ? "gap-[24px]" : "gap-[18px]"} ${divided ? (roomy ? "[&>*+*]:border-t [&>*+*]:border-erp-divider [&>*+*]:pt-[24px]" : "[&>*+*]:border-t [&>*+*]:border-erp-divider [&>*+*]:pt-[18px]") : ""} rounded-[2px] border border-erp-panel-line bg-white px-[16px] py-[20px]`}>{children}</div>
     </section>
   );
 }

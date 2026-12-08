@@ -75,9 +75,10 @@ export function TodoFilter({ query, statusLabels, assigneeTypeLabels }: { query:
   // 초기화하면 가는 조건과 다르면 「필터 적용 중」(FilterPanel 빨간 점) — 쪽 · 건수는 조건이 아니다. 점포 조건이 없으면(범위 「전체」는 주소에
   // 채우지 않는다) 헤더 범위로 본다
   const resetQuery = (): TodoListQuery => ({ ...DEFAULT_TODO_LIST_QUERY, scope: headerScope });
-  const applied =
-    toTodoListSearch({ ...current, scope: current.scope ?? (noCondition ? headerScope : null), page: 1, pageSize: DEFAULT_TODO_LIST_QUERY.pageSize }) !==
-    toTodoListSearch(resetQuery());
+  // 등록 뒤 목록(withoutStoreSearch)은 점포 조건을 「전체」로 비운 주소(storeIds=)로 온다 — 헤더 범위도 「전체」면 초기화와 같은 조건이라 점을 켜지 않는다
+  // (근로계약 목록과 같은 증상, 2026-12-02 사용자 지적)
+  const shown = current.storesCleared && headerScope.type === "ALL" ? withScopeCondition(current, headerScope) : { ...current, scope: current.scope ?? (noCondition ? headerScope : null) };
+  const applied = toTodoListSearch({ ...shown, page: 1, pageSize: DEFAULT_TODO_LIST_QUERY.pageSize }) !== toTodoListSearch(resetQuery());
 
   return (
     <FilterPanel

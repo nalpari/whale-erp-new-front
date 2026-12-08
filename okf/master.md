@@ -6,7 +6,7 @@ tags: [mockup, master]
 sources:
   - { id: master-policy, resource: ../docs/raw/2026-11-26-기초정보-정책서.md, title: 기초정보(상품 · 카테고리 · 가격) 정책서 — Notion 원본을 옮긴 것 }
   - { id: master-mockup, resource: ../docs/mockup/master, title: 기초정보관리 목업(정책서 기준) }
-generated: { by: claude-code/opus-5.5, at: 2026-11-27T02:34:05Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-01T06:37:51Z }
 ---
 
 근거: 정책서 `docs/raw/2026-11-26-기초정보-정책서.md`(원본은 Notion 「기초정보(상품 · 카테고리 · 가격) 정책서」, 문의는 「기초정보 정책서 문의」) · 목업 `docs/mockup/master/`(2차, 정책서 기준으로 그림). 구현 전이고, 상태는 초안(쟁점 미확정)이다.
@@ -94,7 +94,7 @@ generated: { by: claude-code/opus-5.5, at: 2026-11-27T02:34:05Z }
 
 * 적용 순서는 부가서비스마다 프로모션 → 일반 → 표준가격(PL-34). 빈 칸은 다음 순위로 넘어가고 0 은 무료다. 판매 중지는 빈 칸이 아니라 상품 비활성 · 점포 품절로(PL-33, 쟁점 1 확정).
 * 가격 리스트는 상품 리스트 하나에 붙고 등록한 뒤 바꾸지 않는다. 등록은 한 화면에서 이름 · 유형 · 상품 리스트 · (프로모션 기간) · 상품 가격(표준가 기준 정액 · 정률 · 지정가 일괄)(PL-31).
-* 상품마다 기본 가격 + 부가서비스별 칸(비우면 기본)(PL-32, 쟁점 2 · 문의 Q7). 프로모션은 시작일 · 종료일 필수, 상태는 기간으로 셈한다(대기 · 진행 중 · 종료)(PL-35, 겹침은 문의 Q8).
+* 상품마다 기본 가격 한 칸. 부가서비스별 칸(비우면 기본 가격)은 프로모션 가격 리스트에만 둔다 — 일반 가격 리스트는 부가서비스별 가격을 입력할 수 없고 모든 부가서비스에 같은 가격이다(PL-32, 2026-12-01 사용자 지정 — 쟁점 2 · 문의 Q7 을 이렇게 정함. 정책서 PL-32 의 「일반 가격 리스트에도 같은 모양」은 접었다). 프로모션은 시작일 · 종료일 필수, 상태는 기간으로 셈한다(대기 · 진행 중 · 종료)(PL-35, 겹침은 문의 Q8).
 * 점포는 기본 · 기간 상품 리스트마다 붙은 가격 리스트 가운데 일반 하나 · 프로모션 하나까지, 점포 상품 관리에서만 BP 마스터 · BP 관리자가 고른다(PL-36, 쟁점 5 확정).
 * 모든 가격 변경은 이력으로 남기고 지우지 않는다. 가격 리스트 삭제는 논리 삭제이고 고른 점포 수를 확인받는다(PL-37).
 
@@ -107,7 +107,7 @@ generated: { by: claude-code/opus-5.5, at: 2026-11-27T02:34:05Z }
 
 # 쟁점 · 문의
 
-본문은 추천안 기준이다. 확정: 쟁점 1(빈 칸은 표준가격) · 5(가격 리스트는 BP 관리자가 고름) · 7(점포 적용 관리 메뉴 없음). 미확정: 2 부가서비스별 가격 범위(문의 Q7) · 3 점포 「카테고리 사용」 · 4 상품 삭제 조건 · 6 가격 반영 예약(넣지 않음) · 8 상품 리스트 삭제 — 2 말고는 문의 번호가 없다.
+본문은 추천안 기준이다. 확정: 쟁점 1(빈 칸은 표준가격) · 2(부가서비스별 가격은 프로모션만, 2026-12-01 사용자 지정) · 5(가격 리스트는 BP 관리자가 고름) · 7(점포 적용 관리 메뉴 없음). 미확정: 3 점포 「카테고리 사용」 · 4 상품 삭제 조건 · 6 가격 반영 예약(넣지 않음) · 8 상품 리스트 삭제 — 문의 번호는 없다.
 
 문의(답변 대기): Q1 옵션 가격과 가격 마스터 · Q2 옵션의 부가서비스별 노출 · 금액 · Q3 옵션 가격 변경 범위 · Q4 단위 상품 · 상품 리스트 함께 매핑 · Q5 토스포스 연동 · Q6 카테고리 리스트 유지 · Q7 일반 가격 리스트의 부가서비스별 관리 · Q8 기간이 겹치는 프로모션 · Q9 기본 · 기간 상품 리스트 · Q10 세트의 연결 상품별 옵션 연동 · Q11 옵션의 재고 차감.
 
@@ -123,7 +123,7 @@ generated: { by: claude-code/opus-5.5, at: 2026-11-27T02:34:05Z }
 | 연결 상품 | `product_component` | `product_id` · `component_product_id` · `display_order`(수량 없음) |
 | 상품 리스트 | `product_list` · `product_list_item` | |
 | 카테고리 | `category_list`(`is_standard`) · `category` · `category_product` | `parent_category_id` · `depth` |
-| 가격 | `price_list`(`price_list_type` `GENERAL` / `PROMOTION`) · `price_list_item` · `price_change_history` | `base_price_amount` + `service_code` · `price_amount` |
+| 가격 | `price_list`(`price_list_type` `GENERAL` / `PROMOTION`) · `price_list_item` · `price_change_history` | `base_price_amount` + 부가서비스별 `service_code` · `price_amount`(프로모션 가격 리스트만) |
 | 점포 적용 · 점포 상품 설정 | `store_master_data_setting` · `store_product_setting` | `product_source_type`(`UNIT` / `LIST`) · `is_sold_out` |
 | 점포 상품 리스트 | `store_product_list` | 매핑 한 줄, 노출 `list_role`(`DEFAULT` / `PERIOD`) · `start_date` · `end_date` · `general_price_list_id` · `promotion_price_list_id` |
 | 점포 분류 사용 | `store_category_setting` | `category_id` · `is_used` |

@@ -4,6 +4,7 @@
 // 정해지지 않음(필터가 헤더 범위로 채운다). 필터는 화면을 떠나면 처음 값으로 돌아간다(STAFF-31 「유지 안 함」) — 주소에만 있다.
 // node --test 가 이 파일을 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
 import type { components } from "../../lib/api-types.generated.ts";
+import type { BulkAttendancePair, BulkCorrectAttendanceItem, BulkCorrectAttendanceResult } from "../../lib/attendance-records-api.ts";
 import type { Scope } from "../../lib/browser-storage.ts";
 import { SCOPE_PARAM, scopeKeyOf, scopeOfParam } from "../../lib/store-scope.ts";
 import { MAX_PICKED_STORES, pickedIdsOf } from "../stores/stores-query.ts";
@@ -372,6 +373,227 @@ export function fixSaveNote(date: string, hasCheckIn: boolean, checkIn: string, 
   // 출근 없는 퇴근: 퇴근은 그날 그대로, 출근이 퇴근보다 늦거나 같으면 전날 밤 출근이다(api correct)
   if (!hasCheckIn) return checkOut <= checkIn ? `전날(${md(addDays(date, -1))}) ${checkIn} 출근으로 저장됩니다.` : null;
   return nextDay || forcedNextDay(checkIn, checkOut) ? `다음 날(${md(addDays(date, 1))}) ${checkOut} 퇴근으로 저장됩니다.` : null;
+}
+
+/** 일괄 보정 한 번에 고를 수 있는 줄 수 — 근무스케줄 여러 명 일괄 등록(S-IVLJRO) 줄 한도와 같다(WHALEERP-792, 2026-12-04 사용자 결정) */
+export const BULK_CORRECTION_MAX = 100;
+
+/** 일괄 보정에 고를 수 없는 까닭 — 짝이 여럿인 날 · 기록이 없는 날 · 3개월 밖 */
+export type BulkPickBlock = "MANY_PAIRS" | "NO_RECORD" | "TOO_OLD";
+/**
+ * 「보정이 필요한 기록」 줄을 일괄 보정에 고를 수 있나(WHALEERP-792 계약 「결정 2」) — 최근 3개월 안이고 출퇴근 짝이 하나인 줄. 짝이 여럿이면 같은 시각으로
+ * 맞출 때 서로 겹치고, 기록이 없는 날은 대신 등록으로 채운다(2026-12-04 사용자 결정). 수정 권한은 부르는 쪽이 본다. 서버는 저장할 때 다시 본다
+ */
+export function bulkPickable(row: Pick<DayRow, "date" | "pairs">, editableFrom: string): { ok: true } | { ok: false; reason: BulkPickBlock } {
+  if (row.date < editableFrom) return { ok: false, reason: "TOO_OLD" };
+  if (row.pairs.length === 0) return { ok: false, reason: "NO_RECORD" };
+  if (row.pairs.length > 1) return { ok: false, reason: "MANY_PAIRS" };
+  return { ok: true };
+}
+
+/** 일괄 보정이 보는 기록 하나 — 기간 줄의 기록, 또는 저장 결과가 돌려준 지금 값(확인 필요 사유는 전 값을 이어 둔다) */
+type BulkPunch = { attendanceRecordId: number; recordedAt: string; time: string; reviewReason?: ReviewReason | null };
+/** 일괄 보정 줄 — 날과 짝 하나(bulkPickable 을 통과한 줄) */
+export type BulkRow = { date: string; pairs: readonly { checkIn: BulkPunch | null; checkOut: BulkPunch | null }[] };
+
+/**
+ * 줄에 넣을 출근 · 퇴근 — 비운 쪽은 그 짝의 원래 값(2026-12-04 사용자 결정). 퇴근 날(계약 「줄 본문 만드는 규칙」, 2026-12-04 리뷰 판단):
+ * 퇴근 시각을 새로 넣은 줄은 퇴근이 출근보다 이르거나 같을 때만 다음 날이고 원래 퇴근 날은 보지 않는다(원래 09:00 → 다음 날 10:00 인 짝에
+ * 18:00 을 맞추면 33시간이 되지 않게). 퇴근을 비운 줄은 원래 퇴근 날만 보고 forcedNextDay 는 보지 않는다(ATT-38, 2026-12-04 리뷰 판단 2). 그래서 원래 같은 날 퇴근인 짝에 그 퇴근보다
+ * 늦거나 같은 출근만 넣은 줄(outBeforeIn)은 저장할 수 없다 — 화면이 저장에서 뺀다. 일괄 입력에는 「다음 날 퇴근」 체크가 없다
+ */
+function bulkValuesOf(row: BulkRow, inTime: string, outTime: string) {
+  const pair = row.pairs[0];
+  const checkIn = inTime || pair.checkIn?.time || "";
+  const checkOut = outTime || pair.checkOut?.time || "";
+  const nextDay = !!pair.checkIn && !!checkOut && (outTime ? forcedNextDay(checkIn, checkOut) : initialNextDay(row.date, pair.checkOut));
+  const outBeforeIn = !!pair.checkIn && !!pair.checkOut && !outTime && !initialNextDay(row.date, pair.checkOut) && forcedNextDay(checkIn, checkOut);
+  return { pair, checkIn, checkOut, nextDay, outBeforeIn };
+}
+
+/**
+ * 일괄 보정 요청의 짝 한 줄 — 단건 보정과 같은 본문에 퇴근 날을 bulkValuesOf 규칙으로 채운다(새로 넣은 퇴근은 퇴근 ≤ 출근일 때만 다음 날,
+ * 비운 퇴근은 원래 날). 맞출 시각이 둘 다 비면 null(저장하지 않는다)
+ */
+export function bulkItemOf(row: BulkRow, inTime: string, outTime: string): BulkCorrectAttendanceItem | null {
+  if (!inTime && !outTime) return null;
+  const { pair, checkIn, checkOut, nextDay } = bulkValuesOf(row, inTime, outTime);
+  return {
+    recordId: (pair.checkIn ?? pair.checkOut)!.attendanceRecordId,
+    ...(checkIn ? { checkInTime: checkIn } : {}),
+    ...(checkOut ? { checkOutTime: checkOut } : {}),
+    ...(pair.checkIn && checkOut ? { checkOutNextDay: nextDay } : {}),
+    ...(pair.checkIn ? { expectedCheckInAt: pair.checkIn.recordedAt } : {}),
+    ...(pair.checkOut ? { expectedCheckOutAt: pair.checkOut.recordedAt } : {}),
+  };
+}
+
+/** 미리보기의 출근 · 퇴근 글자 — 「18:00(다음날)」 · 「22:00(전날)」, 없으면 null */
+export type BulkTimes = { checkIn: string | null; checkOut: string | null };
+export interface BulkPreview {
+  before: BulkTimes;
+  after: BulkTimes;
+  /** 바뀐 값이 없고 확인 필요 사유도 없다 — 저장 대상에서 뺀다(단건 correct 의 before === after && !hasReason) */
+  unchanged: boolean;
+  /** 저장할 순간이 아직 오지 않았다 — api 가 그 줄을 400 으로 거절한다 */
+  future: boolean;
+  /**
+   * 원래 퇴근보다 늦거나 같은 출근만 넣었다(원래 같은 날 퇴근) — 원래 퇴근 날을 두면 퇴근이 출근보다 이르고, 다음 날로 옮기면 비운 쪽을 바꾸게 되어
+   * 저장에서 뺀다. 보정 후 퇴근은 보정 전 글자 그대로다(계약 「원래 퇴근보다 늦은 출근」)
+   */
+  outBeforeIn: boolean;
+}
+
+/**
+ * 일괄 보정 줄의 보정 전 → 보정 후. 보정 후는 fixPoints 로 api 가 저장할 순간과 같게 만든다(출근 있는 짝의 다음 날 퇴근, 출근 없는 퇴근에 채운 출근의 전날).
+ * 맞출 시각이 둘 다 비면 null. now 는 시험용
+ */
+export function bulkPreviewOf(row: BulkRow, inTime: string, outTime: string, now = Date.now()): BulkPreview | null {
+  if (!inTime && !outTime) return null;
+  const { pair, checkIn, checkOut, nextDay, outBeforeIn } = bulkValuesOf(row, inTime, outTime);
+  const points = fixPoints(row.date, !!pair.checkIn, checkIn, checkOut, nextDay);
+  // 원래 퇴근보다 늦은 출근 — 퇴근은 원래 순간 그대로라 fixPoints 의 다음 날 강제를 쓰지 않는다
+  if (outBeforeIn) points[1] = [row.date, checkOut];
+  const [[inDay], [outDay]] = points;
+  const before: BulkTimes = {
+    checkIn: pair.checkIn?.time ?? null,
+    checkOut: pair.checkOut ? pair.checkOut.time + laterDayMark(row.date, pair.checkOut.recordedAt) : null,
+  };
+  const after: BulkTimes = {
+    checkIn: checkIn ? checkIn + (inDay < row.date ? "(전날)" : "") : null,
+    checkOut: outBeforeIn ? before.checkOut : checkOut ? checkOut + (outDay > row.date ? "(다음날)" : "") : null,
+  };
+  const hasReason = !!(pair.checkIn?.reviewReason || pair.checkOut?.reviewReason);
+  return {
+    before,
+    after,
+    unchanged: before.checkIn === after.checkIn && before.checkOut === after.checkOut && !hasReason,
+    future: hasFutureTime(points, now),
+    outBeforeIn,
+  };
+}
+
+/**
+ * 일괄 보정 체크 목록 한 줄의 판정 — 넣을 시각(그 줄의 [시각 고치기] 값, 없으면 「맞출 시각」) · 미리보기 · 잠금 · 자동 제외 · 요청 본문.
+ * [시각 고치기]에 덜 친 시각이 있는 줄(ownInvalid)은 요청에 넣지 않지만 자동 제외(바뀐 값 없음 · 미래 · 원래 퇴근보다 늦은 출근)로 보지 않는다 —
+ * 체크박스를 살려 관리자가 뺄 수 있게 한다(계약 「리뷰 판단 3」 ⓒ). now 는 시험용
+ */
+export function bulkLineView(
+  line: Pick<BulkResultLine, "row" | "pair" | "on" | "result"> & { own: { checkIn: string; checkOut: string } | null },
+  common: { checkIn: string; checkOut: string },
+  now = Date.now(),
+) {
+  const hhmm = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+  const valid = (t: string) => (hhmm.test(t) ? t : "");
+  const times = line.own ?? common;
+  const inTime = valid(times.checkIn);
+  const outTime = valid(times.checkOut);
+  const row = { date: line.row.date, pairs: [line.pair] };
+  const preview = bulkPreviewOf(row, inTime, outTime, now);
+  const locked = line.result?.kind === "done" || line.result?.kind === "unchanged" || (line.result?.kind === "failed" && line.result.locked);
+  const ownInvalid = !!line.own && [line.own.checkIn, line.own.checkOut].some((t) => t && !hhmm.test(t));
+  const skipped = !ownInvalid && !!preview && (preview.unchanged || preview.future || preview.outBeforeIn);
+  const item = locked || ownInvalid || !line.on || !preview || skipped ? null : bulkItemOf(row, inTime, outTime);
+  // 넣을 시각이 하나도 없는 줄 — [시각 고치기] 두 칸을 다 지웠거나, 개별 시각 없이 「맞출 시각」이 비었다. 체크된 채면 화면이 저장을 막는다(계약 「리뷰 판단 6」)
+  const blank = line.own ? !line.own.checkIn && !line.own.checkOut : !common.checkIn && !common.checkOut;
+  return { preview, locked, skipped, ownInvalid, blank, item };
+}
+
+/**
+ * 패널을 두는 저장 결과의 요약 첫 문장 — 서버 실패(failed)와 체크된 채 화면이 걸러 낸 줄(heldBack: 미래 시각 · 원래 퇴근보다 늦은 출근)을 나눠 센다
+ * (계약 「리뷰 판단 3」 ⓓ · 「리뷰 판단 4」). 확정 명세서 경고 · 다시 계산 안내는 화면이 뒤에 붙인다
+ */
+export function bulkSaveSummary(corrected: number, failed: number, heldBack: number): string {
+  if (failed === 0) return `${corrected}건을 보정했고 ${heldBack}건은 저장하지 않았습니다.`;
+  if (heldBack === 0) return `${corrected}건을 보정했고 ${failed}건은 보정하지 못했습니다.`;
+  return `${corrected}건을 보정했고 ${failed}건은 보정하지 못했으며 ${heldBack}건은 저장하지 않았습니다.`;
+}
+
+/** 일괄 보정 요청 순서 — 직원 이름 · 직원 ID · 날짜 오름차순(api 가 앞 줄을 저장한 뒤 뒷 줄의 겹침을 본다, 계약) */
+export const sortForBulk = <T extends Pick<DayRow, "name" | "staffMemberId" | "date">>(rows: readonly T[]): T[] =>
+  [...rows].sort((a, b) => a.name.localeCompare(b.name, "ko") || a.staffMemberId - b.staffMemberId || a.date.localeCompare(b.date));
+
+/** 응답의 짝(확인 필요 사유 없음)에 그 줄이 갖고 있던 사유를 잇는다 — 사유가 남았던 줄은 값이 같아도 보내야 해서다(api 가 사유가 없으면 「바뀐 값 없음」으로 돌려준다) */
+export function pairFrom(next: BulkAttendancePair, old: BulkRow["pairs"][number]): BulkRow["pairs"][number] {
+  return {
+    checkIn: next.checkIn && { ...next.checkIn, reviewReason: old.checkIn?.reviewReason ?? null },
+    checkOut: next.checkOut && { ...next.checkOut, reviewReason: old.checkOut?.reviewReason ?? null },
+  };
+}
+
+/** 일괄 보정 응답의 실패 줄 */
+export type BulkFailure = Schemas["BulkAttendanceCorrectionFailureDto"];
+/**
+ * 일괄 보정 실패 줄을 어떻게 남기나 — 짝을 돌려받았으면(409 등) 그 값으로 보정 전을 갈아 끼우고(REFRESH), 짝을 찾지 못한 줄(pair null · 404)은 잠근다(LOCK).
+ * 409 ATTENDANCE_CHANGED 인데 pair 가 null(다시 읽기 실패)인 줄도 잠근다 — 같은 expected 로 다시 보내면 또 409 다(계약 「리뷰 판단 3」 ⓑ).
+ * 그 밖에 pair 가 null 인 줄 — 보통 500, 연속 3건 실패 뒤 시도하지 않은 줄 포함 — 은 지금 짝 그대로 체크를 두어 다시 시도하게 한다(RETRY)
+ */
+export function bulkFailureAction(f: Pick<BulkFailure, "statusCode" | "code" | "pair">): "REFRESH" | "LOCK" | "RETRY" {
+  if (f.pair) return "REFRESH";
+  return f.statusCode === 404 || f.code === "ATTENDANCE_CHANGED" ? "LOCK" : "RETRY";
+}
+
+/** 짝의 출근 · 퇴근 글자 — 줄의 날 앞 출근은 「(전날)」, 뒤 퇴근은 「(다음날)」 · 「(+2일)」. 미리보기(bulkPreviewOf, fixPoints 로 만든 저장 순간)와 같은 글자다 */
+export function bulkTimesOf(date: string, pair: BulkRow["pairs"][number]): BulkTimes {
+  const { checkIn, checkOut } = pair;
+  return {
+    checkIn: checkIn ? checkIn.time + (kstDateOf(checkIn.recordedAt) < date ? "(전날)" : "") : null,
+    checkOut: checkOut ? checkOut.time + laterDayMark(date, checkOut.recordedAt) : null,
+  };
+}
+
+/** 일괄 보정 줄의 저장 결과 — 완료 · 바뀐 값 없음은 잠근다. 실패는 문장을 두고, 짝을 찾지 못한 줄(LOCK)만 잠근다 */
+export type BulkLineResult =
+  | { kind: "done"; before: BulkTimes; after: BulkTimes }
+  | { kind: "unchanged" }
+  | { kind: "failed"; message: string; locked: boolean };
+type BulkResultLine = { key: string; row: { date: string }; pair: BulkRow["pairs"][number]; on: boolean; editing: boolean; result: BulkLineResult | null };
+
+/** 409 ATTENDANCE_CHANGED 인데 짝을 돌려받지 못한 줄의 문장 — api 문장 끝 「최신 기록을 다시 불러왔습니다.」가 틀린 말이라 바꾸고, 그 줄은 잠근다(계약 「리뷰 판단 3」 ⓑ) */
+export const CHANGED_NOT_RELOADED = "최신 기록을 불러오지 못했습니다. 패널을 닫고 기록을 다시 골라 주세요.";
+
+/**
+ * 일괄 보정 응답을 체크 목록 줄에 붙인다. 응답의 index 는 보낸 순서(sentKeys[index])라 줄 키로 찾는다 — 보내지 않은 줄 · 응답에 없는 줄은 그대로.
+ * 완료 줄은 짝을 응답 값으로 갈아 끼우고 보정 전(보낸 짝) → 보정 후(응답 짝)를 bulkTimesOf 로 둔다. 실패 줄은 bulkFailureAction 으로 —
+ * REFRESH 는 돌려받은 짝으로 보정 전 · expected · 줄의 날을 갈아 끼우고, LOCK 은 체크를 끄고 잠그고, RETRY 는 지금 짝 그대로 둔다.
+ * 짝을 받지 못한 ATTENDANCE_CHANGED 줄은 문장을 CHANGED_NOT_RELOADED 로 바꾼다
+ */
+export function applyBulkResult<L extends BulkResultLine>(
+  lines: readonly L[],
+  sentKeys: readonly string[],
+  result: Pick<BulkCorrectAttendanceResult, "corrected" | "unchanged" | "failed">,
+): L[] {
+  const done = new Map(result.corrected.map((c) => [sentKeys[c.index], c]));
+  const same = new Set(result.unchanged.map((u) => sentKeys[u.index]));
+  const failed = new Map(result.failed.map((f) => [sentKeys[f.index], f]));
+  return lines.map((l): L => {
+    const c = done.get(l.key);
+    if (c) {
+      const pair = pairFrom(c.pair, l.pair);
+      return { ...l, pair, on: false, editing: false, result: { kind: "done", before: bulkTimesOf(l.row.date, l.pair), after: bulkTimesOf(l.row.date, pair) } };
+    }
+    if (same.has(l.key)) return { ...l, on: false, editing: false, result: { kind: "unchanged" } };
+    const f = failed.get(l.key);
+    if (!f) return l;
+    const action = bulkFailureAction(f);
+    const message = action === "REFRESH" || f.code !== "ATTENDANCE_CHANGED" ? f.message : CHANGED_NOT_RELOADED;
+    if (action === "LOCK") return { ...l, on: false, editing: false, result: { kind: "failed", message, locked: true } };
+    if (action === "REFRESH" && f.pair) {
+      // 돌려받은 짝으로 줄의 날도 짝의 날(출근한 날, 출근이 없으면 퇴근한 날)로 갈아 끼운다 — 미리보기 · 저장 순간이 그 날로 계산되게(계약 「리뷰 판단 2」 ⑤)
+      const date = kstDateOf((f.pair.checkIn ?? f.pair.checkOut)!.recordedAt);
+      return { ...l, row: { ...l.row, date }, pair: pairFrom(f.pair, l.pair), result: { kind: "failed", message, locked: false } };
+    }
+    return { ...l, result: { kind: "failed", message, locked: false } };
+  });
+}
+
+/**
+ * 「전체 기록 보기」를 켤 직원 — 필터에 걸린 기간 줄(보정 필요 여부는 보지 않는다)의 직원이 하나뿐이면 그 직원 레코드 ID, 아니면 null.
+ * 켜면 급여명세서에서 연 기간 기록 전체(fixAll)와 같은 목록이다(WHALEERP-792, 2026-12-04 사용자 결정)
+ */
+export function soleStaffOf(rows: readonly DayRow[], q: AttendanceQuery): number | null {
+  const ids = new Set(rows.filter((r) => matchesFilter(r, q)).map((r) => r.staffMemberId));
+  return ids.size === 1 ? [...ids][0] : null;
 }
 
 /** 처리한 사람 — 「정하윤 (BP 마스터)」(데모 이력 창) */

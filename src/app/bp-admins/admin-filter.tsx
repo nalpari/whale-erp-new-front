@@ -167,7 +167,7 @@ export function AdminFilter({
           value={query.roleGroupId ? String(query.roleGroupId) : ""}
           onChange={(e) => navigate(withBpAdminFilter(query, { roleGroupId: e.target.value ? Number(e.target.value) : undefined }))}
           disabled={roleGroups === null}
-          title={roleGroups === null ? "권한 그룹 목록을 불러오지 못했습니다. 화면을 새로 고쳐 주세요." : undefined}
+          title={roleGroups === null ? "권한 그룹 목록을 불러오지 못했습니다. 화면을 새로고침해 주세요." : undefined}
         >
           <option value="">{roleGroups === null ? "불러오지 못함" : "전체"}</option>
           {/* 주소의 권한 그룹이 선택지에 없어도(받지 못함 · 고를 수 없는 그룹 · 끈 역할의 그룹 — 북마크 · 뒤로 가기) 걸린 조건을 「전체」로 숨기지 않는다 */}

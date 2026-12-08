@@ -47,5 +47,14 @@ export function storeImageFailureText(status: string | string[] | undefined): st
   return "대표 이미지를 저장하지 못했습니다. 수정에서 다시 올려 주세요.";
 }
 
+/** 점포는 저장했는데 서브 이미지만 실패했을 때 상세에 띄울 문구 — `?subImageFailed=상태`(결과를 모르면 `error`) */
+export function storeSubImageFailureText(status: string | string[] | undefined): string | null {
+  if (typeof status !== "string" || !status) return null;
+  if (status === "503") return "이미지 저장소를 지금 쓸 수 없어 서브 이미지를 저장하지 못했습니다. 잠시 뒤 수정에서 다시 올려 주세요.";
+  if (status === "400") return "서브 이미지 파일을 받을 수 없었습니다(형식 · 크기). 수정에서 다른 파일로 올려 주세요.";
+  if (status === "error") return "서브 이미지 저장 결과를 확인하지 못했습니다. 이 화면의 사진을 확인하고, 빠졌으면 수정에서 다시 올려 주세요.";
+  return "서브 이미지를 모두 저장하지 못했습니다. 이 화면의 사진을 확인하고, 빠졌으면 수정에서 다시 올려 주세요.";
+}
+
 /** 서명을 뺀 이미지 주소 — api 가 조회할 때마다 서명(쿼리)을 새로 붙이므로 같은 이미지인지는 이것으로 가른다(이미지를 바꾸면 api 가 새 키로 올린다) */
 export const imageKeyOf = (url: string) => url.split("?")[0];

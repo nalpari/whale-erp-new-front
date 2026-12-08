@@ -4,6 +4,7 @@
 import { authHeaders, getEnum, request, requestRaw } from "./api";
 import { storeImageTypesOf } from "./store-image";
 import type { HistoryPageSize } from "./history-paging";
+import type { EnumValue } from "./enums";
 import {
   type BusinessVerificationInput,
   type BusinessVerificationResult,
@@ -16,6 +17,7 @@ import {
   type StoreList,
   type StorePageSize,
   type StoreStatus,
+  type StoreSubImage,
   type StoreTransitions,
   type StoreType,
   type UpdateStoreInput,
@@ -131,9 +133,41 @@ export async function getStoreImageTypes(): Promise<StoreImageFileType[]> {
   }
 }
 
+/**
+ * 편의시설 목록 · 한글 · 순서(enum StoreAmenity). 받지 못하면 빈 목록 — 폼은 [편의시설 추가]만 막고, 상세는 값 코드를 그대로 보인다.
+ */
+export async function getStoreAmenityLabels(): Promise<EnumValue[]> {
+  try {
+    return await getEnum("StoreAmenity");
+  } catch (error) {
+    console.error("편의시설 목록 조회 실패", error);
+    return [];
+  }
+}
+
 /** DELETE /stores/:id/image — 이미지가 없어도 204 */
 export async function deleteStoreImage(id: number): Promise<void> {
   await request(`/stores/${id}/image`, await json("DELETE"));
+}
+
+/**
+ * POST /stores/:id/sub-images — 서브 이미지 한 장을 맨 뒤 순서로 붙인다(점포당 9장, 넘으면 409). 대표 이미지와 같은 JPG · PNG 5MB.
+ * 등록 화면은 점포가 생긴 뒤 이 경로로 올린다.
+ */
+export async function addStoreSubImage(id: number, file: File): Promise<StoreSubImage> {
+  const body = new FormData();
+  body.append("file", file, file.name);
+  return request(`/stores/${id}/sub-images`, { method: "POST", headers: await authHeaders(), body });
+}
+
+/** PUT /stores/:id/sub-images/order — 지금 서브 이미지 전체의 fileId 를 새 순서로. 그 사이 목록이 바뀌었으면 409 */
+export async function reorderStoreSubImages(id: number, fileIds: number[]): Promise<StoreSubImage[]> {
+  return request(`/stores/${id}/sub-images/order`, await json("PUT", { fileIds }));
+}
+
+/** DELETE /stores/:id/sub-images/:fileId — 뒤의 것이 한 칸씩 당겨진다. 없어도 204 */
+export async function deleteStoreSubImage(id: number, fileId: number): Promise<void> {
+  await request(`/stores/${id}/sub-images/${fileId}`, await json("DELETE"));
 }
 
 /** POST /stores/business-verifications — 국세청 진위확인. 연동이 없거나 실패하면 503 */

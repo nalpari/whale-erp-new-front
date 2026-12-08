@@ -552,7 +552,7 @@ export function AdminFormPanel(props: Props) {
               required={!locks.roleGroup}
               message={
                 groupsFailed ? (
-                  <FieldMessage id={messageId("roleGroupId")} message="권한명 목록을 불러오지 못했습니다. 화면을 새로 고쳐 주세요." />
+                  <FieldMessage id={messageId("roleGroupId")} message="권한명 목록을 불러오지 못했습니다. 화면을 새로고침해 주세요." />
                 ) : noGroupForRole ? (
                   // [이동]은 환경설정 > 권한그룹 관리(/bp-role-groups, 이 탭 BP 주소)로 간다 — 권한명이 없으면 어차피 저장할 수 없다(2026-10-28 사용자 지정 문구)
                   <span className="flex items-center gap-[10px]">

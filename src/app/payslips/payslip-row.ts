@@ -67,7 +67,7 @@ export const sentDateText = (item: Pick<PayslipListItem, "lastSentAt">) => sentT
  * api 가 만든 한 줄 계산식(calculationText — 「8.0시간 × 10,320원 × 1.5배」 · 고치면 「8.0시간 · 직접 입력」 · 야간 · 휴일은 「2.0시간」)이 있으면
  * 「계산값」 자리에 그 식을 보인다 — 직원 앱 · PDF 와 같은 글자다(WHALEERP-755). 없으면(계산하지 않음 · 2026-11-24 전 명세서) 지금처럼.
  * isPremiumApplied 는 화면의 지금 가산 스위치, savedPremium 은 저장된 값이다. 스위치를 바꾸고 아직 저장하지 않았으면 연장수당의 저장된 식
- * (「× 1.5배」)은 맞지 않아 보이지 않고 지금 스위치의 「가산수당 미적용 …」 · 「계산값」 글자를 쓴다 — 임시저장 때 api 가 새 식을 만든다(PR #336 리뷰).
+ * (「× 1.5배」)은 맞지 않아 보이지 않고 「계산값」 글자를 쓴다 — 임시저장 때 api 가 새 식을 만든다(PR #336 리뷰).
  * hoursMinutes 는 야간 · 휴일근무수당 근무시간 칸의 지금 값(분, 비면 null, 잘못 쳤으면 NaN)이다 — 저장값과 다르면 저장된 「2.0시간」 대신 지금
  * 입력을 따른다(맞으면 「3.5시간」, 비었거나 잘못되면 식 없음, PR #336 재검사).
  */
@@ -79,9 +79,9 @@ export function earningHelp(
 ): string {
   const text = earningFormula(item, isPremiumApplied, savedPremium, hoursMinutes);
   // 가산을 끄면 연장수당을 가산 없이 1배로 계산하고, 관리자가 넣는 야간 · 휴일근무수당은 가산 대상이 아니다(PAY-05, 2026-10-26 재영).
-  if (!isPremiumApplied && (item.itemCode === "NIGHT_WORK_PAY" || item.itemCode === "HOLIDAY_WORK_PAY"))
-    // 넣은 시간(api 식 「2.0시간」)은 앞에 둔다 — 직원 앱 · PDF 와 같은 글자가 빠지지 않게(WHALEERP-755)
-    return `${text ? `${text} · ` : ""}가산 대상 아님 · 넣어도 가산하지 않는다.`;
+  // 「가산 대상 아님 · 넣어도 가산하지 않는다.」 안내는 뺐다 — 스위치 이름 · 도움말이 같은 말을 한다(2026-12-07 사용자 지정).
+  // 관리자 화면은 시간 칸이 바로 옆에 있어 「3.0시간」 식도 두지 않는다(2026-12-07 사용자 지정) — 직원 앱 · PDF 는 api 식을 그대로 보인다
+  if (item.itemCode === "NIGHT_WORK_PAY" || item.itemCode === "HOLIDAY_WORK_PAY") return "직접 입력";
   if (item.isTaxFree) return "비과세";
   // 계산값을 고쳤으면 계산값을 함께 보인다(okf/staff.md 급여) — 식은 api 가 「직접 입력」으로 바꿔 준다
   const corrected =
@@ -92,7 +92,8 @@ export function earningHelp(
   if (text !== null) return corrected ? `${text} · ${corrected}` : text;
   if (item.calculatedAmount === null) return "직접 입력";
   const calculated = corrected ?? "계산값";
-  return !isPremiumApplied && item.itemCode === "OVERTIME_PAY" ? `가산수당 미적용 · 1배로 계산 · ${calculated}` : calculated;
+  // 가산을 꺼도 「가산수당 미적용 · 1배로 계산」은 붙이지 않는다 — 스위치 이름이 같은 말을 한다(2026-12-07 사용자 지정)
+  return calculated;
 }
 
 /**

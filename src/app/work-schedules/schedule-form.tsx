@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, use, useEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
-import { Button, Checkbox, ConfirmDialog, DateField, Field, FormGroup, FormRow, GuideBand, Radio, RequiredMark, Select, SlidePanel, TextField, useAction, useBackdropActive, useToast } from "@/components/common";
+import { Button, Checkbox, ConfirmDialog, GuideNote, DateField, Field, FormGroup, FormRow, GuideBand, Radio, RequiredMark, RoundButton, Select, SlidePanel, TextField, useAction, useBackdropActive, useToast } from "@/components/common";
 import { useAccount, usePagePermission, useStores } from "@/components/site/session-gate";
 import { isPlatformRole } from "@/lib/auth-routes";
 import type { ScheduleDefaults, ScheduleStaff, WorkSchedule } from "@/lib/work-schedules-api";
@@ -12,28 +12,38 @@ import {
   createScheduleAction,
   deleteScheduleAction,
   getScheduleDefaultsAction,
+  getScheduleRangeCountAction,
   getScheduleStaffAction,
   rangeCreateSchedulesAction,
+  rangeDeleteSchedulesAction,
+  rangeUpdateSchedulesAction,
   updateScheduleAction,
 } from "./actions";
 import {
+  countProblem,
+  countText,
+  rangeResultText,
   EMPTY_SHIFT,
   END_TIMES,
   endOptionLabel,
   dayText,
   hasDefaults,
+  lineDays,
+  linesOf,
+  linesProblem,
   nextToDate,
-  rangeDates,
   rangeProblem,
+  rangeTargetText,
   shiftBody,
   shiftOf,
   shiftOfDefaults,
   shiftProblem,
   START_TIMES,
   WEEKDAYS,
+  type RangeLine,
   type ShiftInput,
 } from "./schedule-form-model";
-import { OVERLAP_MESSAGE, OVERLAP_SHORT, scheduleBlockOf, withStaffName } from "./work-schedule-view";
+import { OVERLAP_MESSAGE, OVERLAP_SHORT, scheduleBlockOf, shiftLabel, withStaffName } from "./work-schedule-view";
 
 // 근무스케줄 등록 · 수정 패널(#203). 칸과 문구는 데모 schedForm · bulkPane 이다. 근무지는 화면에서 고른 점포이고, 근무일은 하루 하나다.
 // 여는 곳은 도구 줄 「근무스케줄 등록」 · 막대(수정) · 공백 줄 「이 시간대에 배정」이다. 여닫음은 화면 안 상태로 둔다 — 주소에 두면
@@ -118,18 +128,68 @@ export function NewScheduleButton({ workDate }: { workDate: string }) {
   );
 }
 
-/** 공백 줄 「이 시간대에 배정」(데모 soft 버튼) — 그 근무일 · 공백 시작 · 끝으로 등록을 연다. 공백이 여럿이면 글자에 시각을 적는다(label) */
+/** 공백 줄 「이 시간대에 배정」 — 그 근무일 · 공백 시작 · 끝으로 등록을 연다. 공백이 여럿이면 글자에 시각을 적는다(label).
+ *  공백 문구 바로 뒤의 점선 알약(RoundButton 26px) — 34px soft 는 줄을 밀어 높였고, 문장 끝에 붙는 가벼운 할 일이라 상세 화면의 점선 알약을 쓴다(2026-12-03 사용자 지정) */
 export function AssignGapButton({ workDate, startTime, endTime, label }: { workDate: string; startTime: string; endTime: string; label: string }) {
   const { open, blocked } = useSchedulePanel();
   if (!usePagePermission().create || blocked) return null;
   return (
-    <Button variant="soft" aria-controls="schedule-form" aria-label={`${startTime}-${endTime} 에 배정`} onClick={() => open({ kind: "new", workDate, startTime, endTime })}>
+    <RoundButton aria-controls="schedule-form" aria-label={`${startTime}-${endTime} 에 직원 배정`} onClick={() => open({ kind: "new", workDate, startTime, endTime })}>
       {label}
-    </Button>
+      {/* 패널로 넘어간다는 뜻의 꺾쇠 — RoundLink 와 같은 12px(2026-12-03 사용자 지정) */}
+      <svg aria-hidden viewBox="0 0 12 12" className="size-[12px]">
+        <path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </RoundButton>
   );
 }
 
-/** 막대 — 수정 권한이 있으면 눌러 수정을 연다. 없으면 글자만 */
+/** 고칠 수 있는 근무 막대 · 시간 앞 연필(12px, 글자색) — 주간 막대와 월간 시간 버튼이 같이 쓴다. 누르면 수정 패널이 열린다는 것을 모양으로 알린다(2026-12-03 사용자 지정) */
+export function PencilIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" className="mr-[5px] shrink-0">
+      <path d="M8.2 1.6l2.2 2.2-6.3 6.3H1.9V7.9z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// 월간 보기 날짜 상자의 시간 버튼 — 주간 근무 막대와 같은 모양(연회청 바탕 · 흰 글자 · 연필). 회청 테두리 버튼은 너무 튀었다(2026-12-03 사용자 지정)
+const SHIFT_BUTTON =
+  "inline-flex h-[26px] shrink-0 cursor-pointer items-center rounded-[2px] bg-erp-brand-soft px-[10px] text-[13px] whitespace-nowrap text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-erp-brand";
+
+/**
+ * 월간 보기 날짜 상자의 근무 시간 — 수정 권한이 있으면 주간 막대와 같은 버튼(연필)이고 누르면 주간 막대처럼 수정 패널을 연다(WHALEERP-790).
+ * 권한이 없으면 회색 글자만(ScheduleBar 와 같은 규칙)
+ */
+export function ShiftButton({ item, staffName }: { item: WorkSchedule; staffName: string }) {
+  const { open } = useSchedulePanel();
+  const label = shiftLabel(item);
+  if (!usePagePermission().update) return <span className="shrink-0 text-right text-[13px] text-erp-muted">{label}</span>;
+  return (
+    <button
+      type="button"
+      aria-controls="schedule-form"
+      aria-label={`${staffName} ${label} 수정`}
+      className={SHIFT_BUTTON}
+      onClick={() => open({ kind: "edit", item, staffName })}
+    >
+      <PencilIcon />
+      {label}
+    </button>
+  );
+}
+
+/** 월간 보기 날짜 상자 맨 아래 안내 — 수정 권한이 있을 때만(시간 버튼과 같은 조건) */
+export function ShiftEditHint() {
+  if (!usePagePermission().update) return null;
+  return (
+    <div className="mt-auto">
+      <GuideNote>시간을 눌러 수정 · 삭제하세요.</GuideNote>
+    </div>
+  );
+}
+
+/** 막대 — 수정 권한이 있으면 연필을 붙이고 눌러 수정을 연다. 없으면 글자만 */
 export function ScheduleBar({
   item,
   staffName,
@@ -162,7 +222,9 @@ export function ScheduleBar({
       style={style}
       onClick={() => open({ kind: "edit", item, staffName })}
     >
-      {children}
+      <PencilIcon />
+      {/* 좁은 막대에서도 말줄임표가 보이게 글자만 감싼다(리뷰) */}
+      <span className="min-w-0 truncate">{children}</span>
     </button>
   );
 }
@@ -172,8 +234,8 @@ const ERROR = "text-[13px] whitespace-pre-line text-erp-off";
 const STATUS = "text-[14px] text-erp-label";
 const STAFF_FAILED = "직원 목록을 불러오지 못했습니다. 근무일을 다시 선택해 주세요.";
 
-type Pool =
-  { workDate: string; state: "ok"; staff: ScheduleStaff[] } | { workDate: string; state: "error"; message: string };
+// key — 근무일, 기간이면 「시작일|종료일」(직원 목록 · 계약 구간이 기간마다 다르다)
+type Pool = { key: string; state: "ok"; staff: ScheduleStaff[] } | { key: string; state: "error"; message: string };
 
 function ShiftFields({ shift, onChange, label }: { shift: ShiftInput; onChange: (s: ShiftInput) => void; label?: string }) {
   const prefix = label ? `${label} ` : "";
@@ -211,6 +273,58 @@ function ShiftFields({ shift, onChange, label }: { shift: ShiftInput; onChange: 
   );
 }
 
+/**
+ * 기간 등록의 직원 상자 안(WHALEERP-787) — 줄마다 요일 · 날 수 · 시간. 계약이 기간 안에서 바뀌면 계약 구간마다 머리(「12-03 ~ 12-14」)를
+ * 두고 그 아래 줄을 모은다. 계약이 하나면 머리가 없다
+ */
+function RangeLineFields({ name, lines, onChange }: { name: string; lines: RangeLine[]; onChange: (lines: RangeLine[]) => void }) {
+  const spans = [...new Set(lines.map((l) => `${l.fromDate}|${l.toDate}`))];
+  const set = (i: number, line: RangeLine) => onChange(lines.map((l, j) => (j === i ? line : l)));
+  return (
+    <div className="flex flex-col gap-[12px]">
+      {spans.map((span) => {
+        const [from, to] = span.split("|");
+        const inSpan = lines.map((line, i) => ({ line, i })).filter(({ line }) => `${line.fromDate}|${line.toDate}` === span);
+        return (
+          <div key={span} className="flex flex-col gap-[8px]">
+            {spans.length > 1 && (
+              <p className="text-[13px] font-semibold text-erp-label">
+                {from.slice(5)} ~ {to.slice(5)}
+              </p>
+            )}
+            {inSpan.map(({ line, i }, k) => {
+              const label = lines.length > 1 ? `${name} ${i + 1}번째 줄` : name;
+              return (
+                <div key={i} className={`flex flex-col gap-[8px] ${k > 0 ? "border-t border-erp-thead-line pt-[10px]" : ""}`}>
+                  {/* 패널이 좁아 요일 일곱 칸이 한 줄에 들도록 날 수는 위 머리 줄 오른쪽에 둔다 */}
+                  <div className="flex items-center justify-between">
+                    <span className="text-[14px] font-medium text-erp-label">
+                      요일
+                      <RequiredMark />
+                    </span>
+                    <span className={STATUS}>{lineDays(line)}일</span>
+                  </div>
+                  <div role="group" aria-label={`${label} 요일`} className="flex flex-wrap gap-x-[6px] gap-y-[6px]">
+                    {WEEKDAYS.map((w) => (
+                      <Checkbox
+                        key={w.value}
+                        label={w.label}
+                        checked={line.weekdays.includes(w.value)}
+                        onChange={(e) => set(i, { ...line, weekdays: e.target.checked ? [...line.weekdays, w.value] : line.weekdays.filter((x) => x !== w.value) })}
+                      />
+                    ))}
+                  </div>
+                  <ShiftFields label={label} shift={line.shift} onChange={(shift) => set(i, { ...line, shift })} />
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening: Opening; onClose: () => void }) {
   const router = useRouter();
   const toast = useToast();
@@ -222,6 +336,9 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
   const updateSchedule = useAction(updateScheduleAction, { overlay: false });
   const createSchedule = useAction(createScheduleAction, { overlay: false });
   const deleteSchedule = useAction(deleteScheduleAction, { overlay: false });
+  const getRangeCount = useAction(getScheduleRangeCountAction, { overlay: false });
+  const rangeUpdateSchedules = useAction(rangeUpdateSchedulesAction, { overlay: false });
+  const rangeDeleteSchedules = useAction(rangeDeleteSchedulesAction, { overlay: false });
   const can = usePagePermission();
   const edit = opening.kind === "edit" ? opening : null;
   // 공백에서 열면 그 시각 · 휴게 0분으로 채운다 — 직원을 골라도 계약 값으로 덮지 않는다(「근로계약 시간적용」로 바꾼다)
@@ -231,10 +348,12 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
       : null;
   const [mode, setMode] = useState<"one" | "bulk">("one");
   const [workDate, setWorkDate] = useState(opening.kind === "edit" ? opening.item.workDate : opening.workDate);
-  // 기간 등록(WHALEERP-730) — 종료일이 시작일(workDate)과 다르면 기간이고 고른 요일마다 넣는다. 같으면 지금처럼 하루 등록이다.
-  // 직원 목록 · 계약 값은 시작일 기준이다(받을 수 없는 날은 api 가 건너뛰고 사유를 돌려준다)
+  // 기간 등록(WHALEERP-730) — 종료일이 시작일(workDate)과 다르면 기간이고, 직원 줄마다 고른 요일에 넣는다(WHALEERP-787). 같으면 지금처럼
+  // 하루 등록이다. 기간이면 직원 목록은 기간 안 하루라도 받을 수 있는 직원이고, 요일 · 시간은 날마다 덮는 계약 값으로 채운다
+  // (받을 수 없는 날은 api 가 건너뛰고 사유를 돌려준다)
   const [toDate, setToDate] = useState(opening.kind === "edit" ? opening.item.workDate : opening.workDate);
-  const [weekdays, setWeekdays] = useState<number[]>(WEEKDAYS.map((w) => w.value));
+  // 기간 등록의 직원별 줄(구간 · 요일 · 시간) — 직원을 고를 때 계약 구간으로 채운다
+  const [lines, setLines] = useState<Record<number, RangeLine[]>>({});
   // 기간 등록 결과 — 저장 건수 · 건너뛴 날(근무일 · 직원 이름 · 사유) · 보낸 요청(sent). 다음 저장 때까지 패널에 남긴다
   const [rangeResult, setRangeResult] = useState<{
     created: number;
@@ -254,6 +373,15 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
   // 여러 명 일부 실패 요약 — 일부만 등록됐다는 유일한 알림이라 칸을 고쳐도 남기고 다음 저장 때만 내린다(serverError 와 따로, 리뷰 반영)
   const [partialNotice, setPartialNotice] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // 기간 수정 · 삭제(WHALEERP-791, 2026-12-03 재영) — 수정 패널의 근무일 「이 날만 / 기간」, 기본은 이 날만. 기간이면 시작일 · 종료일 · 요일이고
+  // 기본값은 고른 근무스케줄의 날과 그 요일이다. 대상은 api 가 정한다(그 직원의 기간 · 요일에 드는 근무스케줄)
+  const [editScope, setEditScope] = useState<"day" | "range">("day");
+  const [editFrom, setEditFrom] = useState(edit?.item.workDate ?? "");
+  const [editTo, setEditTo] = useState(edit?.item.workDate ?? "");
+  const [editWeekdays, setEditWeekdays] = useState<number[]>(edit ? [new Date(`${edit.item.workDate}T00:00:00.000Z`).getUTCDay()] : []);
+  // 대상 건수 — 기간 · 요일(key)마다 받는다. 받지 못했으면 count 가 null
+  const [target, setTarget] = useState<{ key: string; count: number | null } | null>(null);
+  const targetSeq = useRef(0);
   const [saving, startSaving] = useTransition();
   const seq = useRef(0);
   // 계약 값 요청 — 마지막 요청의 응답만 칸을 채운다(직원 · 근무일을 빠르게 바꿀 때, front #95 리뷰)
@@ -261,25 +389,40 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
   // 지금 근무일 — 늦게 온 계약 값이 바뀐 근무일 칸을 덮지 않게 견준다(handleDateChange 가 고친다)
   const workDateNow = useRef(workDate);
   const key = (id: number) => `${id}|${workDate}`;
+  const editRange = !!edit && editScope === "range";
+  const editRangeError = editRange ? (!editFrom ? "시작일이 선택되지 않았습니다." : (rangeProblem(editFrom, editTo) ?? (editWeekdays.length ? null : "요일이 선택되지 않았습니다."))) : null;
+  const editQuery = { fromDate: editFrom, toDate: editTo, weekdays: [...editWeekdays].sort() };
+  const editKey = JSON.stringify(editQuery);
+  const targetNow = target?.key === editKey ? target : null;
+  const targetInfo = targetNow?.count == null ? null : rangeTargetText(targetNow.count);
+  // 기간 수정 · 삭제를 막는 이유가 있다 — 기간 · 요일이 맞지 않거나 건수를 아직 모르거나 0건 · 500건 초과
+  const editRangeBlocked = editRange && (!!editRangeError || !targetInfo || targetInfo.problem);
+  const range = !edit && !!workDate && toDate !== workDate;
+  // 기간을 막는 이유 — 근무일 칸 아래에 보인다
+  const rangeError = range ? rangeProblem(workDate, toDate) : null;
+  // 직원 목록을 기간으로 받을 때의 종료일 — 기간이 맞지 않으면 시작일 하루로 받는다(그동안 저장은 rangeError 가 막는다)
+  const listTo = range && !rangeError ? toDate : null;
+  const poolKey = listTo ? `${workDate}|${listTo}` : workDate;
 
-  // 등록이면 그 근무일에 받을 수 있는 직원을 받는다(STAFF-29). 근무일을 빠르게 바꾸면 마지막 요청의 응답만 쓴다
+  // 등록이면 그 근무일(기간이면 기간 안 하루라도)에 받을 수 있는 직원을 받는다(STAFF-29). 근무일을 빠르게 바꾸면 마지막 요청의 응답만 쓴다
   useEffect(() => {
     if (edit || !workDate) return;
     const n = ++seq.current;
-    getScheduleStaff(storeId, workDate)
+    const requested = poolKey;
+    getScheduleStaff(storeId, workDate, listTo ?? undefined)
       .then((result) => {
         if (n !== seq.current) return;
-        if (result.ok) return setPool({ workDate, state: "ok", staff: result.staff });
+        if (result.ok) return setPool({ key: requested, state: "ok", staff: result.staff });
         const message = result.status === 403 ? onFailure(result) : STAFF_FAILED;
-        setPool(message === null ? null : { workDate, state: "error", message });
+        setPool(message === null ? null : { key: requested, state: "error", message });
       })
       .catch((error: unknown) => {
         console.error("근무스케줄 직원 목록 조회 실패", error);
-        if (n === seq.current) setPool({ workDate, state: "error", message: STAFF_FAILED });
+        if (n === seq.current) setPool({ key: requested, state: "error", message: STAFF_FAILED });
       });
-    // onFailure 는 렌더마다 새로 만들어진다 — 근무일 · 점포가 바뀔 때만 받는다
+    // onFailure 는 렌더마다 새로 만들어진다 — 근무일 · 기간 · 점포가 바뀔 때만 받는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [edit, storeId, workDate, getScheduleStaff]);
+  }, [edit, storeId, workDate, listTo, getScheduleStaff]);
 
   /** 계약 값을 받아 둔다. 받은 뒤 fill 로 칸을 채운다. 실패하면 칸은 그대로(빈칸)이고 되돌리기 버튼만 숨는다 */
   const loadDefaults = (id: number, fill?: (d: ScheduleDefaults) => void) => {
@@ -299,6 +442,25 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
       })
       .catch((error: unknown) => console.error("근무스케줄 계약 값 조회 실패", error));
   };
+  // 기간 수정 · 삭제의 대상 건수 — 기간 · 요일을 바꿀 때마다 받고 마지막 요청의 응답만 쓴다
+  useEffect(() => {
+    if (!editRange || editRangeError || !edit) return;
+    const n = ++targetSeq.current;
+    const requested = editKey;
+    getRangeCount(edit.item.workScheduleId, JSON.parse(requested))
+      .then((result) => {
+        if (n !== targetSeq.current) return;
+        if (!result.ok && result.status === 403) onFailure(result);
+        setTarget({ key: requested, count: result.ok ? result.count : null });
+      })
+      .catch((error: unknown) => {
+        console.error("근무스케줄 기간 건수 조회 실패", error);
+        if (n === targetSeq.current) setTarget({ key: requested, count: null });
+      });
+    // onFailure 는 렌더마다 새로 만들어진다 — 기간 · 요일이 바뀔 때만 받는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editRange, editRangeError, editKey, getRangeCount]);
+
   // 수정은 열 때 · 근무일을 바꿀 때 계약 값을 받아 둔다(되돌리기 버튼용)
   useEffect(() => {
     if (edit && workDate) loadDefaults(edit.item.staffMemberId);
@@ -312,6 +474,11 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
     setTried(false);
     setServerError("");
   };
+  // 근무일 「이 날만 / 기간」을 바꾸면 앞 저장 실패 문장을 내린다
+  const changeEditScope = (next: "day" | "range") => {
+    setEditScope(next);
+    setServerError("");
+  };
   const handleDateChange = (value: string) => {
     setServerError("");
     setWorkDate(value);
@@ -321,10 +488,14 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
     setToDate(next);
     // 하루 등록의 일부 실패 문구는 기간 등록으로 바뀌면 내린다(재영 리뷰)
     if (next !== value) setPartialNotice("");
-    // 받을 수 있는 직원이 근무일마다 달라 고른 직원을 비운다
+    clearStaff();
+  };
+  // 받을 수 있는 직원 · 계약 구간이 근무일 · 기간마다 달라 고른 직원을 비운다
+  const clearStaff = () => {
     setStaffId(null);
     setPicked([]);
     setRows({});
+    setLines({});
     setRowErrors({});
     if (!gap) setShift(EMPTY_SHIFT);
   };
@@ -332,47 +503,58 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
     setServerError("");
     setToDate(value);
     // 하루 등록의 일부 실패 문구 · 직원별 사유는 기간 등록으로 바뀌면 내린다(재영 리뷰)
-    if (value !== workDate) {
-      setPartialNotice("");
-      setRowErrors({});
-    }
+    if (value !== workDate) setPartialNotice("");
+    clearStaff();
   };
-  const handleWeekdayToggle = (weekday: number, on: boolean) => {
-    setWeekdays((d) => (on ? [...d, weekday] : d.filter((x) => x !== weekday)));
-  };
+  const contractsOf = (id: number) => staff.find((s) => s.staffMemberId === id)?.contracts ?? [];
+  // 기간이면 직원을 고를 때 계약 구간으로 줄을 채운다 — 공백에서 열었으면 시간은 공백 시각(WHALEERP-787)
+  const fillLines = (id: number, useGap = true) => setLines((l) => ({ ...l, [id]: linesOf(contractsOf(id), workDate, toDate, (useGap && gap) || undefined) }));
   const handlePickOne = (value: string) => {
     setServerError("");
     const id = value ? Number(value) : null;
     setStaffId(id);
-    if (id !== null) loadDefaults(id, gap ? undefined : (d) => setShift(shiftOfDefaults(d)));
+    if (id === null) return;
+    if (range) fillLines(id);
+    else loadDefaults(id, gap ? undefined : (d) => setShift(shiftOfDefaults(d)));
   };
   const handleToggle = (id: number, on: boolean) => {
     setServerError("");
     setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)));
     setRowErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => Number(k) !== id)));
     if (!on) return;
+    if (range) return fillLines(id);
     setRows((r) => ({ ...r, [id]: gap ?? EMPTY_SHIFT }));
     loadDefaults(id, gap ? undefined : (d) => setRows((r) => ({ ...r, [id]: shiftOfDefaults(d) })));
   };
 
   // 받는 중 — 지금 근무일의 응답이 아직 없다
-  const loading = !edit && !!workDate && pool?.workDate !== workDate;
-  const staff = pool?.state === "ok" && pool.workDate === workDate ? pool.staff : [];
+  const loading = !edit && !!workDate && pool?.key !== poolKey;
+  const staff = pool?.state === "ok" && pool.key === poolKey ? pool.staff : [];
   const nameOf = (id: number) => staff.find((s) => s.staffMemberId === id)?.name ?? "";
-  const range = !edit && !!workDate && toDate !== workDate;
-  // 기간을 막는 이유 — 근무일 칸 아래에 보인다
-  const rangeError = range ? rangeProblem(workDate, toDate, weekdays, mode === "bulk" ? Math.max(1, picked.length) : 1) : null;
-  // 기간 등록으로 보낼 줄과 요청 — 일부 저장 뒤 같은 요청을 다시 보내지 않게 견준다
-  const rangeLines = mode === "bulk" ? picked.map((id) => ({ staffMemberId: id, ...shiftBody(rows[id] ?? EMPTY_SHIFT) })) : [{ staffMemberId: staffId ?? 0, ...shiftBody(shift) }];
-  // 견줄 때는 직원 순으로 — 체크를 껐다 켜면 그 직원이 뒤로 가 순서만 바뀐다(재영 리뷰 · 리뷰 반영)
-  const rangeRequest = JSON.stringify([workDate, toDate, [...weekdays].sort(), [...rangeLines].sort((a, b) => a.staffMemberId - b.staffMemberId)]);
+  // 기간 등록으로 보낼 직원 · 줄과 요청 — 줄마다 요일 · 구간(WHALEERP-787). 일부 저장 뒤 같은 요청을 다시 보내지 않게 견준다
+  const rangeIds = mode === "bulk" ? picked : staffId === null ? [] : [staffId];
+  const linesFor = (id: number) => lines[id] ?? [];
+  const perStaff = rangeIds.map((id) => linesFor(id).reduce((n, line) => n + lineDays(line), 0));
+  const rangeLines = rangeIds.flatMap((id) =>
+    // 날이 0일인 줄은 화면에만 두고 요청 · 줄 수에서 뺀다 — api 는 날 없는 줄을 400 으로 막는다(요일을 모두 끈 줄은 linesProblem 이 먼저 막는다)
+    linesFor(id).filter((line) => lineDays(line) > 0).map((line) => ({ staffMemberId: id, weekdays: [...line.weekdays].sort(), fromDate: line.fromDate, toDate: line.toDate, ...shiftBody(line.shift) })),
+  );
+  // 건수를 막는 이유 — 버튼 위 합계 자리에 보인다(500건 · 100줄 한도를 저장 전에 바로, 리뷰 반영)
+  const rangeCountError = range && rangeIds.length > 0 ? countProblem(perStaff.reduce((a, b) => a + b, 0), rangeLines.length) : null;
+  // 견줄 때는 직원 순으로 — 체크를 껐다 켜면 그 직원이 뒤로 가 순서만 바뀐다(재영 리뷰 · 리뷰 반영). 한 직원의 줄은 화면 순서 그대로다
+  const rangeRequest = JSON.stringify([workDate, toDate, [...rangeLines].sort((a, b) => a.staffMemberId - b.staffMemberId)]);
   // 저장한 건이 있고 지금 입력이 그때 보낸 요청과 같으면 [저장]을 막는다 — 같은 요청을 다시 보내면 저장한 건이 모두 겹침으로 건너뛴 날에
   // 섞여 처음 저장한 것까지 실패로 보인다. 체크를 껐다 켜 값이 그대로면 계속 막고, 하나도 저장하지 못했으면 막지 않는다(재영 리뷰)
-  const rangeLocked = !!rangeResult && rangeResult.created > 0 && rangeResult.sent === rangeRequest;
+  // 기간 수정(WHALEERP-791)도 같다 — 보낸 기간 · 요일 · 시간과 지금 입력을 견준다
+  const request = edit ? JSON.stringify([editScope, editKey, shift]) : rangeRequest;
+  const rangeLocked = !!rangeResult && rangeResult.created > 0 && rangeResult.sent === request;
+  // 결과는 그때 보낸 요청과 입력이 같을 때만 보인다 — 직원 · 기간 · 요일 · 시간을 바꾸면 내려가고 미리보기가 다시 보인다(WHALEERP-789)
+  const shownResult = rangeResult && rangeResult.sent === request ? rangeResult : null;
   const noDate = edit ? "근무일을 선택해 주세요." : "근무 시작일을 선택해 주세요.";
   // 기간 오류는 근무일 칸 아래에만 보인다 — 직원 칸 · 직원 상자에 같은 문장을 다시 띄우지 않는다(리뷰 반영)
-  const oneProblem = !workDate ? noDate : staffId === null ? "직원을 선택해 주세요." : shiftProblem(shift);
-  const bulkProblems = Object.fromEntries(picked.map((id) => [id, shiftProblem(rows[id] ?? EMPTY_SHIFT)]));
+  // 기간 수정은 「이 날만」의 근무일 칸을 쓰지 않는다 — 그 칸을 비웠다가 기간으로 바꿔도 저장된다(기간 칸은 editRangeError 가 본다, api #337 리뷰)
+  const oneProblem = !workDate && !editRange ? noDate : staffId === null ? "직원을 선택해 주세요." : range ? linesProblem(linesFor(staffId)) : shiftProblem(shift);
+  const bulkProblems = Object.fromEntries(picked.map((id) => [id, range ? linesProblem(linesFor(id)) : shiftProblem(rows[id] ?? EMPTY_SHIFT)]));
   const bulkProblem = !workDate ? noDate : picked.length === 0 ? "직원을 한 명 이상 선택해 주세요." : null;
   // 일괄 저장을 막는 이유 — 직원 칸 아래, 직원 목록을 불러오는 중 · 실패 문구 아래 같은 자리에 쓴다
   const bulkError = tried && bulkProblem ? (
@@ -398,12 +580,26 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
     setServerError("");
     setPartialNotice("");
     setRangeResult(null);
-    if (rangeError || (mode === "one" ? oneProblem : bulkProblem || picked.some((id) => bulkProblems[id]))) return;
+    if (rangeError || rangeCountError || editRangeBlocked || (mode === "one" ? oneProblem : bulkProblem || picked.some((id) => bulkProblems[id]))) return;
     startSaving(async () => {
       try {
+        if (edit && editRange) {
+          const sent = request;
+          const result = await rangeUpdateSchedules(edit.item.workScheduleId, editQuery, shiftBody(shift));
+          if (!result.ok) return fail(result);
+          router.refresh();
+          const { updated, skipped } = result.result;
+          if (skipped.length === 0) {
+            toast(`근무스케줄 ${updated.length}건을 수정했습니다.`);
+            return onClose();
+          }
+          // 건너뛴 날은 기간 등록 결과와 같은 자리에 남긴다 — 바꾼 건은 이미 저장됐다
+          setRangeResult({ created: updated.length, skipped: skipped.map((f) => ({ workDate: f.workDate, name: edit.staffName, message: f.message })), sent });
+          return;
+        }
         if (range) {
           const sent = rangeRequest;
-          const result = await rangeCreateSchedules(workDate, toDate, weekdays, rangeLines);
+          const result = await rangeCreateSchedules(workDate, toDate, rangeLines);
           if (!result.ok) return fail(result);
           router.refresh();
           const { created, failed } = result.result;
@@ -457,6 +653,14 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
     if (!edit) return;
     startSaving(async () => {
       try {
+        if (editRange) {
+          const result = await rangeDeleteSchedules(edit.item.workScheduleId, editQuery);
+          setConfirmDelete(false);
+          if (!result.ok) return fail(result);
+          toast(`근무스케줄 ${result.deleted}건을 삭제했습니다.`);
+          router.refresh();
+          return onClose();
+        }
         const result = await deleteSchedule(edit.item.workScheduleId);
         setConfirmDelete(false);
         if (!result.ok) return fail(result);
@@ -474,15 +678,17 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
     });
   };
 
+  // 「근로계약 시간적용」 — 하루면 그 요일의 계약 시간, 기간이면 줄들의 요일 · 시간을 계약 값으로 되돌린다(WHALEERP-787)
   const revert = (id: number, apply: (s: ShiftInput) => void) => {
     const d = defaults[key(id)];
-    return hasDefaults(d) ? (
+    const can = range ? contractsOf(id).some((c) => c.workDays.length > 0) : hasDefaults(d);
+    return can ? (
       <div className="flex justify-end">
         {/* 직원 상자 머리 줄 안의 작은 흰 버튼(26px · 13px) — outline 34px 은 회색 머리 줄에서 너무 튀었다. 모양은 outline 과 같게 회청 테두리 · 먹색이 기본이고 호버하면 회색 바탕.
             문구는 근로계약서의 근무시간을 넣는다는 것이 보이게(2026-11-05 사용자 지정, 3팀 확인 필요 — 전엔 off 34px · 「계약 값으로 되돌리기」) */}
         <button
           type="button"
-          onClick={() => apply(shiftOfDefaults(d))}
+          onClick={() => (range ? fillLines(id, false) : apply(shiftOfDefaults(d)))}
           className="h-[26px] shrink-0 rounded-[2px] border border-erp-brand bg-white px-[10px] text-[13px] font-medium whitespace-nowrap text-erp-ink transition-colors duration-150 ease-out hover:bg-erp-subtle"
         >
           근로계약 시간적용
@@ -496,6 +702,8 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
       {/* 패널(SlidePanel)이 이미 안쪽 24px · 칸 사이 16px 를 준다 — 출퇴근 대신 등록 패널과 같게(2026-11-05 사용자 지정, 3팀 확인 필요) */}
       <h2 className="text-[18px] font-semibold text-erp-ink">{edit ? "근무스케줄 수정" : "근무스케줄 등록"}</h2>
       {/* 묶음 제목은 「근무스케줄 정보」, 칸 순서는 근무일 → 직원 → 시간, 「1명 · 여러 명」은 맨 위 「등록 인원」 칸(2026-11-05 사용자 지정, 3팀 확인 필요 — 전엔 「근무」, 라디오 「한 명 · 여러 명 일괄」은 제목 아래) */}
+      {/* 저장 중에는 입력을 막는다 — 응답 전에 입력이 바뀌면 보낸 요청과 어긋나 결과(shownResult)가 숨고 잠금이 풀린다(WHALEERP-789 리뷰) */}
+      <fieldset disabled={saving} className="contents">
       <FormGroup title="근무스케줄 정보">
         {/* 근무일 · 직원 · 시간 묶음 사이는 24 — 묶음 상자 기본 18 이면 칸들이 다닥다닥 붙어 보였다(2026-11-05 사용자 지적, 3팀 확인 필요).
             근무일이 먼저다 — 직원 목록이 근무일마다 달라(STAFF-29) 근무일을 바꾸면 고른 직원을 비운다 */}
@@ -513,10 +721,45 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
           </div>
         )}
         {edit ? (
-          <div className="pb-[6px]">
-            <Field label="근무일" required>
+          // 근무일 「이 날만 / 기간」(WHALEERP-791) — 기간이면 시작일 · 종료일 · 요일에 드는 그 직원의 근무스케줄을 한 번에 고치거나 지운다
+          <div className="flex flex-col gap-[8px] pb-[6px]">
+            <span className="text-[14px] font-medium text-erp-label">
+              근무일
+              <RequiredMark />
+            </span>
+            <div role="radiogroup" aria-label="근무일 범위" className="flex gap-[18px]">
+              <Radio label="이 날만" name="schedule-edit-scope" checked={editScope === "day"} onChange={() => changeEditScope("day")} />
+              <Radio label="기간" name="schedule-edit-scope" checked={editScope === "range"} onChange={() => changeEditScope("range")} />
+            </div>
+            {editScope === "day" ? (
               <DateField aria-label="근무일" value={workDate} onChange={handleDateChange} />
-            </Field>
+            ) : (
+              <>
+                <FormRow>
+                  <Field label="시작일" required>
+                    <DateField aria-label="시작일" value={editFrom} onChange={(v) => (setServerError(""), setEditFrom(v))} />
+                  </Field>
+                  <Field label="종료일" required>
+                    <DateField aria-label="종료일" value={editTo} onChange={(v) => (setServerError(""), setEditTo(v))} />
+                  </Field>
+                </FormRow>
+                <div role="group" aria-label="요일" className="flex flex-wrap gap-x-[6px] gap-y-[6px]">
+                  {WEEKDAYS.map((w) => (
+                    <Checkbox
+                      key={w.value}
+                      label={w.label}
+                      checked={editWeekdays.includes(w.value)}
+                      onChange={(e) => setEditWeekdays((d) => (e.target.checked ? [...d, w.value] : d.filter((x) => x !== w.value)))}
+                    />
+                  ))}
+                </div>
+                {editRangeError && (
+                  <p aria-live="polite" className={ERROR}>
+                    {editRangeError}
+                  </p>
+                )}
+              </>
+            )}
           </div>
         ) : (
           // 등록은 기간으로도 넣는다 — 종료일이 시작일과 같으면 하루, 다르면 아래 요일마다(WHALEERP-730, 2026-11-17 재영)
@@ -529,25 +772,11 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
                 <DateField aria-label="근무 종료일" value={toDate} onChange={handleToDateChange} />
               </Field>
             </FormRow>
-            {range && (
-              <div className="flex flex-col gap-[8px]">
-                <span className="text-[14px] font-medium text-erp-label">
-                  요일
-                  <RequiredMark />
-                </span>
-                <div role="group" aria-label="요일" className="flex flex-wrap gap-x-[18px] gap-y-[8px]">
-                  {WEEKDAYS.map((w) => (
-                    <Checkbox key={w.value} label={w.label} checked={weekdays.includes(w.value)} onChange={(e) => handleWeekdayToggle(w.value, e.target.checked)} />
-                  ))}
-                </div>
-                {/* 고른 날 수와 건수를 바로 보인다 — 막히는 이유도 저장 전에 바로(500건 · 100명 한도를 미리 알게, 리뷰 반영) */}
-                <p aria-live="polite" className={rangeError ? ERROR : STATUS}>
-                  {rangeError ??
-                    (mode === "bulk" && picked.length > 1
-                      ? `${rangeDates(workDate, toDate, weekdays).length}일 × ${picked.length}명, 총 ${rangeDates(workDate, toDate, weekdays).length * picked.length}건의 근무스케줄을 등록합니다.`
-                      : `총 ${rangeDates(workDate, toDate, weekdays).length}일의 근무스케줄을 등록합니다.`)}
-                </p>
-              </div>
+            {/* 요일은 직원 상자의 줄마다 둔다(WHALEERP-787) — 여기에는 기간을 막는 이유만 */}
+            {rangeError && (
+              <p aria-live="polite" className={ERROR}>
+                {rangeError}
+              </p>
             )}
           </div>
         )}
@@ -617,7 +846,11 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
               {staffId !== null && revert(staffId, setShift)}
             </div>
             <div className="flex flex-col gap-[8px] p-[12px]">
-              <ShiftFields shift={shift} onChange={setShift} />
+              {range && staffId !== null ? (
+                <RangeLineFields name={nameOf(staffId)} lines={linesFor(staffId)} onChange={(next) => setLines((l) => ({ ...l, [staffId]: next }))} />
+              ) : (
+                <ShiftFields shift={shift} onChange={setShift} />
+              )}
               {tried && oneProblem && (
                 <p role="alert" className={ERROR}>
                   {oneProblem}
@@ -636,7 +869,11 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
                   {revert(id, (s) => setRows((r) => ({ ...r, [id]: s })))}
                 </div>
                 <div className="flex flex-col gap-[8px] p-[12px]">
-                  <ShiftFields label={nameOf(id)} shift={rows[id] ?? EMPTY_SHIFT} onChange={(s) => setRows((r) => ({ ...r, [id]: s }))} />
+                  {range ? (
+                    <RangeLineFields name={nameOf(id)} lines={linesFor(id)} onChange={(next) => setLines((l) => ({ ...l, [id]: next }))} />
+                  ) : (
+                    <ShiftFields label={nameOf(id)} shift={rows[id] ?? EMPTY_SHIFT} onChange={(s) => setRows((r) => ({ ...r, [id]: s }))} />
+                  )}
                   {((tried && bulkProblems[id]) || rowErrors[id]) && (
                     <p role="alert" className={ERROR}>
                       {rowErrors[id] ?? bulkProblems[id]}
@@ -648,6 +885,7 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
           </>
         )}
       </FormGroup>
+      </fieldset>
 
       {/* 직원 칸에는 상태(없음 · 불러오는 중)만 두고, 규칙은 이 안내 박스에 모은다 — 회색 세 줄이 칸 아래 몰려 어수선했다(2026-11-05 사용자 지적, 3팀 확인 필요) */}
       <GuideBand
@@ -662,12 +900,21 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
                 </>,
                 "퇴직일이 정해진 직원은 퇴직일까지만 근무스케줄을 등록할 수 있습니다.",
                 // 기간 등록(WHALEERP-730, 2026-11-17 재영)
-                "근무 종료일을 입력하면 기간(최대 92일) 중 선택한 요일마다 근무스케줄이 등록됩니다. 휴일에도 등록되니, 쉬는 날은 등록 후 근무표에서 삭제해 주세요. 등록할 수 없는 날은 건너뛰고 그 사유를 알려 드립니다.",
+                // 요일 · 시간은 직원마다 그 날의 근로계약 값으로 채운다(WHALEERP-787, 2026-12-03 재영)
+                "근무 종료일을 입력하면 기간(최대 92일) 동안 직원마다 선택한 요일에 근무스케줄이 등록됩니다. 요일과 시간은 그 날의 근로계약 값으로 채워지고, 기간 중 근로계약이 바뀌면 바뀐 날부터 새 근로계약 값입니다. 휴일에도 등록되니, 쉬는 날은 등록 후 근무표에서 삭제해 주세요. 등록할 수 없는 날은 건너뛰고 그 사유를 알려 드립니다.",
               ]),
+          ...(editRange
+            ? [
+                // 기간 수정 · 삭제의 규칙(WHALEERP-791) — 사실만 적는다
+                "기간을 선택하면 기간 안 고른 요일의 근무스케줄이 모두 같은 시간으로 바뀝니다. 근무스케줄이 없는 날, 같은 날 근무스케줄이 2건 이상인 날(쪼갠 근무), 바꿀 수 없는 날(시간 겹침 · 근로계약 기간 밖 · 퇴직일 뒤)은 건너뛰고 나머지만 저장됩니다.",
+                "기간으로 삭제하면 기간 안 고른 요일의 근무스케줄이 쪼갠 근무까지 모두 삭제됩니다.",
+              ]
+            : []),
           ...(mode === "bulk" && !edit && !range ? ["여러 명을 등록할 때 일부가 실패하면, 성공한 직원은 등록되고 실패한 직원만 사유와 함께 남습니다."] : []),
           // 알림이 가는 곳에 밑줄(2026-11-05 사용자 지정, 3팀 확인 필요)
           <>
-            관리자가 근무스케줄을 저장하면 해당 <u>직원의 근무 앱</u>과 <u>이메일</u>로 알림이 발송됩니다. 기간으로 등록하면 직원마다 한 번만 발송됩니다.
+            관리자가 근무스케줄을 저장하면 해당 <u>직원의 근무 앱</u>과 <u>이메일</u>로 알림이 발송됩니다.{" "}
+            {edit ? "기간으로 수정 · 삭제해도 한 번만 발송됩니다." : "기간으로 등록하면 직원마다 한 번만 발송됩니다."}
           </>,
           "직원이 근무 앱에서 근무스케줄 알림을 끄면 알림은 근무 앱 알림함에만 표시됩니다.",
         ]}
@@ -677,17 +924,20 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
           {partialNotice}
         </p>
       )}
-      {rangeResult && (
-        // 기간 등록 결과 — 요약과 건너뛴 날(근무일 · 직원 · 사유). 저장한 건이 있으면 [저장]을 막는다(rangeLocked)
+      {shownResult && (
+        // 기간 등록 결과 — 요약 · 사유별 건수와 건너뛴 날(근무일 · 직원 · 사유). 저장한 건이 있으면 [저장]을 막는다(rangeLocked)
         <p role="alert" className={ERROR}>
-          {rangeResult.created > 0
-            ? `${rangeResult.created}건은 등록했고 ${rangeResult.skipped.length}건은 건너뛰었습니다. 등록한 건은 반영됐으니 패널을 닫고 사유를 확인해 주세요.`
-            : `${rangeResult.skipped.length}건을 모두 등록하지 못했습니다. 사유를 확인해 주세요.`}
+          {rangeResultText(
+            shownResult.created,
+            shownResult.skipped.map((f) => f.message),
+            edit ? "수정" : "등록",
+          )}
         </p>
       )}
-      {rangeResult && (
-        <ul aria-label="건너뛴 날" className="flex max-h-[200px] flex-col gap-[4px] overflow-y-auto text-[13px] text-erp-label">
-          {rangeResult.skipped.map((f, i) => (
+      {shownResult && (
+        // shrink-0 — 패널이 세로 flex 라 없으면 높이 0으로 줄어 목록이 안 보인다(WHALEERP-789)
+        <ul aria-label="건너뛴 날" className="flex max-h-[200px] shrink-0 flex-col gap-[4px] overflow-y-auto text-[13px] text-erp-label">
+          {shownResult.skipped.map((f, i) => (
             <li key={`${f.workDate}-${f.name}-${i}`}>
               {/* 기간 등록 목록은 줄이 여럿이라 겹침 사유를 짧게(2026-11-23 사용자 지정) */}
               {dayText(f.workDate)} · {f.name} — {f.message === OVERLAP_MESSAGE ? OVERLAP_SHORT : f.message}
@@ -700,17 +950,30 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
           {serverError}
         </p>
       )}
+      {/* 기간 등록 합계 — 직원별 날 수와 총 건수, 막히면 그 이유(WHALEERP-787) */}
+      {/* 저장 결과가 보이는 동안은 숨긴다 — 「못 했다」와 「한다」가 같이 보이지 않게(WHALEERP-789) */}
+      {range && !rangeError && rangeIds.length > 0 && !shownResult && (
+        <p aria-live="polite" className={rangeCountError ? ERROR : STATUS}>
+          {rangeCountError ?? countText(perStaff, rangeIds.map(nameOf))}
+        </p>
+      )}
+      {/* 기간 수정 · 삭제의 대상 건수(WHALEERP-791) — 0건 · 500건 초과 · 받지 못함이면 빨갛게, 그동안 저장 · 삭제를 막는다 */}
+      {editRange && !editRangeError && !shownResult && (
+        <p aria-live="polite" className={!targetNow ? STATUS : !targetInfo || targetInfo.problem ? ERROR : STATUS}>
+          {!targetNow ? "대상 근무스케줄을 세는 중입니다…" : (targetInfo?.text ?? "대상 근무스케줄 건수를 불러오지 못했습니다.")}
+        </p>
+      )}
       {/* [취소] [삭제] [저장]은 패널 가운데 — 출퇴근 대신 등록 패널 · 1팀 패널과 같다(2026-11-05 사용자 지정, 3팀 확인 필요 — 전엔 삭제 왼쪽 끝 · 나머지 오른쪽 끝) */}
       <div className="flex justify-center gap-[6px]">
         <Button variant="off" onClick={onClose}>
           취소
         </Button>
         {edit && can.delete && (
-          <Button variant="soft" disabled={saving} onClick={() => setConfirmDelete(true)}>
+          <Button variant="soft" disabled={saving || editRangeBlocked} onClick={() => setConfirmDelete(true)}>
             삭제
           </Button>
         )}
-        <Button onClick={handleSave} disabled={saving || rangeLocked}>
+        <Button onClick={handleSave} disabled={saving || rangeLocked || editRangeBlocked}>
           {/* 1명 · 여러 명 · 수정 모두 [저장](2026-11-05 사용자 지정, 3팀 확인 필요 — 전엔 여러 명이면 「N명 등록」) */}
           {saving ? "저장 중" : "저장"}
         </Button>
@@ -725,7 +988,9 @@ function ScheduleForm({ storeId, opening, onClose }: { storeId: number; opening:
           onConfirm={handleDelete}
           onCancel={() => setConfirmDelete(false)}
         >
-          {edit.staffName} · {edit.item.workDate} 근무스케줄을 삭제합니다.
+          {editRange
+            ? `${edit.staffName} · ${dayText(editFrom)} ~ ${dayText(editTo)} 근무스케줄 ${targetNow?.count ?? 0}건을 삭제합니다.`
+            : `${edit.staffName} · ${edit.item.workDate} 근무스케줄을 삭제합니다.`}
         </ConfirmDialog>
       )}
     </div>

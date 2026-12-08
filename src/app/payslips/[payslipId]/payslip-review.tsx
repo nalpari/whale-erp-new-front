@@ -1,5 +1,6 @@
 "use client";
 
+import { TipBody } from "@/app/contracts/contract-tips";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { Button, GuideNote, HelpTip, SummaryStrip, Checkbox, ConfirmDialog, DetailTable, Field, TextField, Toggle, useAction, useToast } from "@/components/common";
@@ -63,6 +64,16 @@ import { CellView } from "../../staff-members/staff-table";
 type Dialog = "save" | "confirm" | "cancel" | "send" | "resend" | "load" | "add" | "preview" | "recalc";
 
 const HELP = "text-[12px] leading-[1.5] text-erp-muted";
+/** 가산 스위치 도움말 — 근로계약서 툴팁(TipBody)과 같은 모양: 굵은 제목 · 아래 옅은 선, 가운뎃점 항목, 맨 아래 근거(2026-12-07 사용자 지정) */
+const PREMIUM_TIP = {
+  title: "상시 근로자 5인 이상 사업장",
+  items: [
+    "연장 · 야간 · 휴일근로에 통상시급의 50%를 더해 지급해야 합니다(휴일근로 8시간 초과분은 100%).",
+    "5인 미만 사업장은 가산하지 않아도 됩니다. 근로계약서는 가산수당을 적용한 금액으로 작성되지만, 상시 근로자 5인 미만인 달에는 가산하지 않을 수 있습니다.",
+    "상시 근로자 수는 대표자를 빼고 정직원 · 파트타이머 · 일용직을 모두 포함한 지난 1개월 평균입니다.",
+  ],
+  source: "※ 근로기준법 제56조, 시행령 제7조의2 · 별표 1",
+};
 const textOf = (amount: number | null) => (amount === null ? "" : formatAmount(amount));
 
 /** 도움말이 있는 칸(데모 fieldH). 도움말 유무가 섞인 줄에서도 칸 위쪽이 맞게 위로 붙인다. */
@@ -423,7 +434,10 @@ export function PayslipReview({
           ? { value: hours.get(item.payslipItemId) ?? "", onChange: (text) => setHours((m) => new Map(m).set(item.payslipItemId, text)) }
           : undefined
       }
-      readOnly={!editable}
+      // 정직원 주휴수당은 기본급(시급 × 월 기본시간, 주휴 포함)에 들어 있어 따로 넣으면 두 번 준다 — 읽기 전용(2026-12-07 사용자 지정).
+      // 단 api 가 계산한 명세서(「기본급에 포함」, calculatedAmount 0)만 — 고용형태가 바뀐 달은 api 가 계산하지 않고 직접 입력을 바라므로 연다(ip-code-review)
+      // 이 변경 전에 넣어 둔 값(adjustedAmount)이 남은 명세서는 열어 지울 수 있게 한다(ip-code-review)
+      readOnly={!editable || (!isPartTime && item.itemCode === "WEEKLY_HOLIDAY_PAY" && item.calculatedAmount !== null && item.adjustedAmount === null)}
       onChange={(text) => setText(item.payslipItemId, text)}
       onRemove={editable && item.itemCategory === "ADDITIONAL" ? () => setItems((l) => removeLine(l, item.payslipItemId)) : undefined}
     />
@@ -548,6 +562,37 @@ export function PayslipReview({
     </p>
   );
 
+  // 제목 줄 · 맨 아래 줄이 같은 버튼 묶음 — 맨 아래는 지급 · 공제 · 이력까지 길어 끝까지 보고 다시 올라가야 했다(2026-12-02 사용자 지정, 근로계약 상세와 같다)
+  const actionGroup = (
+    <span className="flex gap-[6px]">
+        {editable && (
+          <>
+            <Button variant="soft" onClick={() => open("save")}>
+              임시저장
+            </Button>
+            <Button disabled={blockedUntil !== null} onClick={() => open("confirm")}>
+              확정
+            </Button>
+          </>
+        )}
+        {canUpdate && (payslip.status === "CONFIRMED" || payslip.status === "SENT") && (
+          <>
+            <Button variant="soft" onClick={() => open("cancel")}>
+              확정 취소
+            </Button>
+            {payslip.status === "CONFIRMED" ? (
+              <Button onClick={() => open("send")}>발송</Button>
+            ) : (
+              <Button onClick={() => open("resend")}>재발송</Button>
+            )}
+          </>
+        )}
+        <Button href={listHref}>
+          목록
+        </Button>
+    </span>
+  );
+
   return (
     <>
       <div className="flex flex-col gap-[12px]">
@@ -558,33 +603,7 @@ export function PayslipReview({
         >
           {/* 버튼은 한 덩어리로 모은다 — 전엔 임시저장과 확정 사이에 회색 글자가 끼어 버튼이 떨어져 보였다(2026-11-19 사용자 지정). 확정을 막는 이유는
               요약 띠 「상태」 칸에 둔다 — 버튼 묶음 안에 두니 제목이 버튼보다 내려앉고 글자가 요약 띠에 겹쳤다 */}
-          <span className="flex gap-[6px]">
-              {editable && (
-                <>
-                  <Button variant="soft" onClick={() => open("save")}>
-                    임시저장
-                  </Button>
-                  <Button disabled={blockedUntil !== null} onClick={() => open("confirm")}>
-                    확정
-                  </Button>
-                </>
-              )}
-              {canUpdate && (payslip.status === "CONFIRMED" || payslip.status === "SENT") && (
-                <>
-                  <Button variant="soft" onClick={() => open("cancel")}>
-                    확정 취소
-                  </Button>
-                  {payslip.status === "CONFIRMED" ? (
-                    <Button onClick={() => open("send")}>발송</Button>
-                  ) : (
-                    <Button onClick={() => open("resend")}>재발송</Button>
-                  )}
-                </>
-              )}
-              <Button href={listHref}>
-                목록
-              </Button>
-          </span>
+          {actionGroup}
         </SectionHead>
         <SummaryStrip cells={[
             // 세무사 사무실 급여명세서의 인적사항 줄처럼 「성명」(2026-11-19 사용자 지정, 통상시급은 오른쪽 「급여 산정 기준」에 둔다). 근로일수 · 근로시간(법정 기재 사항, 근로기준법 시행령
@@ -648,29 +667,26 @@ export function PayslipReview({
             title="지급 항목"
             total={sumOf(earnings.filter((i) => !i.isTaxFree))}
             tools={
-              // 법 용어 「가산수당」 + 켜는 때(근로기준법 제56조는 상시근로자 5인 이상 사업장에만 적용) — 「가산 적용」만으로는 무엇을 더하는지 알기 어려웠다
-              // 도움말 상자를 스위치 왼쪽 끝에 맞춘다(alignGroup) — 아이콘에서 시작하면 오른쪽으로 치우쳤다(2026-11-19 사용자 지정)
-              <span role="group" aria-label="가산수당 적용" className="flex items-center gap-[6px]">
-                <Toggle label="연장·야간·휴일 가산수당 적용(5인 이상 사업장 필수)" checked={premium} disabled={!editable} onChange={(e) => togglePremium(e.target.checked)} />
-                {/* 상시근로자 수 세는 법 — 5인 이상인지 사장님이 스스로 가를 수 있게(2026-11-19 사용자 지정) */}
-                <HelpTip
-                  floating
-                  alignGroup
-                  label="5인 이상 사업장 도움말"
-                  // 뜻 덩어리마다 줄을 바꾸고 묶음 사이는 한 줄 띄운다(2026-11-19 사용자 지정) — HelpTip 은 글 안의 줄바꿈을 그대로 보인다
-                  text={[
-                    "상시근로자가 5명 이상인 사업장은",
-                    "연장 · 야간 · 휴일 근무에 통상시급의 50%를 더해",
-                    "지급해야 합니다.",
-                    "",
-                    "4명 이하인 사업장은 선택입니다.",
-                    "단, 근로계약서에 가산수당을 지급하기로 했다면 켜 주세요.",
-                    "",
-                    "상시근로자 수는 대표자를 빼고",
-                    "파트타이머 · 일용직을 포함한 지난 1개월 평균입니다.",
-                  ].join("\n")}
-                />
-              </span>
+              // 가산을 끈 달은 스위치 아래 안내 — 직원에게 가는 명세서에도 같은 문장을 보이는 것은 3팀 몫(api · 직원 앱 · PDF, 2026-12-08 사용자 결정)
+              <div className="flex flex-col gap-[8px]">
+                {/* 법 용어 「가산수당」 + 켜는 때(근로기준법 제56조는 상시근로자 5인 이상 사업장에만 적용) — 「가산 적용」만으로는 무엇을 더하는지 알기 어려웠다.
+                    이름은 「상시 근로자 5인 이상」으로 시작한다(근로계약서는 가산 기준으로 쓰고 5인 미만인 달은 여기서 끈다)(2026-12-07 사용자 지정)
+                    도움말 상자를 스위치 왼쪽 끝에 맞춘다(alignGroup) — 아이콘에서 시작하면 오른쪽으로 치우쳤다(2026-11-19 사용자 지정) */}
+                <span role="group" aria-label="가산수당 적용" className="flex items-center gap-[6px]">
+                  <Toggle label="상시 근로자 5인 이상(연장 · 야간 · 휴일 가산수당 적용)" checked={premium} disabled={!editable} onChange={(e) => togglePremium(e.target.checked)} />
+                  {/* 상시근로자 수 세는 법 — 5인 이상인지 사장님이 스스로 가를 수 있게(2026-11-19 사용자 지정) */}
+                  {/* 눌러 열고 [×]로 닫는다 · 말은 근로계약서 사업장 규모와 같게(「5인 이상 · 5인 미만」, 「근무」 대신 법 용어 「근로」, 2026-12-07 사용자 지정) */}
+                  <HelpTip
+                    floating
+                    sticky
+                    alignGroup
+                    label="5인 이상 사업장 도움말"
+                    // 뜻 덩어리마다 줄을 바꾸고 묶음 사이는 한 줄 띄운다(2026-11-19 사용자 지정) — HelpTip 은 글 안의 줄바꿈을 그대로 보인다
+                    text={<TipBody {...PREMIUM_TIP} />}
+                  />
+                </span>
+                {!premium && <GuideNote>상시 근로자 5인 미만 사업장으로 연장 · 야간 · 휴일근로 가산수당을 적용하지 않았습니다.</GuideNote>}
+              </div>
             }
             action={
               editable && (
@@ -770,6 +786,8 @@ export function PayslipReview({
         </section>
         <div className="flex min-w-0 flex-col gap-[24px]">{aside}</div>
       </div>
+      {/* 맨 아래에도 위 제목 줄과 같은 버튼 묶음(2026-12-02 사용자 지정) */}
+      <div className="mt-[24px] flex justify-end">{actionGroup}</div>
 
       <ConfirmDialog open={dialog === "save"} title="급여명세서를 임시저장하시겠습니까?" confirmLabel="임시저장" busy={busy} onConfirm={save} onCancel={close}>
         급여명세서의 상태는 변경되지 않으며, 수정한 내용은 처리내역에 기록됩니다.
@@ -923,6 +941,6 @@ async function callAction<T extends { ok: boolean }>(call: () => Promise<T>): Pr
   } catch (error) {
     unstable_rethrow(error); // redirect 같은 Next 제어 흐름은 그대로 넘긴다
     console.error("급여명세서 action 호출이 끊겼습니다", error);
-    return { ok: false, unknown: true, message: "결과를 확인하지 못했습니다. 화면을 새로 고쳐 확인해 주세요." };
+    return { ok: false, unknown: true, message: "결과를 확인하지 못했습니다. 화면을 새로고침해 확인해 주세요." };
   }
 }

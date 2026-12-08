@@ -27,6 +27,8 @@ const filled: StoreForm = { ...EMPTY_STORE_FORM, storeTypeCode: "DIRECT", name: 
 const REQUIREMENT_LABELS = [
   { value: "BUSINESS_VERIFICATION", label: "사업자정보 인증", order: 1 },
   { value: "COORDINATES", label: "위치정보(위도 · 경도)", order: 2 },
+  { value: "ADDRESS", label: "점포 주소", order: 3 },
+  { value: "PHONE", label: "점포 연락처", order: 4 },
 ];
 
 test("필수는 점포유형(등록) · 점포명뿐이다", () => {
@@ -62,7 +64,8 @@ test("층별 칸 — 층수 정수 · 평 소수 1자리 · ㎡ 소수 2자리 �
 });
 
 test("운영으로 바꾸려면 사업자 인증과 좌표가 있어야 한다 — 모자란 것을 한 문장에 모은다(상태 변경 팝업과 같은 라벨 출처)", () => {
-  const operating = { ...filled, storeStatus: "OPERATING" as const };
+  // 주소 · 연락처는 채워 둔다 — 그 조건은 아래 따로 본다
+  const operating = { ...filled, storeStatus: "OPERATING" as const, address: "서울 강남구 테헤란로 152", phone: ["02", "123", "4567"] as [string, string, string] };
   assert.equal(validateStoreForm(operating, "edit", REQUIREMENT_LABELS).storeStatus, "운영으로 바꾸려면 사업자정보 인증 · 위치정보(위도 · 경도)가 필요합니다.");
   assert.equal(validateStoreForm({ ...operating, savedBizNumber: "1234567890" }, "edit", REQUIREMENT_LABELS).storeStatus, "운영으로 바꾸려면 위치정보(위도 · 경도)가 필요합니다.");
   assert.deepEqual(validateStoreForm({ ...operating, savedBizNumber: "1234567890", latitude: "37.5", longitude: "127.0" }, "edit", REQUIREMENT_LABELS), {});
@@ -102,11 +105,55 @@ test("인증하고 10분이 지나면 저장하지 않고 다시 인증하게 �
 });
 
 test("인증 결과는 지금 칸 값과 같을 때만 인증으로 본다 — 늦게 온 응답이 옛 값을 넣어도 운영 조건을 통과하지 않는다", () => {
-  const operating = { ...filled, storeStatus: "OPERATING" as const, latitude: "37.5", longitude: "127.0" };
+  const operating = { ...filled, storeStatus: "OPERATING" as const, latitude: "37.5", longitude: "127.0", address: "서울 강남구 테헤란로 152", phone: ["02", "123", "4567"] as [string, string, string] };
   const checked = { bizNumber: "1234567890", ceoName: "홍길동", openDate: "2020-01-02", verifiedAt: Date.now() };
   const now = { ...operating, bizNumber: "1234567890", ceoName: "홍길동", openDate: "2020-01-02", verified: checked };
   assert.equal(validateStoreForm(now, "edit", REQUIREMENT_LABELS).storeStatus, undefined);
   assert.equal(validateStoreForm({ ...now, ceoName: "김철수" }, "edit", REQUIREMENT_LABELS).storeStatus, "운영으로 바꾸려면 사업자정보 인증이 필요합니다.");
+});
+
+test("점포 주소 · 연락처는 미운영 → 운영으로 바꿀 때만 운영 조건이고, 운영 중인 점포는 있던 값을 지울 때만 막는다", () => {
+  const ready = {
+    ...filled,
+    savedBizNumber: "1234567890",
+    savedCeoName: "홍길동",
+    bizNumber: "1234567890",
+    ceoName: "홍길동",
+    openDate: "2020-01-02",
+    latitude: "37.5",
+    longitude: "127.0",
+    storeStatus: "OPERATING" as const,
+  };
+  // 미운영 → 운영: 둘 다 비면 조건 문구에 함께 든다
+  assert.equal(validateStoreForm(ready, "edit", REQUIREMENT_LABELS).storeStatus, "운영으로 바꾸려면 점포 주소 · 점포 연락처가 필요합니다.");
+  // 이미 운영 중인데 원래 비어 있었으면 그대로 저장된다
+  const operating = { ...ready, savedStoreStatus: "OPERATING" as const };
+  assert.deepEqual(validateStoreForm(operating, "edit", REQUIREMENT_LABELS), {});
+  // 이미 운영 중인데 있던 값을 지우면 그 칸에서 막는다
+  const cleared = { ...operating, savedHasAddress: true, savedHasPhone: true };
+  const errors = validateStoreForm(cleared, "edit", REQUIREMENT_LABELS);
+  assert.equal(errors.address, "운영 중인 점포의 주소는 지울 수 없습니다.");
+  assert.equal(errors.phone, "운영 중인 점포의 연락처는 지울 수 없습니다.");
+  assert.equal(errors.storeStatus, undefined);
+  // 폐점으로 저장할 때도 운영 중이던 점포의 좌표 · 주소 · 연락처는 지울 수 없다(api 가 저장된 상태로 막는다)
+  const closing = validateStoreForm({ ...cleared, storeStatus: "CLOSED", savedHasCoordinates: true, latitude: "", longitude: "" }, "edit", REQUIREMENT_LABELS);
+  assert.equal(closing.address, "운영 중인 점포의 주소는 지울 수 없습니다.");
+  assert.equal(closing.phone, "운영 중인 점포의 연락처는 지울 수 없습니다.");
+  assert.equal(closing.latitude, "운영 중인 점포의 좌표는 지울 수 없습니다.");
+});
+
+test("api 의 주소 · 연락처 · 운영정보 거절 문구는 그 칸에 붙인다", () => {
+  assert.equal(storeServerErrorField(400, "운영 중인 점포의 주소는 지울 수 없습니다."), "address");
+  assert.equal(storeServerErrorField(400, "운영 중인 점포의 연락처는 지울 수 없습니다."), "phone");
+  assert.equal(storeServerErrorField(400, "운영으로 바꾸려면 다음이 필요합니다 — 점포 주소, 점포 연락처."), "storeStatus");
+  assert.equal(storeServerErrorField(400, "영업시간은 월~일 일곱 요일을 함께 보냅니다."), "hours");
+  assert.equal(storeServerErrorField(400, "주말 브레이크 타임은 그 요일 영업시간 안이어야 합니다."), "breakWeekend");
+  assert.equal(storeServerErrorField(400, "평일 브레이크 타임은 그 요일 영업시간 안이어야 합니다."), "breakWeekday");
+  assert.equal(storeServerErrorField(400, "점포 소개는 500자까지입니다."), "introduction");
+  assert.equal(storeServerErrorField(400, "영업 시작 · 끝 시각은 함께 넣거나 함께 비웁니다."), "hours");
+  assert.equal(storeServerErrorField(400, "영업 끝 시각은 시작보다 뒤여야 합니다. 자정을 넘기는 영업은 아직 받지 않습니다."), "hours");
+  assert.equal(storeServerErrorField(400, "평일 브레이크 타임을 넣으려면 그 요일들의 영업시간이 필요합니다."), "breakWeekday");
+  assert.equal(storeServerErrorField(400, "편의시설이 겹칩니다."), null);
 });
 
 test("등록 요청 — 공백을 빼고 빈 칸은 null, 빈 층은 보내지 않고, 진위확인을 통과한 값만 싣는다", () => {
@@ -213,6 +260,11 @@ const detail: StoreDetail = {
     category: "음식점업",
     item: "커피",
   },
+  subImages: [],
+  introduction: null,
+  businessHours: [],
+  breakTimes: { weekday: null, weekend: null },
+  amenities: [],
   image: null,
   floors: [{ storeFloorId: 5, floorTypeCode: "GROUND", floorNumber: 1, floorAreaPyeong: 30.5, floorAreaSqm: 100.83, seatCount: 40 }],
   transitions: { missingForOperation: [], inProgressContractCount: 0, canClose: true, canDelete: false, isSubscriptionChecked: false, closing: null },
@@ -420,4 +472,58 @@ test("등록 [취소] 확인창 — 사진만 골라도 묻고, 등록 결과를
   assert.equal(shouldConfirmStoreLeave({ ...base, form: { ...EMPTY_STORE_FORM, name: "강남점" } }), true);
   assert.equal(shouldConfirmStoreLeave({ ...base, form: { ...EMPTY_STORE_FORM, name: "강남점" }, createUncertain: true }), false);
   assert.equal(shouldConfirmStoreLeave({ ...base, imageChosen: true, createUncertain: true }), false);
+});
+
+test("운영정보가 있는 점포 — 상세 → 수정 칸 → 수정 요청 왕복에서 영업시간 · 브레이크 · 편의시설 · 소개를 지키고, 검사도 통과한다", () => {
+  const days = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
+  const withOperation: StoreDetail = {
+    ...detail,
+    introduction: "아침 7시 반부터 엽니다.\n원두는 매주 볶습니다.",
+    amenities: ["WIFI", "HIGH_CHAIR"],
+    breakTimes: { weekday: { startTime: "15:00", endTime: "16:00" }, weekend: null },
+    businessHours: days.map((dayOfWeek) => ({
+      dayOfWeek,
+      isRegularHoliday: dayOfWeek === "SUN",
+      openTime: "09:00:00",
+      closeTime: "18:00:00",
+      breakStartTime: dayOfWeek === "SAT" || dayOfWeek === "SUN" ? null : "15:00",
+      breakEndTime: dayOfWeek === "SAT" || dayOfWeek === "SUN" ? null : "16:00",
+    })),
+  };
+  const form = formOfStore(withOperation);
+  assert.deepEqual(validateStoreForm(form, "edit", REQUIREMENT_LABELS), {});
+  const input = toUpdateStoreInput(form, withOperation.updatedAt);
+  assert.equal(input.introduction, "아침 7시 반부터 엽니다.\n원두는 매주 볶습니다.");
+  assert.deepEqual(input.amenities, ["WIFI", "HIGH_CHAIR"]);
+  assert.deepEqual(input.breakTimes, { weekday: { startTime: "15:00", endTime: "16:00" }, weekend: null });
+  assert.equal(input.businessHours?.length, 7);
+  assert.deepEqual(input.businessHours?.[6], { dayOfWeek: "SUN", isRegularHoliday: true, openTime: "09:00", closeTime: "18:00" });
+});
+
+test("운영정보 칸 오류도 폼 검사에 합쳐진다 — 화면 검사를 지나 api 400 을 받기 전에 막는다", () => {
+  const bad = { ...filled, operation: { ...filled.operation, hours: { ...filled.operation.hours, MON: { start: "09:05", end: "18:00" } } } };
+  assert.equal(validateStoreForm(bad, "edit").hours, "월요일 — 시각은 10분 단위 HH:MM 입니다.");
+});
+
+test("주소 · 연락처 · 좌표 규칙이 막지 않아야 하는 경우", () => {
+  // 저장된 상태가 미운영이면 주소를 지워도 된다
+  assert.equal(validateStoreForm({ ...filled, savedHasAddress: true, address: "" }, "edit").address, undefined);
+  // 운영 중이던 점포가 원래 좌표 없이 폐점으로 저장하면 좌표 오류가 없다
+  const closingNoCoords = { ...filled, savedStoreStatus: "OPERATING" as const, storeStatus: "CLOSED" as const, savedHasCoordinates: false };
+  assert.equal(validateStoreForm(closingNoCoords, "edit").latitude, undefined);
+  // 미운영 → 운영에서 주소만 비었으면 「점포 주소」만
+  const ready = {
+    ...filled,
+    savedBizNumber: "1234567890",
+    savedCeoName: "홍길동",
+    bizNumber: "1234567890",
+    ceoName: "홍길동",
+    openDate: "2020-01-02",
+    latitude: "37.5",
+    longitude: "127.0",
+    storeStatus: "OPERATING" as const,
+    phone: ["02", "123", "4567"] as [string, string, string],
+  };
+  assert.equal(validateStoreForm(ready, "edit", REQUIREMENT_LABELS).storeStatus, "운영으로 바꾸려면 점포 주소가 필요합니다.");
+  assert.equal(storeServerErrorField(400, "시각은 10분 단위 HH:MM 입니다."), "hours");
 });

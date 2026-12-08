@@ -1,3 +1,4 @@
+// 파일 이름(2026-12-02 사용자 지정): SENT_ORIGINAL 「서명 요청본」(전 보낸 원본) · SIGNED_COPY 「서명 완료본」(전 처리 완료본) — api enum ContractDocumentKind 와 같다
 // 근로계약 상세의 계약서 파일 줄(WHALEERP-155). 종이 계약은 올린 날인본(근로계약서 · 임금계약서, CTR-23), 전자계약은 api 가 만든
 // 처리 완료본(서명을 합성한 PDF — 관리자는 이것으로 서명을 확인한다)과 보낸 원본(발송마다 한 장, WHALEERP-131). 직원 필기 서명은
 // api 가 싣지 않고 여기서도 보이지 않는다. 처리 완료본은 날인 뒤 api 가 곧바로(늦으면 10분 배치가) 만든다 — 체결됐는데 아직 없으면
@@ -35,13 +36,13 @@ const KNOWN = new Set([...PAPER_ORDER, "SIGNED_COPY", "SENT_ORIGINAL", "SIGNATUR
  * 체결됐는데 처리 완료본이 없을 때. 날인 직후면 곧 생기지만, 필기 서명 없이 체결된 옛 계약처럼 api 가 만들 수 없는 경우도 있어
  * 「잠시 뒤 생긴다」고 약속하지 않는다.
  */
-export const NO_SIGNED_COPY = "처리 완료본이 아직 없습니다. 서명 직후라면 잠시 뒤 새로 고쳐 주세요.";
+export const NO_SIGNED_COPY = "서명 완료본을 만들고 있습니다. 잠시 후 새로고침해 주세요.";
 
 /**
  * 마지막 발송의 보낸 원본이 아직 없을 때. api 는 발송 · 재발송 응답 뒤에 원본 PDF 를 만들어(늦으면 배치가) 직후에는 아직 없다 —
  * 재발송 직후 상세를 열면 원본이 안 보여 반영이 안 된 것처럼 보였다(통합테스트 IT-STAFF-005, 2026-11-13).
  */
-export const SENT_ORIGINAL_PENDING = "보낸 원본을 만드는 중입니다. 잠시 뒤 새로 고쳐 주세요.";
+export const SENT_ORIGINAL_PENDING = "서명 요청본을 만들고 있습니다. 잠시 후 새로고침해 주세요.";
 
 /**
  * 체결된 계약 — api 의 직원 앱 처리 완료본 내려받기(MyContractDocumentsService.executed)와 같은 기준: 체결 완료, 체결 완료에서 닫힌
@@ -61,15 +62,15 @@ export function documentRowsOf(c: Source): DocumentRow[] {
     .sort((a, b) => PAPER_ORDER.indexOf(a.kind) - PAPER_ORDER.indexOf(b.kind));
   if (paper.length) rows.push({ label: "서명본", documents: paper, withKind: true });
   const signed = ofKind("SIGNED_COPY");
-  if (signed.length) rows.push({ label: "처리 완료본", documents: signed, withKind: false });
+  if (signed.length) rows.push({ label: "서명 완료본", documents: signed, withKind: false });
   // 종이 계약이면(계약 방식이 빈 옛 계약은 날인본이 있으면) 처리 완료본이 없다 — 「아직 없음」이 영영 남지 않게(front #196 리뷰)
-  else if (c.contractMethod !== "PAPER" && paper.length === 0 && executed(c)) rows.push({ label: "처리 완료본", documents: [], withKind: false, empty: NO_SIGNED_COPY });
+  else if (c.contractMethod !== "PAPER" && paper.length === 0 && executed(c)) rows.push({ label: "서명 완료본", documents: [], withKind: false, empty: NO_SIGNED_COPY });
   const sent = ofKind("SENT_ORIGINAL");
   const recent = !!c.lastSentAt && (c.now ?? Date.now()) - Date.parse(c.lastSentAt) < SENT_ORIGINAL_RETRY_MS;
   // 종이 계약만 뺀다 — 계약 방식이 빈 옛 전자계약도 api 가 원본을 만든다(contract-files.service 「contract_method IS DISTINCT FROM PAPER」, PR #272 리뷰)
   const sentPending = c.contractMethod !== "PAPER" && recent && !!c.lastSentAt && !sent.some((d) => d.fileName.endsWith(`-${kstStamp(c.lastSentAt!)}.pdf`));
-  if (sent.length) rows.push({ label: "보낸 원본", documents: sent, withKind: false, ...(sentPending ? { note: SENT_ORIGINAL_PENDING } : {}) });
-  else if (sentPending) rows.push({ label: "보낸 원본", documents: [], withKind: false, empty: SENT_ORIGINAL_PENDING });
+  if (sent.length) rows.push({ label: "서명 요청본", documents: sent, withKind: false, ...(sentPending ? { note: SENT_ORIGINAL_PENDING } : {}) });
+  else if (sentPending) rows.push({ label: "서명 요청본", documents: [], withKind: false, empty: SENT_ORIGINAL_PENDING });
   // api 가 새 종류를 더하면 이름표(getEnum)와 함께 보인다 — 말없이 사라지지 않게
   const other = c.documents.filter((d) => !KNOWN.has(d.kind)).sort(newestFirst);
   if (other.length) rows.push({ label: "기타 파일", documents: other, withKind: true });

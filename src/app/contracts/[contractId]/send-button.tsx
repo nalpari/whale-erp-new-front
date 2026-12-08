@@ -100,8 +100,9 @@ export function SendContractButton({
           })
         }
       >
+        {/* 줄 사이를 띄우지 않는다 — 두 줄이 한 안내라 6px 를 더하면 떨어져 보였다(2026-12-02 사용자 지정) */}
         {copy.body.map((line, i) => (
-          <p key={i} className={i ? "mt-[6px]" : undefined}>
+          <p key={i}>
             <NameMarked line={line} name={name} />
           </p>
         ))}
