@@ -187,13 +187,6 @@ export function replaceConfirmBody(body: CreateContractBody, list: InProgressCon
 
 const span = (sh: string, eh: string): TimeSpan => ({ start: { hour: sh, minute: "00" }, end: { hour: eh, minute: "00" } });
 
-/**
- * 작성 화면에 여는 값. 정직원 월 기본시간은 읽기 전용이라(WHALEERP-804, 2026-12-07 사용자 결정 — 전엔 고칠 수 있었다) 비었거나 1 미만이면
- * 근무로 계산한 값을 채운다 — 고칠 수 없는 칸이 빈 채로 필수 검사에 걸리지 않게. 30분 단위가 아니거나 상한을 넘는 값도 계산값으로
- * 바꾼다 — 고칠 수 없는 칸의 형식 오류로 저장이 막히지 않게. 그 밖의 저장된 값은 그대로 연다 — 이름만 고치려고 연 계약의 월급이 안내
- * 없이 바뀌지 않게(2026-12-07 사용자 결정, 근무를 바꾸거나 정직원으로 바꿀 때만 다시 계산). 이어 쓰기 · 수정 요청 고치기가 이 값으로
- * 연다. 재계약은 새 계약이라 renewalFromDetail 이 계산값으로 연다.
- */
 /** 주 15시간 미만인가 — 근무 요일을 바꾸는 중간(주 0시간)은 판단하지 않는다(null). 0시간을 15시간 이상 쪽으로 세면 요일만 바꿔도 경계를 넘은 것으로 봤다(ip-code-review) */
 const underFifteenOf = (f: ContractForm): boolean | null => {
   const weekly = weeklyHours(f);
@@ -224,6 +217,13 @@ export function withAutoFields(f: ContractForm): ContractForm {
   };
 }
 
+/**
+ * 작성 화면에 여는 값. 정직원 월 기본시간은 읽기 전용이라(WHALEERP-804, 2026-12-07 사용자 결정 — 전엔 고칠 수 있었다) 비었거나 1 미만이면
+ * 근무로 계산한 값을 채운다 — 고칠 수 없는 칸이 빈 채로 필수 검사에 걸리지 않게. 30분 단위가 아니거나 상한을 넘는 값도 계산값으로
+ * 바꾼다 — 고칠 수 없는 칸의 형식 오류로 저장이 막히지 않게. 그 밖의 저장된 값은 그대로 연다 — 이름만 고치려고 연 계약의 월급이 안내
+ * 없이 바뀌지 않게(2026-12-07 사용자 결정, 근무를 바꾸거나 정직원으로 바꿀 때만 다시 계산). 이어 쓰기 · 수정 요청 고치기가 이 값으로
+ * 연다. 재계약은 새 계약이라 renewalFromDetail 이 계산값으로 연다.
+ */
 export function editableForm(f: ContractForm): ContractForm {
   const saved = hoursOf(f.baseHours);
   return saved !== null && !Number.isNaN(saved) && saved >= 1 ? f : { ...f, baseHours: baseHoursOf(f) };

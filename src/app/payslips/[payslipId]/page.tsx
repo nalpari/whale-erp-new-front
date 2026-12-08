@@ -214,7 +214,8 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
           c={contractDetail}
           labels={{ employmentType: employmentTypes, contractStatus: contractStatuses, weekday: weekdays }}
           contractChanged={reviewReasons.some((r) => r.reviewReason === "CONTRACT_CHANGED")}
-          calculated={payslip.items.find((i) => i.itemCode === "BASE_PAY")?.calculatedAmount != null}
+          // api 는 고용형태가 섞이거나 시급 없는 계약이 있으면 기본급 · 주휴 · 연장을 모두 비운다 — 셋 다 비었을 때만 「계산되지 않음」(기본급만 빈 달과 가른다, 리뷰)
+          calculated={["BASE_PAY", "WEEKLY_HOLIDAY_PAY", "OVERTIME_PAY"].some((code) => payslip.items.find((i) => i.itemCode === code)?.calculatedAmount != null)}
         />
       }
     >
