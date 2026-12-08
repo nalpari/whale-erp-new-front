@@ -240,13 +240,31 @@ export function useContractTemplates({
         {listError && <FieldMessage id="contract-template-list-error" message={listError} />}
         {listNotice && !listError && <p className="mt-[8px] text-erp-label" role="status">{listNotice}</p>}
         {/* 템플릿 줄은 눌러 불러온다 — 누를 수 있는 줄만 손가락 · 옅은 바탕(DataTable 은 줄 className 을 받지 않아 감싸는 쪽이 정한다) */}
-        <div className="mt-[12px] max-h-[420px] overflow-y-auto [&_tr[role=button]]:cursor-pointer [&_tr[role=button]:hover]:bg-erp-subtle">
+        <div className="mt-[12px] max-h-[420px] overflow-y-auto [&_tr[data-pick]]:cursor-pointer [&_tr[data-pick]:hover]:bg-erp-subtle">
           <DataTable<Row>
             columns={[
               {
                 header: "이름",
                 span: (r) => (r.kind === "group" ? 5 : undefined),
-                cell: (r) => (r.kind === "group" ? <span className="font-semibold">{r.title}</span> : <span className="break-all">{r.item.name}</span>),
+                // 이름이 불러오기 버튼이다(키보드 · 스크린리더). 줄 어디를 눌러도 불러오는 것은 마우스 편의 — 줄에 button 역할을 주면 안의 [삭제]가
+                // 읽히지 않는다(리뷰). 칸은 늘 말줄임(td truncate)이라 50자 이름이 잘리지 않게 줄바꿈한다
+                cell: (r) =>
+                  r.kind === "group" ? (
+                    <span className="font-semibold">{r.title}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label={`${r.item.name} 템플릿 불러오기`}
+                      disabled={busy}
+                      className="cursor-pointer break-all whitespace-normal hover:underline disabled:cursor-default"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        pick(r.item);
+                      }}
+                    >
+                      {r.item.name}
+                    </button>
+                  ),
               },
               { header: "고용 형태", width: "w-[90px]", cell: (r) => item(r, (t) => (t.employmentType ? labelOf(employmentTypes, t.employmentType) : "-")) },
               { header: "시급", width: "w-[90px]", align: "right", cell: (r) => item(r, (t) => (t.wageAmount === null ? "-" : `${t.wageAmount.toLocaleString("ko-KR")}원`)) },
@@ -275,18 +293,7 @@ export function useContractTemplates({
             rowState={(r) => (r.kind === "group" ? "group" : undefined)}
             rowProps={(r) =>
               r.kind === "item"
-                ? {
-                    role: "button",
-                    tabIndex: 0,
-                    "aria-label": `${r.item.name} 템플릿 불러오기`,
-                    onClick: () => pick(r.item),
-                    onKeyDown: (e) => {
-                      if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
-                        e.preventDefault();
-                        pick(r.item);
-                      }
-                    },
-                  }
+                ? { "data-pick": "", onClick: () => pick(r.item) }
                 : {}
             }
             empty={groups === null ? (listError ? "목록을 불러오지 못했습니다." : "불러오는 중입니다.") : "저장한 템플릿이 없습니다."}
