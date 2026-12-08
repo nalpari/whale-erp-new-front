@@ -136,7 +136,7 @@ export function validateTermsForm(
   }
   const title = form.title.trim();
   if (!title) errors.title = "제목을 입력해 주세요.";
-  else if (title.includes(" ")) errors.title = NUL_MESSAGE;
+  else if (title.includes("\u0000")) errors.title = NUL_MESSAGE;
   else if (title.length > TITLE_MAX) errors.title = `제목은 ${TITLE_MAX}자까지 입력할 수 있습니다.`;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.effectiveDate)) errors.effectiveDate = "시행일을 선택해 주세요.";
   else if (form.effectiveDate <= today) errors.effectiveDate = "시행일은 내일 이후로 선택해 주세요.";
@@ -162,7 +162,7 @@ export function validateTermsForm(
   }
   const content = form.content.trim();
   if (!content) errors.content = "본문을 입력해 주세요.";
-  else if (content.includes(" ")) errors.content = NUL_MESSAGE;
+  else if (content.includes("\u0000")) errors.content = NUL_MESSAGE;
   else if (content.length > CONTENT_MAX) errors.content = `본문은 ${CONTENT_MAX.toLocaleString("ko-KR")}자까지 입력할 수 있습니다.`;
   return errors;
 }
