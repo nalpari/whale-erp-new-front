@@ -29,7 +29,7 @@ test("지급 도움말 — 계산값, 고친 값, 직접 입력, 비과세", () 
   assert.equal(earningHelp({ ...item, itemCode: "MEAL_ALLOWANCE", isTaxFree: true, calculatedAmount: null }, true), "비과세");
 });
 
-test("가산을 끄면 연장수당은 1배로 계산하고 야간 · 휴일근무수당은 안내 없이 넣은 대로(2026-12-07 사용자 지정)", () => {
+test("가산을 끄면 연장근로수당은 1배로 계산하고 야간 · 휴일근로수당은 안내 없이 넣은 대로(2026-12-07 사용자 지정)", () => {
   assert.equal(earningHelp(item, false), "계산값");
   assert.equal(earningHelp({ ...item, adjustedAmount: 128_000 }, false), "계산값 96,000 을 128,000 으로 고침");
   assert.equal(earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null }, false), "직접 입력");
@@ -45,13 +45,13 @@ test("지급 도움말 — api 의 한 줄 계산식이 있으면 「계산값�
     earningHelp({ ...formula, adjustedAmount: 130_000, calculationText: "8.0시간 · 직접 입력" }, true),
     "8.0시간 · 직접 입력 · 계산값 123,840 을 130,000 으로 고침",
   );
-  // 야간 · 휴일근무수당은 시간 칸이 옆에 있어 칸 아래 식을 두지 않는다(2026-12-07 사용자 지정)
+  // 야간 · 휴일근로수당은 시간 칸이 옆에 있어 칸 아래 식을 두지 않는다(2026-12-07 사용자 지정)
   assert.equal(earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null, calculationText: "2.0시간" }, true), "직접 입력");
   assert.equal(
     earningHelp({ ...item, itemCode: "HOLIDAY_WORK_PAY", calculatedAmount: null, calculationText: "2.0시간" }, false),
     "직접 입력",
   );
-  // 가산 스위치를 바꾸고 아직 저장하지 않았으면 연장수당의 저장된 식은 맞지 않아 지금 스위치의 글자로(PR #336 리뷰)
+  // 가산 스위치를 바꾸고 아직 저장하지 않았으면 연장근로수당의 저장된 식은 맞지 않아 지금 스위치의 글자로(PR #336 리뷰)
   assert.equal(earningHelp(formula, false, true), "계산값");
   assert.equal(earningHelp({ ...formula, calculationText: "8.0시간 × 10,320원 × 1배" }, true, false), "계산값");
   assert.equal(earningHelp(formula, true, true), "8.0시간 × 10,320원 × 1.5배");
@@ -256,8 +256,8 @@ test("검토 사유 상세 — 날짜 목록은 「있습니다.」 아래 유�
   assert.equal(reviewDetailText("무언가가 있습니다(알 수 없음)."), "무언가가 있습니다.\n(알 수 없음)");
   assert.equal(reviewDetailText("이번 급여 기간에 등록된 출퇴근 기록이 없습니다."), "이번 급여 기간에 등록된 출퇴근 기록이 없습니다.");
   assert.equal(
-    reviewDetailText("급여 기간 중 정직원 계약과 파트타이머 계약이 함께 있어 기본급 · 주휴수당 · 연장수당은 자동 계산되지 않았습니다. 금액을 직접 입력해 주세요."),
-    "급여 기간 중 정직원 계약과 파트타이머 계약이 함께 있어 기본급 · 주휴수당 · 연장수당은 자동 계산되지 않았습니다.\n금액을 직접 입력해 주세요.",
+    reviewDetailText("급여 기간 중 정직원 계약과 파트타이머 계약이 함께 있어 기본급 · 주휴수당 · 연장근로수당은 자동 계산되지 않았습니다. 금액을 직접 입력해 주세요."),
+    "급여 기간 중 정직원 계약과 파트타이머 계약이 함께 있어 기본급 · 주휴수당 · 연장근로수당은 자동 계산되지 않았습니다.\n금액을 직접 입력해 주세요.",
   );
 });
 

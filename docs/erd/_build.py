@@ -362,7 +362,7 @@ DIAGRAMS.append(Diagram(
 # ── 6. 급여명세서 ─────────────────────────────────────────────────────────
 DIAGRAMS.append(Diagram(
     "payroll", "급여명세서", "급여명세서",
-    "근로계약과 출퇴근 기록을 참조해 초안을 만든다. 지급 항목은 시스템 계산값과 관리자 수정값을 나눠 두고 공제 항목은 미입력과 0을 구분한다. 검토 대기 사유가 붙은 명세서도 확인하면 확정할 수 있다. 연장·야간·휴일 가산 적용 여부는 명세서마다 정한다. 5인 미만 사업장에는 근로기준법 제56조와 기간제법 제6조가 모두 걸리지 않아 셋을 한 스위치로 묶었다. 새 명세서는 같은 직원의 지난 명세서 값을 따르고 첫 명세서는 적용으로 시작하며, 끄면 연장수당을 계산하지 않고 야간·휴일수당도 가산 대상이 아니다.",
+    "근로계약과 출퇴근 기록을 참조해 초안을 만든다. 지급 항목은 시스템 계산값과 관리자 수정값을 나눠 두고 공제 항목은 미입력과 0을 구분한다. 검토 대기 사유가 붙은 명세서도 확인하면 확정할 수 있다. 연장·야간·휴일 가산 적용 여부는 명세서마다 정한다. 5인 미만 사업장에는 근로기준법 제56조와 기간제법 제6조가 모두 걸리지 않아 셋을 한 스위치로 묶었다. 새 명세서는 같은 직원의 지난 명세서 값을 따르고 첫 명세서는 적용으로 시작하며, 끄면 연장근로수당을 계산하지 않고 야간·휴일근로수당도 가산 대상이 아니다.",
     [
         E("staff_member", "직원 레코드", "staff_members", "entity",
           ["#|직원 레코드 ID|id|staff_member_id|", "→|점포|id|store_id|", "|재직 상태|enum|employment_status|"], 0, 40),
@@ -373,13 +373,13 @@ DIAGRAMS.append(Diagram(
         E("item", "명세서 금액 항목", "payslip_items", "entity",
           ["#|항목 ID|id|item_id|", "→|급여명세서|id|payslip_id|", "|항목 구분|enum|category|지급·공제", "→|급여 항목|id|payslip_item_master_id|항목 이름·구분은 명세서에도 박아 둠", "|시스템 계산값|money|calculated_amount|지급 항목만", "|관리자 수정값|money|adjusted_amount|", "|입력 여부|bool|entered|공제 미입력과 0 구분"], 2, 40),
         E("item_master", "급여 항목", "payslip_item_masters", "entity",
-          ["#|급여 항목 ID|id|payslip_item_master_id|", "|항목 코드|text|item_code|고유, 영문 대문자(예: BASE_PAY)", "|항목 이름|text|name|", "|구분|enum|category|지급·기본 공제·추가 공제·원천징수", "|비과세 여부|bool|is_tax_free|식대·자가운전보조금·육아수당", "|시스템 계산 여부|bool|is_system_calculated|기본급·주휴수당·연장수당", "|순서|int|sort_order|", "|사용 여부|bool|is_active|플랫폼 관리자가 관리(PAY-21)"], 3, 40),
+          ["#|급여 항목 ID|id|payslip_item_master_id|", "|항목 코드|text|item_code|고유, 영문 대문자(예: BASE_PAY)", "|항목 이름|text|name|", "|구분|enum|category|지급·기본 공제·추가 공제·원천징수", "|비과세 여부|bool|is_tax_free|식대·자가운전보조금·육아수당", "|시스템 계산 여부|bool|is_system_calculated|기본급·주휴수당·연장근로수당", "|순서|int|sort_order|", "|사용 여부|bool|is_active|플랫폼 관리자가 관리(PAY-21)"], 3, 40),
         E("reason", "검토 대기 사유", "payslip_review_reasons", "entity",
           ["#|사유 ID|id|reason_id|", "→|급여명세서|id|payslip_id|", "|사유|enum|reason|출퇴근 누락·계약 만료 후 기록·기간 중 계약 변경·공제 미입력·확인 필요 기록 포함", "|상세|text|detail|누락 일수 등", "|확인 일시|datetime|acknowledged_at|"], 2, 312),
         E("dispatch", "명세서 발송 이력", "payslip_dispatches", "history",
           ["#|발송 이력 ID|id|dispatch_id|", "→|급여명세서|id|payslip_id|", "|발송 채널|enum|channel|이메일·앱 푸시", "|발송 상태|enum|status|", "|발송 시각|datetime|sent_at|", "→|발송자|id|sent_by|"], 1, 436),
         E("payslip_status", "명세서 처리 이력", "payslip_logs", "history",
-          ["#|처리 이력 ID|id|log_id|", "→|급여명세서|id|payslip_id|", "|유형|enum|log_type|초안 생성·수정·확정·확정 취소·발송 (draft·edit·confirm·cancel·send)", "|변경 전 상태|enum|from_status|상태가 바뀐 경우만", "|변경 후 상태|enum|to_status|확정 취소는 검토 중으로", "|내용|text|summary|저장할 때 시스템이 만든 한 줄. 예: 연장수당 96,000원 → 128,000원", "|처리 주체|id|changed_by|", "|처리 일시|datetime|changed_at|"], 0, 436),
+          ["#|처리 이력 ID|id|log_id|", "→|급여명세서|id|payslip_id|", "|유형|enum|log_type|초안 생성·수정·확정·확정 취소·발송 (draft·edit·confirm·cancel·send)", "|변경 전 상태|enum|from_status|상태가 바뀐 경우만", "|변경 후 상태|enum|to_status|확정 취소는 검토 중으로", "|내용|text|summary|저장할 때 시스템이 만든 한 줄. 예: 연장근로수당 96,000원 → 128,000원", "|처리 주체|id|changed_by|", "|처리 일시|datetime|changed_at|"], 0, 436),
     ],
     [
         R("staff_member", "right", "payslip", "left", "1", "N", "", at_a=100, at_b=100),
@@ -391,7 +391,7 @@ DIAGRAMS.append(Diagram(
         R("payslip", "left", "payslip_status", "right", "1", "N", "", at_a=356, at_b=500, mid=328),
     ],
     [
-        ("coral", "중심", "지급은 계산, 공제는 입력", ["기본급·주휴수당·연장수당은 시스템이 계산하고 관리자가 고친다", "4대보험·소득세·지방소득세는 관리자가 넣거나 지난 명세서에서 불러온다", "공제가 비어 있으면 확정하지 못한다"]),
+        ("coral", "중심", "지급은 계산, 공제는 입력", ["기본급·주휴수당·연장근로수당은 시스템이 계산하고 관리자가 고친다", "4대보험·소득세·지방소득세는 관리자가 넣거나 지난 명세서에서 불러온다", "공제가 비어 있으면 확정하지 못한다"]),
         ("ink", "", "상태와 이력", ["상태는 작성 중·검토 중·확정·발송 완료 4종이다", "확정 취소는 발송 후에도 되고 검토 중으로 돌아간다", "명세서 데이터는 생성일부터 3년 보존한다"]),
         ("muted", "미정", "남은 결정", ["주휴·연장 계산식과 가산율은 노무사 검토 뒤 확정한다", "공제 항목을 행으로 둘지 고정 컬럼으로 둘지는 물리 설계에서 정한다"]),
     ],
