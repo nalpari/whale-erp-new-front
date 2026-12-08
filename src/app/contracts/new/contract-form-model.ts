@@ -188,7 +188,7 @@ export function replaceConfirmBody(body: CreateContractBody, list: InProgressCon
 const span = (sh: string, eh: string): TimeSpan => ({ start: { hour: sh, minute: "00" }, end: { hour: eh, minute: "00" } });
 
 /** 주 15시간 미만인가 — 근무 요일을 바꾸는 중간(주 0시간)은 판단하지 않는다(null). 0시간을 15시간 이상 쪽으로 세면 요일만 바꿔도 경계를 넘은 것으로 봤다(ip-code-review) */
-const underFifteenOf = (f: ContractForm): boolean | null => {
+export const underFifteenOf = (f: ContractForm): boolean | null => {
   const weekly = weeklyHours(f);
   return weekly > 0 ? weekly < 15 : null;
 };
@@ -321,7 +321,7 @@ export function storesWithCurrent(
 /** GET /contracts/:contractId. api 의 openapi.json 에서 만든 타입을 쓴다(pnpm openapi:types) */
 export type ContractDetail = components["schemas"]["ContractDetailDto"];
 
-const toHourMinute = (hhmm: string): HourMinute => ({ hour: hhmm.slice(0, 2), minute: hhmm.slice(3, 5) === "30" ? "30" : "00" });
+export const toHourMinute = (hhmm: string): HourMinute => ({ hour: hhmm.slice(0, 2), minute: hhmm.slice(3, 5) === "30" ? "30" : "00" });
 
 /**
  * 임시저장한 계약을 폼으로 되돌린다. 위 근무시간 · 휴게시간은 첫 근무 요일의 시각을 쓰고, 파트타이머는 요일마다 저장한 시각을
@@ -416,8 +416,8 @@ export function canRenew(d: Pick<ContractDetail, "status" | "histories" | "renew
   return d.status === "SIGNED" || (d.status === "ENDED" && d.histories.some((h) => h.fromStatus === "SIGNED" && h.toStatus === "ENDED" && h.actor === "SYSTEM"));
 }
 
-const moneyText = (n: number | null | undefined) => (n == null ? "" : n.toLocaleString("ko-KR"));
-const hoursText = (n: number | null | undefined) => (n == null ? "" : String(n));
+export const moneyText = (n: number | null | undefined) => (n == null ? "" : n.toLocaleString("ko-KR"));
+export const hoursText = (n: number | null | undefined) => (n == null ? "" : String(n));
 
 export const digits = (s: string) => s.replace(/\D/g, "");
 

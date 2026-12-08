@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-08
+* **Update**: [Whale ERP Front](/whale-erp-front.md) — 근로계약서 작성 템플릿 저장 · 불러오기(WHALEERP-816): [템플릿 불러오기] · [템플릿 저장] 버튼과 팝업, 근무지별 묶음 목록 · 줄 누르면 곧바로 반영 · 이름 겹치면 덮어쓰기 확인 · 줄 삭제(`contract-templates.tsx` · `contract-template-model.ts` · `template-actions.ts`, api #349). 재계약 임시저장 이어 쓰기도 불러오기를 둔다(근무지는 잠금).
 * **Update**: [운영 알림](/notify.md) — 알림 템플릿 수정 화면을 수정 권한이 없으면 조회 전용으로(WHALEERP-737, PR #346 봇 리뷰): 입력 칸 · 변수 단추 · 줄 추가 · 삭제를 `fieldset disabled` 로 막고, 사용 스위치 자리에 저장된 사용 여부를 배지(사용 · 사용 안 함)로 보인다. 전엔 띠만 뜨고 입력은 그대로 움직였고 사용 여부가 상세에서 사라졌다.
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 「계약은 가산 기준 · 5인 미만인 달은 명세서에서 가산하지 않을 수 있음」을 알리는 안내(작성 화면 급여 표 아래 · 연장 · 야간 툴팁, 명세서 스위치 도움말 · 끈 달의 스위치 아래 안내, 2026-12-08 사용자 결정).
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 근로계약서 작성의 사업장 규모 선택을 뺐다(계약은 늘 가산, 가산 여부는 급여명세서 스위치 — 사용자 결정). 연차 · 퇴직금 자동 문구는 직전 자동 문구일 때만, 정직원 주휴수당은 api 가 계산했을 때만 읽기 전용, 근로계약 보기 카드는 계약이 바뀐 달 안내를 달리한다(PR #368 ip-code-review).
