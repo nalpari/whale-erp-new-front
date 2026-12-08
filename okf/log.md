@@ -1,7 +1,9 @@
 # Bundle history
 
-## 2026-12-07
+## 2026-12-08
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 이용약관 관리 브라우저 검수 후속: 등록 · 수정 창 버전 칸(160px) 오류 문구가 낱말 중간(「주세 / 요.」)에서 꺾여 칸 줄에 `break-keep` 을 줬다. NUL 검사가 소스에 NUL 문자 그대로 들어가 git 이 `terms-version-view.ts` · 테스트를 바이너리로 보던 것을 `\u0000` 이스케이프로 바꿨다(동작 같음).
+
+## 2026-12-07
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 월 근로시간 칸 이름 통일(WHALEERP-802, 2026-12-04 사용자 지정): 근로계약 작성 · 상세 급여 항목 표와 검사 문구를 「월 기본시간 · 월 고정 연장근로 · 기본시간 중 야간근로」로(전엔 월간 연장근무 · 기본시간 중 야간근무 — 「이번 달 예상 연장」으로 읽혔다). 데모 · 목업 같이. 값 · 계산은 그대로.
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — api PR #336 대조: 재동의 켜기 · 끄기 안내를 약관 종류로 갈랐다(직원 앱 재동의는 아직 없음 · 간주 동의는 관리자 사용 중 계정 · 직원 탈퇴 제외). 제목 · 본문 NUL 문자를 칸 아래로 먼저 막고, 「0시 배치」 주석을 매시 전환 배치로 고쳤다.
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 약관 재동의 409 `TERMS_AGREEMENT_REQUIRED`(api #336 새 코드, 첫 로그인 동의가 먼저)를 `TERMS_CHANGED` 처럼 문구를 보이고 `login-info` 를 다시 받아 첫 로그인 동의로 넘긴다.
