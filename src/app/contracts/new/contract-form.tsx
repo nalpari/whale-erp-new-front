@@ -13,6 +13,7 @@ import { branchStores, storeOptionLabel } from "@/lib/store-scope";
 import { callSave, SAVE_CALL_LOST, SAVE_UNKNOWN_NEW } from "../[contractId]/send-model";
 import { SAVED_COOKIE_MAX_AGE, backHrefOf, listAfterNewContract, listAfterSave, savedCookieOf, savedKindOf, withBack } from "../contract-list";
 import { createContract, updateContract } from "./actions";
+import { useContractTemplates } from "./contract-templates";
 import {
   formatHours,
   GENDERS,
@@ -852,6 +853,22 @@ export function ContractForm({
   ];
 
   const blocked = saving || !signedIn || minor || locked;
+  // 근로계약서 작성 템플릿(WHALEERP-816) — 저장은 늘, 불러오기는 새로 쓰기 · 이어 쓰기만(재계약은 직전 계약 값, 수정 요청은 직원이 본 계약을 고친다).
+  // 템플릿 칸 오류는 임시저장 검사와 같은 자리(칸 아래)에 보인다
+  const templates = useContractTemplates({
+    form,
+    stores,
+    employmentTypes: labels.employmentType,
+    canLoad: !correction && previousContractId === undefined,
+    disabled: blocked,
+    apply: (next) => setForm(next),
+    showProblems: (found) => {
+      setLastTemporary(true);
+      setServerError("");
+      setErrorFields(new Set(found.map((p) => p.field)));
+      setFailures((n) => n + 1);
+    },
+  });
   const saveButtons = (
     <>
       {!correction && (
@@ -884,6 +901,7 @@ export function ContractForm({
           </ContractPermission>
         ))}
       </span>
+      {templates.buttons}
       {saveButtons}
     </>
   );
@@ -1556,6 +1574,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
         </div>
       </div>
 
+      {templates.dialogs}
       <ConfirmDialog
         open={leaving}
         // 화면 버튼 [목록]과 같은 말(2026-12-02 사용자 지정). 버튼은 동작 이름 — [취소] · [확인]이면 어느 쪽이 나가는 것인지 헷갈렸다
