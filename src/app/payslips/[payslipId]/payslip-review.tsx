@@ -56,7 +56,7 @@ import { CellView } from "../../staff-members/staff-table";
 // 데이터는 GET /payslips/:id 이고, 임시저장 · 지난 명세서 불러오기 · 항목 추가(WHALEERP-228)와 확정 · 확정 취소(WHALEERP-230)는
 // server action(actions.ts)으로 api 를 부른다. 확정이면 「발송」, 발송 완료면 「재발송」(확인창을 거친다, WHALEERP-231 · 237). 금액 칸 · 두 스위치 · 붙인 추가 공제는 임시저장해야 남고, 합계와 빨간 띠가 따라 바뀐다.
 // 성공하면 router.refresh() 로 상세를 다시 받는다 — page 가 updatedAt 을 key 로 줘 화면 상태도 새 값으로 다시 선다.
-// 기본급 · 주휴수당 · 연장수당은 api 가 근로계약 · 출퇴근 기록으로 계산한다(WHALEERP-227). 「출퇴근 다시 불러오기」는 확인창을 거쳐
+// 기본급 · 주휴수당 · 연장근로수당은 api 가 근로계약 · 출퇴근 기록으로 계산한다(WHALEERP-227). 「출퇴근 다시 불러오기」는 확인창을 거쳐
 // POST /payslips/:id/recalculate 를 부르고(고친 값은 버린다), 가산 스위치는 임시저장 때 api 가 그 값으로 다시 계산한다.
 // 경고 띠의 「출퇴근 기록 확인」은 출·퇴근 현황 조회(보정이 필요한 기록)를 그 점포 · 직원 · 급여 기간으로 연다.
 // 고칠 수 있는 것은 작성 중 · 검토 중이고 수정 권한이 있을 때뿐이다 — 확정 · 발송 완료는 읽기만 하고 「확정 취소」와 「발송」 · 「재발송」만 둔다(okf/staff.md 급여).
@@ -92,7 +92,7 @@ function AmountField({
   help: string;
   /** 도움말이 api 의 계산식(calculationText)이다(WHALEERP-755) */
   formula?: boolean;
-  /** 금액 옆 근무시간 칸(시간 글자) — 야간 · 휴일근무수당(WHALEERP-755) */
+  /** 금액 옆 근무시간 칸(시간 글자) — 야간 · 휴일근로수당(WHALEERP-755) */
   hours?: { value: string; onChange: (text: string) => void };
   readOnly: boolean;
   onChange: (text: string) => void;
@@ -142,7 +142,7 @@ function AmountField({
           빼기
         </button>
       )}
-      {/* 야간 · 휴일근무수당은 금액 옆에 근무시간 칸(64px, 뒤에 단위 「h」, 0.5시간 단위) — 임금명세서에 시간 수를 함께 적어야 한다(WHALEERP-755).
+      {/* 야간 · 휴일근로수당은 금액 옆에 근무시간 칸(64px, 뒤에 단위 「h」, 0.5시간 단위) — 임금명세서에 시간 수를 함께 적어야 한다(WHALEERP-755).
           저장 때 분으로 보낸다. 금액이 있는데 비우면 api 가 막는다. 감싸는 div 는 근무시간 칸이 있는 줄에만 둔다 — 다른 줄은 금액 칸(label)이
           바깥 div 의 바로 아래 자식이어야 [빼기] 자리 선택자(&>label>span:first-child)가 먹는다. display: contents 는 상자만 없애고 DOM 계층은
           그대로라, 모든 줄을 감쌌을 때 긴 추가 공제 이름이 버튼 밑으로 들어갔다(PR #336 재검사). 다른 줄의 DOM 은 감싸기 전과 같다 */}
@@ -363,7 +363,7 @@ export function PayslipReview({
   const [items, setItems] = useState(payslip.items);
   const [texts, setTexts] = useState(() => new Map(payslip.items.map((i) => [i.payslipItemId, textOf(itemAmount(i))])));
   const setText = (id: number, text: string) => setTexts((m) => new Map(m).set(id, text));
-  // 야간 · 휴일근무수당의 근무시간 칸(시간 글자, WHALEERP-755)
+  // 야간 · 휴일근로수당의 근무시간 칸(시간 글자, WHALEERP-755)
   const [hours, setHours] = useState(() => new Map(payslip.items.filter(hasHours).map((i) => [i.payslipItemId, hoursTextOf(i.workMinutes)])));
   // 저장하지 않은 바뀜 — 확정은 저장된 값으로 하므로 먼저 임시저장하게 한다
   const snapshot = (lines: PayslipItem[], values: Map<number, string>, p: boolean, w: boolean, h: Map<number, string>) =>
@@ -417,10 +417,10 @@ export function PayslipReview({
       const amount = parseAmount(texts.get(i.payslipItemId) ?? "");
       return total + (amount === null || Number.isNaN(amount) ? 0 : amount);
     }, 0);
-  // 야간 · 휴일근무수당 근무시간 칸의 지금 값(분) — 도움말이 저장된 「2.0시간」 대신 지금 입력을 따르게(PR #336 재검사)
+  // 야간 · 휴일근로수당 근무시간 칸의 지금 값(분) — 도움말이 저장된 「2.0시간」 대신 지금 입력을 따르게(PR #336 재검사)
   const hoursOf = (item: PayslipItem) => (hasHours(item) ? parseHours(hours.get(item.payslipItemId) ?? "") : undefined);
   const formulaOf = (item: PayslipItem) => earningFormula(item, premium, payslip.isPremiumApplied, hoursOf(item));
-  // 금액이 있는데 근무시간이 빈 야간 · 휴일근무수당 — 공제 미입력처럼 확정 전에 막는다(api 422 WORK_HOURS_MISSING 과 같은 판정)
+  // 금액이 있는데 근무시간이 빈 야간 · 휴일근로수당 — 공제 미입력처럼 확정 전에 막는다(api 422 WORK_HOURS_MISSING 과 같은 판정)
   const hoursMissing = missingHours(items, texts, hours);
   const field = (item: PayslipItem, help: string) => (
     <AmountField
@@ -452,9 +452,9 @@ export function PayslipReview({
       ? `지급 합계(비과세 포함) ${formatAmount(totals.gross)}원 × ${item.itemCode === "BUSINESS_LOCAL_INCOME_TAX" ? "0.3%" : "3%"}`
       : "직접 입력";
 
-  // 끄면 연장수당을 가산 없이 1배로 계산한다(PAY-05). 금액은 임시저장 때 api 가 그 값으로 다시 계산한다 — 칸을 고치지 않았으면 새 계산값을 따르고,
-  // 앞서 직접 고쳐 둔 연장수당은 그대로 두고 계산값만 바꾼다(PR #159 리뷰). 저장하기 전에는 칸이 저장된 가산 값의 금액이다. 도움말은 지금
-  // 스위치를 따른다 — 저장된 연장수당 식(「× 1.5배」)은 맞지 않아 보이지 않고 「가산수당 미적용 …」을 쓴다(PR #336 리뷰). 다시 계산은 토스트로 알린다.
+  // 끄면 연장근로수당을 가산 없이 1배로 계산한다(PAY-05). 금액은 임시저장 때 api 가 그 값으로 다시 계산한다 — 칸을 고치지 않았으면 새 계산값을 따르고,
+  // 앞서 직접 고쳐 둔 연장근로수당은 그대로 두고 계산값만 바꾼다(PR #159 리뷰). 저장하기 전에는 칸이 저장된 가산 값의 금액이다. 도움말은 지금
+  // 스위치를 따른다 — 저장된 연장근로수당 식(「× 1.5배」)은 맞지 않아 보이지 않고 「계산값」 글자를 쓴다(PR #336 리뷰). 다시 계산은 토스트로 알린다.
   // 바꾼 뒤 무엇이 바뀌는지는 토스트로 알린다 — 지급 상자 안에 안내 줄을 띄우니 스위치를 누를 때마다 틀이 들썩였다(2026-11-19 사용자 지정).
   // 저장된 값으로 되돌린 경우는 알리지 않는다
   const togglePremium = (on: boolean) => {
@@ -463,11 +463,11 @@ export function PayslipReview({
     const times = on ? "1.5배" : "가산 없이 1배";
     toast(
       keptOvertime !== null
-        ? `임시저장하면 연장수당 계산값을 ${times}로 다시 계산합니다. 직접 고친 연장수당(${formatAmount(keptOvertime)}원)은 그대로 둡니다.`
-        : `임시저장하면 연장수당을 ${times}로 다시 계산합니다.`,
+        ? `임시저장하면 연장근로수당 계산값을 ${times}로 다시 계산합니다. 직접 고친 연장근로수당(${formatAmount(keptOvertime)}원)은 그대로 둡니다.`
+        : `임시저장하면 연장근로수당을 ${times}로 다시 계산합니다.`,
     );
   };
-  // 가산을 바꿔도 지키는 연장수당 — api 와 같은 기준: 지금 칸 값이 저장된 금액과 다르거나(이번에 고침) 앞서 고쳐 둔 값이 있다. 저장된 값만 보면
+  // 가산을 바꿔도 지키는 연장근로수당 — api 와 같은 기준: 지금 칸 값이 저장된 금액과 다르거나(이번에 고침) 앞서 고쳐 둔 값이 있다. 저장된 값만 보면
   // 저장 전에 칸을 고쳤을 때 안내와 결과가 어긋난다(PR #137 리뷰)
   const overtimeItem = payslip.items.find((i) => i.itemCode === "OVERTIME_PAY");
   const overtimeText = overtimeItem ? parseAmount(texts.get(overtimeItem.payslipItemId) ?? "") : null;
@@ -495,7 +495,7 @@ export function PayslipReview({
     if (invalid.length > 0) return setFailure({ ok: false, message: `숫자만 넣어 주세요: ${invalid.join(", ")}` });
     // 금액이 있는데 근무시간이 비었거나 0 이면 api 400 과 같은 문구로 먼저 막는다(재영 리뷰)
     if (hoursMissing.length > 0)
-      return setFailure({ ok: false, message: `야간 · 휴일근무수당은 근무시간을 함께 입력해 주세요: ${hoursMissing.join(", ")}` });
+      return setFailure({ ok: false, message: `야간 · 휴일근로수당은 근무시간을 함께 입력해 주세요: ${hoursMissing.join(", ")}` });
     const half = notHalfHours(items, hours);
     if (half.length > 0) return setFailure({ ok: false, message: `근무시간은 0.5시간 단위로 넣어 주세요: ${half.join(", ")}` });
     const over = overHours(items, hours);
@@ -530,7 +530,7 @@ export function PayslipReview({
       setDialog(null);
       setNotice(
         `${result.previous.periodStartDate.slice(0, 7)} 명세서의 값 ${next.filled}칸을 불러왔습니다. 임시저장해야 남습니다.` +
-          (loadedHoursAmount(result.previous) ? " 야간 · 휴일근무수당 시간은 이 달 값을 넣어 주세요." : ""),
+          (loadedHoursAmount(result.previous) ? " 야간 · 휴일근로수당 시간은 이 달 값을 넣어 주세요." : ""),
       );
     });
 
@@ -807,7 +807,7 @@ export function PayslipReview({
           : totals.blankDeductions > 0
             ? "입력하지 않은 공제 항목이 있어 확정할 수 없습니다. 공제 대상이 아닌 항목에는 0을 입력해 주세요."
             : hoursMissing.length > 0
-              ? `근무시간이 없어 확정할 수 없습니다: ${hoursMissing.join(", ")}. 야간 · 휴일근무수당은 근무시간을 함께 입력해 주세요.`
+              ? `근무시간이 없어 확정할 수 없습니다: ${hoursMissing.join(", ")}. 야간 · 휴일근로수당은 근무시간을 함께 입력해 주세요.`
               : `확정하면 수정할 수 없습니다. 확정 취소하면 검토 중으로 돌아옵니다. 발송은 이 화면의 「발송」이나 급여명세서 목록에서 확정 건을 모아 보냅니다.${
                 band ? " 검토 사유는 확인한 것으로 남고, 확정 취소하면 다시 검토 대기가 됩니다." : ""
               }`}
@@ -823,7 +823,7 @@ export function PayslipReview({
       >
         {/* 무엇을 하는지 · 무엇이 사라지는지를 문단으로 나눈다(2026-11-19 사용자 지정) */}
         <p>
-          {payslip.periodStartDate} ~ {payslip.periodEndDate.slice(5)} 출퇴근 기록을 기준으로 기본급·주휴수당·연장수당을 다시 계산합니다.
+          {payslip.periodStartDate} ~ {payslip.periodEndDate.slice(5)} 출퇴근 기록을 기준으로 기본급·주휴수당·연장근로수당을 다시 계산합니다.
         </p>
         <p className="mt-[6px]">직접 수정한 금액과 임시저장하지 않은 내용은 초기화됩니다.</p>
         {failureText}

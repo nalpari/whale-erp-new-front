@@ -3,7 +3,7 @@
 // node --test 가 이 파일을 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
 import { formatAmount, parseAmount, type PayslipAdditionalItem, type PayslipItem, type PayslipPrevious } from "../../../lib/payslips.ts";
 
-/** 금액 옆에 근무시간 칸을 두는 지급 항목 — 야간 · 휴일근무수당(WHALEERP-755, 근로기준법 시행령 제27조의2 5호의 연장 · 야간 · 휴일근로 시간 수) */
+/** 금액 옆에 근무시간 칸을 두는 지급 항목 — 야간 · 휴일근로수당(WHALEERP-755, 근로기준법 시행령 제27조의2 5호의 연장 · 야간 · 휴일근로 시간 수) */
 export const HOURS_ITEM_CODES: readonly string[] = ["NIGHT_WORK_PAY", "HOLIDAY_WORK_PAY"];
 export const hasHours = (item: Pick<PayslipItem, "itemCode">) => HOURS_ITEM_CODES.includes(item.itemCode);
 
@@ -35,7 +35,7 @@ export function parseHours(text: string): number | null {
 }
 
 /**
- * 금액이 있는데 근무시간이 비었거나 0 인 야간 · 휴일근무수당 칸의 이름 — 임시저장 · 확정 전에 화면이 막는다(api 422 WORK_HOURS_MISSING 과 같은 판정, 공제 미입력과 같은
+ * 금액이 있는데 근무시간이 비었거나 0 인 야간 · 휴일근로수당 칸의 이름 — 임시저장 · 확정 전에 화면이 막는다(api 422 WORK_HOURS_MISSING 과 같은 판정, 공제 미입력과 같은
  * 방식). 임시저장은 이 칸을 막지만, 옛 관리자 화면 · 2026-11-24 전 명세서는 시간 없이 저장돼 있을 수 있다(최종 게이트)
  */
 export function missingHours(lines: readonly PayslipItem[], texts: ReadonlyMap<number, string>, hours: ReadonlyMap<number, string>): string[] {
@@ -94,12 +94,12 @@ export function editSnapshot(
   return JSON.stringify([premium, withholding, items]);
 }
 
-/** 지난 명세서에서 야간 · 휴일근무수당 금액을 채웠는가 — 시간은 불러오지 않아(달마다 다르다) 이 달 값을 넣으라고 알린다 */
+/** 지난 명세서에서 야간 · 휴일근로수당 금액을 채웠는가 — 시간은 불러오지 않아(달마다 다르다) 이 달 값을 넣으라고 알린다 */
 export const loadedHoursAmount = (previous: PayslipPrevious) => previous.items.some((p) => hasHours(p) && p.amount > 0);
 
 /**
  * PUT /payslips/:id 의 items — 줄마다 급여 항목 id 와 금액(빈 칸 null). 숫자가 아닌 칸은 invalid 에 이름을 모은다.
- * 야간 · 휴일근무수당 줄은 근무시간 칸(hours, 시간 글자)을 분으로 바꿔 workMinutes 로 싣는다 — 금액이 있는데 시간이 비면 api 가 400 으로 막는다(WHALEERP-755).
+ * 야간 · 휴일근로수당 줄은 근무시간 칸(hours, 시간 글자)을 분으로 바꿔 workMinutes 로 싣는다 — 금액이 있는데 시간이 비면 api 가 400 으로 막는다(WHALEERP-755).
  */
 export function saveItems(
   lines: readonly PayslipItem[],
