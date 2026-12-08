@@ -129,6 +129,13 @@ test("withTemplate: 근무지 없는 템플릿은 지금 근무지를 두고, �
   assert.equal(form.workLocation, "강남점");
 });
 
+test("withTemplate: 템플릿 근무 장소가 지금 점포명과 같아도 그대로 둔다", () => {
+  const f = { ...initialForm("1"), workLocation: "강남점" };
+  const { form } = withTemplate(f, template({ storeId: 2, storeName: "역삼점", workLocation: "강남점" }), STORES);
+  assert.equal(form.storeId, "2");
+  assert.equal(form.workLocation, "강남점");
+});
+
 test("withTemplate: 정직원 월 기본시간을 반영한 근무로 다시 계산하고 수습을 연다", () => {
   const t = template({
     employmentType: "FULL_TIME",

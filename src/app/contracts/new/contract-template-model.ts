@@ -11,7 +11,6 @@ import {
   toBody,
   toHourMinute,
   underFifteenOf,
-  withStore,
   type ContractForm,
   type DayTimes,
   type Problem,
@@ -113,10 +112,12 @@ export function withTemplate(f: ContractForm, t: ContractTemplateDetail, stores:
     probationMonths: t.probationMonths === 1 || t.probationMonths === 2 ? (String(t.probationMonths) as "1" | "2") : "3",
     probationRate: t.probationWageReductionRate == null ? base.probationRate : String(t.probationWageReductionRate),
   };
-  // 근무 장소 — 템플릿 값, 비었으면 근무지명(withStore 가 채운다). 근무지를 바꾸지 못하면 둘 다 지금 값(applied 가 f 에서 이어받았다)
+  // 근무 장소 — 템플릿 값 그대로, 비었으면 근무지명. 근무지를 바꾸지 못하면 둘 다 지금 값(applied 가 f 에서 이어받았다).
+  // withStore 를 쓰면 템플릿 장소가 지금 점포명과 같을 때 자동으로 채운 값으로 보고 새 점포명으로 바꿨다(PR-Agent)
+  const storeId = t.storeId === null ? f.storeId : String(t.storeId);
   const placed = storeKept
     ? applied
-    : withStore({ ...applied, workLocation: t.workLocation ?? "" }, t.storeId === null ? f.storeId : String(t.storeId), stores);
+    : { ...applied, storeId, workLocation: t.workLocation || (stores.find((s) => String(s.storeId) === storeId)?.name ?? "") };
   const withHours = { ...placed, baseHours: baseHoursOf(placed) };
   return {
     form: { ...withHours, autoTerms: f.autoTerms ? { under15: underFifteenOf(withHours) ?? f.autoTerms.under15 } : undefined },
