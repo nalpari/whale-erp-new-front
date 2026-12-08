@@ -32,9 +32,10 @@ export const TEMPLATE_NAME_MAX = 50;
 
 /**
  * 템플릿에 담는 칸의 오류만 — 임시저장 검사(형식 · 범위)에서 당사자(이름 · 번호 · 생년월일 · 성별) · 기간 · 근무지 · 직무 필수 · 종이 계약 파일 ·
- * 수습 기간 조건(계약 기간) · 수습 중 시급(최저임금)은 뺀다. 템플릿은 당사자 · 기간을 담지 않고, 최저임금 · 주휴일 · 수습 조건은 계약을 저장할 때 본다
+ * 수습 기간 조건(계약 기간) · 수습 중 시급(최저임금)은 뺀다. 템플릿은 당사자 · 기간을 담지 않고, 최저임금 · 주휴일 · 수습 조건은 계약을 저장할 때 본다.
+ * 근무요일 · 주휴일은 임시저장 검사에서 필수만 보는 칸이라 넣지 않는다 — 근무요일 없는 템플릿도 저장된다(api 도 받는다)
  */
-const TEMPLATE_FIELDS: ReadonlySet<ProblemField> = new Set<ProblemField>(["days", "work", "rest", "schedule", "wage", "allowances", "hours", "weeklyHoliday", "payDay", "probationRate"]);
+const TEMPLATE_FIELDS: ReadonlySet<ProblemField> = new Set<ProblemField>(["work", "rest", "schedule", "wage", "allowances", "hours", "payDay", "probationRate"]);
 
 export const templateProblems = (f: ContractForm): Problem[] => fieldProblems(f, true).filter((p) => TEMPLATE_FIELDS.has(p.field));
 

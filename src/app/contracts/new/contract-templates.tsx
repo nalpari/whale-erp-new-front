@@ -74,8 +74,23 @@ export function useContractTemplates({
     setNaming(true);
   };
 
-  const submit = (body: ReturnType<typeof templateBodyOf>, contractTemplateId?: number) =>
+  // 한 번에 하나만 — busy 는 다시 그린 뒤에야 막아, 그 사이 두 줄을 눌러도 둘째는 건너뛴다(리뷰)
+  const working = useRef(false);
+  const once = (work: () => Promise<void>) => {
+    if (working.current) return;
+    working.current = true;
     startBusy(async () => {
+      try {
+        await work();
+      } finally {
+        working.current = false;
+      }
+    });
+  };
+
+  // 저장도 once 로 — Enter 두 번 · 두 번 누르기로 두 번 보내면 둘째가 방금 만든 템플릿에 덮어쓰기를 물었다(code-review)
+  const submit = (body: ReturnType<typeof templateBodyOf>, contractTemplateId?: number) =>
+    once(async () => {
       const result = await save(body, contractTemplateId);
       if (result.ok) {
         setNaming(false);
@@ -105,20 +120,6 @@ export function useContractTemplates({
   const [listError, setListError] = useState("");
   const [deleting, setDeleting] = useState<ContractTemplateSummary | null>(null);
   const [listNotice, setListNotice] = useState("");
-
-  // 한 번에 하나만 — busy 는 다시 그린 뒤에야 막아, 그 사이 두 줄을 눌러도 둘째는 건너뛴다(리뷰)
-  const working = useRef(false);
-  const once = (work: () => Promise<void>) => {
-    if (working.current) return;
-    working.current = true;
-    startBusy(async () => {
-      try {
-        await work();
-      } finally {
-        working.current = false;
-      }
-    });
-  };
 
   const reload = async () => {
     const result = await list();
@@ -166,6 +167,11 @@ export function useContractTemplates({
       if (!deleting) return;
       const result = await remove(deleting.contractTemplateId);
       setDeleting(null);
+      // 지운 줄은 바로 뺀다 — 목록을 다시 받지 못해도 남지 않게(code-review)
+      if (result.ok)
+        setGroups((gs) =>
+          gs?.map((g) => ({ ...g, items: g.items.filter((t) => t.contractTemplateId !== deleting.contractTemplateId) })).filter((g) => g.items.length > 0) ?? null,
+        );
       const next = await reload();
       setListError(!result.ok ? result.message : next.ok ? "" : next.message);
       setListNotice(result.ok ? `「${deleting.name}」 템플릿을 삭제했습니다.` : "");
@@ -203,8 +209,8 @@ export function useContractTemplates({
             aria-label="템플릿 이름"
             aria-describedby="contract-template-name-error"
             value={name}
-            maxLength={TEMPLATE_NAME_MAX}
-            placeholder="템플릿 이름"
+            // 길이는 저장할 때 글자(코드 포인트)로 센다 — maxLength 는 UTF-16 단위라 이모지가 섞인 50자 이름을 말없이 잘랐다(PR-Agent)
+            placeholder="템플릿 이름(50자까지)"
             onChange={(e) => {
               setName(e.target.value);
               setNameError("");
