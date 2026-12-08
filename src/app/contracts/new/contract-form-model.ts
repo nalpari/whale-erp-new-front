@@ -68,13 +68,6 @@ export interface ContractForm {
   /** 관리자가 고른 주휴일. 비었거나 근무 요일이면 근무하지 않는 가장 뒤 요일로 본다(weeklyHolidayOf) */
   weeklyHoliday: Weekday | "";
   payMethod: PayMethod;
-  /**
-   * 사업장 규모 — true 면 상시 근로자 5인 이상. 5인 미만 사업장은 연장 · 야간 · 휴일 가산(제56조) · 연차유급휴가(제60조) 의무가 없다(근로기준법 시행령 별표 1).
-   * 이름은 급여명세서 「가산 적용」(is_premium_applied)과 맞췄다. 지금은 화면에서만 셈하는 시안이다 — api 에 저장할 칸이 아직 없어 보내지 않고,
-   * 저장된 계약을 다시 열 때는 연차 문구가 5인 미만 문구 그대로일 때만 5인 미만(false)이고, 그 밖은 알 수 없어 null(선택 안 됨)로 연다 —
-   * [서명 요청] 전에 다시 선택해야 한다(리뷰: 15시간 미만 · 고친 연차 문구로 저장한 5인 미만 계약이 5인 이상으로 열렸다). null 은 금액을 5인 이상으로 셈한다(2026-12-07 사용자 지정)
-   */
-  isPremiumApplied: boolean | null;
   /** 전자계약 · 종이 계약. 종이 계약은 날인본 파일과 함께 등록하면 발송 · 날인 없이 체결 완료다(CTR-23) */
   contractMethod: ContractMethod;
   /** 수습(정직원만) — 기간 1~3개월 · 임금 감액률 0~10% (노무사 확인 2026-10-14) */
@@ -92,14 +85,12 @@ export type HourField = (typeof HOUR_FIELDS)[number];
 export const DEFAULT_ANNUAL_LEAVE_TERMS = "근로기준법 제60조에 따라 연차유급휴가를 부여함";
 export const DEFAULT_SEVERANCE_PAY_TERMS = "계속근로기간 1년에 대하여 30일분의 퇴직금을 지급함";
 /**
- * 의무가 없을 때의 계약서 조항 기본 문구 — 4주 평균 주 15시간 미만은 연차(근로기준법 제18조 ③) · 퇴직금(퇴직급여법 제4조 ① 단서)이, 상시 근로자 5인 미만은
- * 연차(제60조, 시행령 별표 1)가 의무가 아니다. 그대로 두면 주지 않아도 될 연차 · 퇴직금을 계약서로 약속하게 된다(2026-12-07 사용자 지정)
+ * 의무가 없을 때의 계약서 조항 기본 문구 — 4주 평균 주 15시간 미만은 연차(근로기준법 제18조 ③) · 퇴직금(퇴직급여법 제4조 ① 단서)이 의무가 아니다.
+ * 그대로 두면 주지 않아도 될 연차 · 퇴직금을 계약서로 약속하게 된다(2026-12-07 사용자 지정). 사업장 규모(5인 미만) 문구는 두지 않는다 — 계약은 늘 가산 ·
+ * 연차를 주는 것으로 쓰고 가산 여부는 급여명세서에서 정하기로 했다(2026-12-08 사용자 결정)
  */
 export const UNDER_15_ANNUAL_LEAVE_TERMS = "1주 소정근로시간이 15시간 미만이라 연차유급휴가를 부여하지 않음";
-export const SMALL_BUSINESS_ANNUAL_LEAVE_TERMS = "상시 근로자 5인 미만 사업장으로 연차유급휴가를 부여하지 않음";
 export const UNDER_15_SEVERANCE_PAY_TERMS = "1주 소정근로시간이 15시간 미만이라 퇴직금을 지급하지 않음";
-const AUTO_ANNUAL_LEAVE_TERMS = new Set([DEFAULT_ANNUAL_LEAVE_TERMS, UNDER_15_ANNUAL_LEAVE_TERMS, SMALL_BUSINESS_ANNUAL_LEAVE_TERMS]);
-const AUTO_SEVERANCE_PAY_TERMS = new Set([DEFAULT_SEVERANCE_PAY_TERMS, UNDER_15_SEVERANCE_PAY_TERMS]);
 
 
 /** POST · PUT /contracts 본문. api 의 openapi.json 에서 만든 타입을 쓴다(pnpm openapi:types). 임시저장이면 계약 칸은 비워 보낼 수 있다 */
@@ -198,28 +189,30 @@ const span = (sh: string, eh: string): TimeSpan => ({ start: { hour: sh, minute:
  * 없이 바뀌지 않게(2026-12-07 사용자 결정, 근무를 바꾸거나 정직원으로 바꿀 때만 다시 계산). 이어 쓰기 · 수정 요청 고치기가 이 값으로
  * 연다. 재계약은 새 계약이라 renewalFromDetail 이 계산값으로 연다.
  */
-/**
- * 근무 시간 · 사업장 규모를 따라 바뀌는 처음 값을 맞춘다 — 폼을 고칠 때마다 부른다(2026-12-07 사용자 지정).
- * 4대보험 체크는 사장님이 정한다 — 화면은 가입 대상인지 문구로만 알린다(자동 체크는 하지 않기로, 2026-12-07 사용자 지정).
- * - 연차휴가 · 퇴직금: 칸이 기본 문구(세 가지 중 하나)일 때만 지금 조건의 기본 문구로 바꾼다. 관리자가 고쳐 쓴 문구 · 비운 칸은 그대로 둔다.
- *   근무 요일을 고르기 전(주 0시간)은 보통 문구다.
- */
-/** 처음 값을 다시 정할 조건 — 주 15시간 미만인가 · 사업장 규모. 이 값이 바뀐 고침에만 withAutoFields 를 부른다(리뷰: 상관없는 칸을 고쳐도
- * 저장된 조항이 말없이 바뀌었고, 직접 친 기본 문구가 덮어써졌다) */
-export function autoFieldsKey(f: ContractForm): string {
+const underFifteen = (f: ContractForm) => {
   const weekly = weeklyHours(f);
-  return `${weekly > 0 && weekly < 15}/${f.isPremiumApplied}`;
-}
+  return weekly > 0 && weekly < 15;
+};
+/** 그 조건에서 화면이 채우는 연차 · 퇴직금 기본 문구. 근무 요일을 고르기 전(주 0시간)은 보통 문구다 */
+const autoTermsOf = (f: ContractForm) =>
+  underFifteen(f)
+    ? { annual: UNDER_15_ANNUAL_LEAVE_TERMS, severance: UNDER_15_SEVERANCE_PAY_TERMS }
+    : { annual: DEFAULT_ANNUAL_LEAVE_TERMS, severance: DEFAULT_SEVERANCE_PAY_TERMS };
 
-export function withAutoFields(f: ContractForm): ContractForm {
-  const weekly = weeklyHours(f);
-  const under15 = weekly > 0 && weekly < 15;
-  const annual = under15 ? UNDER_15_ANNUAL_LEAVE_TERMS : f.isPremiumApplied === false ? SMALL_BUSINESS_ANNUAL_LEAVE_TERMS : DEFAULT_ANNUAL_LEAVE_TERMS;
-  const severance = under15 ? UNDER_15_SEVERANCE_PAY_TERMS : DEFAULT_SEVERANCE_PAY_TERMS;
-  let next = f;
-  if (AUTO_ANNUAL_LEAVE_TERMS.has(f.annualLeaveTerms) && f.annualLeaveTerms !== annual) next = { ...next, annualLeaveTerms: annual };
-  if (AUTO_SEVERANCE_PAY_TERMS.has(f.severancePayTerms) && f.severancePayTerms !== severance) next = { ...next, severancePayTerms: severance };
-  return next;
+/**
+ * 근무를 고쳐 주 15시간 미만 · 이상이 바뀌면 연차휴가 · 퇴직금 기본 문구를 맞춘다 — 폼을 고칠 때마다 부른다(2026-12-07 사용자 지정).
+ * 칸 문구가 바로 전 조건에서 화면이 채운 문구와 같을 때만 바꾼다 — 관리자가 고쳐 쓴 문구 · 비운 칸 · 다시 연 계약에 저장돼 있던 다른 문구는
+ * 건드리지 않는다(ip-code-review: 다시 연 계약의 「부여함」이 모르게 「부여하지 않음」으로 바뀌었다). 조건이 그대로면 아무것도 바꾸지 않는다.
+ * 4대보험 체크는 사장님이 정한다 — 화면은 가입 대상인지 문구로만 알린다.
+ */
+export function withAutoFields(prev: ContractForm, next: ContractForm): ContractForm {
+  if (underFifteen(prev) === underFifteen(next)) return next;
+  const before = autoTermsOf(prev);
+  const after = autoTermsOf(next);
+  let out = next;
+  if (next.annualLeaveTerms === before.annual) out = { ...out, annualLeaveTerms: after.annual };
+  if (next.severancePayTerms === before.severance) out = { ...out, severancePayTerms: after.severance };
+  return out;
 }
 
 export function editableForm(f: ContractForm): ContractForm {
@@ -273,7 +266,6 @@ export function initialForm(storeId = ""): ContractForm {
     dayTimes: {},
     weeklyHoliday: "",
     payMethod: "ACCOUNT",
-    isPremiumApplied: true,
     contractMethod: "ELECTRONIC",
     probation: false,
     probationMonths: "3",
@@ -363,9 +355,6 @@ export function fromDetail(d: ContractDetail): ContractForm {
     dayTimes: d.employmentType === "PART_TIME" ? Object.fromEntries(d.workDays.map((w) => [w.weekday, timesFrom(w)])) : {},
     weeklyHoliday: d.weeklyHoliday ?? "",
     payMethod: d.payMethod ?? base.payMethod,
-    // api 칸이 생기기 전까지는 저장된 연차 문구로 규모를 거꾸로 읽는다 — 5인 미만으로 임시저장한 계약을 이어 쓰면 5인 이상으로 열려, 다른 칸을 고칠 때
-    // 연차 문구가 말없이 「부여함」으로 돌아가고 상세 예상 급여도 1.5배로 셈했다(리뷰)
-    isPremiumApplied: d.annualLeaveTerms === SMALL_BUSINESS_ANNUAL_LEAVE_TERMS ? false : null,
     contractMethod: d.contractMethod ?? base.contractMethod,
     probation: d.probationMonths != null,
     probationMonths: d.probationMonths === 1 || d.probationMonths === 2 ? (String(d.probationMonths) as "1" | "2") : "3",
@@ -557,20 +546,12 @@ export const PAY_RATES: Record<HourField, number> = {
   monthlyOvertimeHours: 1.5,
   baseNightHours: 0.5,
 };
-/** 5인 미만 사업장(가산 없음) 배율 — 연장은 일한 만큼 1배, 야간은 기본급에 이미 1배로 들어 있어 더하지 않는다 */
-export const PAY_RATES_NO_PREMIUM: Record<HourField, number> = {
-  baseHours: 1,
-  monthlyOvertimeHours: 1,
-  baseNightHours: 0,
-};
-
 /** 정직원 급여. 월급여 = 급여 항목 합계 + 비과세 합계, 연봉 = 월급여 × 12. 칸이 비었거나 틀리면 그 줄은 0 원 */
 export function fullTimePay(f: ContractForm) {
   const wage = wageOf(f);
   const items = HOUR_FIELDS.map((key) => {
     const hours = hoursOf(f[key]);
-    const rate = (f.isPremiumApplied === false ? PAY_RATES_NO_PREMIUM : PAY_RATES)[key];
-    return { key, amount: hours === null || Number.isNaN(hours) ? 0 : Math.round(hours * wage * rate) };
+    return { key, amount: hours === null || Number.isNaN(hours) ? 0 : Math.round(hours * wage * PAY_RATES[key]) };
   });
   const payTotal = items.reduce((sum, i) => sum + i.amount, 0);
   const taxFree = wonOf(f.mealAllowance) + wonOf(f.carAllowance) + wonOf(f.childcareAllowance);
@@ -691,7 +672,7 @@ export const isMinor = (f: Pick<ContractForm, "birthDate" | "startDate">) =>
 export type ProblemField =
   | "name" | "phone" | "birthDate" | "gender" | "storeId" | "jobTitle" | "employmentFile" | "startDate" | "endDate"
   | "days" | "work" | "rest" | "schedule" | "wage" | "allowances" | "hours" | "weeklyHoliday" | "payDay"
-  | "probationMonths" | "probationRate" | "probationWage" | "isPremiumApplied";
+  | "probationMonths" | "probationRate" | "probationWage";
 export type Problem = { field: ProblemField; message: string };
 
 /**
@@ -718,8 +699,6 @@ export function fieldProblems(
   if (!f.storeId) add("storeId", "소속 근무지를 선택하세요.");
   if (!f.jobTitle.trim()) add("jobTitle", "직무를 입력해 주세요.");
   // 종이 계약 등록은 당사자가 모두 날인한 근로계약서가 있어야 한다(CTR-23). 임시저장은 파일 없이 둔다
-  // 사업장 규모는 [서명 요청] · [종이 계약 등록] 전에 꼭 선택한다 — 다시 연 계약은 알 수 없으면 선택 안 됨(null)으로 열린다(리뷰, 2026-12-07)
-  need("isPremiumApplied", f.isPremiumApplied === null, "사업장 규모를 선택해 주세요.");
   if (f.contractMethod === "PAPER" && !temporary && !hasEmploymentFile) add("employmentFile", "당사자가 모두 서명한 근로계약서 파일을 올려 주세요.");
   need("startDate", !f.startDate, "계약 시작일을 입력해 주세요.");
   // 재계약은 직전 계약 시작일 다음 날부터 — 그 뒤로는 직전 계약과 겹쳐도 된다(WHALEERP-156, 2026-10-26 김민식 · 재영 확인)

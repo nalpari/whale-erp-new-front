@@ -40,7 +40,7 @@ function Named({ name, children }: { name: string; children: ReactNode }) {
 }
 
 /**
- * [근로계약 보기] 카드 안 — 급여명세서와 견줄 값(근무 · 시급 · 사업장 규모 · 급여 항목 · 비과세 항목 · 예상 금액 · 4대보험)만, 근로계약 상세와 같은
+ * [근로계약 보기] 카드 안 — 급여명세서와 견줄 값(근무 · 시급 · 급여 항목 · 비과세 항목 · 예상 금액 · 4대보험)만, 근로계약 상세와 같은
  * 요약 띠(SummaryStrip) · 상세 표(DetailTable)로 그린다. 금액은 상세와 같은 함수(fullTimePay · partTimeRows)로 셈한다(2026-12-07 사용자 지정)
  */
 /** 카드 제목 — 「근로계약」 옆에 상태 꼬리표. 요약 띠에 상태까지 다섯 칸이면 카드 폭에서 상태가 둘째 줄로 꺾여(2026-12-07 사용자 지적) 제목 옆으로 옮겼다 */
@@ -56,8 +56,11 @@ export function ContractPeekTitle({ c, statuses }: { c: ContractDetail; statuses
 export function ContractPeekContent({
   c,
   labels,
+  contractChanged = false,
 }: {
   c: ContractDetail;
+  /** 급여 기간 중 근로계약이 바뀐 명세서(검토 사유 「기간 중 계약 변경」) — 날짜별로 나눠 계산해 이 계약 하나가 기준이 아니다 */
+  contractChanged?: boolean;
   labels: { employmentType: EnumValue[]; contractStatus: EnumValue[]; weekday: EnumValue[] };
 }) {
   const dayLabel = (d: string) => labelOf(labels.weekday, d);
@@ -70,10 +73,6 @@ export function ContractPeekContent({
   const workGroups = workDayGroups(c.workDays, dayLabel);
   const hoursAndPay = (h: number | null | undefined, amount: number | null) => <DetailValues items={[hours(h), won(amount)]} />;
   const rows = [
-    // 사업장 규모는 표 맨 위 — 아래 연장 · 야간 금액(1배 · 1.5배)과 급여명세서 가산 스위치를 정하는 전제라서. 근로 정보 사이에 두면 흐름이 끊겼다(2026-12-07 사용자 지정).
-    // api 에 저장되기 전(WHALEERP-805)에는 fromDetail 이 연차 문구로 짐작한 값이다
-    // 알 수 없으면(null — api 저장 전, 연차 문구로 확인되지 않음) 줄을 두지 않는다(리뷰)
-    ...(form.isPremiumApplied === null ? [] : [{ label: "사업장 규모", value: form.isPremiumApplied ? "상시 근로자 5인 이상" : "상시 근로자 5인 미만" }]),
     {
       label: "근무요일 · 시간",
       multiline: true,
@@ -133,7 +132,12 @@ export function ContractPeekContent({
         ]}
       />
       <DetailTable labelWidth="w-[170px]" rows={rows} />
-      <GuideNote>이 급여명세서는 위 근로계약을 기준으로 작성되었습니다.</GuideNote>
+      {/* 계약이 바뀐 달은 날짜별로 나눠 계산해 위 계약 하나가 기준이라고 단정하지 않는다(ip-code-review) */}
+      <GuideNote>
+        {contractChanged
+          ? "이 달은 근로계약이 바뀌어 날짜별로 해당 근로계약을 기준으로 나누어 계산했습니다. 위는 마지막 근로계약입니다."
+          : "이 급여명세서는 위 근로계약을 기준으로 작성되었습니다."}
+      </GuideNote>
     </>
   );
 }

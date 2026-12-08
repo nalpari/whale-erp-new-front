@@ -434,8 +434,9 @@ export function PayslipReview({
           ? { value: hours.get(item.payslipItemId) ?? "", onChange: (text) => setHours((m) => new Map(m).set(item.payslipItemId, text)) }
           : undefined
       }
-      // 정직원 주휴수당은 기본급(시급 × 월 기본시간, 주휴 포함)에 들어 있어 따로 넣으면 두 번 준다 — 읽기 전용(2026-12-07 사용자 지정)
-      readOnly={!editable || (!isPartTime && item.itemCode === "WEEKLY_HOLIDAY_PAY")}
+      // 정직원 주휴수당은 기본급(시급 × 월 기본시간, 주휴 포함)에 들어 있어 따로 넣으면 두 번 준다 — 읽기 전용(2026-12-07 사용자 지정).
+      // 단 api 가 계산한 명세서(「기본급에 포함」, calculatedAmount 0)만 — 고용형태가 바뀐 달은 api 가 계산하지 않고 직접 입력을 바라므로 연다(ip-code-review)
+      readOnly={!editable || (!isPartTime && item.itemCode === "WEEKLY_HOLIDAY_PAY" && item.calculatedAmount !== null)}
       onChange={(text) => setText(item.payslipItemId, text)}
       onRemove={editable && item.itemCategory === "ADDITIONAL" ? () => setItems((l) => removeLine(l, item.payslipItemId)) : undefined}
     />

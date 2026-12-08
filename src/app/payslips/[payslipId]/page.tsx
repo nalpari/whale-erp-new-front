@@ -209,7 +209,13 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
     <ContractPeekProvider
       href={contractHref}
       title={<ContractPeekTitle c={contractDetail} statuses={contractStatuses} />}
-      content={<ContractPeekContent c={contractDetail} labels={{ employmentType: employmentTypes, contractStatus: contractStatuses, weekday: weekdays }} />}
+      content={
+        <ContractPeekContent
+          c={contractDetail}
+          labels={{ employmentType: employmentTypes, contractStatus: contractStatuses, weekday: weekdays }}
+          contractChanged={reviewReasons.some((r) => r.reviewReason === "CONTRACT_CHANGED")}
+        />
+      }
     >
       {page}
     </ContractPeekProvider>

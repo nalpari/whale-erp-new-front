@@ -98,7 +98,8 @@ export function HelpTip({
   }
   // Esc 는 툴팁만 닫는다 — 창 단계(capture)에서 먼저 받아 막아, 뒤에 열린 확인창까지 함께 닫히지 않게(리뷰)
   function closeOnEscape(e: KeyboardEvent) {
-    if (e.key !== "Escape") return;
+    // 도움말을 연 채 확인창(<dialog> showModal)이 뜨면 Esc 는 가장 안쪽인 확인창 몫이다 — 건드리지 않고 넘긴다(ip-code-review)
+    if (e.key !== "Escape" || document.querySelector("dialog:modal")) return;
     e.preventDefault();
     e.stopPropagation();
     hide();

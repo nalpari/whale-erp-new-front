@@ -54,7 +54,6 @@ import {
   withAutoFields,
   UNDER_15_ANNUAL_LEAVE_TERMS,
   UNDER_15_SEVERANCE_PAY_TERMS,
-  SMALL_BUSINESS_ANNUAL_LEAVE_TERMS,
   type Weekday,
 } from "./contract-form-model.ts";
 
@@ -734,29 +733,24 @@ test("partTimeRowFormula — 합계 줄 이름 옆 계산식: 주휴는 주 시�
   assert.equal(partTimeRowFormula("work", 16), undefined);
 });
 
-test("fullTimePay — 5인 미만(가산 없음)이면 연장은 1배, 야간 가산은 0원(2026-12-07 사용자 지정)", () => {
+test("fullTimePay — 계약은 늘 가산 기준: 연장 1.5배 · 야간 가산 0.5배(사업장 규모 선택은 뺐다, 2026-12-08 사용자 결정)", () => {
   const f = filled({ employmentType: "FULL_TIME", wage: "10,000", baseHours: "209", monthlyOvertimeHours: "10", baseNightHours: "20" });
   assert.deepEqual(fullTimePay(f).items.map((i) => i.amount), [2090000, 150000, 100000]);
-  assert.deepEqual(fullTimePay({ ...f, isPremiumApplied: false }).items.map((i) => i.amount), [2090000, 100000, 0]);
 });
 
-test("withAutoFields — 주 15시간 미만 · 5인 미만이면 연차 · 퇴직금 기본 문구를 바꾸고, 고쳐 쓴 문구는 두며(2026-12-07 사용자 지정)", () => {
-  const base = { ...initialForm(), days: ["SAT", "SUN"] as Weekday[], work: { start: { hour: "11", minute: "00" as const }, end: { hour: "20", minute: "00" as const } }, rest: { start: { hour: "12", minute: "00" as const }, end: { hour: "13", minute: "00" as const } } };
-  const over = withAutoFields(base); // 주 16시간 · 월 약 70시간
-  assert.equal(over.annualLeaveTerms, DEFAULT_ANNUAL_LEAVE_TERMS);
-  const under = withAutoFields({ ...base, days: ["SAT"] as Weekday[] }); // 주 8시간
-  assert.equal(under.annualLeaveTerms, UNDER_15_ANNUAL_LEAVE_TERMS);
-  assert.equal(under.severancePayTerms, UNDER_15_SEVERANCE_PAY_TERMS);
-  assert.equal(withAutoFields({ ...base, isPremiumApplied: false }).annualLeaveTerms, SMALL_BUSINESS_ANNUAL_LEAVE_TERMS);
-  assert.equal(withAutoFields({ ...base, days: ["SAT"] as Weekday[], annualLeaveTerms: "매년 3일 부여" }).annualLeaveTerms, "매년 3일 부여");
-});
-
-test("fromDetail — 5인 미만 연차 문구로 저장한 계약은 5인 미만으로 열고, 다른 칸을 고쳐도 연차 문구를 지킨다(리뷰, 2026-12-07)", () => {
-  const saved = fromDetail(detailOf({ annualLeaveTerms: SMALL_BUSINESS_ANNUAL_LEAVE_TERMS }));
-  assert.equal(saved.isPremiumApplied, false);
-  assert.equal(withAutoFields({ ...saved, jobTitle: "매니저" }).annualLeaveTerms, SMALL_BUSINESS_ANNUAL_LEAVE_TERMS);
-  // 연차 문구로 알 수 없으면 선택 안 됨(null) — [서명 요청] 전에 다시 선택해야 한다(리뷰)
-  assert.equal(fromDetail(detailOf()).isPremiumApplied, null);
-  assert.ok(fieldProblems({ ...fromDetail(detailOf()) }).some((p) => p.field === "isPremiumApplied"));
-  assert.ok(!fieldProblems({ ...fromDetail(detailOf()) }, true).some((p) => p.field === "isPremiumApplied"));
+test("withAutoFields — 주 15시간 미만 · 이상이 바뀌면 직전 자동 문구일 때만 연차 · 퇴직금 문구를 바꾼다(2026-12-07 사용자 지정 · ip-code-review)", () => {
+  const over = { ...initialForm(), days: ["SAT", "SUN"] as Weekday[], work: { start: { hour: "11", minute: "00" as const }, end: { hour: "20", minute: "00" as const } }, rest: { start: { hour: "12", minute: "00" as const }, end: { hour: "13", minute: "00" as const } } }; // 주 16시간
+  const under = { ...over, days: ["SAT"] as Weekday[] }; // 주 8시간
+  // 16 → 8시간: 자동 문구(부여함 · 지급함)면 15시간 미만 문구로
+  const down = withAutoFields(over, under);
+  assert.equal(down.annualLeaveTerms, UNDER_15_ANNUAL_LEAVE_TERMS);
+  assert.equal(down.severancePayTerms, UNDER_15_SEVERANCE_PAY_TERMS);
+  // 8 → 16시간: 15시간 미만 문구면 다시 보통 문구로
+  assert.equal(withAutoFields(down, { ...down, days: ["SAT", "SUN"] as Weekday[] }).annualLeaveTerms, DEFAULT_ANNUAL_LEAVE_TERMS);
+  // 고쳐 쓴 문구 · 비운 칸은 그대로
+  assert.equal(withAutoFields(over, { ...under, annualLeaveTerms: "매년 3일 부여" }).annualLeaveTerms, "매년 3일 부여");
+  assert.equal(withAutoFields(over, { ...under, annualLeaveTerms: "" }).annualLeaveTerms, "");
+  // 조건이 그대로면 아무것도 바꾸지 않는다 — 주 8시간인데 「부여함」을 둔 다시 연 계약도 다른 칸을 고칠 때 건드리지 않는다
+  const reopened = { ...under, annualLeaveTerms: DEFAULT_ANNUAL_LEAVE_TERMS };
+  assert.equal(withAutoFields(reopened, { ...reopened, jobTitle: "매니저" }).annualLeaveTerms, DEFAULT_ANNUAL_LEAVE_TERMS);
 });

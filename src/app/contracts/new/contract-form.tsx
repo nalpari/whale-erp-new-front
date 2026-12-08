@@ -52,7 +52,6 @@ import {
   withStore,
   type ContractForm as Form,
   withAutoFields,
-  autoFieldsKey,
   UNDER_15_ANNUAL_LEAVE_TERMS,
   UNDER_15_SEVERANCE_PAY_TERMS,
   type CreateContractBody,
@@ -96,11 +95,6 @@ const HELP = "text-[12px] leading-[1.5] text-erp-brand";
 const EMPLOYMENT_DESC = { FULL_TIME: "월급/연봉 기준으로 급여 계산", PART_TIME: "근무시간에 따라 시급으로 급여 계산" } as const;
 // 계좌는 관리자가 입력하지 않는다 — 직원이 앱에서 서명할 때 신고 정보(은행 · 급여 계좌)로 넣는다(api StaffTaxProfile, 2026-11-16 사용자 지정)
 const PAY_METHOD_DESC = { ACCOUNT: "직원이 앱에서 계좌 입력", CASH: "매장에서 직접 현금 지급" } as const;
-// 사업장 규모 선택 카드 — 5인 미만이면 연장 · 야간 가산과 연차휴가 의무가 빠진다(2026-12-07 사용자 지정, 시안 · 저장은 api 칸이 생긴 뒤)
-const PREMIUM_ITEMS = [
-  { value: "APPLIED", title: "상시 근로자 5인 이상", desc: "연장 · 야간 가산 · 연차휴가 적용" },
-  { value: "NONE", title: "상시 근로자 5인 미만", desc: "가산 · 연차휴가 의무 없음" },
-] as const;
 const PROBATION_DESC = { NONE: "수습기간 없이 계약한 시급 적용", APPLY: "최대 3개월 · 최저시급의 90% 이상 적용" } as const;
 const METHOD_DESC = { ELECTRONIC: "직원전용 앱으로 발송 · 직원이 직접 서명", PAPER: "서명된 계약서 첨부 · 별도 발송 없음" } as const;
 
@@ -134,7 +128,7 @@ function ChoiceCards<T extends string>({
 }: {
   name: string;
   items: { value: T; title: string; desc?: string; disabled?: boolean }[];
-  value: T | "";
+  value: T;
   onChange: (value: T) => void;
 }) {
   return (
@@ -521,13 +515,9 @@ export function ContractForm({
     // 재계약은 renewalFromDetail 이 이미 계산값으로 채워 여기서 그대로 지난다
     initial ? withStore(editableForm(initial), initial.storeId, stores) : withStore(initialForm(), initialStoreIdOf(branches, stores, listStoreId), stores),
   );
-  // 고칠 때마다 근무 시간 · 사업장 규모를 따르는 처음 값(연차 · 퇴직금 기본 문구)을 맞춘다(withAutoFields, 2026-12-07 사용자 지정)
-  // 조건(주 15시간 미만 · 사업장 규모)이 바뀐 고침에만 맞춘다 — 여는 순간이나 상관없는 칸을 고칠 때 저장된 조항을 바꾸지 않는다(리뷰)
+  // 고칠 때마다 주 15시간 미만 · 이상이 바뀌면 연차 · 퇴직금 기본 문구를 맞춘다 — 직전 조건의 자동 문구일 때만(withAutoFields, 2026-12-07 사용자 지정 · ip-code-review)
   const setForm = (update: Form | ((f: Form) => Form)) =>
-    setFormRaw((prev) => {
-      const next = typeof update === "function" ? update(prev) : update;
-      return autoFieldsKey(prev) === autoFieldsKey(next) ? next : withAutoFields(next);
-    });
+    setFormRaw((prev) => withAutoFields(prev, typeof update === "function" ? update(prev) : update));
   // 저장을 한 번 누른 뒤부터 막는 이유를 보인다. 처음부터 빨간 줄을 띄우지 않는다.
   const router = useRouter();
   const toast = useToast();
@@ -1261,27 +1251,6 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
         </FormGroup>
 
         <FormGroup roomy divided title="임금">
-          {/* 연장 · 야간 가산은 임금 맨 위 — 시급보다 먼저 정하는 사업장 조건이라 아래 예상 월급 · 급여 표가 이 값으로 셈된다(2026-12-07 사용자 지정) */}
-          <div className="grid grid-cols-4 gap-[18px]">
-            {/* 사업장 규모 — 급여 지급 방식과 같은 큰 선택 카드 두 칸. 정직원 고정 연장 · 야간 수당과 연차 기본 문구가 따른다. api 칸이 생기기 전이라 저장 · 급여명세서 연동은 아직 없다(2026-12-07 사용자 지정) */}
-            <div className="col-span-2 flex">
-              <Group label="사업장 규모" required errors={errs.isPremiumApplied}>
-                <ChoiceCards
-                  name="isPremiumApplied"
-                  value={form.isPremiumApplied === null ? "" : form.isPremiumApplied ? "APPLIED" : "NONE"}
-                  onChange={(v) => set("isPremiumApplied", v === "APPLIED")}
-                  items={PREMIUM_ITEMS.map((i) => ({ ...i }))}
-                />
-                {/* 상시 근로자 수를 정직원만 세는 실수가 잦다 — 아르바이트도 포함된다(근로기준법 시행령 제7조의2) */}
-                <span className={`flex items-start gap-[6px] break-keep ${HELP}`}>
-                  <span className="mt-[2px] flex">
-                    <GuideIcon />
-                  </span>
-                  상시 근로자 수에는 정직원 · 계약직 · 아르바이트가 모두 포함됩니다.
-                </span>
-              </Group>
-            </div>
-          </div>
           {/* 급여 표 — 흰 칸은 입력, 회색 칸은 셈한 값이다(현업 엑셀 견본, 2026-10-13). */}
           {/* 시급 · 월급 · 연봉 한 줄이 소정근로시간 표 위에 있다(데모 확인 2026-10-15). 생년월일 · 근무요일 줄처럼 3등분한다(파트타이머는 시급 · 주급 · 월급 · 연봉 4등분, 2026-11-16 사용자 지정 — 전엔 셋째 칸을 비웠다). 시급은 고용 형태와 상관없이 한 칸이다(2026-10-12 재영). */}
           <div className="grid grid-cols-4 gap-[18px]">
