@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-08
+* **Update**: [운영 알림](/notify.md) — 알림 템플릿 수정 화면을 수정 권한이 없으면 조회 전용으로(WHALEERP-737, PR #346 봇 리뷰): 입력 칸 · 변수 단추 · 줄 추가 · 삭제를 `fieldset disabled` 로 막고, 사용 스위치 자리에 저장된 사용 여부를 배지(사용 · 사용 안 함)로 보인다. 전엔 띠만 뜨고 입력은 그대로 움직였고 사용 여부가 상세에서 사라졌다.
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 「계약은 가산 기준 · 5인 미만인 달은 명세서에서 가산하지 않을 수 있음」을 알리는 안내(작성 화면 급여 표 아래 · 연장 · 야간 툴팁, 명세서 스위치 도움말 · 끈 달의 스위치 아래 안내, 2026-12-08 사용자 결정).
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 근로계약서 작성의 사업장 규모 선택을 뺐다(계약은 늘 가산, 가산 여부는 급여명세서 스위치 — 사용자 결정). 연차 · 퇴직금 자동 문구는 직전 자동 문구일 때만, 정직원 주휴수당은 api 가 계산했을 때만 읽기 전용, 근로계약 보기 카드는 계약이 바뀐 달 안내를 달리한다(PR #368 ip-code-review).
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 이용약관 관리 브라우저 검수 후속: 등록 · 수정 창 버전 칸(160px) 오류 문구가 낱말 중간(「주세 / 요.」)에서 꺾여 칸 줄에 `break-keep` 을 줬다. NUL 검사가 소스에 NUL 문자 그대로 들어가 git 이 `terms-version-view.ts` · 테스트를 바이너리로 보던 것을 `\u0000` 이스케이프로 바꿨다(동작 같음).
@@ -54,6 +55,7 @@
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [Payslips screen](/screens/payslips.md) · [Staff members screen](/screens/staff-members.md) — 근로계약서 작성 · 이어 쓰기 · 상세 다듬기(사용자 지정): 계약서 파일 이름 「서명 요청본」(전 보낸 원본) · 「서명 완료본」(전 처리 완료본, api enum 과 같게), 칸 배치를 사고 순서로, 주휴일 요일 칸, 근로 조건 줄 가로선, 합계 줄 칸 합치기(DataTable `span` · FormGroup `divided`), 임시저장은 머물고 저장 뒤엔 상세로, 확인창 문구 · 버튼 이름, [직원 정보 수정] 자리, 긴 상세(근로계약 · 급여명세서) 맨 아래 버튼 묶음, 「새로 고쳐」 → 「새로고침해」, 저장 뒤 「필터 적용 중」이 잘못 켜지던 것(근로계약 · TO-DO).
 
 ## 2026-12-01
+* **Update**: [Whale ERP Frontend](/whale-erp-front.md) · [운영 알림](/notify.md) — 알림 템플릿 관리를 메뉴 권한으로 막는다(WHALEERP-737, 2026-11-20 김지영 결정): 화면을 `/platform/notification-templates` 에서 `/notification-templates` 로 옮기고(api 메뉴 행 · 권한 가드와 같은 주소, 옛 주소는 남기지 않음), 임시 메뉴 `PENDING_PLATFORM_MENU` 와 헤더 끼워 넣기를 지웠다. 등록 권한이 없으면 [등록], 수정 권한이 없으면 [저장] · [기본 문구로 되돌리기] · 사용 여부를 숨기고 「수정 권한이 없어 내용만 볼 수 있습니다.」 띠를 둔다.
 * **Update**: spec-store `S-STRINF` 에 브레이크 타임 평일 · 주말 · 정기 휴무와 영업시간 분리 · 슬라이드 조작 위치를 반영해 P-20261201-170949-826c 로 올렸다(승인 대기).
 * **Update**: [점포 관리](/stores.md) — 정기 휴무는 앱 표시용이고 영업시간 입력과 따로다(사용자 지정): 휴무로 고른 요일도 영업시간 줄을 두고 입력받는다(등록 · 수정 · 상세), 브레이크도 휴무 요일에 넣는다. 데모 · 목업 · 1팀 ERD 메모를 맞췄다.
 * **Update**: [점포 관리](/stores.md) — 브레이크 타임을 평일(월~금) · 주말(토 · 일) 두 값으로 받는다(사용자 결정). 따로 테이블을 두지 않고 저장할 때 그 묶음 요일의 `store_business_hours` 행에 같은 값을 넣는다(정기 휴무 요일 제외). 상세는 「브레이크 타임 | 평일 … | 주말 …」 한 줄. 데모 · 목업(화면정의서 3) · 1팀 ERD 메모를 맞췄다.

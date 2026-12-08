@@ -10,7 +10,7 @@ import { TemplateList } from "./template-list";
 // 알림 템플릿 관리 목록(#575 · #579, 목업 notify/templates.html · 데모 pages/notify/templates.mjs). 플랫폼 운영자 전용.
 // 채널 탭 넷(운영 알림 · 앱 푸시 · 메일 · 알림톡). 화면 상태(채널 · 쪽 · 건수)는 URL 에만 둔다.
 // 지우는 길은 없고 사용 안 함으로 끈다(운영 정책 NTF-21). 승인 상태도 두지 않는다(NOTIFY-6).
-export default async function NotificationTemplatesPage({ searchParams }: PageProps<"/platform/notification-templates">) {
+export default async function NotificationTemplatesPage({ searchParams }: PageProps<"/notification-templates">) {
   const query = parseTemplateQuery(await searchParams);
   let channels: EnumValue[] = [];
   let data: ListData | null = null;
@@ -38,7 +38,7 @@ export default async function NotificationTemplatesPage({ searchParams }: PagePr
             <div className="flex flex-col items-center gap-[16px] py-[80px] text-[14px] text-erp-muted">
               <p>{failure}</p>
               {!failure.includes("권한") && (
-                <Button variant="off" href={`/platform/notification-templates?channel=${query.channel}`}>
+                <Button variant="off" href={`/notification-templates?channel=${query.channel}`}>
                   다시 시도
                 </Button>
               )}
