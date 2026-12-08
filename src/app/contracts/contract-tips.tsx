@@ -141,7 +141,7 @@ export const OVERTIME_TIP: ReactNode = (
     </TipSection>
     <TipSection title="3) 급여명세서에서는">
       <Dots
-        items={["실제 연장근로가 입력한 시간보다 많으면, 그 차이만큼 연장근로수당을 더 지급합니다.", "5인 미만 사업장은 가산 없이(1배) 계산됩니다."]}
+        items={["실제 연장근로가 입력한 시간보다 많으면, 그 차이만큼 연장근로수당을 더 지급합니다.", "근로계약서는 가산수당을 적용한 금액으로 작성됩니다. 상시 근로자 5인 미만인 달에는 급여명세서에서 가산하지 않을 수 있습니다."]}
       />
     </TipSection>
   </TipFrame>
@@ -174,7 +174,7 @@ export const NIGHT_TIP: ReactNode = (
       />
     </TipSection>
     <TipSection title="3) 급여명세서에서는">
-      <Dots items={["야간근로수당은 실제 근무에 맞춰 관리자가 입력합니다."]} />
+      <Dots items={["야간근로수당은 실제 근무에 맞춰 관리자가 입력합니다.", "상시 근로자 5인 미만인 달에는 급여명세서에서 가산하지 않을 수 있습니다."]} />
     </TipSection>
   </TipFrame>
 );

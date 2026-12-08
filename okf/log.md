@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-08
+* **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 「계약은 가산 기준 · 5인 미만인 달은 명세서에서 가산하지 않을 수 있음」을 알리는 안내(작성 화면 급여 표 아래 · 연장 · 야간 툴팁, 명세서 스위치 도움말 · 끈 달의 스위치 아래 안내, 2026-12-08 사용자 결정).
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 근로계약서 작성의 사업장 규모 선택을 뺐다(계약은 늘 가산, 가산 여부는 급여명세서 스위치 — 사용자 결정). 연차 · 퇴직금 자동 문구는 직전 자동 문구일 때만, 정직원 주휴수당은 api 가 계산했을 때만 읽기 전용, 근로계약 보기 카드는 계약이 바뀐 달 안내를 달리한다(PR #368 ip-code-review).
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 이용약관 관리 브라우저 검수 후속: 등록 · 수정 창 버전 칸(160px) 오류 문구가 낱말 중간(「주세 / 요.」)에서 꺾여 칸 줄에 `break-keep` 을 줬다. NUL 검사가 소스에 NUL 문자 그대로 들어가 git 이 `terms-version-view.ts` · 테스트를 바이너리로 보던 것을 `\u0000` 이스케이프로 바꿨다(동작 같음).
 
