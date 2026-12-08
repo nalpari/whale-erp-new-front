@@ -11,6 +11,8 @@ export function InProgressBoxes({ list, statusLabel }: { list: InProgressContrac
     <div className="mt-[12px] flex flex-col gap-[6px]">
       {list.map((c) => (
         <dl key={c.contractId} className="flex flex-col gap-[6px] rounded-[8px] bg-erp-thead-bg px-[16px] py-[12px] text-[14px]">
+          {/* 상자 맨 위 제목 — 이 정보가 새로 쓰는 계약이 아니라 종료될 기존 계약임을 말한다. 제목 없이는 지금 쓰는 계약 요약으로 읽혔다(2026-12-07 사용자 지정) */}
+          <p className="border-b border-erp-thead-line pb-[6px] text-[13px] font-semibold text-erp-ink">기존 근로계약 정보</p>
           {(
             [
               ["직원", c.name ?? "-"],

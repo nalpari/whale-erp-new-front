@@ -1,9 +1,15 @@
 # Bundle history
 
 ## 2026-12-08
+* **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 「계약은 가산 기준 · 5인 미만인 달은 명세서에서 가산하지 않을 수 있음」을 알리는 안내(작성 화면 급여 표 아래 · 연장 · 야간 툴팁, 명세서 스위치 도움말 · 끈 달의 스위치 아래 안내, 2026-12-08 사용자 결정).
+* **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 근로계약서 작성의 사업장 규모 선택을 뺐다(계약은 늘 가산, 가산 여부는 급여명세서 스위치 — 사용자 결정). 연차 · 퇴직금 자동 문구는 직전 자동 문구일 때만, 정직원 주휴수당은 api 가 계산했을 때만 읽기 전용, 근로계약 보기 카드는 계약이 바뀐 달 안내를 달리한다(PR #368 ip-code-review).
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 이용약관 관리 브라우저 검수 후속: 등록 · 수정 창 버전 칸(160px) 오류 문구가 낱말 중간(「주세 / 요.」)에서 꺾여 칸 줄에 `break-keep` 을 줬다. NUL 검사가 소스에 NUL 문자 그대로 들어가 git 이 `terms-version-view.ts` · 테스트를 바이너리로 보던 것을 `\u0000` 이스케이프로 바꿨다(동작 같음).
 
 ## 2026-12-07
+* **Update**: [급여명세서](/screens/payslips.md) — [근로계약 보기]를 떠 있는 카드(끌어 옮기기 · 접기 · 닫기)로, 이 명세서를 계산한 계약 값만 보인다(2026-12-07 사용자 지정).
+* **Update**: [Whale ERP Front](/whale-erp-front.md) — 근로계약서 작성: 급여 지급 방식 → 임금지급일 순서, 월 기본시간(기본급), 대체 확인창 「기존 근로계약 정보」 제목(2026-12-07 사용자 지정).
+* **Update**: [급여명세서](/screens/payslips.md) — 가산 스위치 이름을 근로계약서 사업장 규모와 맞춰 「상시 근로자 5인 이상(연장 · 야간 · 휴일 가산수당 적용)」으로, 정직원 주휴수당 칸은 읽기 전용(기본급에 포함, 2026-12-07 사용자 지정).
+* **Update**: [Whale ERP Front](/whale-erp-front.md) — 근로계약서 작성 정리(통합테스트 반영, 2026-12-07 사용자 지정): 묶음 분리(계약 방식 · 고용 형태 · 근무 조건 · 임금), 사업장 규모 선택, 15시간 미만 · 5인 미만 연차 · 퇴직금 기본 문구, 외국인 안내, 도움말 툴팁(sticky) · 합계 줄 계산식.
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 월 근로시간 칸 이름 통일(WHALEERP-802, 2026-12-04 사용자 지정): 근로계약 작성 · 상세 급여 항목 표와 검사 문구를 「월 기본시간 · 월 고정 연장근로 · 기본시간 중 야간근로」로(전엔 월간 연장근무 · 기본시간 중 야간근무 — 「이번 달 예상 연장」으로 읽혔다). 데모 · 목업 같이. 값 · 계산은 그대로.
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — api PR #336 대조: 재동의 켜기 · 끄기 안내를 약관 종류로 갈랐다(직원 앱 재동의는 아직 없음 · 간주 동의는 관리자 사용 중 계정 · 직원 탈퇴 제외). 제목 · 본문 NUL 문자를 칸 아래로 먼저 막고, 「0시 배치」 주석을 매시 전환 배치로 고쳤다.
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 약관 재동의 409 `TERMS_AGREEMENT_REQUIRED`(api #336 새 코드, 첫 로그인 동의가 먼저)를 `TERMS_CHANGED` 처럼 문구를 보이고 `login-info` 를 다시 받아 첫 로그인 동의로 넘긴다.

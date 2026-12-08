@@ -186,10 +186,10 @@ export function partTimeRows(d: ContractDetail, dayLabel: (d: string) => string)
   });
   return [
     ...dayRows,
-    { key: "work", label: "소계", hours: hoursText(pay.workHours), amount: won(pay.workPay) },
-    { key: "holiday", label: "주휴수당", hours: hoursText(pay.holidayHours), amount: won(pay.holidayPay) },
-    { key: "weekly", label: "주급", amount: won(pay.weekly) },
-    { key: "monthly", label: "월급여", amount: won(pay.monthly) },
+    { key: "work", label: "기본급(1주)", hours: hoursText(pay.workHours), wage, amount: won(pay.workPay) },
+    { key: "holiday", label: "주휴수당(1주)", hours: hoursText(pay.holidayHours), wage, amount: won(pay.holidayPay) },
+    { key: "weekly", label: "예상 주급(세전)", amount: won(pay.weekly) },
+    { key: "monthly", label: "예상 월급(세전)", amount: won(pay.monthly) },
   ];
 }
 

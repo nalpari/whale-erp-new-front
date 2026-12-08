@@ -70,7 +70,7 @@ export const contractForm = (d) => ({ A, R }) => {
     [
       ["월 기본시간", num("209", "월 기본시간", { "data-pay-rate": "1" }), calc(won(basePay), "data-pay-amount")],
       ["월 고정 연장근로", num("0", "월 고정 연장근로", { "data-pay-rate": "1.5" }), calc("0", "data-pay-amount")],
-      ["기본시간 중 야간근로", num("0", "기본시간 중 야간근로", { "data-pay-rate": "0.5" }), calc("0", "data-pay-amount")],
+      ["월 야간근로(기본시간 내)", num("0", "월 야간근로(기본시간 내)", { "data-pay-rate": "0.5" }), calc("0", "data-pay-amount")],
       ["합계", "", calc(won(basePay), "data-pay-sum")],
     ],
   );
