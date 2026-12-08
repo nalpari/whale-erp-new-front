@@ -214,6 +214,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
           c={contractDetail}
           labels={{ employmentType: employmentTypes, contractStatus: contractStatuses, weekday: weekdays }}
           contractChanged={reviewReasons.some((r) => r.reviewReason === "CONTRACT_CHANGED")}
+          calculated={payslip.items.find((i) => i.itemCode === "BASE_PAY")?.calculatedAmount != null}
         />
       }
     >

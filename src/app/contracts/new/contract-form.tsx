@@ -517,7 +517,7 @@ export function ContractForm({
   );
   // 고칠 때마다 주 15시간 미만 · 이상이 바뀌면 연차 · 퇴직금 기본 문구를 맞춘다 — 직전 조건의 자동 문구일 때만(withAutoFields, 2026-12-07 사용자 지정 · ip-code-review)
   const setForm = (update: Form | ((f: Form) => Form)) =>
-    setFormRaw((prev) => withAutoFields(prev, typeof update === "function" ? update(prev) : update));
+    setFormRaw((prev) => withAutoFields(typeof update === "function" ? update(prev) : update));
   // 저장을 한 번 누른 뒤부터 막는 이유를 보인다. 처음부터 빨간 줄을 띄우지 않는다.
   const router = useRouter();
   const toast = useToast();

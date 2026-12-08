@@ -57,10 +57,13 @@ export function ContractPeekContent({
   c,
   labels,
   contractChanged = false,
+  calculated = true,
 }: {
   c: ContractDetail;
   /** 급여 기간 중 근로계약이 바뀐 명세서(검토 사유 「기간 중 계약 변경」) — 날짜별로 나눠 계산해 이 계약 하나가 기준이 아니다 */
   contractChanged?: boolean;
+  /** api 가 기본급을 계산했는가 — 고용형태가 바뀐 달은 계산하지 않고 직접 입력을 바란다(api isEmploymentMixed) */
+  calculated?: boolean;
   labels: { employmentType: EnumValue[]; contractStatus: EnumValue[]; weekday: EnumValue[] };
 }) {
   const dayLabel = (d: string) => labelOf(labels.weekday, d);
@@ -134,9 +137,11 @@ export function ContractPeekContent({
       <DetailTable labelWidth="w-[170px]" rows={rows} />
       {/* 계약이 바뀐 달은 날짜별로 나눠 계산해 위 계약 하나가 기준이라고 단정하지 않는다(ip-code-review) */}
       <GuideNote>
-        {contractChanged
-          ? "이 달은 근로계약이 바뀌어 날짜별로 해당 근로계약을 기준으로 나누어 계산했습니다. 위는 마지막 근로계약입니다."
-          : "이 급여명세서는 위 근로계약을 기준으로 작성되었습니다."}
+        {!calculated && contractChanged
+          ? "이 달은 고용형태가 바뀌어 기본급 · 주휴수당 · 연장근로수당이 자동 계산되지 않았습니다. 위는 마지막 근로계약입니다."
+          : contractChanged
+            ? "이 달은 근로계약이 바뀌어 날짜별로 해당 근로계약을 기준으로 나누어 계산했습니다. 위는 마지막 근로계약입니다."
+            : "이 급여명세서는 위 근로계약을 기준으로 작성되었습니다."}
       </GuideNote>
     </>
   );

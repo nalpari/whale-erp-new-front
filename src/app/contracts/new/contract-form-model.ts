@@ -68,6 +68,11 @@ export interface ContractForm {
   /** 관리자가 고른 주휴일. 비었거나 근무 요일이면 근무하지 않는 가장 뒤 요일로 본다(weeklyHolidayOf) */
   weeklyHoliday: Weekday | "";
   payMethod: PayMethod;
+  /**
+   * 화면이 채운 연차 · 퇴직금 기본 문구가 따르는 조건(주 15시간 미만인가). 새로 쓰는 계약만 두고, 다시 연 계약(이어 쓰기 · 재계약 · 수정 요청)은
+   * 없다 — 저장된 문구가 화면이 채운 것인지 알 수 없어 자동으로 바꾸지 않는다(ip-code-review). 보내지 않는다
+   */
+  autoTerms?: { under15: boolean };
   /** 전자계약 · 종이 계약. 종이 계약은 날인본 파일과 함께 등록하면 발송 · 날인 없이 체결 완료다(CTR-23) */
   contractMethod: ContractMethod;
   /** 수습(정직원만) — 기간 1~3개월 · 임금 감액률 0~10% (노무사 확인 2026-10-14) */
@@ -189,30 +194,34 @@ const span = (sh: string, eh: string): TimeSpan => ({ start: { hour: sh, minute:
  * 없이 바뀌지 않게(2026-12-07 사용자 결정, 근무를 바꾸거나 정직원으로 바꿀 때만 다시 계산). 이어 쓰기 · 수정 요청 고치기가 이 값으로
  * 연다. 재계약은 새 계약이라 renewalFromDetail 이 계산값으로 연다.
  */
-const underFifteen = (f: ContractForm) => {
+/** 주 15시간 미만인가 — 근무 요일을 바꾸는 중간(주 0시간)은 판단하지 않는다(null). 0시간을 15시간 이상 쪽으로 세면 요일만 바꿔도 경계를 넘은 것으로 봤다(ip-code-review) */
+const underFifteenOf = (f: ContractForm): boolean | null => {
   const weekly = weeklyHours(f);
-  return weekly > 0 && weekly < 15;
+  return weekly > 0 ? weekly < 15 : null;
 };
-/** 그 조건에서 화면이 채우는 연차 · 퇴직금 기본 문구. 근무 요일을 고르기 전(주 0시간)은 보통 문구다 */
-const autoTermsOf = (f: ContractForm) =>
-  underFifteen(f)
+/** 그 조건에서 화면이 채우는 연차 · 퇴직금 기본 문구 */
+const autoTermsOf = (under15: boolean) =>
+  under15
     ? { annual: UNDER_15_ANNUAL_LEAVE_TERMS, severance: UNDER_15_SEVERANCE_PAY_TERMS }
     : { annual: DEFAULT_ANNUAL_LEAVE_TERMS, severance: DEFAULT_SEVERANCE_PAY_TERMS };
 
 /**
- * 근무를 고쳐 주 15시간 미만 · 이상이 바뀌면 연차휴가 · 퇴직금 기본 문구를 맞춘다 — 폼을 고칠 때마다 부른다(2026-12-07 사용자 지정).
- * 칸 문구가 바로 전 조건에서 화면이 채운 문구와 같을 때만 바꾼다 — 관리자가 고쳐 쓴 문구 · 비운 칸 · 다시 연 계약에 저장돼 있던 다른 문구는
- * 건드리지 않는다(ip-code-review: 다시 연 계약의 「부여함」이 모르게 「부여하지 않음」으로 바뀌었다). 조건이 그대로면 아무것도 바꾸지 않는다.
+ * 새로 쓰는 계약에서 근무를 고쳐 주 15시간 미만 · 이상이 바뀌면 연차휴가 · 퇴직금 기본 문구를 맞춘다 — 폼을 고칠 때마다 부른다(2026-12-07 사용자 지정).
+ * 칸 문구가 화면이 그 전에 채운 문구와 같을 때만 바꾸고(관리자가 고쳐 쓴 문구 · 비운 칸은 그대로), 다시 연 계약(autoTerms 없음)은 바꾸지 않는다(ip-code-review).
  * 4대보험 체크는 사장님이 정한다 — 화면은 가입 대상인지 문구로만 알린다.
  */
-export function withAutoFields(prev: ContractForm, next: ContractForm): ContractForm {
-  if (underFifteen(prev) === underFifteen(next)) return next;
-  const before = autoTermsOf(prev);
-  const after = autoTermsOf(next);
-  let out = next;
-  if (next.annualLeaveTerms === before.annual) out = { ...out, annualLeaveTerms: after.annual };
-  if (next.severancePayTerms === before.severance) out = { ...out, severancePayTerms: after.severance };
-  return out;
+export function withAutoFields(f: ContractForm): ContractForm {
+  if (!f.autoTerms) return f;
+  const under15 = underFifteenOf(f);
+  if (under15 === null || under15 === f.autoTerms.under15) return f;
+  const before = autoTermsOf(f.autoTerms.under15);
+  const after = autoTermsOf(under15);
+  return {
+    ...f,
+    autoTerms: { under15 },
+    annualLeaveTerms: f.annualLeaveTerms === before.annual ? after.annual : f.annualLeaveTerms,
+    severancePayTerms: f.severancePayTerms === before.severance ? after.severance : f.severancePayTerms,
+  };
 }
 
 export function editableForm(f: ContractForm): ContractForm {
@@ -266,6 +275,8 @@ export function initialForm(storeId = ""): ContractForm {
     dayTimes: {},
     weeklyHoliday: "",
     payMethod: "ACCOUNT",
+    // 새 계약은 보통 문구(부여함 · 지급함)로 시작한다 — 주 15시간 미만이 되면 withAutoFields 가 바꾼다
+    autoTerms: { under15: false },
     contractMethod: "ELECTRONIC",
     probation: false,
     probationMonths: "3",
@@ -355,6 +366,8 @@ export function fromDetail(d: ContractDetail): ContractForm {
     dayTimes: d.employmentType === "PART_TIME" ? Object.fromEntries(d.workDays.map((w) => [w.weekday, timesFrom(w)])) : {},
     weeklyHoliday: d.weeklyHoliday ?? "",
     payMethod: d.payMethod ?? base.payMethod,
+    // 다시 연 계약은 저장된 조항 문구를 자동으로 바꾸지 않는다(autoTerms 없음, ip-code-review)
+    autoTerms: undefined,
     contractMethod: d.contractMethod ?? base.contractMethod,
     probation: d.probationMonths != null,
     probationMonths: d.probationMonths === 1 || d.probationMonths === 2 ? (String(d.probationMonths) as "1" | "2") : "3",

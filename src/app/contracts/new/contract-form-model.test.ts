@@ -738,19 +738,24 @@ test("fullTimePay — 계약은 늘 가산 기준: 연장 1.5배 · 야간 가�
   assert.deepEqual(fullTimePay(f).items.map((i) => i.amount), [2090000, 150000, 100000]);
 });
 
-test("withAutoFields — 주 15시간 미만 · 이상이 바뀌면 직전 자동 문구일 때만 연차 · 퇴직금 문구를 바꾼다(2026-12-07 사용자 지정 · ip-code-review)", () => {
-  const over = { ...initialForm(), days: ["SAT", "SUN"] as Weekday[], work: { start: { hour: "11", minute: "00" as const }, end: { hour: "20", minute: "00" as const } }, rest: { start: { hour: "12", minute: "00" as const }, end: { hour: "13", minute: "00" as const } } }; // 주 16시간
-  const under = { ...over, days: ["SAT"] as Weekday[] }; // 주 8시간
-  // 16 → 8시간: 자동 문구(부여함 · 지급함)면 15시간 미만 문구로
-  const down = withAutoFields(over, under);
+test("withAutoFields — 새 계약만 주 15시간 미만 · 이상에 따라 화면이 채운 연차 · 퇴직금 문구를 바꾸고, 다시 연 계약 · 고친 문구 · 주 0시간은 건드리지 않는다(2026-12-07 사용자 지정 · ip-code-review)", () => {
+  const sat = { start: { hour: "11", minute: "00" as const }, end: { hour: "20", minute: "00" as const } };
+  const rest = { start: { hour: "12", minute: "00" as const }, end: { hour: "13", minute: "00" as const } };
+  const over = { ...initialForm(), days: ["SAT", "SUN"] as Weekday[], work: sat, rest }; // 주 16시간, 새 계약
+  // 16 → 8시간: 화면이 채운 문구면 15시간 미만 문구로
+  const down = withAutoFields({ ...over, days: ["SAT"] as Weekday[] });
   assert.equal(down.annualLeaveTerms, UNDER_15_ANNUAL_LEAVE_TERMS);
   assert.equal(down.severancePayTerms, UNDER_15_SEVERANCE_PAY_TERMS);
-  // 8 → 16시간: 15시간 미만 문구면 다시 보통 문구로
-  assert.equal(withAutoFields(down, { ...down, days: ["SAT", "SUN"] as Weekday[] }).annualLeaveTerms, DEFAULT_ANNUAL_LEAVE_TERMS);
+  // 8 → 16시간: 다시 보통 문구로
+  assert.equal(withAutoFields({ ...down, days: ["SAT", "SUN"] as Weekday[] }).annualLeaveTerms, DEFAULT_ANNUAL_LEAVE_TERMS);
   // 고쳐 쓴 문구 · 비운 칸은 그대로
-  assert.equal(withAutoFields(over, { ...under, annualLeaveTerms: "매년 3일 부여" }).annualLeaveTerms, "매년 3일 부여");
-  assert.equal(withAutoFields(over, { ...under, annualLeaveTerms: "" }).annualLeaveTerms, "");
-  // 조건이 그대로면 아무것도 바꾸지 않는다 — 주 8시간인데 「부여함」을 둔 다시 연 계약도 다른 칸을 고칠 때 건드리지 않는다
-  const reopened = { ...under, annualLeaveTerms: DEFAULT_ANNUAL_LEAVE_TERMS };
-  assert.equal(withAutoFields(reopened, { ...reopened, jobTitle: "매니저" }).annualLeaveTerms, DEFAULT_ANNUAL_LEAVE_TERMS);
+  assert.equal(withAutoFields({ ...over, days: ["SAT"] as Weekday[], annualLeaveTerms: "매년 3일 부여" }).annualLeaveTerms, "매년 3일 부여");
+  assert.equal(withAutoFields({ ...over, days: ["SAT"] as Weekday[], annualLeaveTerms: "" }).annualLeaveTerms, "");
+  // 요일을 바꾸는 중간(주 0시간)은 판단하지 않는다 — 토 → (없음) → 일, 주 8시간 그대로면 문구도 그대로
+  const none = withAutoFields({ ...down, days: [] as Weekday[] });
+  assert.equal(withAutoFields({ ...none, days: ["SUN"] as Weekday[] }).annualLeaveTerms, UNDER_15_ANNUAL_LEAVE_TERMS);
+  // 다시 연 계약은 저장된 「부여함」을 시간을 바꿔도 바꾸지 않는다
+  const reopened = fromDetail(detailOf({ annualLeaveTerms: DEFAULT_ANNUAL_LEAVE_TERMS }));
+  assert.equal(reopened.autoTerms, undefined);
+  assert.equal(withAutoFields({ ...reopened, days: ["SAT"] as Weekday[], work: sat, rest }).annualLeaveTerms, DEFAULT_ANNUAL_LEAVE_TERMS);
 });
