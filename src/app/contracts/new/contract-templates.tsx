@@ -68,6 +68,8 @@ export function useContractTemplates({
       showProblems(found);
       return;
     }
+    // 늘 빈 이름으로 연다 — 입력하다 닫은 이름 · 오류가 다음에 남지 않게(2026-12-08 사용자 지정)
+    setName("");
     setNameError("");
     setNaming(true);
   };
@@ -78,7 +80,6 @@ export function useContractTemplates({
       if (result.ok) {
         setNaming(false);
         setOverwrite(null);
-        setName("");
         toast("템플릿을 저장했습니다.");
         return;
       }
