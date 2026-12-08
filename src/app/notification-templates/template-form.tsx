@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { Button, Checkbox, ConfirmDialog, DataTable, NoticeBand, PageBar, Select, Textarea, TextField, Toggle, useAction, useToast, type Column } from "@/components/common";
+import { Badge, Button, Checkbox, ConfirmDialog, DataTable, NoticeBand, PageBar, Select, Textarea, TextField, Toggle, useAction, useToast, type Column } from "@/components/common";
 import { usePagePermission } from "@/components/site/session-gate";
 import type { EnumValue } from "@/lib/enums";
 import { formatAt } from "@/lib/notification-view";
@@ -357,8 +357,18 @@ export function TemplateForm({ detail, channels, categories }: { detail?: Templa
             </div>
           )}
           <div className="grid grid-cols-[7fr_5fr] items-start gap-[24px]">
-            <div className="flex min-w-0 flex-col gap-[24px]">
-              <Box title="템플릿" right={canSave && <Toggle label="사용" checked={isActive} disabled={busy} onChange={(e) => handleActive(e.target.checked)} />}>
+            {/* 저장할 권한이 없으면 입력 · 단추를 모두 막는다 — 저장할 수 없는 변경을 만들지 않는다. */}
+            <fieldset disabled={!canSave} className="flex min-w-0 flex-col gap-[24px]">
+              <Box
+                title="템플릿"
+                right={
+                  canSave ? (
+                    <Toggle label="사용" checked={isActive} disabled={busy} onChange={(e) => handleActive(e.target.checked)} />
+                  ) : (
+                    saved && <Badge tone={saved.isActive ? "on" : "off"}>{saved.isActive ? "사용" : "사용 안 함"}</Badge>
+                  )
+                }
+              >
                 <div className="flex w-full gap-[6px]">
                   <Item label="발송 채널">
                     {(id) => (
@@ -440,7 +450,7 @@ export function TemplateForm({ detail, channels, categories }: { detail?: Templa
               >
                 <DataTable columns={varColumns} rows={draft.variables} rowKey={(r) => r.key} empty="변수가 없습니다. 줄 추가로 넣습니다." />
               </Box>
-            </div>
+            </fieldset>
 
             <div className="flex min-w-0 flex-col gap-[24px]">
               <Box title="미리보기">

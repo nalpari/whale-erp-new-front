@@ -46,4 +46,4 @@ api 가 메뉴 행 「알림 템플릿 관리」(`/notification-templates`, 시�
 
 1. `src/app/platform/notification-templates` → `src/app/notification-templates`, 화면 안 주소 · `revalidatePath` 도 새 주소로. 옛 주소는 남기지 않는다.
 2. `PENDING_PLATFORM_MENU` 와 쓰는 곳(`isAllowed` · `serviceOfPath` · admin-header 끼워 넣기)을 지운다. `menus.test.ts` 는 「메뉴에 있으면 열리고 없으면 막힌다」로.
-3. `usePagePermission()` — create 가 없으면 목록 [등록]을, update 가 없으면 수정 화면 [저장] · [기본 문구로 되돌리기] · 사용 여부를 숨기고 폼 위에 info 띠 「수정 권한이 없어 내용만 볼 수 있습니다.」. 등록 화면도 create 가 없으면 [저장]이 없다.
+3. `usePagePermission()` — create 가 없으면 목록 [등록]을, update 가 없으면 수정 화면 [저장] · [기본 문구로 되돌리기] · 사용 여부를 숨기고 폼 위에 info 띠 「수정 권한이 없어 내용만 볼 수 있습니다.」. 등록 화면도 create 가 없으면 [저장]이 없다. 저장할 권한이 없으면 입력 칸 · 변수 단추 · 줄 추가 · 삭제를 모두 막고(`fieldset disabled`), 수정 화면은 사용 스위치 자리에 저장된 사용 여부를 배지(사용 · 사용 안 함)로 보인다(PR #346 봇 리뷰, 2026-12-08).
