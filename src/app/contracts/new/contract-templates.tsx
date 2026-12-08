@@ -244,7 +244,8 @@ export function useContractTemplates({
       >
         <p>템플릿을 누르면 근무 · 임금 조건을 바로 채웁니다. 직원 정보와 계약 기간은 그대로 둡니다.</p>
         {listError && <FieldMessage id="contract-template-list-error" message={listError} />}
-        {listNotice && !listError && <p className="mt-[8px] text-erp-label" role="status">{listNotice}</p>}
+        {/* 삭제 성공 안내는 뒤이은 목록 다시 받기가 실패해도 함께 보인다(PR-Agent) */}
+        {listNotice && <p className="mt-[8px] text-erp-label" role="status">{listNotice}</p>}
         {/* 템플릿 줄은 눌러 불러온다 — 누를 수 있는 줄만 손가락 · 옅은 바탕(DataTable 은 줄 className 을 받지 않아 감싸는 쪽이 정한다) */}
         <div className="mt-[12px] max-h-[420px] overflow-y-auto [&_tr[data-pick]]:cursor-pointer [&_tr[data-pick]:hover]:bg-erp-subtle">
           <DataTable<Row>
