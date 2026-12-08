@@ -13,6 +13,7 @@ import { branchStores, storeOptionLabel } from "@/lib/store-scope";
 import { callSave, SAVE_CALL_LOST, SAVE_UNKNOWN_NEW } from "../[contractId]/send-model";
 import { SAVED_COOKIE_MAX_AGE, backHrefOf, listAfterNewContract, listAfterSave, savedCookieOf, savedKindOf, withBack } from "../contract-list";
 import { createContract, updateContract } from "./actions";
+import { useContractTemplates } from "./contract-templates";
 import {
   formatHours,
   GENDERS,
@@ -852,6 +853,25 @@ export function ContractForm({
   ];
 
   const blocked = saving || !signedIn || minor || locked;
+  // 근로계약서 작성 템플릿(WHALEERP-816) — 저장은 늘, 불러오기는 새로 쓰기 · 이어 쓰기(재계약 임시저장 이어 쓰기 포함, 2026-12-08 사용자 결정)만.
+  // 재계약 새 작성은 직전 계약 값으로 채우는 화면이고, 수정 요청은 직원이 본 계약을 고친다. 재계약은 근무지가 잠겨 있어 지금 근무지만 고를 수 있는 것으로 넘긴다 —
+  // 템플릿 근무지가 다르면 근무지 · 근무 장소를 그대로 두고 알린다(withTemplate 의 storeKept)
+  // 템플릿 칸 오류는 임시저장 검사와 같은 자리(칸 아래)에 보인다
+  const templates = useContractTemplates({
+    form,
+    stores: previousContractId === undefined ? stores : stores.filter((s) => String(s.storeId) === form.storeId),
+    employmentTypes: labels.employmentType,
+    canLoad: !correction && (previousContractId === undefined || contractId !== undefined),
+    // 템플릿은 직원 정보를 담지 않아 만 19세 미만(minor)이어도 막지 않는다(리뷰)
+    disabled: saving || !signedIn || locked,
+    apply: (next) => setForm(next),
+    showProblems: (found) => {
+      setLastTemporary(true);
+      setServerError("");
+      setErrorFields(new Set(found.map((p) => p.field)));
+      setFailures((n) => n + 1);
+    },
+  });
   const saveButtons = (
     <>
       {!correction && (
@@ -884,6 +904,7 @@ export function ContractForm({
           </ContractPermission>
         ))}
       </span>
+      {templates.buttons}
       {saveButtons}
     </>
   );
@@ -1556,6 +1577,7 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
         </div>
       </div>
 
+      {templates.dialogs}
       <ConfirmDialog
         open={leaving}
         // 화면 버튼 [목록]과 같은 말(2026-12-02 사용자 지정). 버튼은 동작 이름 — [취소] · [확인]이면 어느 쪽이 나가는 것인지 헷갈렸다
