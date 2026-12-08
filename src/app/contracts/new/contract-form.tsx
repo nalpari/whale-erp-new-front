@@ -860,7 +860,8 @@ export function ContractForm({
     stores,
     employmentTypes: labels.employmentType,
     canLoad: !correction && previousContractId === undefined,
-    disabled: blocked,
+    // 템플릿은 직원 정보를 담지 않아 만 19세 미만(minor)이어도 막지 않는다(리뷰)
+    disabled: saving || !signedIn || locked,
     apply: (next) => setForm(next),
     showProblems: (found) => {
       setLastTemporary(true);

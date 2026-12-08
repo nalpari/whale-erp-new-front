@@ -3,7 +3,7 @@
 // 근로계약서 작성 템플릿(WHALEERP-816) — [템플릿 불러오기] · [템플릿 저장] 버튼과 그 팝업. 버튼은 작성 화면 위 · 아래 두 줄에 같이 서므로
 // 버튼과 팝업을 따로 돌려준다(팝업은 한 번만 그린다).
 
-import { Fragment, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useRef, useState, useTransition, type ReactNode } from "react";
 import { Button, ConfirmDialog, DataTable, FieldMessage, RowButton, TextField, useAction, useToast } from "@/components/common";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { formatDate } from "@/lib/format";
@@ -78,6 +78,7 @@ export function useContractTemplates({
       if (result.ok) {
         setNaming(false);
         setOverwrite(null);
+        setName("");
         toast("템플릿을 저장했습니다.");
         return;
       }
@@ -102,28 +103,49 @@ export function useContractTemplates({
   const [groups, setGroups] = useState<ContractTemplateGroup[] | null>(null);
   const [listError, setListError] = useState("");
   const [deleting, setDeleting] = useState<ContractTemplateSummary | null>(null);
+  const [listNotice, setListNotice] = useState("");
+
+  // 한 번에 하나만 — busy 는 다시 그린 뒤에야 막아, 그 사이 두 줄을 눌러도 둘째는 건너뛴다(리뷰)
+  const working = useRef(false);
+  const once = (work: () => Promise<void>) => {
+    if (working.current) return;
+    working.current = true;
+    startBusy(async () => {
+      try {
+        await work();
+      } finally {
+        working.current = false;
+      }
+    });
+  };
+
+  const reload = async () => {
+    const result = await list();
+    if (result.ok) setGroups(result.groups);
+    return result;
+  };
 
   const refresh = () =>
-    startBusy(async () => {
-      const result = await list();
-      if (result.ok) {
-        setGroups(result.groups);
-        setListError("");
-      } else setListError(result.message);
+    once(async () => {
+      const result = await reload();
+      setListError(result.ok ? "" : result.message);
     });
 
   const openLoad = () => {
     setGroups(null);
     setListError("");
+    setListNotice("");
     setLoading(true);
     refresh();
   };
 
   const pick = (item: ContractTemplateSummary) =>
-    startBusy(async () => {
+    once(async () => {
       const result = await get(item.contractTemplateId);
       if (!result.ok) {
+        // 다른 사람이 지웠으면 그 줄이 남지 않게 목록을 다시 받는다(리뷰)
         setListError(result.message);
+        await reload();
         return;
       }
       const t: ContractTemplateDetail = result.template;
@@ -137,19 +159,15 @@ export function useContractTemplates({
       );
     });
 
+  // 결과는 목록 팝업 안 문구로 — 토스트는 팝업 배경 아래에 깔린다(리뷰). 실패해도 목록을 다시 받아 지금 상태로 맞춘다
   const confirmDelete = () =>
-    startBusy(async () => {
+    once(async () => {
       if (!deleting) return;
       const result = await remove(deleting.contractTemplateId);
       setDeleting(null);
-      if (!result.ok) {
-        setListError(result.message);
-        return;
-      }
-      toast("템플릿을 삭제했습니다.");
-      const next = await list();
-      if (next.ok) setGroups(next.groups);
-      else setListError(next.message);
+      const next = await reload();
+      setListError(!result.ok ? result.message : next.ok ? "" : next.message);
+      setListNotice(result.ok ? `「${deleting.name}」 템플릿을 삭제했습니다.` : "");
     });
 
   const rows = groups ? rowsOf(groups) : [];
@@ -205,7 +223,7 @@ export function useContractTemplates({
         onConfirm={() => overwrite && submit(overwrite.body, overwrite.contractTemplateId)}
         onCancel={() => setOverwrite(null)}
       >
-        같은 이름의 템플릿이 있습니다. 지금 입력한 조건으로 덮어쓸까요?
+        「{overwrite?.body.name}」 템플릿이 이미 있습니다. 지금 입력한 조건으로 덮어쓸까요?
       </ConfirmDialog>
       <ConfirmDialog
         open={loading && deleting === null}
@@ -213,11 +231,13 @@ export function useContractTemplates({
         wide="large"
         confirmLabel="닫기"
         cancelLabel={null}
+        busy={busy}
         onConfirm={() => setLoading(false)}
         onCancel={() => setLoading(false)}
       >
         <p>템플릿을 누르면 근무 · 임금 조건을 바로 채웁니다. 직원 정보와 계약 기간은 그대로 둡니다.</p>
         {listError && <FieldMessage id="contract-template-list-error" message={listError} />}
+        {listNotice && !listError && <p className="mt-[8px] text-erp-label" role="status">{listNotice}</p>}
         {/* 템플릿 줄은 눌러 불러온다 — 누를 수 있는 줄만 손가락 · 옅은 바탕(DataTable 은 줄 className 을 받지 않아 감싸는 쪽이 정한다) */}
         <div className="mt-[12px] max-h-[420px] overflow-y-auto [&_tr[role=button]]:cursor-pointer [&_tr[role=button]:hover]:bg-erp-subtle">
           <DataTable<Row>
@@ -258,9 +278,9 @@ export function useContractTemplates({
                     role: "button",
                     tabIndex: 0,
                     "aria-label": `${r.item.name} 템플릿 불러오기`,
-                    onClick: () => !busy && pick(r.item),
+                    onClick: () => pick(r.item),
                     onKeyDown: (e) => {
-                      if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && !busy) {
+                      if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
                         e.preventDefault();
                         pick(r.item);
                       }
