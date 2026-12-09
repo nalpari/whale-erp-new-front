@@ -12,6 +12,9 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 // 치우쳐 보인 칸(출퇴근 위치적용, 2026-11-17 사용자 지정)에 쓴다.
 // sticky — 눌러서 열고 [×] · Esc 로 닫는다(floating 과 함께). 내용이 길어 읽는 동안 열려 있어야 하는 툴팁에 쓴다 — 마우스를 떼거나 스크롤해도 닫히지
 // 않고, 스크롤하면 아이콘을 따라 자리를 다시 잡는다(근로계약서 월 고정 연장근로 · 월 야간근로 · 4대보험 가입 여부, 2026-12-07 사용자 지정)
+// 지금 열린 sticky 상자 — 하나만 열어 둔다. 다른 도움말 i 를 누르면 열린 것을 닫고 새 것을 연다(2026-12-09 사용자 지정)
+let openSticky: { box: HTMLElement; close: () => void } | null = null;
+
 export function HelpTip({
   text,
   label = "도움말",
@@ -76,6 +79,10 @@ export function HelpTip({
   const show = () => {
     const box = tip.current;
     if (!box || !("showPopover" in box) || box.matches(":popover-open")) return;
+    if (sticky) {
+      if (openSticky && openSticky.box !== box) openSticky.close();
+      openSticky = { box, close: hide };
+    }
     // 자리를 잡으려면 크기를 재야 해 먼저 띄운다(보이기 전 같은 프레임이라 깜박이지 않는다)
     box.showPopover();
     place();
@@ -108,6 +115,7 @@ export function HelpTip({
   function hide() {
     const box = tip.current;
     if (box && "hidePopover" in box && box.matches(":popover-open")) box.hidePopover();
+    if (openSticky?.box === box) openSticky = null;
     listeners.current?.abort();
     listeners.current = null;
   }
