@@ -528,7 +528,9 @@ export function PayslipReview({
   const openBonus = () => {
     open("bonus");
     setBonusAdding([]);
-    if (bonusTypes) return;
+    // 받아 둔 목록이 비어 있으면 다시 받는다 — 빈 목록 안내대로 다른 탭에서 상여 종류를 등록하고 다시 열면 고를 수 있게. 받는 동안은 처음 열 때와 같은 로딩 · 실패 표시
+    if (bonusTypes?.items.length) return;
+    setBonusTypes(null);
     startBusy(async () => {
       const result = await callAction(() => loadBonusTypes(payslip.payslipId));
       if (!result.ok) return setFailure(result);
@@ -566,6 +568,8 @@ export function PayslipReview({
         bonusTypes ? null : callAction(() => loadBonusTypes(payslip.payslipId)),
       ]);
       if (!result.ok) return setFailure(result);
+      // 받은 상여 종류는 지난 명세서가 없어 일찍 끝나도 남긴다 — 「상여 추가」를 열 때 다시 요청하지 않게
+      if (types?.ok) setBonusTypes(types.bonusTypes);
       // 없으면 확인창을 닫고 토스트로 알린다(WHALEERP-689) — 창 안에 남기면 할 수 있는 일이 없다
       if (!result.previous) {
         setDialog(null);
@@ -574,7 +578,6 @@ export function PayslipReview({
       // 상여 종류 받기가 실패해도 지난 명세서에 종류 있는 상여 줄이 없으면 목록 없이(null) 계속한다 — 있을 때만 실패를 보이고 멈춘다
       if (types && !types.ok && result.previous.items.some((p) => p.itemCode === BONUS_ITEM_CODE && p.bonusTypeCode != null)) return setFailure(types);
       const currentTypes = types ? (types.ok ? types.bonusTypes : null) : bonusTypes;
-      if (types?.ok) setBonusTypes(types.bonusTypes);
       // 가입하지 않아 숨은 4대보험 줄(3.3% 와 관계없이 숨는 줄)은 채우지 않는다 — 지난 명세서(가입 체크 전)의 금액이 보이지 않는 칸에 들어가
       // 저장하면 줄이 갑자기 나타나고 합계가 바뀐다(WHALEERP-756)
       const hidden = new Set(items.filter((i) => !isItemShown(i, true, payslip) && !isItemShown(i, false, payslip)).map((i) => i.payslipItemMasterId));
