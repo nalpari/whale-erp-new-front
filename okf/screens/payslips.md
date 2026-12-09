@@ -4,7 +4,7 @@ title: 급여명세서 관리 화면 (구현)
 description: /payslips 목록(급여명세서 작성 팝업 포함)과 /payslips/[payslipId] 검토 화면. 데이터는 급여명세서 api(GET /payslips · GET /payslips/:id · GET /payslips/candidates · POST /payslips · POST /payslips/bulk)이고, api 에 칸이 없어 뺀 것과 아직 동작이 없는 버튼.
 tags: [staff, payroll, screen]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-09T04:25:30Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-09T04:35:29Z }
 sources:
   - id: payslips-lib
     resource: ../../src/lib/payslips.ts
@@ -41,7 +41,7 @@ sources:
   - id: payslip-review
     resource: ../../src/app/payslips/[payslipId]/payslip-review.tsx
     title: 검토 화면 — 머리 버튼 · 요약 띠 · 지급 · 공제 묶음(합계 · 도구 줄 · 근무시간 칸) · 합계 띠 · 확인창(공제 항목 추가 · 상여 추가 체크 목록)
-    last_modified: 2026-12-09T04:09:40Z
+    last_modified: 2026-12-09T04:35:29Z
 ---
 
 # api 로 그린다
@@ -166,7 +166,7 @@ page 가 `updatedAt` 을 `PayslipReview` 의 key 로 줘 금액 칸 · 스위치
   있으면 사용 여부와 관계없이 덮고, 없으면 지금 사용 중인 종류일 때만 지금 이름으로 붙여 채우며(종류 목록이 null 이면 붙이지 않는다), 종류 없는 옛 「상여」 줄은 가져오지 않는다. 가져오지 않은 줄은 채운 칸 수에도 세지 않는다 — WHALEERP-796. 비과세 상한을 넘는 지난 식대 · 자가운전보조금 값도 채우지 않고 칸 수에서 뺀다 — 상여 줄은 상한과 관계없다). 저장하지
   않고 위에 「… 값 N칸을 불러왔습니다. 임시저장해야 남습니다.」 띠를 둔다. 지난 명세서가 없으면 확인창을 닫고 토스트 「불러올 지난 명세서가 없습니다.」로 알린다(WHALEERP-689). 상여 종류 받기가 실패해도 지난 명세서에 종류 있는 상여 줄이 없으면 그대로 불러오고(목록 없이 — 상여 줄은 붙이지 않는다), 있을 때만 확인창에 실패 문장을 보이고 멈춘다. 확인창 안내는 「해당 직원의 지난 급여명세서에서 공제 내역과 직접 입력한 지급 항목 금액을 불러옵니다. 불러온 내용은 임시저장해야 최종 반영됩니다.」.
 * **확정**(`POST /payslips/:id/confirm`) — 저장하지 않은 바뀜이 있거나 보이는 공제 · 상여 줄이 비어 있으면 확인창의 확인이 막힌다(api 도
-  422 `DEDUCTION_MISSING` 로 막는다). 합계 띠 아래 빨간 띠는 「입력하지 않은 공제 항목 · 상여 줄이 N개 있습니다.」 · 「금액을 넣거나(공제 대상이 아니면 0) 상여 줄을 빼야 확정할 수 있습니다.」(`payslipTotals` 의 `blankAmounts`, WHALEERP-796 — 잘못 친 금액은 합계에 넣지 않고 미입력으로 센다). 상세의 `confirmableFrom`(확정할 수 있는 첫날) 전이면 머리의 [확정]을 막고 요약 띠 상태 칸에 「YYYY-MM-DD부터
+  422 `DEDUCTION_MISSING` 로 막는다). 작성 중 · 검토 중일 때만(권한과 무관, 확정 · 발송 명세서에 남은 빈 옛 「상여」 줄로는 뜨지 않는다) 합계 띠 아래 빨간 띠는 「입력하지 않은 공제 항목 · 상여 줄이 N개 있습니다.」 · 「금액을 넣거나(공제 대상이 아니면 0) 상여 줄을 빼야 확정할 수 있습니다.」(`payslipTotals` 의 `blankAmounts`, WHALEERP-796 — 잘못 친 금액은 합계에 넣지 않고 미입력으로 센다). 상세의 `confirmableFrom`(확정할 수 있는 첫날) 전이면 머리의 [확정]을 막고 요약 띠 상태 칸에 「YYYY-MM-DD부터
   확정할 수 있습니다.」를 둔다(2026-11-19 사용자 지정 — 전엔 버튼 아래)(`confirmBlockedUntil`, 오늘은 page 가 서버에서 정한 한국 날짜 — api 도 422 `PERIOD_NOT_ENDED` 로 막는다, WHALEERP-690).
   막혀 있으면 브라우저의 한국 날짜가 확정 가능일에 닿았을 때(그날 자정 · 볼 때가 지난 뒤 화면 · 창으로 돌아왔을 때)만 `router.refresh()` 로 다시 받아, 열어 둔 채
   그날이 와도 풀린다(`blockedRecheck`). 받았는데도 막혀 있으면(PC 시계가 빠름) 1분에서 두 배씩 늘려 30분 간격까지 다시 보고(`nextRecheckMs`),

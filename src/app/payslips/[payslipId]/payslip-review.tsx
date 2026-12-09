@@ -861,10 +861,11 @@ export function PayslipReview({
               <span className="text-[22px] font-semibold text-erp-ink tabular-nums">{formatAmount(totals.net)}원</span>
             </div>
           </div>
-          {totals.blankAmounts > 0 && (
+          {(payslip.status === "DRAFTING" || payslip.status === "REVIEWING") && totals.blankAmounts > 0 && (
             <Band
               risk
-              // 빈 상여 줄도 센다 — 금액을 넣거나 줄을 빼야 확정할 수 있다(WHALEERP-796, 2026-11-19 사용자 지정 문구를 넓힘)
+              // 빈 상여 줄도 센다 — 금액을 넣거나 줄을 빼야 확정할 수 있다(WHALEERP-796, 2026-11-19 사용자 지정 문구를 넓힘).
+              // 작성 중 · 검토 중일 때만(권한과 무관 — 검토 사유와 같은 기준) — 확정 · 발송 명세서에 남은 빈 옛 「상여」 줄로 뜨지 않게
               title={`입력하지 않은 공제 항목 · 상여 줄이 ${totals.blankAmounts}개 있습니다.`}
               desc="금액을 넣거나(공제 대상이 아니면 0) 상여 줄을 빼야 확정할 수 있습니다."
             />
