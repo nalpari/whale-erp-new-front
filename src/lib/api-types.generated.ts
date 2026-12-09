@@ -2201,6 +2201,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/payslips/tax-free-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 지금 식대 · 자가운전보조금 월 비과세 상한(공통코드 TAX_FREE_LIMIT) — 작성 · 검토 화면이 두 칸의 입력 상한으로 쓴다
+         *     (WHALEERP-817). 저장도 같은 값으로 다시 본다. `:id` 보다 먼저 선언해야 한다.
+         */
+        get: operations["PayslipsController_taxFreeLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/payslips/{id}": {
         parameters: {
             query?: never;
@@ -2502,6 +2522,26 @@ export interface paths {
          *     `:contractId` 보다 먼저 둔다.
          */
         get: operations["ContractsController_minimumWage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contracts/tax-free-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 지금 식대 · 자가운전보조금 월 비과세 상한(공통코드 TAX_FREE_LIMIT) — 작성 · 이어 쓰기 화면이 두 칸의 입력 상한으로 쓴다
+         *     (WHALEERP-817). 저장도 같은 값으로 다시 본다. `:contractId` 보다 먼저 둔다.
+         */
+        get: operations["ContractsController_taxFreeLimits"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8226,6 +8266,24 @@ export interface components {
         };
         PayslipAdditionalItemsResponseDto: {
             items: components["schemas"]["PayslipAdditionalItemDto"][];
+        };
+        TaxFreeLimitsResponseDto: {
+            /**
+             * @description 식대 월 상한(원). 그 상세 코드를 쓸 수 없으면 null — 다른 항목은 따로 본다
+             * @example 200000
+             */
+            mealAllowanceAmount: number | null;
+            /**
+             * @description 자가운전보조금 월 상한(원). 그 상세 코드를 쓸 수 없으면 null — 다른 항목은 따로 본다
+             * @example 200000
+             */
+            carAllowanceAmount: number | null;
+            /**
+             * @description 쓸 수 없는 상세 코드의 까닭(없음 · 사용 중지 · 코드명이 숫자 아님, 둘이면 이어 붙인다) — 그 항목이 0 이 아닌 저장은 그 문장으로
+             *     400 이다. 근로계약은 보낸 값 전체를 보고(임시저장 · 템플릿은 저장한다), 급여명세서는 고친 값만 본다. 둘 다 쓸 수 있으면 null
+             * @example null
+             */
+            problem: string | null;
         };
         PayslipContractDto: {
             status: components["schemas"]["ContractStatus"] | null;
@@ -19345,6 +19403,42 @@ export interface operations {
             };
         };
     };
+    PayslipsController_taxFreeLimits: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxFreeLimitsResponseDto"];
+                };
+            };
+            /** @description 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 급여명세서 관리의 해당 권한(조회 · 등록 · 수정) 없음 · 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PayslipsController_findOne: {
         parameters: {
             query?: never;
@@ -20491,6 +20585,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MinimumWageResponseDto"];
+                };
+            };
+            /** @description 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 근로계약 관리 권한 없음 · 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ContractsController_taxFreeLimits: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxFreeLimitsResponseDto"];
                 };
             };
             /** @description 플랫폼 계정의 X-Bp-Code-Id 누락 */

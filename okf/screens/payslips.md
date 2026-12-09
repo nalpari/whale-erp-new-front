@@ -33,11 +33,11 @@ sources:
   - id: payslip-detail-page
     resource: ../../src/app/payslips/[payslipId]/page.tsx
     title: 검토 화면 — 오른쪽 단 확인 상자(검토 사유 · 급여 산정 기준 · 급여명세서 수정 및 처리내역 · 발송 이력)
-    last_modified: 2026-12-08T08:11:41Z
+    last_modified: 2026-12-09T01:46:38Z
   - id: payslip-edit
     resource: ../../src/app/payslips/[payslipId]/payslip-edit.ts
     title: 검토 화면 고칠 거리 — 임시저장 본문(야간 · 휴일근로수당 근무시간 · 상여 종류) · 추가 공제 · 상여 줄 붙이기 · 떼기 · 지난 명세서 불러오기 · 막힌 확정 판정 · 다시 보기 간격(server action actions.ts)
-    last_modified: 2026-12-09T01:55:58Z
+    last_modified: 2026-12-09T04:11:12Z
   - id: payslip-review
     resource: ../../src/app/payslips/[payslipId]/payslip-review.tsx
     title: 검토 화면 — 머리 버튼 · 요약 띠 · 지급 · 공제 묶음(합계 · 도구 줄 · 근무시간 칸) · 합계 띠 · 확인창(공제 항목 추가 · 상여 추가 체크 목록)
@@ -151,6 +151,7 @@ page 가 `updatedAt` 을 `PayslipReview` 의 key 로 줘 금액 칸 · 스위치
 
 * **임시저장**(`PUT /payslips/:id`) — 줄마다 급여 항목 id 와 금액(빈 칸 null — 0 과 다르다), 가산 · 3.3% 스위치, 상세의 `updatedAt`.
   금액 칸은 숫자와 쉼표만 받는다(화면 설계 공통 기준 1번 · WHALEERP-633) — 붙여 넣은 「원」 · 「₩」 · 공백은 떼고, 그 밖의 글자(소수점 · 빼기 등)가 섞인 입력은 통째로 받지 않는다(글자만 지우면 다른 금액이 된다). 그래도 숫자가 아닌 칸이 있으면 보내지 않고 그 이름을 알린다. 상태는 그대로다. 3.3% 는 파트타이머만 보낸다.
+  식대 · 자가운전보조금 칸은 월 비과세 상한(api `GET /payslips/tax-free-limits` — 공통코드 `TAX_FREE_LIMIT`, 근로계약 작성과 같은 값)을 넘는 값을 받지 않는다 — 안내 문구 없이 칸이 그대로다(WHALEERP-817, 2026-12-09 사용자 지정). 육아수당은 상한이 없다. 상한을 받지 못하면(수정 권한 없음 · 실패) 막지 않고 api 가 저장 때 본다. 지난 명세서 불러오기도 상한을 넘는 지난 값은 채우지 않는다(판정 `overTaxFreeLimitAmount`, `payslip-edit.ts`).
 * **항목 추가** — 확인창 「공제 항목 추가」([닫기] · [추가])는 `GET /payslips/additional-items`(추가 공제)를 체크 목록으로 보이고, 체크한 것을 한꺼번에 빈 칸으로 붙인다. [추가]하면 붙이고 창을 닫는다 — 다시 열면 붙은 항목은 체크 · 잠금 + 「추가됨」으로 보이고, 체크는 열 때마다 비운다(2026-12-09 사용자 결정. 11-19 엔 닫지 않고 이어 붙였고, 그 전엔 드롭다운으로 하나씩 · 붙일 때마다 닫힘). 붙인 추가 공제는
   항목 이름 줄 오른쪽 끝 「빼기」로 뗀다. 둘 다 임시저장해야 남는다(api 는 실은 추가 공제가 곧 붙은 목록이다).
 * **상여 추가**(WHALEERP-796) — 「지급 항목」 도구 줄의 [상여 추가](outline, [출퇴근 다시 불러오기]와 함께)가 확인창 「상여 추가」를 연다. 공제 항목 추가와

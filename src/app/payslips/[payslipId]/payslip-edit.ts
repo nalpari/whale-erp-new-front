@@ -13,6 +13,16 @@ import {
   type PayslipItem,
   type PayslipPrevious,
 } from "../../../lib/payslips.ts";
+import type { TaxFreeLimits } from "../../contracts/new/contract-form-model.ts";
+
+/**
+ * 식대 · 자가운전보조금 금액이 월 비과세 상한을 넘는가 — 넘으면 칸이 받지 않고, 지난 명세서 불러오기도 채우지 않는다(WHALEERP-817).
+ * 육아수당 · 그 밖의 항목은 상한이 없고, 상한을 모르면(null) 막지 않는다
+ */
+export function overTaxFreeLimitAmount(itemCode: string, amount: number | null, limits: TaxFreeLimits | null): boolean {
+  const limit = itemCode === "MEAL_ALLOWANCE" ? limits?.mealAllowanceAmount : itemCode === "CAR_ALLOWANCE" ? limits?.carAllowanceAmount : null;
+  return limit != null && amount !== null && amount > limit;
+}
 
 /** 금액 옆에 근무시간 칸을 두는 지급 항목 — 야간 · 휴일근로수당(WHALEERP-755, 근로기준법 시행령 제27조의2 5호의 연장 · 야간 · 휴일근로 시간 수) */
 export const HOURS_ITEM_CODES: readonly string[] = ["NIGHT_WORK_PAY", "HOLIDAY_WORK_PAY"];

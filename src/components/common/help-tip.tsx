@@ -12,6 +12,9 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 // 치우쳐 보인 칸(출퇴근 위치적용, 2026-11-17 사용자 지정)에 쓴다.
 // sticky — 눌러서 열고 [×] · Esc 로 닫는다(floating 과 함께). 내용이 길어 읽는 동안 열려 있어야 하는 툴팁에 쓴다 — 마우스를 떼거나 스크롤해도 닫히지
 // 않고, 스크롤하면 아이콘을 따라 자리를 다시 잡는다(근로계약서 월 고정 연장근로 · 월 야간근로 · 4대보험 가입 여부, 2026-12-07 사용자 지정)
+// 지금 열린 sticky 상자 — 하나만 열어 둔다. 다른 도움말 i 를 누르면 열린 것을 닫고 새 것을 연다(2026-12-09 사용자 지정)
+let openSticky: { box: HTMLElement; close: () => void } | null = null;
+
 export function HelpTip({
   text,
   label = "도움말",
@@ -33,7 +36,16 @@ export function HelpTip({
   // sticky 가 붙인 창 이벤트 — 그릴 때마다 함수가 새로 만들어져 removeEventListener 로는 열 때 붙인 함수를 뗄 수 없었다(리뷰).
   // AbortController 하나로 묶어 닫을 때 · 화면을 떠날 때(언마운트) 한 번에 뗀다
   const listeners = useRef<AbortController | null>(null);
-  useEffect(() => () => listeners.current?.abort(), []);
+  // 이 도움말이 연 상자 — 언마운트 때는 tip ref 가 이미 비어 있어 따로 둔다
+  const opened = useRef<HTMLElement | null>(null);
+  // 연 채 사라지면(줄이 빠짐 등) 전역 자리도 비운다 — 떼어진 상자를 붙잡지 않게(code-review)
+  useEffect(
+    () => () => {
+      if (openSticky && openSticky.box === opened.current) openSticky = null;
+      listeners.current?.abort();
+    },
+    [],
+  );
 
   // floating — 아이콘 바로 아래 왼쪽에 맞춰 최상위 레이어에 띄운다(DateField 날짜판과 같은 popover). popover 를 모르는 브라우저에서는 뜨지 않는다
   const place = () => {
@@ -76,6 +88,11 @@ export function HelpTip({
   const show = () => {
     const box = tip.current;
     if (!box || !("showPopover" in box) || box.matches(":popover-open")) return;
+    if (sticky) {
+      if (openSticky && openSticky.box !== box) openSticky.close();
+      openSticky = { box, close: hide };
+      opened.current = box;
+    }
     // 자리를 잡으려면 크기를 재야 해 먼저 띄운다(보이기 전 같은 프레임이라 깜박이지 않는다)
     box.showPopover();
     place();
@@ -108,6 +125,7 @@ export function HelpTip({
   function hide() {
     const box = tip.current;
     if (box && "hidePopover" in box && box.matches(":popover-open")) box.hidePopover();
+    if (openSticky?.box === box) openSticky = null;
     listeners.current?.abort();
     listeners.current = null;
   }

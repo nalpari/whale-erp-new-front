@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  keepWithinTaxFreeLimits,
+  overTaxFreeLimit,
   ageOn,
   fieldProblems,
   problemsByField,
@@ -88,6 +90,26 @@ const detailOf = (over: Partial<ContractDetail> = {}): ContractDetail => ({
   previousContractId: null, registeredAt: null, registeredBy: null, modifiedAt: null, modifiedBy: null, canResend: false, canResendInvitation: false, renewedBy: null, staffJoined: false,
   taxProfile: { status: "NONE", rrnMasked: null, bankName: null, accountNumber: null },
   ...over,
+});
+
+test("비과세 상한 — 넘는 값만 막고, 상한을 모르면 막지 않는다(WHALEERP-817)", () => {
+  assert.equal(overTaxFreeLimit("200,000", 200000), false);
+  assert.equal(overTaxFreeLimit("200,001", 200000), true);
+  assert.equal(overTaxFreeLimit("", 200000), false);
+  assert.equal(overTaxFreeLimit("1,000,000", null), false);
+  assert.equal(overTaxFreeLimit("1,000,000", undefined), false);
+  assert.equal(overTaxFreeLimit("1", 0), true);
+});
+
+test("템플릿 불러오기 — 상한을 넘는 식대 · 자가운전보조금은 채우지 않고 전 값을 둔다(WHALEERP-817)", () => {
+  const limits = { mealAllowanceAmount: 200000, carAllowanceAmount: 200000, problem: null };
+  const before = { ...initialForm("1"), mealAllowance: "100,000", carAllowance: "" };
+  const next = { ...before, mealAllowance: "300,000", carAllowance: "200,000", childcareAllowance: "400,000" };
+  const kept = keepWithinTaxFreeLimits(before, next, limits);
+  assert.equal(kept.mealAllowance, "100,000");
+  assert.equal(kept.carAllowance, "200,000");
+  assert.equal(kept.childcareAllowance, "400,000");
+  assert.equal(keepWithinTaxFreeLimits(before, next, null), next);
 });
 
 test("휴대전화번호는 칠 때 하이픈을 넣는다", () => {
