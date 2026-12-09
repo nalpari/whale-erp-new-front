@@ -4,7 +4,7 @@ title: 급여명세서 관리 화면 (구현)
 description: /payslips 목록(급여명세서 작성 팝업 포함)과 /payslips/[payslipId] 검토 화면. 데이터는 급여명세서 api(GET /payslips · GET /payslips/:id · GET /payslips/candidates · POST /payslips · POST /payslips/bulk)이고, api 에 칸이 없어 뺀 것과 아직 동작이 없는 버튼.
 tags: [staff, payroll, screen]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-09T01:46:38Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-09T04:11:12Z }
 sources:
   - id: payslips-lib
     resource: ../../src/lib/payslips.ts
@@ -37,7 +37,7 @@ sources:
   - id: payslip-edit
     resource: ../../src/app/payslips/[payslipId]/payslip-edit.ts
     title: 검토 화면 고칠 거리 — 임시저장 본문(야간 · 휴일근로수당 근무시간) · 추가 공제 붙이기 · 떼기 · 지난 명세서 불러오기 · 막힌 확정 판정 · 다시 보기 간격(server action actions.ts)
-    last_modified: 2026-11-24T07:28:42Z
+    last_modified: 2026-12-09T04:11:12Z
   - id: payslip-review
     resource: ../../src/app/payslips/[payslipId]/payslip-review.tsx
     title: 검토 화면 — 머리 버튼 · 요약 띠 · 지급 · 공제 묶음(합계 · 도구 줄 · 근무시간 칸) · 합계 띠 · 확인창(공제 항목 추가 체크 목록)

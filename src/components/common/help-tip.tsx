@@ -36,7 +36,16 @@ export function HelpTip({
   // sticky 가 붙인 창 이벤트 — 그릴 때마다 함수가 새로 만들어져 removeEventListener 로는 열 때 붙인 함수를 뗄 수 없었다(리뷰).
   // AbortController 하나로 묶어 닫을 때 · 화면을 떠날 때(언마운트) 한 번에 뗀다
   const listeners = useRef<AbortController | null>(null);
-  useEffect(() => () => listeners.current?.abort(), []);
+  // 이 도움말이 연 상자 — 언마운트 때는 tip ref 가 이미 비어 있어 따로 둔다
+  const opened = useRef<HTMLElement | null>(null);
+  // 연 채 사라지면(줄이 빠짐 등) 전역 자리도 비운다 — 떼어진 상자를 붙잡지 않게(code-review)
+  useEffect(
+    () => () => {
+      if (openSticky && openSticky.box === opened.current) openSticky = null;
+      listeners.current?.abort();
+    },
+    [],
+  );
 
   // floating — 아이콘 바로 아래 왼쪽에 맞춰 최상위 레이어에 띄운다(DateField 날짜판과 같은 popover). popover 를 모르는 브라우저에서는 뜨지 않는다
   const place = () => {
@@ -82,6 +91,7 @@ export function HelpTip({
     if (sticky) {
       if (openSticky && openSticky.box !== box) openSticky.close();
       openSticky = { box, close: hide };
+      opened.current = box;
     }
     // 자리를 잡으려면 크기를 재야 해 먼저 띄운다(보이기 전 같은 프레임이라 깜박이지 않는다)
     box.showPopover();

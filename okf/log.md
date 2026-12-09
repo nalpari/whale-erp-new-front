@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-09
+* **Update**: [직원 정보 관리](/screens/staff-members.md) — api 타입 재생성(WHALEERP-817 브랜치)으로 원본 시각만 맞춤 — 퇴직 처리 설명(WHALEERP-820) · 내 정보 재동의 약관 코드(WHALEERP-818)가 따라 들어왔고 이 화면 본문은 바뀌지 않는다. 눌러 여는 도움말은 연 채 사라지면 「하나만 열기」 자리도 비운다.
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 식대 · 자가운전보조금 월 비과세 상한(WHALEERP-817, 2026-12-09 사용자 결정): 근로계약서 작성 · 이어 쓰기 · 재계약과 급여명세서 검토 화면의 두 칸이 api 공통코드 상한(`GET /contracts/tax-free-limits` · `GET /payslips/tax-free-limits`, 200,000원)을 넘는 값을 받지 않는다 — 안내 문구 없음. 템플릿 불러오기 · 지난 명세서 불러오기도 넘는 값은 채우지 않는다. 육아수당은 상한 없이 도움말 i 로 안내하고, 눌러 여는 도움말은 하나만 열린다. 생성 타입을 api 브랜치로 다시 만들었다.
 * **Update**: [Whale ERP Front](/whale-erp-front.md) — 관리자 약관 재동의 팝업을 업무용 안내 모양 · 문구로: 제목 「약관 개정 안내」, 약관 줄은 상자 안 [필수] 꼬리표 · 이름 · 버전 · [전문 보기], 동의 전에는 쓸 수 없다는 느낌표 안내, 버튼 [동의하고 계속하기](직원 앱과 같은 이름). 공통 `Checkbox` 의 `label` 이 요소도 받는다.
 
