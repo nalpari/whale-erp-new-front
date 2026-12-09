@@ -1,7 +1,18 @@
-// 급여명세서 검토 화면의 고칠 거리(WHALEERP-228): 임시저장 본문 · 추가 공제 붙이기 · 떼기 · 지난 명세서 불러오기.
-// 화면 줄은 상세의 items 그대로이고, 새로 붙인 추가 공제는 저장 전이라 payslipItemId 를 급여 항목 id 의 음수로 둔다.
+// 급여명세서 검토 화면의 고칠 거리(WHALEERP-228): 임시저장 본문 · 추가 공제 붙이기 · 떼기 · 상여 줄 붙이기 · 떼기(WHALEERP-796) · 지난 명세서 불러오기.
+// 화면 줄은 상세의 items 그대로이고, 새로 붙인 추가 공제는 저장 전이라 payslipItemId 를 급여 항목 id 의 음수로 둔다. 새 상여 줄은 급여 항목이
+// 모두 BONUS 하나라 그 음수를 쓸 수 없어 급여 항목 id 범위(int4) 밖의 음수를 따로 쓴다(BONUS_TEMP_ID_START).
 // node --test 가 이 파일을 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
-import { formatAmount, parseAmount, type PayslipAdditionalItem, type PayslipItem, type PayslipPrevious } from "../../../lib/payslips.ts";
+import {
+  BONUS_ITEM_CODE,
+  formatAmount,
+  isBonusLine,
+  parseAmount,
+  type PayslipAdditionalItem,
+  type PayslipBonusType,
+  type PayslipBonusTypes,
+  type PayslipItem,
+  type PayslipPrevious,
+} from "../../../lib/payslips.ts";
 
 /** 금액 옆에 근무시간 칸을 두는 지급 항목 — 야간 · 휴일근로수당(WHALEERP-755, 근로기준법 시행령 제27조의2 5호의 연장 · 야간 · 휴일근로 시간 수) */
 export const HOURS_ITEM_CODES: readonly string[] = ["NIGHT_WORK_PAY", "HOLIDAY_WORK_PAY"];
@@ -35,7 +46,7 @@ export function parseHours(text: string): number | null {
 }
 
 /**
- * 금액이 있는데 근무시간이 비었거나 0 인 야간 · 휴일근로수당 칸의 이름 — 임시저장 · 확정 전에 화면이 막는다(api 422 WORK_HOURS_MISSING 과 같은 판정, 공제 미입력과 같은
+ * 금액이 있는데 근무시간이 비었거나 0 인 야간 · 휴일근로수당 칸의 이름 — 임시저장 · 확정 전에 화면이 막는다(api 422 WORK_HOURS_MISSING 과 같은 판정, 금액 미입력과 같은
  * 방식). 임시저장은 이 칸을 막지만, 옛 관리자 화면 · 2026-11-24 전 명세서는 시간 없이 저장돼 있을 수 있다(최종 게이트)
  */
 export function missingHours(lines: readonly PayslipItem[], texts: ReadonlyMap<number, string>, hours: ReadonlyMap<number, string>): string[] {
@@ -100,16 +111,19 @@ export const loadedHoursAmount = (previous: PayslipPrevious) => previous.items.s
 /**
  * PUT /payslips/:id 의 items — 줄마다 급여 항목 id 와 금액(빈 칸 null). 숫자가 아닌 칸은 invalid 에 이름을 모은다.
  * 야간 · 휴일근로수당 줄은 근무시간 칸(hours, 시간 글자)을 분으로 바꿔 workMinutes 로 싣는다 — 금액이 있는데 시간이 비면 api 가 400 으로 막는다(WHALEERP-755).
+ * 종류를 골라 붙인 상여 줄은 bonusTypeCode 를 싣는다 — api 가 (급여 항목, 종류)로 줄을 가르고, 보낸 상여 줄이 곧 붙은 상여 줄이다. 종류 없는 옛
+ * 「상여」 줄은 bonusTypeCode 없이 보낸다(WHALEERP-796).
  */
 export function saveItems(
   lines: readonly PayslipItem[],
   texts: ReadonlyMap<number, string>,
   hours: ReadonlyMap<number, string> = new Map(),
-): { items: { payslipItemMasterId: number; amount: number | null; workMinutes?: number | null }[]; invalid: string[] } {
+): { items: { payslipItemMasterId: number; amount: number | null; workMinutes?: number | null; bonusTypeCode?: string }[]; invalid: string[] } {
   const invalid: string[] = [];
   const items = lines.map((l) => {
     const amount = parseAmount(texts.get(l.payslipItemId) ?? "");
     if (Number.isNaN(amount)) invalid.push(l.itemName);
+    if (l.bonusTypeCode != null) return { payslipItemMasterId: l.payslipItemMasterId, amount, bonusTypeCode: l.bonusTypeCode };
     if (!hasHours(l)) return { payslipItemMasterId: l.payslipItemMasterId, amount };
     const workMinutes = parseHours(hours.get(l.payslipItemId) ?? "");
     if (Number.isNaN(workMinutes)) invalid.push(`${l.itemName} 시간`);
@@ -135,8 +149,40 @@ export function addAdditionalLine(lines: readonly PayslipItem[], master: Payslip
       isEntered: false,
       workMinutes: null,
       calculationText: null,
+      bonusTypeCode: null,
     },
   ];
+}
+
+/** 새 상여 줄 임시 id 의 기준 — 첫 id 는 BONUS_TEMP_ID_START - 1 로, 추가 공제 임시 id(-급여 항목 id, int4 라 -2147483647 이상)보다 작은 음수다 */
+export const BONUS_TEMP_ID_START = -2_147_483_648;
+
+/**
+ * 「상여 추가」 — 고른 상여 종류 한 줄을 빈 칸으로 붙인다(WHALEERP-796). 칸 이름은 지금 종류 이름, 급여 항목은 bonus-types 응답의 상여 항목 id.
+ * 같은 종류가 이미 붙어 있으면 lines 그대로 · added null. 임시 id 는 BONUS_TEMP_ID_START 보다 작고 지금 줄의 어느 id 보다도 작다 — 뗀 상여 줄의
+ * 임시 id 가 다시 쓰일 수 있어, 새로 붙인 줄(added)을 함께 돌려주고 부르는 쪽이 그 칸을 비우거나 채운다.
+ */
+export function addBonusLine(
+  lines: readonly PayslipItem[],
+  payslipItemMasterId: number,
+  bonusType: PayslipBonusType,
+): { lines: readonly PayslipItem[]; added: PayslipItem | null } {
+  if (lines.some((l) => isBonusLine(l) && l.bonusTypeCode === bonusType.bonusTypeCode)) return { lines, added: null };
+  const added: PayslipItem = {
+    payslipItemId: Math.min(BONUS_TEMP_ID_START, ...lines.map((l) => l.payslipItemId)) - 1,
+    itemCategory: "EARNING",
+    payslipItemMasterId,
+    itemCode: BONUS_ITEM_CODE,
+    itemName: bonusType.name,
+    isTaxFree: false,
+    calculatedAmount: null,
+    adjustedAmount: null,
+    isEntered: false,
+    workMinutes: null,
+    calculationText: null,
+    bonusTypeCode: bonusType.bonusTypeCode,
+  };
+  return { lines: [...lines, added], added };
 }
 
 export const removeLine = (lines: readonly PayslipItem[], payslipItemId: number) => lines.filter((l) => l.payslipItemId !== payslipItemId);
@@ -144,16 +190,34 @@ export const removeLine = (lines: readonly PayslipItem[], payslipItemId: number)
 /**
  * 지난 명세서 값으로 칸을 채운다(저장은 임시저장 때). 같은 급여 항목 줄은 값을 바꾸고, 이 명세서에 없는 추가 공제는 붙인다.
  * 이 명세서에 없는 지급 · 기본 공제 · 원천징수 줄(예: 지난번은 파트타이머였음)은 버린다. filled 는 채운 칸 수.
+ * 상여 줄은 종류(bonusTypeCode)로 맞춘다(WHALEERP-796) — 같은 종류 줄이 있으면 사용 여부와 관계없이 덮는다. 없으면 지금 BP 의 사용 중인
+ * 종류(bonusTypes)일 때만 지금 이름으로 붙여 채운다(목록이 null 이면 붙이지 않는다). 종류 없는 옛 「상여」 줄은 가져오지 않는다(이 명세서의 옛
+ * 「상여」 줄을 종류 줄로 덮지도 않는다). 지난 명세서에 없는 이 명세서의 상여 줄은 그대로 둔다.
  */
 export function applyPrevious(
   lines: readonly PayslipItem[],
   texts: ReadonlyMap<number, string>,
   previous: PayslipPrevious,
+  bonusTypes: PayslipBonusTypes | null,
 ): { lines: PayslipItem[]; texts: Map<number, string>; filled: number } {
   let next = [...lines];
   const nextTexts = new Map(texts);
   let filled = 0;
   for (const p of previous.items) {
+    if (p.itemCode === BONUS_ITEM_CODE) {
+      if (p.bonusTypeCode == null) continue;
+      let bonus = next.find((l) => isBonusLine(l) && l.bonusTypeCode === p.bonusTypeCode);
+      const current = bonusTypes?.items.find((t) => t.bonusTypeCode === p.bonusTypeCode);
+      if (!bonus && bonusTypes && current) {
+        const result = addBonusLine(next, bonusTypes.payslipItemMasterId, current);
+        next = [...result.lines];
+        bonus = result.added ?? undefined;
+      }
+      if (!bonus) continue;
+      nextTexts.set(bonus.payslipItemId, formatAmount(p.amount));
+      filled += 1;
+      continue;
+    }
     let line = next.find((l) => l.payslipItemMasterId === p.payslipItemMasterId);
     if (!line && p.itemCategory === "ADDITIONAL") {
       next = addAdditionalLine(next, { payslipItemMasterId: p.payslipItemMasterId, itemCode: p.itemCode, name: p.itemName });

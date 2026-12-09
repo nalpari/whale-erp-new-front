@@ -54,7 +54,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
   const today = kstToday();
   const listHref = at(payslipListHref(await searchParams, today));
   const reasonOf = (value: string) => labelOf(reasonLabels, value);
-  // 공제 미입력은 사유 줄로 저장되지 않아 저장된 공제 칸으로 판정해 더한다 — 목록의 검토 대기 사유와 같다(v221 PAY-06).
+  // 금액 미입력은 사유 줄로 저장되지 않아 저장된 공제 칸 · 상여 줄로 판정해 더한다 — 목록의 검토 대기 사유와 같다(PAY-06, WHALEERP-796).
   const reviewReasons = detailReviewReasons(payslip);
   const { contract } = payslip;
   // [근로계약 보기] — 지금 화면 위 팝업으로 이 명세서를 계산한 근로계약 값을 보인다. 계약을 받지 못했으면 지금처럼 근로계약 상세로 옮긴다(2026-12-07 사용자 지정)
@@ -80,7 +80,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
                   <span className="flex items-center gap-[8px]">
                     <span className="flex-1 text-[14px] font-semibold text-erp-ink">{reasonOf(r.reviewReason)}</span>
                     {r.reviewReason === "DEDUCTION_MISSING" ? (
-                      <RoundLink href={deductionAnchor(payslip)}>공제 칸으로 이동</RoundLink>
+                      <RoundLink href={deductionAnchor(payslip)}>금액 칸으로 이동</RoundLink>
                     ) : r.reviewReason === "CONTRACT_CHANGED" ? (
                       contractLink
                     ) : (

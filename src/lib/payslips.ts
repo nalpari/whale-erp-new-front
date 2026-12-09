@@ -33,6 +33,9 @@ export type PayslipCandidate = Schemas["PayslipCandidateDto"];
 export type PayslipBulkResult = Schemas["PayslipBulkCreateResponseDto"];
 /** 「항목 추가」로 붙일 수 있는 추가 공제(GET /payslips/additional-items). */
 export type PayslipAdditionalItem = Schemas["PayslipAdditionalItemDto"];
+/** 「상여 추가」로 붙일 수 있는 상여 종류(GET /payslips/:id/bonus-types) — 명세서 BP 의 사용 중인 BONUS_TYPE 과 상여 급여 항목 id(WHALEERP-796). */
+export type PayslipBonusTypes = Schemas["PayslipBonusTypesResponseDto"];
+export type PayslipBonusType = Schemas["PayslipBonusTypeDto"];
 /** 지난 명세서 값(GET /payslips/:id/previous-values). 없으면 null. */
 export type PayslipPrevious = Schemas["PayslipPreviousDto"];
 /** 일괄 발송 결과(POST /payslips/send) — 보낸 것과 실패한 것(이유 · 문장). 가린 명세서는 이름 없이 MASKED. */
@@ -62,8 +65,8 @@ export interface PayslipListQuery {
   staffName: string;
   statuses: PayslipStatus[];
   /**
-   * 「분류 · 검토 대기만」 — 확인하지 않은 검토 사유가 남았거나 공제 미입력인 작성 중 · 검토 중 명세서만(공제 미입력은 api 가 공제 칸으로
-   * 판정, WHALEERP-234 · 운영 정책 v221 PAY-06). 검토 대기는 상태가 아니라 분류다
+   * 「분류 · 검토 대기만」 — 확인하지 않은 검토 사유가 남았거나 금액 미입력인 작성 중 · 검토 중 명세서만(금액 미입력은 api 가 공제 칸 ·
+   * 상여 줄로 판정, WHALEERP-234 · 796 · 운영 정책 PAY-06). 검토 대기는 상태가 아니라 분류다
    */
   reviewPending: boolean;
   page: number;
@@ -135,7 +138,7 @@ export function parseAmount(text: string): number | null {
   return Number.isFinite(amount) ? amount : NaN;
 }
 
-/** 줄의 금액. 넣지 않았으면 null — 0 과 다르다(공제 미입력). */
+/** 줄의 금액. 넣지 않았으면 null — 0 과 다르다(금액 미입력). */
 export function itemAmount(item: Pick<PayslipItem, "adjustedAmount" | "calculatedAmount" | "isEntered">): number | null {
   if (!item.isEntered) return null;
   return item.adjustedAmount ?? item.calculatedAmount ?? 0;
@@ -183,12 +186,29 @@ export function isItemShown(
 export const withholdingNeedsCheck = (isWithholdingApplied: boolean, insurance: PayslipInsurance) =>
   isWithholdingApplied && (insurance.isHealthPensionInsured || insurance.isEmploymentInjuryInsured);
 
+/** 상여 급여 항목 코드 — 상여 줄은 종류마다 한 줄이고(종류 없는 옛 「상여」 줄 포함) 금액이 비면 확정할 수 없다(WHALEERP-796, PAY-21) */
+export const BONUS_ITEM_CODE = "BONUS";
+export const isBonusLine = (item: Pick<PayslipItem, "itemCode">) => item.itemCode === BONUS_ITEM_CODE;
+
+/**
+ * 저장된 값으로 금액 미입력인 줄 — 넣지 않은 보이는 공제 칸(기본 · 추가 · 원천징수)과 넣지 않은 상여 줄. 상세 「금액 미입력」 사유 · [금액 칸으로 이동]이
+ * 쓰고, api 의 확정 422 · 목록 검토 대기 판정(payslip-shared.ts)과 같은 식이다(WHALEERP-796).
+ */
+export function isAmountMissing(
+  item: Pick<PayslipItem, "itemCategory" | "itemCode" | "isEntered" | "adjustedAmount" | "calculatedAmount">,
+  isWithholdingApplied: boolean,
+  insurance: PayslipInsurance,
+): boolean {
+  if (item.isEntered) return false;
+  return (item.itemCategory !== "EARNING" && isItemShown(item, isWithholdingApplied, insurance)) || isBonusLine(item);
+}
+
 export interface PayslipTotals {
   gross: number;
   deduction: number;
   net: number;
-  /** 보이는 공제 줄 가운데 아직 넣지 않은 칸 수. 하나라도 있으면 확정할 수 없다(PAY-02·03) */
-  blankDeductions: number;
+  /** 보이는 공제 줄과 상여 줄 가운데 아직 넣지 않은 칸 수. 하나라도 있으면 확정할 수 없다(PAY-02·03 · PAY-21) */
+  blankAmounts: number;
 }
 
 /**
@@ -203,13 +223,17 @@ export function payslipTotals(
 ): PayslipTotals {
   let gross = 0;
   let deduction = 0;
-  let blankDeductions = 0;
+  let blankAmounts = 0;
   for (const item of items) {
     if (!isItemShown(item, isWithholdingApplied, insurance)) continue;
     const amount = amounts.get(item.payslipItemId) ?? null;
-    if (item.itemCategory === "EARNING") gross += amount ?? 0;
-    else if (amount === null || Number.isNaN(amount)) blankDeductions += 1;
+    const blank = amount === null || Number.isNaN(amount);
+    if (item.itemCategory === "EARNING") {
+      gross += amount ?? 0;
+      // 상여 줄은 지급이지만 빈 칸이면 확정을 막는다 — 금액을 넣거나 줄을 뺀다(WHALEERP-796)
+      if (isBonusLine(item) && blank) blankAmounts += 1;
+    } else if (blank) blankAmounts += 1;
     else deduction += amount;
   }
-  return { gross, deduction, net: gross - deduction, blankDeductions };
+  return { gross, deduction, net: gross - deduction, blankAmounts };
 }
