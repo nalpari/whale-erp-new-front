@@ -227,9 +227,10 @@ export function payslipTotals(
   for (const item of items) {
     if (!isItemShown(item, isWithholdingApplied, insurance)) continue;
     const amount = amounts.get(item.payslipItemId) ?? null;
-    const blank = amount === null || Number.isNaN(amount);
+    // 잘못 친 금액(NaN)은 합계에 넣지 않고 빈 칸으로 센다 — 합계가 NaN 이 되지 않게(PR #373 재검사)
+    const blank = amount === null || !Number.isFinite(amount);
     if (item.itemCategory === "EARNING") {
-      gross += amount ?? 0;
+      if (!blank) gross += amount;
       // 상여 줄은 지급이지만 빈 칸이면 확정을 막는다 — 금액을 넣거나 줄을 뺀다(WHALEERP-796)
       if (isBonusLine(item) && blank) blankAmounts += 1;
     } else if (blank) blankAmounts += 1;

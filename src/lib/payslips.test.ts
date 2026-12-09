@@ -89,6 +89,15 @@ test("합계 — 상여 줄은 모두 지급에 더하고, 빈 상여 줄은 빈
   assert.deepEqual(payslipTotals(items, amounts, false, BOTH), { gross: 1_030_000, deduction: 45_000, net: 985_000, blankAmounts: 1 });
   // 잘못 친 상여 칸도 빈 칸으로 센다
   assert.equal(payslipTotals(items, new Map([...amounts, [-2_147_483_650, 10_000], [8, Number.NaN]]), false, BOTH).blankAmounts, 1);
+  // 잘못 친 금액(아주 긴 숫자 · 글자)은 합계에 넣지 않는다 — 나머지 유효 금액만 더하고, 그 줄은 미입력으로 센다(PR #373 재검사)
+  for (const text of ["9".repeat(400), "1만"]) {
+    assert.deepEqual(payslipTotals(items, new Map([...amounts, [-2_147_483_650, parseAmount(text)]]), false, BOTH), {
+      gross: 1_030_000,
+      deduction: 45_000,
+      net: 985_000,
+      blankAmounts: 1,
+    });
+  }
   // 빈 공제 칸과 함께 센다
   assert.equal(payslipTotals(items, new Map([...amounts, [3, null]]), false, BOTH).blankAmounts, 2);
 });
