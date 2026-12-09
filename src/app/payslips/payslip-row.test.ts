@@ -205,6 +205,14 @@ test("상세 검토 사유 — 작성 중 · 검토 중이고 보이는 공제 �
     }),
     [attendance, { payslipReviewReasonId: 0, reviewReason: "DEDUCTION_MISSING", detail: "국민연금, 만근상여, 상여", acknowledgedAt: null }],
   );
+  // api 는 상여 줄을 추가 공제보다 앞에 준다 — 그래도 상여 이름은 추가 공제(모르는 코드) 뒤에
+  assert.equal(
+    detailReviewReasons({
+      ...base,
+      items: [line("EARNING", "BONUS", "만근상여", false, "PERFECT_ATTENDANCE"), line("ADDITIONAL", "ETC", "기타공제", false)],
+    }).at(-1)?.detail,
+    "기타공제, 만근상여",
+  );
   assert.equal(detailReviewReasons({ ...base, items: [line("EARNING", "BONUS", "만근상여", false, "PERFECT_ATTENDANCE")] }).at(-1)?.detail, "만근상여");
   assert.deepEqual(detailReviewReasons({ ...base, status: "CONFIRMED", items: [line("EARNING", "BONUS", "만근상여", false, "PERFECT_ATTENDANCE")] }), [attendance]);
   // 4대보험에 가입하지 않았으면 그 줄은 비어 있어도 금액 미입력이 아니다(WHALEERP-756)

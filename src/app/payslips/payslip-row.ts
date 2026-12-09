@@ -184,9 +184,11 @@ export function detailReviewReasons(
   if (payslip.status !== "DRAFTING" && payslip.status !== "REVIEWING") return stored;
   const blank = payslip.items.filter((i) => isAmountMissing(i, payslip.isWithholdingApplied, payslip));
   if (!blank.length) return stored;
+  // 공제 줄만 공제 순서로, 상여 줄은 받은 순서대로 그 뒤에(api 는 상여 줄을 추가 공제보다 앞에 준다)
+  const ordered = [...sortDeductions(blank.filter((i) => !isBonusLine(i))), ...blank.filter(isBonusLine)];
   return [
     ...stored,
-    { payslipReviewReasonId: 0, reviewReason: "DEDUCTION_MISSING", detail: sortDeductions(blank).map((i) => i.itemName).join(", "), acknowledgedAt: null },
+    { payslipReviewReasonId: 0, reviewReason: "DEDUCTION_MISSING", detail: ordered.map((i) => i.itemName).join(", "), acknowledgedAt: null },
   ];
 }
 
