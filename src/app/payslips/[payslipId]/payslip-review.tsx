@@ -44,6 +44,7 @@ import {
   nextRecheckMs,
   notHalfHours,
   overHours,
+  overTaxFreeLimitAmount,
   parseHours,
   RECHECK_FIRST_MS,
   removeLine,
@@ -426,13 +427,7 @@ export function PayslipReview({
   const formulaOf = (item: PayslipItem) => earningFormula(item, premium, payslip.isPremiumApplied, hoursOf(item));
   // 금액이 있는데 근무시간이 빈 야간 · 휴일근로수당 — 공제 미입력처럼 확정 전에 막는다(api 422 WORK_HOURS_MISSING 과 같은 판정)
   const hoursMissing = missingHours(items, texts, hours);
-  // 육아수당은 자녀 1명당 한도라 상한이 없다
-  const limitOf = (itemCode: string) =>
-    itemCode === "MEAL_ALLOWANCE" ? taxFreeLimits?.mealAllowanceAmount : itemCode === "CAR_ALLOWANCE" ? taxFreeLimits?.carAllowanceAmount : null;
-  const overLimit = (itemCode: string, amount: number | null) => {
-    const limit = limitOf(itemCode);
-    return limit != null && amount !== null && amount > limit;
-  };
+  const overLimit = (itemCode: string, amount: number | null) => overTaxFreeLimitAmount(itemCode, amount, taxFreeLimits);
   const field = (item: PayslipItem, help: string) => (
     <AmountField
       key={item.payslipItemId}

@@ -2,8 +2,18 @@
 // 화면 줄은 상세의 items 그대로이고, 새로 붙인 추가 공제는 저장 전이라 payslipItemId 를 급여 항목 id 의 음수로 둔다.
 // node --test 가 이 파일을 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
 import { formatAmount, parseAmount, type PayslipAdditionalItem, type PayslipItem, type PayslipPrevious } from "../../../lib/payslips.ts";
+import type { TaxFreeLimits } from "../../contracts/new/contract-form-model.ts";
 
 /** 금액 옆에 근무시간 칸을 두는 지급 항목 — 야간 · 휴일근로수당(WHALEERP-755, 근로기준법 시행령 제27조의2 5호의 연장 · 야간 · 휴일근로 시간 수) */
+/**
+ * 식대 · 자가운전보조금 금액이 월 비과세 상한을 넘는가 — 넘으면 칸이 받지 않고, 지난 명세서 불러오기도 채우지 않는다(WHALEERP-817).
+ * 육아수당 · 그 밖의 항목은 상한이 없고, 상한을 모르면(null) 막지 않는다
+ */
+export function overTaxFreeLimitAmount(itemCode: string, amount: number | null, limits: TaxFreeLimits | null): boolean {
+  const limit = itemCode === "MEAL_ALLOWANCE" ? limits?.mealAllowanceAmount : itemCode === "CAR_ALLOWANCE" ? limits?.carAllowanceAmount : null;
+  return limit != null && amount !== null && amount > limit;
+}
+
 export const HOURS_ITEM_CODES: readonly string[] = ["NIGHT_WORK_PAY", "HOLIDAY_WORK_PAY"];
 export const hasHours = (item: Pick<PayslipItem, "itemCode">) => HOURS_ITEM_CODES.includes(item.itemCode);
 

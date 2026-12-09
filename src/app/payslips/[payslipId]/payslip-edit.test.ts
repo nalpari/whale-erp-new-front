@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseAmount, type PayslipItem, type PayslipPrevious } from "../../../lib/payslips.ts";
 import {
+  overTaxFreeLimitAmount,
   addAdditionalLine,
   applyPrevious,
   blockedRecheck,
@@ -220,4 +221,16 @@ test("재시도 간격은 두 배씩 늘고 30분에서 멈춘다", () => {
   assert.equal(nextRecheckMs(RECHECK_FIRST_MS), 2 * 60_000);
   assert.equal(nextRecheckMs(16 * 60_000), RECHECK_MAX_MS);
   assert.equal(nextRecheckMs(RECHECK_MAX_MS), RECHECK_MAX_MS);
+});
+
+test("비과세 상한 — 식대 · 자가운전보조금만 넘는 금액을 막고, 육아수당 · 상한 모름 · 미입력은 막지 않는다(WHALEERP-817)", () => {
+  const limits = { mealAllowanceAmount: 200000, carAllowanceAmount: 150000, problem: null };
+  assert.equal(overTaxFreeLimitAmount("MEAL_ALLOWANCE", 200000, limits), false);
+  assert.equal(overTaxFreeLimitAmount("MEAL_ALLOWANCE", 200001, limits), true);
+  assert.equal(overTaxFreeLimitAmount("CAR_ALLOWANCE", 150001, limits), true);
+  assert.equal(overTaxFreeLimitAmount("CHILDCARE_ALLOWANCE", 900000, limits), false);
+  assert.equal(overTaxFreeLimitAmount("BONUS", 900000, limits), false);
+  assert.equal(overTaxFreeLimitAmount("MEAL_ALLOWANCE", null, limits), false);
+  assert.equal(overTaxFreeLimitAmount("MEAL_ALLOWANCE", 900000, null), false);
+  assert.equal(overTaxFreeLimitAmount("MEAL_ALLOWANCE", 900000, { mealAllowanceAmount: null, carAllowanceAmount: null, problem: "없음." }), false);
 });
