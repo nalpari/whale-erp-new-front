@@ -98,7 +98,11 @@ export function TermsReagreementDialog({
         // 닫을 수 없다 — 안쪽 약관 전문 팝업의 Esc 는 막지 않게 이 팝업의 것만 다룬다(강제 비밀번호 팝업과 같다)
         onCancel={(e) => e.target === e.currentTarget && e.preventDefault()}
         // Chrome 은 cancel 막기를 한 번만 허용해 두 번째 Esc 는 그냥 닫는다. 닫히면 바로 다시 연다.
-        onClose={(e) => e.target === e.currentTarget && ref.current?.showModal()}
+        onClose={(e) => {
+          if (e.target !== e.currentTarget) return;
+          ref.current?.showModal();
+          titleRef.current?.focus();
+        }}
         className="m-auto w-[560px] max-w-[calc(100vw-32px)] rounded-[2px] border border-[#ebebeb] bg-white p-[31px] font-erp tracking-[-0.025em] text-erp-ink shadow-[0_2px_6px_rgba(40,47,55,0.08)] backdrop:bg-erp-nav/40"
       >
         {/* 문구 · 모양은 업무용 안내처럼 — 「약관 개정 안내」, 동의 전에는 쓸 수 없다는 것과 로그아웃하면 어떻게 되는지를 느낌표 안내로(2026-12-09 사용자 지정) */}
@@ -116,7 +120,7 @@ export function TermsReagreementDialog({
 
           <div className="flex flex-col gap-[12px]">
             {/* 약관 줄은 4px 상자 안 56px 줄(표 줄 선) — 여럿이면 맨 위 52px 「모두 동의」 줄에 표 머리 바탕 */}
-            <fieldset className="rounded-[4px] border border-erp-thead-line">
+            <fieldset className="overflow-hidden rounded-[4px] border border-erp-thead-line">
               <legend className="sr-only">약관 동의</legend>
               {terms.length > 1 && (
                 <div className="flex h-[52px] items-center border-b border-erp-thead-line bg-erp-thead-bg px-[18px] font-semibold">
