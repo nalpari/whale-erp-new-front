@@ -525,11 +525,13 @@ export function PayslipReview({
   // 체크한 상여 종류 코드 — 공제 항목 추가 팝업과 같은 체크 목록
   const [bonusAdding, setBonusAdding] = useState<string[]>([]);
   const isBonusAdded = (code: string) => items.some((i) => isBonusLine(i) && i.bonusTypeCode === code);
+  // 받아 둔 목록을 다시 쓸지 — 비었거나 없으면 다시 받는다(상여 추가 · 불러오기 같은 기준)
+  const hasBonusTypes = !!bonusTypes?.items.length;
   const openBonus = () => {
     open("bonus");
     setBonusAdding([]);
     // 받아 둔 목록이 비어 있으면 다시 받는다 — 빈 목록 안내대로 다른 탭에서 상여 종류를 등록하고 다시 열면 고를 수 있게. 받는 동안은 처음 열 때와 같은 로딩 · 실패 표시
-    if (bonusTypes?.items.length) return;
+    if (hasBonusTypes) return;
     setBonusTypes(null);
     startBusy(async () => {
       const result = await callAction(() => loadBonusTypes(payslip.payslipId));
@@ -562,13 +564,13 @@ export function PayslipReview({
 
   const load = () =>
     startBusy(async () => {
-      // 지난 명세서의 상여 줄은 지금 BP 의 사용 중인 종류만 가져오므로 상여 종류 목록도 함께 받는다(WHALEERP-796) — 「상여 추가」에서 받았으면 그것을 쓴다
+      // 지난 명세서의 상여 줄은 지금 BP 의 사용 중인 종류만 가져오므로 상여 종류 목록도 함께 받는다(WHALEERP-796) — 「상여 추가」에서 받은 목록이 있으면 그것을 쓰고, 비었으면 다시 받는다
       const [result, types] = await Promise.all([
         callAction(() => loadPrevious(payslip.payslipId)),
-        bonusTypes ? null : callAction(() => loadBonusTypes(payslip.payslipId)),
+        hasBonusTypes ? null : callAction(() => loadBonusTypes(payslip.payslipId)),
       ]);
       if (!result.ok) return setFailure(result);
-      // 받은 상여 종류는 지난 명세서가 없어 일찍 끝나도 남긴다 — 「상여 추가」를 열 때 다시 요청하지 않게
+      // 받은 상여 종류는 지난 명세서가 없어 일찍 끝나도 남긴다 — 「상여 추가」를 열 때 다시 요청하지 않게(빈 목록이면 다시 받는다)
       if (types?.ok) setBonusTypes(types.bonusTypes);
       // 없으면 확인창을 닫고 토스트로 알린다(WHALEERP-689) — 창 안에 남기면 할 수 있는 일이 없다
       if (!result.previous) {
