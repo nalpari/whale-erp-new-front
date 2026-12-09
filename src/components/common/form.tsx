@@ -49,7 +49,11 @@ export function Checkbox({
   label,
   indeterminate = false,
   ...props
-}: { label: string; indeterminate?: boolean } & Omit<ComponentProps<"input">, "type" | "className" | "style" | "ref">) {
+}: {
+  /** 보통 글자. 꼬리표 · 버전처럼 모양이 섞인 줄(약관 재동의 팝업)은 요소를 넘긴다 */
+  label: ReactNode;
+  indeterminate?: boolean;
+} & Omit<ComponentProps<"input">, "type" | "className" | "style" | "ref">) {
   return (
     <label className="flex items-center gap-[8px] text-[14px] text-erp-ink">
       <span className="relative grid size-[20px] shrink-0 place-items-center">
