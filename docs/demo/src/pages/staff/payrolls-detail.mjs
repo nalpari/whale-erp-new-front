@@ -99,7 +99,7 @@ export default ({ A, R }) => {
     },
     rows(amount("국민연금", null), amount("건강보험", null), amount("장기요양보험", null), amount("고용보험", null), amount("소득세", null), amount("지방소득세", null)),
   );
-  // 공제 항목 추가 — 팝업을 닫지 않고 여러 개를 체크해 붙인다(앱 「공제 항목 추가」 체크 목록)
+  // 공제 항목 추가 — 여러 개를 체크해 한꺼번에 붙이고 팝업을 닫는다(앱 「공제 항목 추가」 체크 목록, 2026-12-09 사용자 결정)
   const addable = ["연말(중도)정산", "연말(중도)정산 소득세", "연말(중도)정산 주민세", "건강보험정산", "장기요양보험정산", "고용보험정산", "국민연금정산", "장기요양보험산정", "퇴사자유보금", "스톡옵션"];
   const additional = group("공제 항목(추가)", "0", {
     action: outlineAsk(
@@ -137,8 +137,8 @@ export default ({ A, R }) => {
     "검토 사유",
     `<ul class="flex flex-col">${[
       ["출퇴근 누락", p.roundLink("출퇴근 기록 보기", attendanceHref), "출퇴근 기록이 등록되지 않은 날이 2일 있습니다.<br>· 출근 · 퇴근 기록 없음: 8월 22일(토)<br>· 퇴근 기록 없음: 8월 28일(금)"],
-      // 공제 미입력은 사유로 저장하지 않고 공제 칸으로 판정해 더한다(앱 detailReviewReasons, 운영 정책 v221 PAY-06)
-      ["공제 미입력", p.roundLink("공제 칸으로 이동", "#deduction-basic"), "국민연금, 건강보험, 장기요양보험, 고용보험, 소득세, 지방소득세"],
+      // 금액 미입력은 사유로 저장하지 않고 공제 칸 · 상여 줄로 판정해 더한다(앱 detailReviewReasons, 운영 정책 v221 PAY-06, WHALEERP-796)
+      ["금액 미입력", p.roundLink("금액 칸으로 이동", "#deduction-basic"), "국민연금, 건강보험, 장기요양보험, 고용보험, 소득세, 지방소득세"],
     ]
       .map(
         ([name, go, detail]) =>
