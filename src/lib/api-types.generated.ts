@@ -906,8 +906,8 @@ export interface paths {
         /** 퇴직일 변경. 퇴직 예정이고 퇴직일 전날까지만 된다(그 밖은 409). */
         put: operations["RetirementController_changeDate"];
         /**
-         * 퇴직 처리. 퇴직일만 저장하고 재직으로 둔다(퇴직 예정). 계약은 바꾸지 않는다. 퇴직일 다음 날 0시 배치가
-         *     퇴직으로 바꾸며 정리하고, 지난 날짜면 지금 바로 정리한다. 가입 전 · 이미 퇴직 · 이미 퇴직 예정이면 409.
+         * 퇴직 처리. 퇴직일만 저장하고 재직으로 둔다(퇴직 예정). 계약 종료일은 바꾸지 않는다. 퇴직일 다음 날 0시 배치가
+         *     퇴직으로 바꾸며 정리하고(대기 · 서명 완료 계약 종료 포함, WHALEERP-820), 지난 날짜면 지금 바로 정리한다. 가입 전 · 이미 퇴직 · 이미 퇴직 예정이면 409.
          */
         post: operations["RetirementController_retire"];
         /** 퇴직 취소. 퇴직 예정이고 퇴직일 전날까지만 된다(그 밖은 409). */
@@ -2201,6 +2201,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/payslips/tax-free-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 지금 식대 · 자가운전보조금 월 비과세 상한(공통코드 TAX_FREE_LIMIT) — 작성 · 검토 화면이 두 칸의 입력 상한으로 쓴다
+         *     (WHALEERP-817). 저장도 같은 값으로 다시 본다. `:id` 보다 먼저 선언해야 한다.
+         */
+        get: operations["PayslipsController_taxFreeLimits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/payslips/{id}": {
         parameters: {
             query?: never;
@@ -2482,6 +2502,26 @@ export interface paths {
          *     `:contractId` 보다 먼저 둔다.
          */
         get: operations["ContractsController_minimumWage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contracts/tax-free-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 지금 식대 · 자가운전보조금 월 비과세 상한(공통코드 TAX_FREE_LIMIT) — 작성 · 이어 쓰기 화면이 두 칸의 입력 상한으로 쓴다
+         *     (WHALEERP-817). 저장도 같은 값으로 다시 본다. `:contractId` 보다 먼저 둔다.
+         */
+        get: operations["ContractsController_taxFreeLimits"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4666,7 +4706,9 @@ export interface paths {
         /**
          * 약관 동의 — 약관 동의를 받기 전에 가입한 직원이 홈에서 한다(내 정보의 `needsTermsAgreement`, ACC-23). 필수 둘(서비스
          *     이용약관 · 개인정보 수집·이용)에 동의하고 마케팅 정보 수신은 고른 대로다. 이력(경로 FIRST_LOGIN · 접속 IP)을 남긴다. 본문의
-         *     약관 버전 셋(동의 시트가 보인 것, 필수)이 시행 중인 것과 다르면 409(code TERMS_CHANGED) — 화면은 약관을 다시 받는다
+         *     약관 버전 셋(동의 시트가 보인 것, 필수)이 시행 중인 것과 다르면 409(code TERMS_CHANGED) — 화면은 약관을 다시 받는다.
+         *     동의한 적이 있는 계정은 다시 동의(WHALEERP-818)다 — 내 정보의 `reagreementTermsTypeCodes` 에 실린 약관만 이력(경로
+         *     REAGREEMENT · 접속 IP)으로 남긴다. 본문은 같다(약관 버전 셋은 다시 동의할 약관이 아니어도 시행 중인 것을 모두 싣는다)
          */
         post: operations["MyConsentController_agreeTerms"];
         delete?: never;
@@ -8204,6 +8246,24 @@ export interface components {
         };
         PayslipAdditionalItemsResponseDto: {
             items: components["schemas"]["PayslipAdditionalItemDto"][];
+        };
+        TaxFreeLimitsResponseDto: {
+            /**
+             * @description 식대 월 상한(원). 공통코드를 쓸 수 없으면 null
+             * @example 200000
+             */
+            mealAllowanceAmount: number | null;
+            /**
+             * @description 자가운전보조금 월 상한(원). 공통코드를 쓸 수 없으면 null
+             * @example 200000
+             */
+            carAllowanceAmount: number | null;
+            /**
+             * @description 공통코드를 쓸 수 없는 까닭(없음 · 사용 중지 · 코드명이 숫자 아님) — 식대 · 자가운전보조금을 넣어 저장하면 이 문장으로
+             *     400 이다(근로계약 임시저장 · 템플릿은 저장한다). 쓸 수 있으면 null
+             * @example null
+             */
+            problem: string | null;
         };
         PayslipContractDto: {
             status: components["schemas"]["ContractStatus"] | null;
@@ -11933,6 +11993,16 @@ export interface components {
              */
             needsTermsAgreement: boolean;
             /**
+             * @description 다시 동의할 약관 유형(WHALEERP-818) — 동의한 적이 있는 계정에서, 마지막 동의 이력의 버전이 시행 중인 것과 다른 약관이다
+             *     (재동의를 켠 버전이 시행됨). `STAFF_TERMS_SERVICE` · `STAFF_PRIVACY` 는 필수, `MARKETING` 은 이전 버전에 동의했던 직원에게만
+             *     실린다. 비어 있지 않으면 앱은 홈에서 다른 팝업보다 먼저 약관 동의 팝업을 띄우고 `POST /me/terms-agreement` 로 받는다. 동의한
+             *     적이 없는 계정(`needsTermsAgreement`)은 빈 배열이다.
+             * @example [
+             *       "STAFF_PRIVACY"
+             *     ]
+             */
+            reagreementTermsTypeCodes: string[];
+            /**
              * Format: date-time
              * @description 비밀번호를 마지막으로 정한 시각 — 바꾼 적이 없으면 가입 시각. 오래되면 화면이 변경을 권한다(WHALEERP-194). 몇 달을
              *     「오래」로 볼지는 화면이 정한다
@@ -12072,6 +12142,15 @@ export interface components {
             marketingVersion: string | null;
             /** @description [선택] 마케팅 정보 수신 동의 — 빼면 동의하지 않음 */
             marketingAgreed?: boolean;
+            /**
+             * @description [선택] 다시 동의 팝업이 보인 약관 유형(WHALEERP-818) — 내 정보의 `reagreementTermsTypeCodes` 가운데 화면에 보인 것. 저장하는 순간의
+             *     다시 동의할 약관과 다르면 409 TERMS_CHANGED 로 거절해, 보지 않은 약관에 이력이 남지 않게 한다. 빼면 견주지 않는다(옛 앱). 첫 동의는
+             *     보지 않는다
+             * @example [
+             *       "STAFF_PRIVACY"
+             *     ]
+             */
+            reagreementTermsTypeCodes?: ("STAFF_TERMS_SERVICE" | "STAFF_PRIVACY" | "MARKETING")[];
         };
         EmployedStoreDto: {
             /** @description 근무지(점포) 이름 */
@@ -19282,6 +19361,42 @@ export interface operations {
             };
         };
     };
+    PayslipsController_taxFreeLimits: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxFreeLimitsResponseDto"];
+                };
+            };
+            /** @description 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 급여명세서 관리의 해당 권한(조회 · 등록 · 수정) 없음 · 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PayslipsController_findOne: {
         parameters: {
             query?: never;
@@ -20383,6 +20498,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MinimumWageResponseDto"];
+                };
+            };
+            /** @description 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 근로계약 관리 권한 없음 · 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ContractsController_taxFreeLimits: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxFreeLimitsResponseDto"];
                 };
             };
             /** @description 플랫폼 계정의 X-Bp-Code-Id 누락 */
@@ -27662,7 +27813,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 약관 버전(termsServiceVersion · privacyVersion · marketingVersion) 없음 · 빈 문자열 · 64자 초과 · marketingAgreed 가 참 · 거짓이 아님 · 모르는 칸 */
+            /** @description 약관 버전(termsServiceVersion · privacyVersion · marketingVersion) 없음 · 빈 문자열 · 64자 초과 · marketingAgreed 가 참 · 거짓이 아님 · reagreementTermsTypeCodes 가 배열이 아님 · 모르는 약관 유형 · 모르는 칸 */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -27683,7 +27834,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 이미 동의함(TERMS_ALREADY_AGREED — 앱은 팝업을 내린다, 버전 비교보다 먼저) · 보인 약관 버전이 시행 중인 것과 다름(TERMS_CHANGED — 「그사이 약관이 바뀌었습니다. …」, 화면은 다시 받는다) */
+            /** @description 이미 동의함 · 다시 동의할 약관이 없음(TERMS_ALREADY_AGREED — 앱은 팝업을 내린다, 버전 비교보다 먼저) · 보인 약관 버전이 시행 중인 것과 다름(TERMS_CHANGED — 「그사이 약관이 바뀌었습니다. …」, 화면은 다시 받는다) · 다시 동의 팝업이 보인 약관 유형(reagreementTermsTypeCodes)이 다시 동의할 약관과 다름(TERMS_CHANGED) */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  overTaxFreeLimit,
   ageOn,
   fieldProblems,
   problemsByField,
@@ -88,6 +89,15 @@ const detailOf = (over: Partial<ContractDetail> = {}): ContractDetail => ({
   previousContractId: null, registeredAt: null, registeredBy: null, modifiedAt: null, modifiedBy: null, canResend: false, canResendInvitation: false, renewedBy: null, staffJoined: false,
   taxProfile: { status: "NONE", rrnMasked: null, bankName: null, accountNumber: null },
   ...over,
+});
+
+test("비과세 상한 — 넘는 값만 막고, 상한을 모르면 막지 않는다(WHALEERP-817)", () => {
+  assert.equal(overTaxFreeLimit("200,000", 200000), false);
+  assert.equal(overTaxFreeLimit("200,001", 200000), true);
+  assert.equal(overTaxFreeLimit("", 200000), false);
+  assert.equal(overTaxFreeLimit("1,000,000", null), false);
+  assert.equal(overTaxFreeLimit("1,000,000", undefined), false);
+  assert.equal(overTaxFreeLimit("1", 0), true);
 });
 
 test("휴대전화번호는 칠 때 하이픈을 넣는다", () => {

@@ -18,6 +18,7 @@ import {
   type PayslipItem,
 } from "@/lib/payslips";
 import { earningFormula, earningHelp, retirementCell, sortDeductions, STATUS_STYLE } from "../payslip-row";
+import type { TaxFreeLimits } from "@/app/contracts/new/contract-form-model";
 import {
   cancelPayslipConfirmation,
   recalculatePayslip,
@@ -314,6 +315,7 @@ export function PayslipReview({
   today,
   statusLabel,
   employmentTypeLabel,
+  taxFreeLimits,
   aside,
 }: {
   payslip: PayslipDetail;
@@ -326,6 +328,8 @@ export function PayslipReview({
   statusLabel: string;
   /** 고용형태 한글(GET /enums EmploymentType) — 제목 아래 줄 */
   employmentTypeLabel: string;
+  /** 식대 · 자가운전보조금 월 비과세 상한(공통코드, WHALEERP-817) — 두 칸이 넘는 값을 받지 않는다. 받지 못했으면 null(막지 않는다) */
+  taxFreeLimits: TaxFreeLimits | null;
   /** 오른쪽 단(검토 대상 항목 · 급여 산정 기준 · 처리 이력) */
   aside: ReactNode;
 }) {
@@ -422,6 +426,13 @@ export function PayslipReview({
   const formulaOf = (item: PayslipItem) => earningFormula(item, premium, payslip.isPremiumApplied, hoursOf(item));
   // 금액이 있는데 근무시간이 빈 야간 · 휴일근로수당 — 공제 미입력처럼 확정 전에 막는다(api 422 WORK_HOURS_MISSING 과 같은 판정)
   const hoursMissing = missingHours(items, texts, hours);
+  // 육아수당은 자녀 1명당 한도라 상한이 없다
+  const limitOf = (itemCode: string) =>
+    itemCode === "MEAL_ALLOWANCE" ? taxFreeLimits?.mealAllowanceAmount : itemCode === "CAR_ALLOWANCE" ? taxFreeLimits?.carAllowanceAmount : null;
+  const overLimit = (itemCode: string, amount: number | null) => {
+    const limit = limitOf(itemCode);
+    return limit != null && amount !== null && amount > limit;
+  };
   const field = (item: PayslipItem, help: string) => (
     <AmountField
       key={item.payslipItemId}
@@ -438,7 +449,11 @@ export function PayslipReview({
       // 단 api 가 계산한 명세서(「기본급에 포함」, calculatedAmount 0)만 — 고용형태가 바뀐 달은 api 가 계산하지 않고 직접 입력을 바라므로 연다(ip-code-review)
       // 이 변경 전에 넣어 둔 값(adjustedAmount)이 남은 명세서는 열어 지울 수 있게 한다(ip-code-review)
       readOnly={!editable || (!isPartTime && item.itemCode === "WEEKLY_HOLIDAY_PAY" && item.calculatedAmount !== null && item.adjustedAmount === null)}
-      onChange={(text) => setText(item.payslipItemId, text)}
+      onChange={(text) => {
+        // 식대 · 자가운전보조금은 비과세 상한을 넘는 값을 받지 않는다 — 안내 없이 칸이 그대로다(WHALEERP-817, 2026-12-09 사용자 지정)
+        if (overLimit(item.itemCode, parseAmount(text))) return;
+        setText(item.payslipItemId, text);
+      }}
       onRemove={editable && item.itemCategory === "ADDITIONAL" ? () => setItems((l) => removeLine(l, item.payslipItemId)) : undefined}
     />
   );
@@ -524,7 +539,11 @@ export function PayslipReview({
       // 가입하지 않아 숨은 4대보험 줄(3.3% 와 관계없이 숨는 줄)은 채우지 않는다 — 지난 명세서(가입 체크 전)의 금액이 보이지 않는 칸에 들어가
       // 저장하면 줄이 갑자기 나타나고 합계가 바뀐다(WHALEERP-756)
       const hidden = new Set(items.filter((i) => !isItemShown(i, true, payslip) && !isItemShown(i, false, payslip)).map((i) => i.payslipItemMasterId));
-      const next = applyPrevious(items, texts, { ...result.previous, items: result.previous.items.filter((p) => !hidden.has(p.payslipItemMasterId)) });
+      // 비과세 상한을 넘는 지난 값(상한 전에 넣은 식대 · 자가운전보조금)은 칸이 받지 않는 값이라 채우지 않는다(WHALEERP-817)
+      const next = applyPrevious(items, texts, {
+        ...result.previous,
+        items: result.previous.items.filter((p) => !hidden.has(p.payslipItemMasterId) && !overLimit(p.itemCode, p.amount)),
+      });
       setItems(next.lines);
       setTexts(next.texts);
       setDialog(null);

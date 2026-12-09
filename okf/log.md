@@ -1,5 +1,8 @@
 # Bundle history
 
+## 2026-12-09
+* **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 식대 · 자가운전보조금 월 비과세 상한(WHALEERP-817, 2026-12-09 사용자 결정): 근로계약서 작성 · 이어 쓰기 · 재계약과 급여명세서 검토 화면의 두 칸이 api 공통코드 상한(`GET /contracts/tax-free-limits` · `GET /payslips/tax-free-limits`, 200,000원)을 넘는 값을 받지 않는다 — 안내 문구 없음. 지난 명세서 불러오기도 넘는 값은 채우지 않는다. 육아수당은 상한 없이 도움말 i 로 안내하고, 눌러 여는 도움말은 하나만 열린다. 생성 타입을 api 브랜치로 다시 만들었다.
+
 ## 2026-12-08
 * **Update**: [급여명세서](/screens/payslips.md) · [직원 운영 관리](/staff.md) · [네이밍 규칙](/conventions/naming.md) · [직원 정보 관리 화면 (구현)](/screens/staff-members.md) — 지급 항목 이름을 법 용어로: 연장수당 · 야간수당 · 휴일근무수당 · 추가근무수당 → 연장근로수당 · 야간근로수당 · 휴일근로수당 · 추가근로수당(WHALEERP-811, PL-KMIP89 PAY-02). 검토 화면 토스트 · 오류 · 확정 막힘 · 확인창 문구와 주석 · 테스트 데이터, 생성 타입 주석(직원 정보 관리 화면은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신, 본문 그대로), ERD 원본(`docs/erd/_build.py` → `README.md` · `payroll.html`)의 급여 설명 · 시스템 계산 여부 · 처리 이력 예. 용어집에 확정 · 발송 명세서는 그때 이름 그대로(PAY-02 · PAY-21), 직원 운영 관리의 가산 스위치 설명을 지금 동작(야간 · 휴일근로수당 칸 안내 없음)으로. 줄 이름은 api `itemName` 그대로 보이고 분기는 `itemCode` 로만 한다. 「연장 · 야간 · 휴일근로 가산수당」, 근로계약 칸 「휴일근무 두 칸」은 그대로.
 * **Update**: [Whale ERP Front](/whale-erp-front.md) — 근로계약서 작성 템플릿 저장 · 불러오기(WHALEERP-816): [템플릿 불러오기] · [템플릿 저장] 버튼과 팝업, 근무지별 묶음 목록 · 줄 누르면 곧바로 반영 · 이름 겹치면 덮어쓰기 확인 · 줄 삭제(`contract-templates.tsx` · `contract-template-model.ts` · `template-actions.ts`, api #349). 재계약 임시저장 이어 쓰기도 불러오기를 둔다(근무지는 잠금).
