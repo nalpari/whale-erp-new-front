@@ -484,12 +484,13 @@ export function PayslipReview({
       ? overtimeText
       : null;
 
-  /** api 를 부르고, 성공하면 확인창을 닫고 알린 뒤 상세를 다시 받는다. 실패하면 확인창에 남기고, 결과를 모르면 상세도 다시 받는다. */
-  const run = (call: () => Promise<{ ok: true } | EditFailure>, done: string) =>
+  /** api 를 부르고, 성공하면 확인창을 닫고 알린 뒤 상세를 다시 받는다. 실패하면 확인창에 남기고(onFail 이 있으면 부르고), 결과를 모르면 상세도 다시 받는다. */
+  const run = (call: () => Promise<{ ok: true } | EditFailure>, done: string, onFail?: () => void) =>
     startBusy(async () => {
       const result = await callAction(call);
       if (!result.ok) {
         setFailure(result);
+        onFail?.();
         if (result.unknown) router.refresh();
         return;
       }
@@ -517,6 +518,8 @@ export function PayslipReview({
           items: amounts,
         }),
       "임시저장했습니다.",
+      // 실패하면 받아 둔 상여 종류 목록을 비워, 다음 [상여 추가] · 불러오기가 다시 받아 사용 중지된 종류를 다시 붙이지 않게 한다 — 이미 붙인 줄은 빼야 저장된다(WHALEERP-796)
+      () => setBonusTypes(null),
     );
   };
 
