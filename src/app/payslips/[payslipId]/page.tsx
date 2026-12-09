@@ -3,7 +3,7 @@ import { formatAmount } from "@/lib/payslips";
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { Badge, PageBar, RoundBox, RoundEmpty, RoundLink, RoundRows } from "@/components/common";
-import { authHeaders, getEnum, request, screenPath } from "@/lib/api";
+import { authHeaders, deniedMessageOf, getEnum, request, screenPath } from "@/lib/api";
 import { labelOf } from "@/lib/enums";
 import { formatDateTime } from "@/lib/format";
 import { getPayslip } from "@/lib/payslips-api";
@@ -38,6 +38,8 @@ async function loadTaxFreeLimits(): Promise<TaxFreeLimits | null> {
     return await request<TaxFreeLimits>("/payslips/tax-free-limits", { headers: await authHeaders() });
   } catch (error) {
     unstable_rethrow(error);
+    // 권한 거절(수정 권한 없음 403 등)은 고칠 수 없는 화면이라 조용히 둔다. 그 밖의 실패는 상한이 조용히 빠지므로 남긴다
+    if (deniedMessageOf(error) === null) console.error("[payslips] 비과세 상한 조회 실패", error);
     return null;
   }
 }

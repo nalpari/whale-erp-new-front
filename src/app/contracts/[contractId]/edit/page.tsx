@@ -67,7 +67,8 @@ export default async function EditContractPage({ params, searchParams }: PagePro
                 <ContractForm
                   stores={storesWithCurrent(stores, detail)}
                   labels={labels}
-                  minimumWage={minimumWage} taxFreeLimits={taxFreeLimits}
+                  minimumWage={minimumWage}
+                  taxFreeLimits={taxFreeLimits}
                   signedIn
                   contractId={contractId}
                   initial={fromDetail(detail)}
@@ -100,7 +101,8 @@ export default async function EditContractPage({ params, searchParams }: PagePro
                 <ContractForm
                   stores={storesWithCurrent(stores, detail)}
                   labels={labels}
-                  minimumWage={minimumWage} taxFreeLimits={taxFreeLimits}
+                  minimumWage={minimumWage}
+                  taxFreeLimits={taxFreeLimits}
                   signedIn
                   contractId={contractId}
                   initial={fromDetail(detail)}

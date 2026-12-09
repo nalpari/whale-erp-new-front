@@ -33,6 +33,7 @@ import {
   paperFileTypesOf,
   partTimePay,
   type MinimumWage,
+  keepWithinTaxFreeLimits,
   overTaxFreeLimit,
   type TaxFreeLimits,
   probationWage,
@@ -832,17 +833,17 @@ export function ContractForm({
     // 금액은 오른쪽 정렬 — 아래 합계 칸(Calc, 오른쪽 여백 10px)과 숫자 끝을 맞춘다(2026-12-04 사용자 지정). 공통 입력칸은 손대지 않고 감싸는 쪽이 정한다
     <span className="block [&_input]:pr-[10px] [&_input]:text-right">
       <TextField
-          aria-label={label}
-          value={form[key]}
-          inputMode="numeric"
-          placeholder={placeholder}
-          onChange={(e) => {
-            const value = formatWage(e.target.value);
-            // 식대 · 자가운전보조금은 비과세 상한을 넘는 값을 받지 않는다 — 안내 없이 칸이 그대로다(WHALEERP-817, 2026-12-09 사용자 지정)
-            if (overTaxFreeLimit(value, taxFreeLimitOf[key])) return;
-            set(key, value);
-          }}
-        />
+        aria-label={label}
+        value={form[key]}
+        inputMode="numeric"
+        placeholder={placeholder}
+        onChange={(e) => {
+          const value = formatWage(e.target.value);
+          // 식대 · 자가운전보조금은 비과세 상한을 넘는 값을 받지 않는다 — 안내 없이 칸이 그대로다(WHALEERP-817, 2026-12-09 사용자 지정)
+          if (overTaxFreeLimit(value, taxFreeLimitOf[key])) return;
+          set(key, value);
+        }}
+      />
     </span>
   );
   const taxFreeRows: PayRow[] = [
@@ -883,7 +884,7 @@ export function ContractForm({
     canLoad: !correction && (previousContractId === undefined || contractId !== undefined),
     // 템플릿은 직원 정보를 담지 않아 만 19세 미만(minor)이어도 막지 않는다(리뷰)
     disabled: saving || !signedIn || locked,
-    apply: (next) => setForm(next),
+    apply: (next) => setForm((f) => keepWithinTaxFreeLimits(f, next(f), taxFreeLimits)),
     showProblems: (found) => {
       setLastTemporary(true);
       setServerError("");

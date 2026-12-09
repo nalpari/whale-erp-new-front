@@ -642,6 +642,17 @@ export type TaxFreeLimits = components["schemas"]["TaxFreeLimitsResponseDto"];
 export const overTaxFreeLimit = (value: string, limit: number | null | undefined) =>
   limit != null && Number(digits(value)) > limit;
 
+/**
+ * 불러온 값(템플릿)이 상한을 넘는 식대 · 자가운전보조금 칸은 채우지 않고 불러오기 전 값을 둔다 — 칸이 받지 않는 값이다(WHALEERP-817).
+ * 지난 명세서 불러오기와 같다
+ */
+export function keepWithinTaxFreeLimits(before: ContractForm, next: ContractForm, limits: TaxFreeLimits | null): ContractForm {
+  const meal = overTaxFreeLimit(next.mealAllowance, limits?.mealAllowanceAmount);
+  const car = overTaxFreeLimit(next.carAllowance, limits?.carAllowanceAmount);
+  if (!meal && !car) return next;
+  return { ...next, ...(meal && { mealAllowance: before.mealAllowance }), ...(car && { carAllowance: before.carAllowance }) };
+}
+
 /** 수습 중 시급의 하한 — 최저임금의 90%, 원 미만 올림(노무사 확인 2026-10-14, 질문 19). api 와 같다 */
 export const probationWageFloor = (minimumWage: number) => Math.ceil((minimumWage * 90) / 100);
 
