@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Checkbox, ConfirmDialog, useAction } from "@/components/common";
+import { Button, Checkbox, ConfirmDialog, GuideNote, Tag, useAction } from "@/components/common";
 import { agreeTermsReagreement, logout, logoutForAccountChange } from "@/app/actions";
 import { signOut } from "@/lib/bff";
 import type { ReagreementTerm } from "@/lib/session";
@@ -26,6 +26,7 @@ export function TermsReagreementDialog({
   onChanged: () => Promise<boolean>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [checked, setChecked] = useState<ReadonlySet<number>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -42,6 +43,8 @@ export function TermsReagreementDialog({
 
   useEffect(() => {
     if (!ref.current?.open) ref.current?.showModal();
+    // showModal 은 첫 체크 상자에 포커스를 넣어 굵은 포커스 테두리가 체크 상자에 겹쳐 보였다 — 제목에서 시작한다(2026-12-09 사용자 지정)
+    titleRef.current?.focus();
   }, []);
 
   const toggle = (id: number, on: boolean) =>
@@ -68,7 +71,7 @@ export function TermsReagreementDialog({
           if (!(await onChanged())) setError("변경된 약관을 불러오지 못했습니다. 새로고침한 뒤 다시 확인해 주세요.");
           return;
         case "signout":
-          // 로그아웃 이동이 끝날 때까지 [동의]를 잠가 둔다(finally 가 바로 풀지 않게 기다린다)
+          // 로그아웃 이동이 끝날 때까지 [동의하고 계속하기]를 잠가 둔다(finally 가 바로 풀지 않게 기다린다)
           await signOut(logoutForAccountChange);
           return;
         case "expired":
@@ -87,7 +90,7 @@ export function TermsReagreementDialog({
 
   return (
     <>
-      {/* #ebebeb 팝업 테두리·그림자는 DESIGN.md Popups 의 값. 폭 520 — 강제 비밀번호 변경 팝업과 같다 */}
+      {/* #ebebeb 팝업 테두리·그림자는 DESIGN.md Popups 의 값. 폭 560 · 안쪽 32(테두리 1 포함) — 520 · 24 는 숨이 막혔다(2026-12-09 사용자 지정) */}
       <dialog
         ref={ref}
         aria-labelledby="terms-reagreement-title"
@@ -96,58 +99,78 @@ export function TermsReagreementDialog({
         onCancel={(e) => e.target === e.currentTarget && e.preventDefault()}
         // Chrome 은 cancel 막기를 한 번만 허용해 두 번째 Esc 는 그냥 닫는다. 닫히면 바로 다시 연다.
         onClose={(e) => e.target === e.currentTarget && ref.current?.showModal()}
-        className="m-auto w-[520px] max-w-[calc(100vw-32px)] rounded-[2px] border border-[#ebebeb] bg-white p-[23px] font-erp tracking-[-0.025em] text-erp-ink shadow-[0_2px_6px_rgba(40,47,55,0.08)] backdrop:bg-erp-nav/40"
+        className="m-auto w-[560px] max-w-[calc(100vw-32px)] rounded-[2px] border border-[#ebebeb] bg-white p-[31px] font-erp tracking-[-0.025em] text-erp-ink shadow-[0_2px_6px_rgba(40,47,55,0.08)] backdrop:bg-erp-nav/40"
       >
-        <div className="flex flex-col gap-[18px]">
-          <div className="flex flex-col gap-[6px]">
-            <h2 id="terms-reagreement-title" className="text-[18px] font-semibold">
-              약관 변경 안내
+        {/* 문구 · 모양은 업무용 안내처럼 — 「약관 개정 안내」, 동의 전에는 쓸 수 없다는 것과 로그아웃하면 어떻게 되는지를 느낌표 안내로(2026-12-09 사용자 지정) */}
+        <div className="flex flex-col gap-[24px]">
+          <div className="flex flex-col gap-[12px]">
+            <h2 ref={titleRef} id="terms-reagreement-title" tabIndex={-1} className="text-[18px] font-semibold outline-none">
+              약관 개정 안내
             </h2>
-            <p id="terms-reagreement-description" className="text-[15px] text-erp-label">
-              약관이 변경되었습니다. 변경된 약관을 확인하고 동의해 주세요.
+            <p id="terms-reagreement-description" className="text-[14px] leading-[1.6]">
+              웨일ERP 약관이 개정되었습니다.
               <br />
-              동의하지 않으면 서비스를 이용할 수 없습니다.
+              서비스를 계속 이용하시려면 개정된 약관을 확인하고 동의해 주세요.
             </p>
           </div>
 
-          <fieldset className="flex flex-col gap-[12px] border-t border-erp-divider pt-[18px]">
-            <legend className="sr-only">약관동의</legend>
-            {terms.length > 1 && (
-              <Checkbox
-                label="모두 동의합니다."
-                checked={all}
-                onChange={(e) => setChecked(e.target.checked ? new Set(terms.map((t) => t.termsVersionId)) : new Set())}
-              />
-            )}
-            {terms.map((t) => (
-              <div key={t.termsVersionId} className="flex items-center justify-between gap-[12px]">
-                {/* 제목이 「…동의」로 끝나는 약관(개인정보 수집·이용 동의)이 있어 「동의」를 덧붙이지 않는다 */}
-                <Checkbox label={`${t.title} ${t.version} (필수)`} checked={checked.has(t.termsVersionId)} onChange={(e) => toggle(t.termsVersionId, e.target.checked)} />
-                <span className="shrink-0 text-[14px]">
-                  <TermsLink termsTypeCode={t.termsTypeCode}>전문 보기</TermsLink>
-                </span>
-              </div>
-            ))}
+          <div className="flex flex-col gap-[12px]">
+            {/* 약관 줄은 4px 상자 안 56px 줄(표 줄 선) — 여럿이면 맨 위 52px 「모두 동의」 줄에 표 머리 바탕 */}
+            <fieldset className="rounded-[4px] border border-erp-thead-line">
+              <legend className="sr-only">약관 동의</legend>
+              {terms.length > 1 && (
+                <div className="flex h-[52px] items-center border-b border-erp-thead-line bg-erp-thead-bg px-[18px] font-semibold">
+                  <Checkbox
+                    label="모두 동의합니다."
+                    checked={all}
+                    onChange={(e) => setChecked(e.target.checked ? new Set(terms.map((t) => t.termsVersionId)) : new Set())}
+                  />
+                </div>
+              )}
+              {terms.map((t) => (
+                <div key={t.termsVersionId} className="flex min-h-[56px] items-center justify-between gap-[12px] px-[18px] py-[10px] [&+&]:border-t [&+&]:border-erp-thead-line">
+                  {/* 제목이 「…동의」로 끝나는 약관(개인정보 수집·이용 동의)이 있어 「동의」를 덧붙이지 않는다 */}
+                  <Checkbox
+                    label={
+                      <span className="flex items-center gap-[8px]">
+                        <Tag>필수</Tag>
+                        <span className="font-medium">
+                          {t.title}
+                          <span className="ml-[6px] text-[13px] font-normal text-erp-label">{t.version}</span>
+                        </span>
+                      </span>
+                    }
+                    checked={checked.has(t.termsVersionId)}
+                    onChange={(e) => toggle(t.termsVersionId, e.target.checked)}
+                  />
+                  <span className="shrink-0 text-[14px]">
+                    <TermsLink termsTypeCode={t.termsTypeCode}>전문 보기</TermsLink>
+                  </span>
+                </div>
+              ))}
+            </fieldset>
+            {/* 동의하지 않는다고 로그아웃되지는 않는다 — 화면을 쓸 수 없을 뿐이고 로그아웃은 직접 누를 때만이다(2026-12-09 사용자 지정) */}
+            <GuideNote>약관에 동의해야 서비스를 이용할 수 있습니다. 로그아웃하면 다음 로그인 때 이 안내가 다시 표시됩니다.</GuideNote>
             {error && (
               <p role="alert" className="text-[14px] text-erp-off">
                 {error}
               </p>
             )}
-          </fieldset>
+          </div>
 
-          {/* 버튼은 가운데, 로그아웃은 Off — 강제 비밀번호 팝업과 같다 */}
-          <div className="flex justify-center gap-[6px]">
+          {/* 버튼은 가운데, 로그아웃은 Off — 강제 비밀번호 팝업과 같다. 동의 버튼 이름은 직원 앱 약관 다시 동의 팝업과 같다 */}
+          <div className="flex justify-center gap-[6px] pt-[10px]">
             <Button variant="off" onClick={() => signOut(logout)}>
               로그아웃
             </Button>
             <Button onClick={handleAgree} disabled={pending || !all}>
-              동의
+              동의하고 계속하기
             </Button>
           </div>
         </div>
       </dialog>
       {/* 그사이 약관이 바뀌었다는 api 문구 — 재동의 팝업 위 최상위 레이어에 뜬다 */}
-      <ConfirmDialog open={notice !== null} title="약관 변경 안내" cancelLabel={null} onConfirm={() => setNotice(null)} onCancel={() => setNotice(null)}>
+      <ConfirmDialog open={notice !== null} title="약관 개정 안내" cancelLabel={null} onConfirm={() => setNotice(null)} onCancel={() => setNotice(null)}>
         {notice}
       </ConfirmDialog>
     </>

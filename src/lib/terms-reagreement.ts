@@ -23,7 +23,7 @@ export function validReagreementIds(ids: unknown): ids is number[] {
   return Array.isArray(ids) && ids.length > 0 && ids.every((id) => Number.isInteger(id) && id >= 1 && id <= 2_147_483_647);
 }
 
-export const REAGREEMENT_RETRY_MESSAGE = "약관 동의를 처리하지 못했습니다. 잠시 뒤 [동의]를 다시 눌러 주세요.";
+export const REAGREEMENT_RETRY_MESSAGE = "약관 동의를 처리하지 못했습니다. 잠시 뒤 [동의하고 계속하기]를 다시 눌러 주세요.";
 
 /**
  * 재동의 실패를 팝업에 보일 결과로. api 가 알린 실패(4xx — 409 code · 403 문구)는 그대로 둔다 — code 가 빠지면 아래 판정이 「error」로 떨어져
