@@ -150,7 +150,11 @@ export function TermsReagreementDialog({
               ))}
             </fieldset>
             {/* 동의하지 않는다고 로그아웃되지는 않는다 — 화면을 쓸 수 없을 뿐이고 로그아웃은 직접 누를 때만이다(2026-12-09 사용자 지정) */}
-            <GuideNote>약관에 동의해야 서비스를 이용할 수 있습니다. 로그아웃하면 다음 로그인 때 이 안내가 다시 표시됩니다.</GuideNote>
+            <GuideNote>
+              약관에 동의해야 서비스를 이용할 수 있습니다.
+              <br />
+              로그아웃하면 다음 로그인 때 이 안내가 다시 표시됩니다.
+            </GuideNote>
             {error && (
               <p role="alert" className="text-[14px] text-erp-off">
                 {error}
