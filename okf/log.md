@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-07
+* **Update**: [급여명세서](/screens/payslips.md) — 파트타이머 명세서 검토 화면 지급 항목 위 「일자별 근무 내역」 표(WHALEERP-794, S-DOVWAR · PAY-23): 상세 `workBreakdown`(api 새 칸, null 이면 표 없음)을 날짜 줄 · 앞 달 근무 연장 가산 · 주간 소계 · 주휴 수당(까닭) · 주간 소계(주휴 포함) · 급여 소계로 그대로 옮기고, `isDifferentFromItems` 면 표 아래 안내. 생성 타입 갱신, 타입 별칭 `PayslipWorkBreakdown` · `PayslipWorkWeek` · `PayslipWorkDay`.
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 월 근로시간 칸 이름 통일(WHALEERP-802, 2026-12-04 사용자 지정): 근로계약 작성 · 상세 급여 항목 표와 검사 문구를 「월 기본시간 · 월 고정 연장근로 · 기본시간 중 야간근로」로(전엔 월간 연장근무 · 기본시간 중 야간근무 — 「이번 달 예상 연장」으로 읽혔다). 데모 · 목업 같이. 값 · 계산은 그대로.
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — api PR #336 대조: 재동의 켜기 · 끄기 안내를 약관 종류로 갈랐다(직원 앱 재동의는 아직 없음 · 간주 동의는 관리자 사용 중 계정 · 직원 탈퇴 제외). 제목 · 본문 NUL 문자를 칸 아래로 먼저 막고, 「0시 배치」 주석을 매시 전환 배치로 고쳤다.
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 약관 재동의 409 `TERMS_AGREEMENT_REQUIRED`(api #336 새 코드, 첫 로그인 동의가 먼저)를 `TERMS_CHANGED` 처럼 문구를 보이고 `login-info` 를 다시 받아 첫 로그인 동의로 넘긴다.

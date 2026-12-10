@@ -4,12 +4,12 @@ title: 급여명세서 관리 화면 (구현)
 description: /payslips 목록(급여명세서 작성 팝업 포함)과 /payslips/[payslipId] 검토 화면. 데이터는 급여명세서 api(GET /payslips · GET /payslips/:id · GET /payslips/candidates · POST /payslips · POST /payslips/bulk)이고, api 에 칸이 없어 뺀 것과 아직 동작이 없는 버튼.
 tags: [staff, payroll, screen]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-07T07:31:35Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-07T09:09:10Z }
 sources:
   - id: payslips-lib
     resource: ../../src/lib/payslips.ts
     title: 타입(생성한 api 타입) · 조회 조건 · api 쿼리 · 달 · 합계
-    last_modified: 2026-11-24T05:11:57Z
+    last_modified: 2026-12-07T09:09:10Z
   - id: payslips-api
     resource: ../../src/lib/payslips-api.ts
     title: GET /payslips · GET /payslips/:id 호출(404 → null)
@@ -32,16 +32,20 @@ sources:
     last_modified: 2026-11-24T02:25:37Z
   - id: payslip-detail-page
     resource: ../../src/app/payslips/[payslipId]/page.tsx
-    title: 검토 화면 — 오른쪽 단 확인 상자(검토 사유 · 급여 산정 기준 · 급여명세서 수정 및 처리내역 · 발송 이력)
-    last_modified: 2026-11-24T02:03:28Z
+    title: 검토 화면 — 오른쪽 단 확인 상자(검토 사유 · 급여 산정 기준 · 급여명세서 수정 및 처리내역 · 발송 이력) · 일자별 근무 내역 줄 만들기
+    last_modified: 2026-12-07T09:09:10Z
   - id: payslip-edit
     resource: ../../src/app/payslips/[payslipId]/payslip-edit.ts
     title: 검토 화면 고칠 거리 — 임시저장 본문(야간 · 휴일근무수당 근무시간) · 추가 공제 붙이기 · 떼기 · 지난 명세서 불러오기 · 막힌 확정 판정 · 다시 보기 간격(server action actions.ts)
     last_modified: 2026-11-24T07:28:42Z
   - id: payslip-review
     resource: ../../src/app/payslips/[payslipId]/payslip-review.tsx
-    title: 검토 화면 — 머리 버튼 · 요약 띠 · 지급 · 공제 묶음(합계 · 도구 줄 · 근무시간 칸) · 합계 띠 · 확인창(공제 항목 추가 체크 목록)
-    last_modified: 2026-11-24T07:28:42Z
+    title: 검토 화면 — 머리 버튼 · 요약 띠 · 일자별 근무 내역 표 · 지급 · 공제 묶음(합계 · 도구 줄 · 근무시간 칸) · 합계 띠 · 확인창(공제 항목 추가 체크 목록)
+    last_modified: 2026-12-07T09:09:10Z
+  - id: payslip-work-breakdown
+    resource: ../../src/app/payslips/[payslipId]/work-breakdown.ts
+    title: 일자별 근무 내역 표 줄(WHALEERP-794) — 상세 workBreakdown → 줄 차례 · 시간 · 원 글자 · 주휴 까닭 · 안내
+    last_modified: 2026-12-07T09:09:10Z
 ---
 
 # api 로 그린다
@@ -188,6 +192,14 @@ page 가 `updatedAt` 을 `PayslipReview` 의 key 로 줘 금액 칸 · 스위치
   출퇴근 기록으로 다시 채운다. 세 칸에서 고친 값과 임시저장하지 않은 변경은 사라진다(확인창이 「(급여 기간) 출퇴근 기록으로 기본급·주휴수당·연장수당이 재계산되며, 세 칸에서 직접 고친 값과 임시저장하지 않은 내용은 초기화됩니다.」로 알린다). 계산은 api 가 한다(WHALEERP-227,
   api okf 「지급 항목 계산」). 가산 스위치는 칸을 건드리지 않는다 — 임시저장 때 api 가 그 값으로 다시 계산하고, 고치지 않은 칸은
   새 계산값을 따른다. 앱 푸시는 api 에 없어 보내지 않는다.
+* **일자별 근무 내역(WHALEERP-794, S-DOVWAR · PAY-23):** 상세의 `workBreakdown` 이 있을 때만(파트타이머 명세서에 저장된 주 줄이 있을 때 — 정직원 · 세 금액 미계산 · 이 기능 전
+  명세서는 null) 왼쪽 「지급 항목」 위에 「일자별 근무 내역」 묶음 상자 · DataTable(날짜 · 요일 · 근무시간 · 시급 · 금액, 시간 · 시급 · 금액 오른쪽 정렬)을 둔다.
+  주마다 날짜 줄(「12/1」 · 요일 한 글자 · 「6.5 h (연장 1 h)」) → 앞 달 근무 연장 가산(금액 > 0 일 때만) → 주간 소계 → 주휴 수당(앞 달 근무가 들어가면
+  「(앞 달 근무 N h 포함)」, 주휴를 주지 않은 주는 시간 · 시급을 비우고 「0 원」 · 이름 옆 까닭) → 주간 소계(주휴 포함), 맨 아래 급여 소계. 합계 줄은 머리 바탕 · 굵은 이름이
+  날짜 · 요일 두 칸을 합친다(근로계약 소정근로시간 표 모양). 시간 글자는 소정근로시간 표와 같은 「8 h」 · 「7.83 h」(`workHoursText`), 요일 · 까닭 한글은
+  GET /enums `Weekday` · `PayslipWeeklyHolidayStatus`(표가 있을 때만 받는다). `isDifferentFromItems` 면 표 아래 느낌표 안내 「계산값 기준 내역이며 고친 금액과 다를 수 있습니다」.
+  소계 · 주휴 시간 · 급여 소계 · 안내 여부는 api 값 그대로이고 화면은 더하거나 곱하지 않는다(`workBreakdownRows`, work-breakdown.ts). 가산 스위치 저장 · 출퇴근 다시
+  불러오기 · 손수정 저장 뒤에는 `router.refresh()` 로 다시 받은 상세의 표 · 안내를 그대로 그린다.
 
 금액은 `adjustedAmount ?? calculatedAmount`(넣지 않았으면 빈 칸), 3.3% 를 켜면(공제 항목 상자의 「3.3% 원천징수 적용」) 소득세 · 지방소득세 칸이 빠지고 사업소득세(3%) ·
 지방소득세(0.3%)가 선다 — 4대보험 줄은 3.3% 와 관계없이 근로계약서의 가입 체크대로 보인다(WHALEERP-756, 2026-11-20 김지영): 건강보험 · 국민연금이면
