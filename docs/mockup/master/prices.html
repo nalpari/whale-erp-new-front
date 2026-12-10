@@ -3,16 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>가격 정보 관리 · WHALE ERP</title>
+    <title>가격 목록 · WHALE ERP</title>
     <link rel="icon" href="../assets/img/favicon.svg" />
     <link rel="stylesheet" href="../assets/whale.css" />
   </head>
   <body data-root="../" data-page="master" data-sub="master/prices.html">
-    <!-- 가격 정보 관리 · /price-lists · 1팀 · 2차
+    <!-- 가격 정보 관리 · 목록 (2026-11-27 사용자 지정) — 목록은 다른 목록 화면과 같은 공통 틀을 그대로 쓴다.
+         상세 prices-detail · 등록 prices-new · 상품 리스트 · 상품 상세로 바꿨다. 아래는 원래 화면의 설명이다.
+         가격 정보 관리 · /price-lists · 1팀 · 2차
          기준: 「기초정보(상품 · 카테고리 · 가격) 정책서」 PL-30 ~ PL-37. 설계 docs/superpowers/specs/2026-11-18-master-data-mockup-design.md §6.
          탭 셋 — 일반 가격 리스트 · 프로모션 가격 리스트 · 가격 변경 이력(#general · #promotion · #history). 적용 순서는 프로모션 → 일반 → 표준가격(PL-34).
          BP · 가맹 선택칸은 두지 않는다(PL-1) — 검색 조건 머리 오른쪽에 BP 만 적는다. 쟁점 2(부가서비스별 가격, 문의 Q7)는 상세 화면의 가격 표에 꼬리표로 둔다.
-         [등록]은 등록 화면(prices-new.html)으로 간다 — 이름 · 상품 리스트 · 상품 가격을 한 번에 넣는다(2026-11-25). 탭 수는 예시 데이터(일반 3 · 프로모션 3)를 따른다. 위쪽 점선 줄은 목업 전용 전환이다. -->
+         [등록]은 등록 화면(prices-new.html)으로 간다 — 이름 · 상품 리스트 · 상품 가격을 한 번에 넣는다(2026-11-25). 탭 수는 예시 데이터(일반 3 · 프로모션 3)를 따른다. 위쪽 점선 줄은 목업 전용 전환이다.
+         2026-12-09 기초정보 회의 반영: 가격 변경 이력의 칸 이름 「기본 가격」 → 「적용 가격」(가격 표 입력 칸 이름을 바꿨다). -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
       <main class="main" id="main">
@@ -22,6 +25,7 @@
             <span class="badge badge--warn">1팀 작업</span>
             <div class="titlebar__end">
               <span class="filters__count mono">2차 · /price-lists</span>
+              <a class="btn btn--primary btn--sm" href="prices-new.html" data-show-role="edit" data-new-btn>등록</a>
             </div>
           </div>
 
@@ -60,7 +64,7 @@
 
             <div class="tabs" data-tabs="prc-tabs">
               <button type="button" data-tab="general" aria-selected="true">일반 가격 리스트 <span class="count">3</span></button>
-              <button type="button" data-tab="promotion" aria-selected="false">프로모션 가격 리스트 <span class="count">3</span></button>
+              <button type="button" data-tab="promotion" aria-selected="false">프로모션 가격 리스트 <span class="count">4</span></button>
               <button type="button" data-tab="history" aria-selected="false">가격 변경 이력</button>
             </div>
 
@@ -72,9 +76,6 @@
                   <span class="badge badge--quiet" data-show="base">3건</span>
                   <span class="badge badge--quiet" data-show="none zero" hidden>0건</span>
                   <span class="subtle" style="font-size: 12px">BP <b>㈜한강상회 · BP000017</b></span>
-                  <div class="titlebar__end">
-                    <a class="btn btn--primary btn--sm" href="prices-new.html" data-show-role="edit">등록</a>
-                  </div>
                 </div>
                 <div class="tblwrap" data-show="base" data-pager="3" data-pager-sizes="50">
                   <table class="tbl">
@@ -91,21 +92,21 @@
                     <tbody>
                       <tr>
                         <td class="n">3</td>
-                        <td class="k"><a class="tlink" href="prices-detail.html">역세권가</a></td>
+                        <td class="k"><a class="tlink" href="prices-detail.html?id=yeok">역세권가</a></td>
                         <td><a class="tlink" href="product-lists-detail.html">여름 메뉴</a></td>
                         <td class="n">5</td><td class="n">3</td>
                         <td class="mono">2026-11-17 14:20 · 정하윤</td>
                       </tr>
                       <tr>
                         <td class="n">2</td>
-                        <td class="k"><a class="tlink" href="prices-detail.html">기본가</a></td>
+                        <td class="k"><a class="tlink" href="prices-detail.html?id=gibon">기본가</a></td>
                         <td><a class="tlink" href="product-lists-detail.html">기본 메뉴</a></td>
                         <td class="n">5</td><td class="n">2</td>
                         <td class="mono">2026-11-12 10:30 · 정하윤</td>
                       </tr>
                       <tr>
                         <td class="n">1</td>
-                        <td class="k"><a class="tlink" href="prices-detail.html">상권 일반가</a></td>
+                        <td class="k"><a class="tlink" href="prices-detail.html?id=sangkwon">상권 일반가</a></td>
                         <td><a class="tlink" href="product-lists-detail.html">여름 메뉴</a></td>
                         <td class="n">5</td><td class="n">0</td>
                         <td class="mono">2026-10-20 16:05 · 이도윤</td>
@@ -147,11 +148,8 @@
                 <section class="panel">
                   <div class="panel__head">
                     <h2 class="t-h2">프로모션 가격 리스트</h2>
-                    <span class="badge badge--quiet" data-show="base" id="promo-count">3건</span>
+                    <span class="badge badge--quiet" data-show="base" id="promo-count">4건</span>
                     <span class="badge badge--quiet" data-show="none zero" hidden>0건</span>
-                    <div class="titlebar__end">
-                      <a class="btn btn--primary btn--sm" href="prices-new.html?type=promotion" data-show-role="edit">등록</a>
-                    </div>
                   </div>
                   <div class="tblwrap" data-show="base">
                     <table class="tbl">
@@ -167,23 +165,31 @@
                         </tr>
                       </thead>
                       <tbody id="promo-rows">
+                        <!-- 연말 감사 할인 — 점포 상품 관리에서 여름 메뉴 프로모션을 고를 수 있게 둔 견본(2026-12-09 사용자 지정) -->
+                        <tr data-status="wait">
+                          <td class="n">4</td><td><span class="badge badge--quiet">대기</span></td>
+                          <td class="k"><a class="tlink" href="prices-detail.html?id=yearend">연말 감사 할인</a></td>
+                          <td><a class="tlink" href="product-lists-detail.html">여름 메뉴</a></td>
+                          <td class="mono">2026-12-15 ~ 2026-12-31</td><td class="n">0</td>
+                          <td class="mono">2026-11-28 10:00 · 정하윤</td>
+                        </tr>
                         <tr data-status="wait">
                           <td class="n">3</td><td><span class="badge badge--quiet">대기</span></td>
-                          <td class="k"><a class="tlink" href="prices-promotion-detail.html">겨울 시즌 할인</a></td>
+                          <td class="k"><a class="tlink" href="prices-detail.html?id=win">겨울 시즌 할인</a></td>
                           <td><a class="tlink" href="product-lists-detail.html">기본 메뉴</a></td>
                           <td class="mono">2026-12-01 ~ 2026-12-31</td><td class="n">0</td>
                           <td class="mono">2026-11-14 11:00 · 정하윤</td>
                         </tr>
                         <tr data-status="run">
                           <td class="n">2</td><td><span class="badge badge--info">진행 중</span></td>
-                          <td class="k"><a class="tlink" href="prices-promotion-detail.html">11월 감사제</a></td>
+                          <td class="k"><a class="tlink" href="prices-detail.html?id=nov">11월 감사제</a></td>
                           <td><a class="tlink" href="product-lists-detail.html">기본 메뉴</a></td>
                           <td class="mono">2026-11-10 ~ 2026-11-30</td><td class="n">1</td>
                           <td class="mono">2026-11-10 09:00 · 정하윤</td>
                         </tr>
                         <tr data-status="end">
                           <td class="n">1</td><td><span class="tag">종료</span></td>
-                          <td class="k"><a class="tlink" href="prices-promotion-detail.html">8월 할인</a></td>
+                          <td class="k"><a class="tlink" href="prices-detail.html?id=aug">8월 할인</a></td>
                           <td><a class="tlink" href="product-lists-detail.html">여름 메뉴</a></td>
                           <td class="mono">2026-08-01 ~ 2026-08-31</td><td class="n">0</td>
                           <td class="mono">2026-08-31 23:59 · 시스템</td>
@@ -250,6 +256,7 @@
                           <option>상권 일반가</option>
                           <option>11월 감사제</option>
                           <option>겨울 시즌 할인</option>
+                          <option>연말 감사 할인</option>
                           <option>8월 할인</option>
                         </select>
                       </div>
@@ -281,17 +288,17 @@
                       </thead>
                       <tbody>
                         <tr>
-                          <td class="mono">2026-11-17 14:20</td><td class="k"><a class="tlink" href="products-detail.html">아메리카노</a></td>
-                          <td>일반 가격 리스트</td><td>역세권가</td><td>기본 가격</td>
+                          <td class="mono">2026-11-17 14:20</td><td class="k"><a class="tlink" href="products-detail.html?state=act">아메리카노</a></td>
+                          <td>일반 가격 리스트</td><td>역세권가</td><td>적용 가격</td>
                           <td class="n"><span class="mono">3,200</span>원 → <b class="mono">3,300</b>원</td><td>정하윤</td>
                         </tr>
                         <tr>
-                          <td class="mono">2026-11-10 09:00</td><td class="k"><a class="tlink" href="products-detail.html">아메리카노</a></td>
-                          <td>프로모션 가격 리스트</td><td>11월 감사제</td><td>기본 가격</td>
+                          <td class="mono">2026-11-10 09:00</td><td class="k"><a class="tlink" href="products-detail.html?state=act">아메리카노</a></td>
+                          <td>프로모션 가격 리스트</td><td>11월 감사제</td><td>적용 가격</td>
                           <td class="n"><span class="subtle">(빈 값)</span> → <b class="mono">2,500</b>원</td><td>정하윤</td>
                         </tr>
                         <tr>
-                          <td class="mono">2026-11-03 11:05</td><td class="k"><a class="tlink" href="products-detail.html">크루아상</a></td>
+                          <td class="mono">2026-11-03 11:05</td><td class="k"><a class="tlink" href="products-detail.html?state=act">크루아상</a></td>
                           <td>표준가격</td><td class="nil">-</td><td class="nil">-</td>
                           <td class="n"><span class="mono">3,000</span>원 → <b class="mono">3,200</b>원</td><td>이도윤</td>
                         </tr>
@@ -335,6 +342,18 @@
           });
           document.getElementById("promo-count").textContent = n + "건";
         });
+      })();
+    </script>
+    <script>
+      /* 제목 줄 [등록] — 보고 있는 탭에 맞춰 일반 · 프로모션 등록으로 연다(2026-11-30 사용자 지정, 전엔 탭마다 리스트 머리에 있었다) */
+      (function () {
+        function sync() {
+          var on = document.querySelector('[data-tabs] [data-tab][aria-selected="true"]'), b = document.querySelector("[data-new-btn]");
+          if (b) b.href = on && on.dataset.tab === "promotion" ? "prices-new.html?type=promotion" : "prices-new.html";
+        }
+        document.addEventListener("click", function (e) { if (e.target.closest("[data-tabs] [data-tab]")) setTimeout(sync, 0); });
+        window.addEventListener("hashchange", function () { setTimeout(sync, 0); });
+        window.addEventListener("load", function () { setTimeout(sync, 0); });
       })();
     </script>
     <script src="../assets/app.js"></script>

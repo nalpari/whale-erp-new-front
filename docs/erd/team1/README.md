@@ -28,7 +28,7 @@
 - `docs/mockup/config/` 11개 HTML (admins, admins-detail, admins-new, admins-edit, roles, codes, holidays, holidays-detail, holidays-new, holidays-edit, overview)
 - `docs/mockup/system/` 9개 HTML (admins, admins-detail, admins-new, admins-edit, roles, menus, codes, holidays, overview)
 - `docs/mockup/stores/` 시설물·장비 8개 HTML (facilities, facilities-detail, facilities-new, facilities-edit, repairs, repairs-detail, repairs-new, repairs-edit) · claude.ai 문서 「시설물·장비 관리 정책서」(2026-11-11)
-- `docs/mockup/master/` 기초정보관리 HTML(products · categories · prices · option-products · store-products 와 UI 보완안 `*-easy.html`) · 데모 `docs/demo/master/` · 정책서 `docs/raw/2026-11-26-기초정보-정책서.md` · `okf/master.md` (2026-12-01, 2차 · 논리 모델만)
+- `docs/mockup/master/` 기초정보관리 HTML(products · categories · prices · option-products · store-products) · 데모 `docs/demo/master/` · 정책서 `docs/raw/2026-11-26-기초정보-정책서.md` · `okf/master.md` (2026-12-01, 2차 · 논리 모델만)
 - `docs/mockup/system/terms.html` 이용약관 관리(1팀 새 화면 제안) 머리 주석 「정한 것」 Q1~Q6 — 약관 개정 간주 동의 · 재동의 여부 (2026-12-01, 같은 날 불리한 개정 안내 메일은 뺐다)
 - Manyfast 기능·명세 참조 코드: R-LYZWGG, R-QTPRUQ, R-DJGLEO, R-NMDCYH, R-KJGJXP
 

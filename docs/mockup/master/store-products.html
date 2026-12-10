@@ -6,65 +6,151 @@
     <title>점포 상품 관리 · WHALE ERP</title>
     <link rel="icon" href="../assets/img/favicon.svg" />
     <link rel="stylesheet" href="../assets/whale.css" />
+    <link rel="stylesheet" href="../assets/master.css" />
+    <style>
+      /* 이 화면 전용 — 목업이라 DESIGN.md 를 적용하지 않는다 */
+      .spz { display: flex; flex-direction: column; gap: var(--s-4); }
+      .spz-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .spz-top__lbl { font-size: 13px; color: #777; }
+      .spz-top__end { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+      .spz-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1px solid #e9edf5; border-radius: 4px; font-size: 12px; color: #6b7280; background: #f8f9fb; white-space: nowrap; }
+      .spz-tag--direct { background: #f4f9ff; }
+      .spz-tag--warn { border-color: #f3d6b5; background: #fff8f0; color: #c2410c; }
+
+      /* 점포 찾기 선택칸 — 점포가 많아도 한 줄. 누르면 찾기 칸 + 직영 · 가맹 묶음 목록 */
+      .spz-pick { position: relative; width: 380px; }
+      .spz-pick__btn { width: 100%; height: 40px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--hairline-strong); border-radius: 8px; background: #fff; padding: 0 12px; font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+      .spz-pick__btn:hover, .spz-pick__btn[aria-expanded="true"] { border-color: #6b7988; }
+      .spz-pick__btn b { font-weight: 600; }
+      .spz-pick__btn small { color: #999; font-size: 12px; font-family: var(--font-mono, monospace); }
+      .spz-pick__btn .spz-caret { margin-left: auto; color: #888; }
+      .spz-pick__pop { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; background: #fff; border: 1px solid #ededee; border-radius: 12px; box-shadow: 0 2px 6px rgba(40, 47, 55, 0.08); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+      .spz-pick__list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; }
+      .spz-pick__grp { font-size: 12px; font-weight: 600; color: #4a7ae0; padding: 8px 10px 4px; }
+      .spz-opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; border: 0; background: none; font: inherit; text-align: left; width: 100%; }
+      .spz-opt:hover, .spz-opt.is-active { background: #f0f1f3; }
+      .spz-opt[aria-selected="true"] { font-weight: 600; }
+      .spz-opt small { margin-left: auto; color: #999; font-size: 12px; }
+      .spz-opt:disabled { color: #b5bcc6; cursor: not-allowed; background: none; }
+      .spz-opt__none { padding: 14px 10px; color: #999; font-size: 13px; text-align: center; }
+
+
+      .ez-seg .warn { color: #c2410c; font-weight: 600; }
+      .ez-seg button[aria-pressed="true"] .warn { color: #fff; }
+      /* 기간 상품 리스트 표 영역 — 줄 5개 높이까지 두고 넘치면 이 안에서만 세로로 민다. 열 이름 줄은 위에 붙어 있다 */
+      .spz-ptbl { max-height: 290px; overflow: auto; /* 열이 많아 1420px 보다 좁으면 가로로 민다(데모와 같다) */ scrollbar-width: thin; overscroll-behavior: contain; }
+      .spz-ptbl thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-strong, #f8f9fb); }
+      .spz-ptbl tr.is-err td { background: #fff7f7; }
+      /* 상품 방식 — 가격 리스트 등록의 유형 카드와 같은 모양(2026-11-30 사용자 지정) */
+      .ez-cards { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); max-width: 560px; }
+      .ez-card { text-align: left; border: 1px solid var(--hairline-strong); border-radius: 8px; background: #fff; padding: 14px 16px; cursor: pointer; display: flex; gap: 10px; align-items: center; font: inherit; color: inherit; }
+      .ez-card[aria-checked="true"] { border-color: #6b7988; box-shadow: inset 0 0 0 1px #6b7988; background: #f8f9fb; font-weight: 600; }
+      .ez-card:disabled { cursor: not-allowed; color: #888; }
+      .ez-card:disabled[aria-checked="true"] { color: inherit; }
+      .ez-radio { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #b5bcc6; flex: none; position: relative; }
+      .ez-card[aria-checked="true"] .ez-radio { border-color: #6b7988; }
+      .ez-card[aria-checked="true"] .ez-radio::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #6b7988; }
+      .spz-kv { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px 10px; margin: 0; font-size: 13.5px; }
+      .spz-kv dt { color: #888; }
+      .spz-kv dd { margin: 0; }
+
+      /* 상품 표 도구 줄 · 일괄 줄 */
+      .spz-tools { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; padding: 12px 20px; border-bottom: 1px solid var(--hairline); }
+      .spz-tools .inputwrap { width: 240px; }
+      .spz-tools .inputwrap > span { position: absolute; left: 11px; color: #999; pointer-events: none; }
+      .spz-tbl .check { font-size: 11px; line-height: 1; cursor: pointer; }
+      .spz-bulk { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 20px; background: #f4f6f9; border-bottom: 1px solid var(--hairline); font-size: 13.5px; }
+      .spz-bulk b { font-weight: 600; }
+      .spz-bulk .select { width: 150px; height: 30px; }
+      .spz-bulk__sep { width: 1px; height: 18px; background: #d9dee6; margin: 0 4px; }
+
+      .spz-tbl td { vertical-align: middle; }
+      /* 상품 표 영역 — 상품이 많아지면 이 안에서만 세로로 민다. 열 이름 줄 · 도구 줄 · 일괄 줄은 고정(2026-11-30 사용자 지정) */
+      .spz-pscroll { max-height: 600px; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+      .spz-pscroll thead th { position: sticky; top: 0; z-index: 2; background: var(--surface-strong, #f8f9fb); }
+      .spz-tbl tr.is-opt td { background: #fbfcfd; padding-top: 7px; padding-bottom: 7px; }
+      .spz-tbl tr.is-opt td:nth-child(2) { padding-left: 64px; font-size: 13.5px; }
+      .spz-tbl tr.is-picked > td { background: #f4f6f9; }
+      .spz-tbl tr.is-hide > td:first-child { box-shadow: inset 3px 0 0 #e8a33d; }
+      .spz-pname { min-width: 0; }
+      .spz-pname b { font-weight: 600; white-space: nowrap; }
+      .spz-pname__sub { font-size: 12px; color: #999; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .spz-chs { flex-wrap: nowrap !important; }
+      .spz-optbtn { white-space: nowrap; }
+      .spz-why { font-size: 12px; color: #888; margin-top: 3px; line-height: 1.5; }
+      .spz-why a, .spz-why button { font-size: 12px; }
+      .spz-src { font-size: 11.5px; color: #888; border: 1px solid #e9edf5; border-radius: 4px; padding: 0 5px; margin-left: 4px; background: #fff; }
+      .spz-src--promo { color: #ef6363; border-color: #f6caca; background: #fff1f1; }
+
+      /* 판매 채널 칩 — 누르면 그 부가서비스의 판매를 켜고 끈다. 켜진 것은 체크, 꺼진 것은 흐리게 · 가운데 줄 */
+      .spz-chs { display: flex; flex-wrap: wrap; gap: 4px; }
+      .spz-ch { height: 26px; padding: 0 9px; border: 1px solid #c9d1de; border-radius: 4px; background: #fff; font: inherit; font-size: 12.5px; color: #3c4046; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+      .spz-ch::before { content: "✓"; font-size: 11px; color: #6b7988; font-weight: 600; }
+      .spz-ch[aria-pressed="false"] { border-style: dashed; border-color: #d9dee6; color: #a3aab4; text-decoration: line-through; background: #f8f9fb; }
+      .spz-ch[aria-pressed="false"]::before { content: "–"; color: #c2c8d0; }
+      .spz-ch:hover { border-color: #6b7988; }
+      .spz-optbtn { border: 1px solid var(--hairline-strong); background: #fff; border-radius: 4px; height: 26px; padding: 0 8px; font: inherit; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; color: #555; }
+      .spz-optbtn[aria-expanded="true"] { border-color: #6b7988; background: #f0f1f3; }
+      .spz-optbtn span { display: inline-block; transition: transform 0.15s; }
+      .spz-optbtn[aria-expanded="true"] span { transform: rotate(90deg); }
+      .spz-empty { text-align: center; padding: 48px 20px; color: #999; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+      .spz-empty b { color: #3c4046; font-weight: 500; font-size: 14.5px; }
+
+      /* 카테고리 분류 */
+      .spz-ctree.is-off { opacity: 0.5; }
+      .spz-off-by-parent td { background: #f0f1f3; }
+
+
+      @media (max-width: 1280px) { .spz-pick { width: 320px; } }
+    </style>
   </head>
   <body data-root="../" data-page="master" data-sub="master/store-products.html">
-    <!-- 점포 상품 관리 · /store-products · 1팀 · 2차 · 기초정보관리 아래(2026-11-25 점포관리에서 옮김)
-         기준: 「기초정보(상품 · 카테고리 · 가격) 정책서」 PL-6 · PL-36 · PL-38 ~ PL-43. 설계 docs/superpowers/specs/2026-11-18-master-data-mockup-design.md §9.
-         점포 하나를 고르면(본사 점포 없음 · 헤더 범위를 따른다) 위 「점포」 상자에서 점포 적용을 고르고 — 상품 방식(단위 상품 · 상품 리스트), 상품 리스트면 기본 · 기간 상품 리스트와 리스트마다 일반 · 프로모션 가격 리스트 —
-         아래 탭에서 그 점포의 상품 · 최종 가격(어느 리스트에서 왔는지 꼬리표) · 카테고리 분류를 본다(PL-40). 점포 적용 · [다른 점포에 복사]는 BP 마스터 · BP 관리자만 고치고 가맹 역할은 읽기만 한다(쟁점 5 · 7 확정).
-         방식을 바꿔 저장하면 이전 방식의 매핑이 풀린다는 것을 확인창으로 먼저 묻는다(PL-6).
-         판매 상태(부가서비스별) · 품절 · 분류 사용은 가맹 역할도 바꾸고, 바꾸면 바로 저장해 토스트로 알린다. 본사가 상품 정보를 고쳐도 그대로다(PL-41 · PL-42).
-         상품 탭 위에 「안 보이는 상품 N건」과 상품별 이유 · 고칠 곳 링크를 둔다(PL-38 · PL-39). 카테고리 미배정 상품은 「노출」로 보이지 않는다.
-         카테고리 분류 탭은 상품 리스트마다 「카테고리 사용」 스위치를 둔다(PL-41, 쟁점 3 추천안 B — 끄면 그 리스트의 상품이 분류 없이 보인다). 위쪽 점선 줄은 목업 전용 전환이다. -->
+    <!-- 점포 상품 관리 · /store-products · 1팀 · 2차 (2026-11-30 사용자 지정)
+         기능은 점포 상품 관리(store-products.html)와 같다 — 「기초정보 정책서」 PL-6 · PL-36 · PL-38 ~ PL-43.
+         · 점포 하나를 고르고(본사 점포 없음), 점포 적용(상품 방식 · 기본 · 기간 상품 리스트 · 리스트마다 일반 · 프로모션 가격 리스트)을 정하고,
+           그 점포의 상품(노출 · 적용 가격 · 품절 · 부가서비스별 판매 상태 · 옵션)과 카테고리 분류 사용을 본다.
+         · 점포 적용 · [다른 점포에 복사]는 BP 마스터 · BP 관리자만. 가맹 역할은 맡은 가맹 점포만 보고 판매 상태 · 품절 · 분류 사용만 바꾼다.
+         · 방식을 바꿔 저장하면 이전 방식의 매핑이 풀린다는 것을 확인창으로 먼저 묻는다(PL-6). 판매 상태 · 품절 · 분류 사용은 바꾸면 바로 저장한다.
+         바꾼 것(점포 적용 · 카테고리 분류의 상품 리스트 구성은 참고 화면 그대로 둔다 — 2026-11-30 사용자 지정):
+         ① 점포는 찾기 선택칸(직영 · 가맹 묶음, 점포명 · 코드로 거름)으로 고른다 — 점포가 많아도 한 줄.
+         ② 점포 적용은 참고 화면처럼 화면에서 바로 고른다(상품 방식 라디오 · 기본 상품 리스트 표 · 기간 상품 리스트 표 · [다른 점포에 복사] [되돌리기] [저장]).
+            기간 상품 리스트 표는 줄 5개 높이(290px)까지 두고, 많아지면 표 영역 안에서만 세로로 민다(열 이름 줄 고정). [추가]를 누르면 표 맨 아래로 내려가 새 줄을 고른다.
+            기간 칸은 날짜 고르기, 줄마다 상태(예정 · 진행 중 · 종료)를 계산하고, 종료일이 앞서거나 기간이 겹치면(문의 Q9) 그 줄을 칠하고 표 아래 빨간 띠로 알린다. 고친 채 저장하지 않으면 「저장하지 않은 변경이 있습니다」.
+         ③ 상품 표 위 필터(전체 · 노출 · 안 보임 · 품절, 건수 함께)로 안 보이는 상품 · 품절만 바로 거른다. 안 보이는 상품 줄은 왼쪽에 주황 선을 긋는다.
+         ④ 부가서비스 다섯 칸의 스위치 대신 판매 채널 칩 한 줄(누르면 켜고 끔)이다. 노출 칸은 바뀐 판매 상태대로 바로 다시 계산한다(모두 끄면 안 보임 · 일부 끄면 일부 안 보임).
+            안 보이는 이유 옆에 고칠 곳 링크를 둔다(판매 중지는 이유만 적고, 켜기는 판매 채널 칩으로 한다 — 2026-11-30 사용자 지정).
+         ⑤ 상품을 체크해 한꺼번에 품절 · 품절 해제 · 채널별 판매 켜기 · 끄기를 한다(가맹 역할도 된다 — 판매 상태 · 품절이라서).
+         ⑥ 카테고리 분류는 참고 화면 그대로 — 상품 리스트를 선택칸으로 고르고, 분류 · 배정 상품 수 · 이 점포에서 사용(스위치로 바로 저장) 표로 본다.
+         ⑦ 상품 탭도 같은 선택칸으로 점포에 걸린 기본 · 기간 상품 리스트를 골라 그 리스트의 상품(적용 가격은 그 리스트의 가격 리스트)을 본다 — 기간 상품 리스트의 상품도
+            기간 전에 품절 · 판매 상태를 미리 정해 둔다(2026-12-09 사용자 지정). 품절 · 판매 상태는 점포 상품마다 하나라, 같은 상품이 다른 리스트에도 있으면 함께 바뀐다.
+         상품 표는 높이 600px 안에서만 세로로 민다(열 이름 줄 고정). 목업 상태 「기간 상품 리스트 많음」 · 「상품 많음(30개)」으로 많을 때를 본다.
+         1팀 확인 필요. 화면 동작은 모두 목업 전용 스크립트다. 오늘 날짜는 목업에서 2026-11-30 으로 둔다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
       <main class="main" id="main">
-        <div id="sp" style="display: contents">
-          <div class="titlebar">
-            <h1 class="t-h1">점포 상품 관리</h1>
-            <span class="badge badge--warn">1팀 작업</span>
-            <div class="titlebar__end">
-              <span class="filters__count mono">2차 · /store-products</span>
-            </div>
-          </div>
+        <div class="titlebar">
+          <h1 class="t-h1">점포 상품 관리</h1>
+          <span class="badge badge--warn">1팀 작업</span>
+          <div class="titlebar__end"><span class="filters__count mono">2차 · /store-products</span></div>
+        </div>
 
-          <div class="content">
-            <div class="stack">
-              <div class="demo" data-demo="sp" data-demo-key="role">
-                <b>목업 권한</b>
-                <div class="seg">
-                  <button type="button" data-state="bp" aria-pressed="true">BP 마스터</button>
-                  <button type="button" data-state="fr" aria-pressed="false">가맹 마스터</button>
-                </div>
+        <div class="content">
+          <div class="spz">
+            <div class="demo">
+              <b>목업 권한</b>
+              <div class="seg" data-spz-role>
+                <button type="button" data-role="bp" aria-pressed="true">BP 마스터</button>
+                <button type="button" data-role="fr" aria-pressed="false">가맹 마스터</button>
               </div>
-              <div class="demo" data-demo="sp">
-                <b>목업 상태</b>
-                <div class="seg">
-                  <button type="button" data-state="lists" aria-pressed="true">상품 리스트 방식(을지로점)</button>
-                  <button type="button" data-state="unit" aria-pressed="false">단위 상품 방식(서초점)</button>
-                  <button type="button" data-state="empty" aria-pressed="false">기본 상품 리스트 없음(청담점)</button>
-                </div>
+              <b style="margin-left: 16px">목업 상태</b>
+              <div class="seg" data-spz-many>
+                <button type="button" data-many="0" aria-pressed="true">기본</button>
+                <button type="button" data-many="1" aria-pressed="false">기간 상품 리스트 많음(을지로점)</button>
+                <button type="button" data-many="2" aria-pressed="false">상품 많음(을지로점)</button>
               </div>
             </div>
 
-            <div class="band band--info" data-show-role="fr" hidden>
-              <span class="band__ic" data-icon="info" data-icon-size="20"></span>
-              <div class="band__body">
-                <div class="band__title">가맹 마스터는 맡은 가맹 점포만 볼 수 있습니다.</div>
-                <p class="band__desc">직영 점포(서초점 · 성수점)는 점포 선택에 나오지 않습니다.</p>
-              </div>
-            </div>
-
-            <div class="band band--info" data-show-role="fr" data-show="unit" hidden>
-              <span class="band__ic" data-icon="info" data-icon-size="20"></span>
-              <div class="band__body">
-                <div class="band__title">목업 안내: 단위 상품 방식 예시(서초점)는 직영 점포라 가맹 마스터 화면에는 나오지 않습니다.</div>
-                <p class="band__desc">아래는 BP 마스터 화면 그대로입니다.</p>
-              </div>
-            </div>
-
-            <!-- 복사 결과 — 고른 점포에 있는 상품 리스트 · 단위 상품에만 적용된다(2026-11-25 사용자 지정). 다 적용되면 토스트만,
-                 일부만 적용된 점포가 있으면 이 띠로 점포마다 적용하지 못한 것을 알린다. 띠는 다음 저장 · 복사까지 남는다(여러 건 저장의 일부 실패 요약 규칙) -->
+            <!-- 복사 결과 — 일부만 적용된 점포가 있을 때만. 다음 저장 · 복사까지 남는다(여러 건 저장의 일부 실패 요약 규칙) -->
             <div class="band band--info" data-copy-result hidden>
               <span class="band__ic" data-icon="info" data-icon-size="20"></span>
               <div class="band__body">
@@ -77,204 +163,58 @@
               <button class="iconbtn" type="button" aria-label="닫기" data-icon="x" data-icon-size="16" data-copy-close style="margin-left: auto"></button>
             </div>
 
-            <!-- 점포 고르기 + 점포 적용(본사가 고름 · 가맹은 읽기만) -->
+            <div class="band band--info" data-fr-band hidden>
+              <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">맡은 가맹 점포만 볼 수 있습니다.</div>
+                <p class="band__desc">점포 적용(상품 방식 · 상품 리스트 · 가격 리스트)은 본사가 정합니다. 판매 상태 · 품절 · 분류 사용은 여기서 바꿀 수 있습니다.</p>
+              </div>
+            </div>
+
+            <!-- 점포 고르기 -->
+            <div class="spz-top">
+              <span class="spz-top__lbl">점포</span>
+              <div class="spz-pick" data-pick>
+                <button class="spz-pick__btn" type="button" aria-haspopup="listbox" aria-expanded="false" data-pick-btn></button>
+                <div class="spz-pick__pop" hidden data-pick-pop>
+                  <div class="inputwrap"><span data-icon="search" data-icon-size="15"></span><input class="input" placeholder="점포명 또는 점포코드" autocomplete="off" aria-label="점포 찾기" data-pick-q /></div>
+                  <div class="spz-pick__list" role="listbox" aria-label="점포" data-pick-list></div>
+                </div>
+              </div>
+              <span data-store-tags></span>
+            </div>
+
+            <!-- 점포 적용 — 참고 화면과 같은 구성(화면에서 바로 고름 · 팝업 아님). 기간 상품 리스트 표는 줄이 많아지면 표 영역 안에서만 스크롤 -->
             <section class="panel">
               <div class="panel__head">
-                <h2 class="t-h2">점포</h2>
-                <span class="subtle" style="font-size: 12px">BP <b>㈜한강상회 · BP000017</b></span>
+                <h2 class="t-h2">점포 적용</h2>
+                <span class="spz-tag" data-fr-only hidden>본사가 정합니다</span>
               </div>
-              <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
-                <!-- 점포 적용 — 화면에서 바로 고른다(팝업 아님, 2026-11-25 사용자 지정). 따로 「점포 적용 관리」 메뉴를 두지 않는다.
-                     상품 방식(단위 상품 · 상품 리스트) 중 하나를 고르고, 상품 리스트면 기본 상품 리스트 하나와 기간 상품 리스트(이벤트)를 걸어 두고 리스트마다 일반 · 프로모션 가격 리스트를 고른다.
-                     가격 리스트 후보는 그 상품 리스트에 붙은 것뿐이고 비우면 다음 순위(일반 → 표준가격)다(PL-34 · PL-36). 비활성 리스트 · 종료된 프로모션은 고를 수 없다.
-                     방식을 바꾸면 이전 방식의 매핑이 풀린다(PL-6) — [저장]을 누르면 풀리는 매핑 수를 확인창으로 보이고 [변경]해야 저장한다.
-                     고르는 사람은 본사(BP 마스터 · BP 관리자)뿐이다(개념 정의서 14쪽) — 가맹 역할은 같은 화면을 읽기만 한다(칸이 막히고 [저장]이 없다).
-                     상품 리스트의 내용(담는 단위 상품)은 여기서 고치지 않는다 — 여러 점포가 같은 리스트를 쓰므로 상품 정보 관리 › 상품 리스트에서 고친다 -->
-                <div class="stack--lg" style="display: flex; flex-direction: column" data-sp-apply>
-                  <!-- 점포 · 상품 방식을 한 줄에(2026-11-25 사용자 지정) -->
-                  <div class="inline" style="gap: var(--s-6, 32px); align-items: flex-start; flex-wrap: wrap">
-                  <div class="field" style="width: 320px">
-                    <label for="sp-store">점포</label>
-                    <select class="select" id="sp-store" data-show="lists">
-                      <option data-show-role="bp">모리커피 성수점</option>
-                      <option selected>모리커피 을지로점</option>
-                      <option>모리커피 연남점</option>
-                      <option>모리커피 청담점</option>
-                      <option>모리커피 합정점 (폐점)</option>
-                    </select>
-                    <select class="select" aria-label="점포" data-show="unit" hidden>
-                      <option selected data-show-role="bp">모리커피 서초점</option>
-                      <option data-show-role="bp">모리커피 성수점</option>
-                      <option>모리커피 을지로점</option>
-                      <option>모리커피 연남점</option>
-                      <option>모리커피 청담점</option>
-                      <option>모리커피 합정점 (폐점)</option>
-                    </select>
-                    <select class="select" aria-label="점포" data-show="empty" hidden>
-                      <option>모리커피 을지로점</option>
-                      <option>모리커피 연남점</option>
-                      <option selected>모리커피 청담점</option>
-                      <option>모리커피 합정점 (폐점)</option>
-                    </select>
-                    <span class="help">본사 점포는 고를 수 없습니다.</span>
-                  </div>
-                    <div class="field">
-                      <label>상품 방식 <span class="tag" data-show-role="fr" hidden>본사가 정합니다</span></label>
-                      <div class="inline" style="min-height: 34px; gap: var(--s-4)" role="radiogroup" aria-label="상품 방식">
-                        <label class="inline" style="gap: 6px"><input type="radio" name="sp-mode" data-sp-mode="unit" />단위 상품</label>
-                        <label class="inline" style="gap: 6px"><input type="radio" name="sp-mode" data-sp-mode="list" />상품 리스트</label>
-                      </div>
-                      <span class="help">점포는 두 방식 중 하나만 씁니다.</span>
-                    </div>
-                  </div>
-
-                  <!-- 단위 상품 방식 — 매핑은 단위 상품 화면의 「적용 점포」에서 한다. 가격은 표준가격, 카테고리는 표준 카테고리 -->
-                  <div data-sp-unit hidden>
-                    <dl class="kv" style="margin: 0">
-                      <dt>매핑한 단위 상품</dt><dd>3건 <a class="tlink" href="products.html" style="margin-left: 8px">단위 상품에서 매핑 ›</a></dd>
-                      <dt>카테고리</dt><dd>표준 카테고리</dd>
-                      <dt>가격</dt><dd>표준가격 <span class="subtle">(단위 상품 방식은 가격 리스트를 고르지 않습니다)</span></dd>
-                    </dl>
-                  </div>
-
-                  <!-- 상품 리스트 방식 — 기본 상품 리스트 하나(기간 없이 늘) + 기간 상품 리스트(이벤트)를 미리 걸어 둔다(2026-11-25 사용자 지정, A안 바꿔 끼우기).
-                       기간 상품 리스트의 기간에는 그 리스트만 보이고, 끝나면 자동으로 기본 상품 리스트로 돌아간다. 그날 점포마다 들어가 바꾸지 않아도 된다.
-                       가격 리스트(일반 · 프로모션)는 여기서만 고른다(A안, 2026-11-25) — 걸어 둔 리스트마다 그 리스트에 붙은 것 중에서. 고를 수 있는 상품 리스트는 이 점포에 매핑된 것뿐이다(매핑은 상품 리스트 상세). 기간 상품 리스트끼리 기간이 겹칠 때는 문의 Q9 — 꼬리표만 둔다.
-                       개념 정의서 5번째 슬라이드 「점포는 하나의 상품 리스트를 매핑할 수 있다」와 다른 안이라 문의 Q9 로 올렸다 -->
-                  <div data-sp-list hidden class="stack--lg" style="display: flex; flex-direction: column">
-                    <div>
-                      <div class="inline" style="gap: 8px; margin-bottom: 8px"><b style="font-size: 13px">기본 상품 리스트</b><span class="subtle" style="font-size: 12px">기간 없이 늘 적용됩니다</span></div>
-                      <div class="tblwrap">
-                        <table class="tbl">
-                          <thead><tr><th scope="col">상품 리스트</th><th scope="col" style="width: 210px">일반 가격 리스트</th><th scope="col" style="width: 210px">프로모션 가격 리스트</th></tr></thead>
-                          <tbody><tr>
-                            <td data-sp-base><select class="select" aria-label="기본 상품 리스트" data-sp-ctl><option>선택</option><option>기본 메뉴</option><option selected>여름 메뉴</option></select></td>
-                            <td><select class="select" aria-label="기본 상품 리스트 일반 가격 리스트" data-sp-ctl><option>선택 안 함 (표준가격)</option><option selected>역세권가</option><option>상권 일반가</option></select></td>
-                            <td><select class="select" aria-label="기본 상품 리스트 프로모션 가격 리스트" data-sp-ctl><option selected>선택 안 함</option><option disabled>8월 할인 — 종료</option></select></td>
-                          </tr></tbody>
-                        </table>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div class="inline" style="gap: 8px; margin-bottom: 8px">
-                        <b style="font-size: 13px">기간 상품 리스트</b><span class="subtle" style="font-size: 12px">기간 동안 기본 상품 리스트 대신 보입니다</span>
-                        <span class="badge badge--warn" title="기간 상품 리스트끼리 기간이 겹칠 때 어떻게 할지는 문의 Q9 답변을 기다린다.">Q9</span>
-                        <button class="btn btn--secondary btn--sm" type="button" data-sp-add data-show-role="bp" style="margin-left: auto"><span data-icon="plus" data-icon-size="14"></span>기간 상품 리스트 추가</button>
-                      </div>
-                      <div class="tblwrap">
-                        <table class="tbl">
-                          <thead><tr><th scope="col">상품 리스트</th><th scope="col" style="width: 330px">기간</th><th scope="col" style="width: 80px">상태</th><th scope="col" style="width: 180px">일반 가격 리스트</th><th scope="col" style="width: 180px">프로모션 가격 리스트</th><th scope="col" style="width: 64px"></th></tr></thead>
-                          <tbody data-sp-periods>
-                            <tr data-sp-period>
-                              <td><select class="select" aria-label="기간 상품 리스트" data-sp-ctl><option>선택</option><option selected>기본 메뉴</option><option>여름 메뉴</option></select></td>
-                              <td><div class="inline" style="gap: 6px; flex-wrap: nowrap"><input class="input mono" style="width: 128px" value="2026-12-20" aria-label="시작일" data-sp-ctl /><span class="subtle">~</span><input class="input mono" style="width: 128px" value="2026-12-31" aria-label="종료일" data-sp-ctl /></div></td>
-                              <td style="text-align: center"><span class="badge badge--quiet">예정</span></td>
-                              <td><select class="select" aria-label="기간 상품 리스트 일반 가격 리스트" data-sp-ctl><option>선택 안 함 (표준가격)</option><option selected>기본가</option></select></td>
-                              <td><select class="select" aria-label="기간 상품 리스트 프로모션 가격 리스트" data-sp-ctl><option selected>선택 안 함</option><option>11월 감사제 — 진행 중</option><option>겨울 시즌 할인 — 대기</option></select></td>
-                              <td style="text-align: center"><button class="tbtn" type="button" data-sp-del data-show-role="bp">빼기</button></td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                      <p class="subtle" data-sp-noperiod hidden style="margin: var(--s-2) 0 0; font-size: 13px">걸어 둔 기간 상품 리스트가 없습니다.</p>
-                    </div>
-                    <span class="help" style="display: block">상품 리스트는 이 점포에 매핑된 것만 고를 수 있습니다 — 매핑은 상품 정보 관리 › 상품 리스트 상세의 「적용 점포」에서 합니다. 기간 상품 리스트는 시작일 0시부터 종료일 24시까지 그 리스트만 보이고, 끝나면 기본 상품 리스트로 돌아갑니다. 가격 리스트는 리스트마다 그 리스트에 붙은 것만 고를 수 있고, 비우면 다음 순위 가격(일반 → 표준가격)이 적용됩니다.</span>
-                  </div>
-
-                  <div class="band band--risk" data-sp-warn hidden><span class="band__ic" data-icon="warn" data-icon-size="20"></span><div class="band__body"><div class="band__title" data-sp-warn-text></div></div></div>
-
-                  <div class="inline" style="justify-content: flex-end; gap: 6px" data-show-role="bp">
-                    <!-- 다른 점포에 복사 — 이 점포에 저장된 설정을 기준으로 여러 점포에 한 번에 같은 설정을 넣는다(2026-11-25 사용자 지정) -->
-                    <button class="btn btn--secondary btn--sm" type="button" data-open="pop-copy" style="margin-right: auto">다른 점포에 복사</button>
-                    <button class="btn btn--ghost btn--sm" type="button" data-sp-reset>되돌리기</button>
-                    <button class="btn btn--primary btn--sm" type="button" data-sp-save>저장</button>
-                  </div>
-                </div>
-              </div>
+              <div class="panel__body" style="display: flex; flex-direction: column; gap: var(--s-5)" data-apply></div>
             </section>
 
-            <div class="tabs" data-tabs="sp-tabs">
-              <button type="button" data-tab="products" aria-selected="true">상품 <span class="count"><span data-show="lists">5</span><span data-show="unit" hidden>3</span><span data-show="empty" hidden>0</span></span></button>
-              <button type="button" data-tab="categories" aria-selected="false">카테고리 분류 <span class="count"><span data-show="lists">5</span><span data-show="unit" hidden>7</span><span data-show="empty" hidden>0</span></span></button>
+            <div>
+              <div class="tabs" data-tabs="spz-tabs">
+                <button type="button" data-tab="products" aria-selected="true">상품 <span class="count" data-n-products>0</span></button>
+                <button type="button" data-tab="categories" aria-selected="false">카테고리 분류</button>
+              </div>
+              <div id="spz-tabs" style="margin-top: var(--s-4)">
+                <section class="panel" data-panel="products" data-products></section>
+                <section class="panel" data-panel="categories" hidden data-cats></section>
+              </div>
             </div>
-
-            <div id="sp-tabs" class="stack--lg" style="display: flex; flex-direction: column">
-              <!-- ── 상품 탭 ── 바꾸면 바로 저장한다 -->
-              <section class="panel" data-panel="products">
-                <div class="panel__head">
-                  <h2 class="t-h2">상품</h2>
-                  <span class="badge badge--quiet" data-show="lists">5개</span>
-                  <span class="badge badge--quiet" data-show="unit" hidden>3개</span>
-                  <span class="badge badge--quiet" data-show="empty" hidden>0개</span>
-                </div>
-                <!-- 안 보이는 상품(PL-38 · PL-39) — 이 점포의 부가서비스에 하나라도 안 보이는 상품 수와 상품별 이유, 고칠 곳으로 가는 링크.
-                     품절은 보이되 주문할 수 없으므로 세지 않는다. 건수는 아래 표의 「안 보임」 · 「일부 안 보임」 줄 수와 같다 -->
-                <div class="band band--info" data-show="lists" style="margin: 12px 20px 0">
-                  <span class="band__ic" data-icon="info" data-icon-size="20"></span>
-                  <div class="band__body">
-                    <div class="band__title">이 점포에서 안 보이는 상품 3건</div>
-                    <ul class="band__desc" style="margin: 4px 0 0; padding-left: 18px">
-                      <li>흑당라떼 — 카테고리 미배정: 여름 카테고리의 분류에 배정되지 않았습니다. <a class="tlink" href="categories.html">카테고리에서 배정 ›</a></li>
-                      <li>바닐라라떼 — 카테고리 미배정: 여름 메뉴에 넣은 뒤 분류를 정하지 않았습니다. <a class="tlink" href="categories.html#lists">여름 카테고리 ›</a></li>
-                      <li>카페라떼 — 판매 중지(KIOSK): KIOSK 에만 보이지 않습니다. <a class="tlink" href="#sp-latte-kiosk">KIOSK 판매 켜기 ›</a></li>
-                    </ul>
-                  </div>
-                </div>
-                <div class="band band--info" data-show="unit" hidden style="margin: 12px 20px 0">
-                  <span class="band__ic" data-icon="info" data-icon-size="20"></span>
-                  <div class="band__body">
-                    <div class="band__title">이 점포에서 안 보이는 상품 1건</div>
-                    <ul class="band__desc" style="margin: 4px 0 0; padding-left: 18px">
-                      <li>딸기라떼 — 비활성: 상품을 활성으로 바꿔야 보입니다. <a class="tlink" href="products-detail.html?state=never">상품 상세 ›</a></li>
-                      <li>딸기라떼 — 분류 미사용(시즌): 본사가 시즌 분류를 미사용으로 두었습니다. <a class="tlink" href="categories.html">카테고리 ›</a></li>
-                    </ul>
-                  </div>
-                </div>
-<div class="tblwrap" data-show="lists"><table class="tbl" style="min-width: 1000px"><thead><tr><th scope="col">상품</th><th scope="col">노출</th><th scope="col" class="n">적용 가격</th><th scope="col" class="c">품절</th><th scope="col" class="c">POS</th><th scope="col" class="c">KIOSK</th><th scope="col" class="c">테이블오더</th><th scope="col" class="c">픽업오더</th><th scope="col" class="c">QR오더</th><th scope="col" class="c">옵션</th></tr></thead><tbody><tr><td><div class="inline" style="gap: 10px; flex-wrap: nowrap"><span class="thumb" style="display: grid; place-items: center; color: var(--muted)" data-icon="image" data-icon-size="16"></span><div><span class="k" style="font-weight: 500; color: var(--ink)"><a class="tlink" href="products-detail.html">아메리카노</a></span><div class="subtle" style="font-size: 12px">음료</div></div></div></td><td><span class="badge badge--ok">노출</span></td><td class="n"><span class="mono">3,300</span>원 <span class="badge badge--quiet">일반</span></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="아메리카노 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 QR오더 판매"></button></td><td class="c"><button class="btn btn--secondary btn--sm" type="button" data-optrow="lists0">옵션 2</button></td></tr></tbody><tbody data-optbody="lists0" hidden><tr><td style="padding-left: 52px"><span class="subtle">원두 선택 ›</span> 디카페인 원두</td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="디카페인 원두 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="디카페인 원두 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="디카페인 원두 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="디카페인 원두 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="디카페인 원두 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="디카페인 원두 QR오더 판매"></button></td><td></td></tr><tr><td style="padding-left: 52px"><span class="subtle">추가 ›</span> 샷 추가</td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="샷 추가 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 QR오더 판매"></button></td><td></td></tr><tr><td style="padding-left: 52px"><span class="subtle">추가 ›</span> 바닐라 시럽</td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="바닐라 시럽 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 QR오더 판매"></button></td><td></td></tr></tbody><tbody><tr><td><div class="inline" style="gap: 10px; flex-wrap: nowrap"><span class="thumb" style="display: grid; place-items: center; color: var(--muted)" data-icon="image" data-icon-size="16"></span><div><span class="k" style="font-weight: 500; color: var(--ink)"><a class="tlink" href="products-detail.html">카페라떼</a></span><div class="subtle" style="font-size: 12px">음료</div></div></div></td><td><span class="badge badge--warn">일부 안 보임</span><div class="subtle" style="font-size: 12px; margin-top: 2px">판매 중지(KIOSK)</div></td><td class="n"><span class="mono">3,800</span>원 <span class="badge badge--quiet">일반</span></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="카페라떼 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="카페라떼 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="카페라떼 KIOSK 판매" id="sp-latte-kiosk"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="카페라떼 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="카페라떼 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="카페라떼 QR오더 판매"></button></td><td class="c"><button class="btn btn--secondary btn--sm" type="button" data-optrow="lists1">옵션 1</button></td></tr></tbody><tbody data-optbody="lists1" hidden><tr><td style="padding-left: 52px"><span class="subtle">추가 ›</span> 샷 추가</td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="샷 추가 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 QR오더 판매"></button></td><td></td></tr><tr><td style="padding-left: 52px"><span class="subtle">추가 ›</span> 바닐라 시럽</td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="바닐라 시럽 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 QR오더 판매"></button></td><td></td></tr></tbody><tbody><tr><td><div class="inline" style="gap: 10px; flex-wrap: nowrap"><span class="thumb" style="display: grid; place-items: center; color: var(--muted)" data-icon="image" data-icon-size="16"></span><div><span class="k" style="font-weight: 500; color: var(--ink)"><a class="tlink" href="products-detail.html">콜드브루</a></span><span class="badge badge--risk" style="margin-left: 6px">품절</span><div class="subtle" style="font-size: 12px">음료</div></div></div></td><td><span class="badge badge--ok">노출</span></td><td class="n"><span class="mono">4,500</span>원 <span class="badge badge--quiet">일반</span></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="콜드브루 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="콜드브루 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="콜드브루 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="콜드브루 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="콜드브루 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="콜드브루 QR오더 판매"></button></td><td class="c"><button class="btn btn--secondary btn--sm" type="button" data-optrow="lists2">옵션 1</button></td></tr></tbody><tbody data-optbody="lists2" hidden><tr><td style="padding-left: 52px"><span class="subtle">얼음 양 ›</span> 얼음 많이 <span class="badge badge--quiet">옵션 상품 비활성</span></td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="얼음 많이 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="얼음 많이 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="얼음 많이 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="얼음 많이 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="얼음 많이 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="얼음 많이 QR오더 판매"></button></td><td></td></tr></tbody><tbody><tr><td><div class="inline" style="gap: 10px; flex-wrap: nowrap"><span class="thumb" style="display: grid; place-items: center; color: var(--muted)" data-icon="image" data-icon-size="16"></span><div><span class="k" style="font-weight: 500; color: var(--ink)"><a class="tlink" href="products-detail.html">흑당라떼</a></span><div class="subtle" style="font-size: 12px">음료</div></div></div></td><td><span class="badge badge--quiet">안 보임</span><div class="subtle" style="font-size: 12px; margin-top: 2px">카테고리 미배정 — 여름 카테고리에 배정되지 않았습니다.</div></td><td class="n"><span class="mono">4,500</span>원 <span class="tag">표준</span></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="흑당라떼 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="흑당라떼 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="흑당라떼 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="흑당라떼 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="흑당라떼 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="흑당라떼 QR오더 판매"></button></td><td class="c"><span class="nil">-</span></td></tr></tbody><tbody><tr><td><div class="inline" style="gap: 10px; flex-wrap: nowrap"><span class="thumb" style="display: grid; place-items: center; color: var(--muted)" data-icon="image" data-icon-size="16"></span><div><span class="k" style="font-weight: 500; color: var(--ink)"><a class="tlink" href="products-detail.html">바닐라라떼</a></span><div class="subtle" style="font-size: 12px">음료</div></div></div></td><td><span class="badge badge--quiet">안 보임</span><div class="subtle" style="font-size: 12px; margin-top: 2px">카테고리 미배정</div></td><td class="n"><span class="mono">4,000</span>원 <span class="tag">표준</span></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="바닐라라떼 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라라떼 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라라떼 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라라떼 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라라떼 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라라떼 QR오더 판매"></button></td><td class="c"><button class="btn btn--secondary btn--sm" type="button" data-optrow="lists4">옵션 1</button></td></tr></tbody><tbody data-optbody="lists4" hidden><tr><td style="padding-left: 52px"><span class="subtle">추가 ›</span> 샷 추가</td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="샷 추가 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 QR오더 판매"></button></td><td></td></tr></tbody></table></div>
-<div class="tblwrap" data-show="unit" hidden><table class="tbl" style="min-width: 1000px"><thead><tr><th scope="col">상품</th><th scope="col">노출</th><th scope="col" class="n">적용 가격</th><th scope="col" class="c">품절</th><th scope="col" class="c">POS</th><th scope="col" class="c">KIOSK</th><th scope="col" class="c">테이블오더</th><th scope="col" class="c">픽업오더</th><th scope="col" class="c">QR오더</th><th scope="col" class="c">옵션</th></tr></thead><tbody><tr><td><div class="inline" style="gap: 10px; flex-wrap: nowrap"><span class="thumb" style="display: grid; place-items: center; color: var(--muted)" data-icon="image" data-icon-size="16"></span><div><span class="k" style="font-weight: 500; color: var(--ink)"><a class="tlink" href="products-detail.html">아메리카노</a></span><div class="subtle" style="font-size: 12px">음료</div></div></div></td><td><span class="badge badge--ok">노출</span></td><td class="n"><span class="mono">3,000</span>원 <span class="tag">표준</span></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="아메리카노 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 QR오더 판매"></button></td><td class="c"><button class="btn btn--secondary btn--sm" type="button" data-optrow="unit0">옵션 2</button></td></tr></tbody><tbody data-optbody="unit0" hidden><tr><td style="padding-left: 52px"><span class="subtle">원두 선택 ›</span> 디카페인 원두</td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="디카페인 원두 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="디카페인 원두 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="디카페인 원두 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="디카페인 원두 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="디카페인 원두 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="디카페인 원두 QR오더 판매"></button></td><td></td></tr><tr><td style="padding-left: 52px"><span class="subtle">추가 ›</span> 샷 추가</td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="샷 추가 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 QR오더 판매"></button></td><td></td></tr><tr><td style="padding-left: 52px"><span class="subtle">추가 ›</span> 바닐라 시럽</td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="바닐라 시럽 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 QR오더 판매"></button></td><td></td></tr></tbody><tbody><tr><td><div class="inline" style="gap: 10px; flex-wrap: nowrap"><span class="thumb" style="display: grid; place-items: center; color: var(--muted)" data-icon="image" data-icon-size="16"></span><div><span class="k" style="font-weight: 500; color: var(--ink)"><a class="tlink" href="products-detail.html">카페라떼</a></span><div class="subtle" style="font-size: 12px">음료</div></div></div></td><td><span class="badge badge--ok">노출</span></td><td class="n"><span class="mono">3,500</span>원 <span class="tag">표준</span></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="카페라떼 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="카페라떼 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="카페라떼 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="카페라떼 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="카페라떼 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="카페라떼 QR오더 판매"></button></td><td class="c"><button class="btn btn--secondary btn--sm" type="button" data-optrow="unit1">옵션 1</button></td></tr></tbody><tbody data-optbody="unit1" hidden><tr><td style="padding-left: 52px"><span class="subtle">추가 ›</span> 샷 추가</td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="샷 추가 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="샷 추가 QR오더 판매"></button></td><td></td></tr><tr><td style="padding-left: 52px"><span class="subtle">추가 ›</span> 바닐라 시럽</td><td></td><td></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="바닐라 시럽 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="바닐라 시럽 QR오더 판매"></button></td><td></td></tr></tbody><tbody><tr><td><div class="inline" style="gap: 10px; flex-wrap: nowrap"><span class="thumb" style="display: grid; place-items: center; color: var(--muted)" data-icon="image" data-icon-size="16"></span><div><span class="k" style="font-weight: 500; color: var(--ink)"><a class="tlink" href="products-detail.html?state=never">딸기라떼</a></span><div class="subtle" style="font-size: 12px">음료</div></div></div></td><td><span class="badge badge--quiet">안 보임</span><div class="subtle" style="font-size: 12px; margin-top: 2px">비활성 · 분류 미사용(시즌)</div></td><td class="n"><span class="mono">5,500</span>원 <span class="tag">표준</span></td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="딸기라떼 품절"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="딸기라떼 POS 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="딸기라떼 KIOSK 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="딸기라떼 테이블오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="딸기라떼 픽업오더 판매"></button></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="딸기라떼 QR오더 판매"></button></td><td class="c"><span class="nil">-</span></td></tr></tbody></table></div>
-<div class="tblwrap" data-show="empty" hidden><table class="tbl"><thead><tr><th scope="col">상품</th></tr></thead></table><div class="empty"><span class="empty__ic" data-icon="store" data-icon-size="22"></span><p>이 점포에 보이는 상품이 없습니다.</p><p class="subtle" style="font-size: 12.5px">여름 메뉴가 매핑돼 있지만 기본 상품 리스트를 고르지 않았습니다.</p></div></div>
-              </section>
-
-              <!-- ── 카테고리 분류 탭(PL-41) ── 쟁점 3 꼬리표만 -->
-              <section class="panel" data-panel="categories" hidden>
-                <div class="panel__head">
-                  <h2 class="t-h2">카테고리 분류</h2>
-                  <span class="badge badge--warn" title="카테고리 전체를 점포 단위로 끄는 방법(추천안: 점포 적용의 「카테고리 사용」 스위치)은 아직 정하지 않았다.">쟁점 3</span>
-                  <span class="subtle" style="font-size: 12.5px">추천안 B — 상품 리스트마다 「카테고리 사용」 스위치</span>
-                </div>
-<!-- 상품 리스트 방식 — 점포에 기본 · 기간 상품 리스트가 걸리고 리스트마다 카테고리 리스트가 다르다(1:1).
-     위 선택칸에서 상품 리스트를 골라 그 리스트의 카테고리 분류만 본다(걸린 리스트가 많아도 되게 버튼 묶음이 아니라 선택칸, 2026-11-25 사용자 지정)(트리에 리스트 단계를 더하지 않는다 — 리스트가 늘면 3단계 트리가 길어지고, 본사 카테고리 화면과 같은 2단계 모양을 지키려고).
-     분류 사용 여부는 리스트마다 따로다 — 기간 상품 리스트의 분류도 기간 전에 미리 정해 둘 수 있다(2026-11-25 사용자 지정) -->
-<div data-show="lists" class="stack--lg" style="display: flex; flex-direction: column" data-catlists>
-  <div class="inline" style="gap: 10px; flex-wrap: wrap; padding: 12px 20px 0">
-    <label class="subtle" style="font-size: 13px" for="sp-catlist">상품 리스트</label>
-    <select class="select" id="sp-catlist" style="width: 360px" data-catlist-select><option value="summer" selected>여름 메뉴 — 기본</option><option value="basic">기본 메뉴 — 기간 2026-12-20 ~ 2026-12-31 · 예정</option></select>
-    <span class="inline" style="gap: 6px; flex-wrap: nowrap"><button class="toggle" type="button" aria-pressed="true" aria-label="이 상품 리스트의 카테고리 사용"></button><span style="font-size: 13px">카테고리 사용</span></span>
-    <span class="subtle" style="font-size: 13px; margin-left: auto">카테고리 리스트 <b data-catlist-name style="color: var(--ink)">여름 카테고리</b></span>
-  </div>
-<div class="tblwrap" data-catlist-body="summer"><table class="tbl" style="min-width: 560px"><thead><tr><th scope="col">분류</th><th scope="col" class="n">배정 상품</th><th scope="col" class="c">이 점포에서 사용</th></tr></thead><tbody><tr><td style="padding-left: 16px"><span class="k" style="font-weight: 600; color: var(--ink)">아이스 커피</span></td><td class="n"><span class="nil">-</span></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아이스 커피 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 36px"><span class="subtle">└ </span>아메리카노</td><td class="n"><span class="mono">1</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 36px"><span class="subtle">└ </span>콜드브루</td><td class="n"><span class="mono">1</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="콜드브루 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 16px"><span class="k" style="font-weight: 600; color: var(--ink)">라떼</span></td><td class="n"><span class="nil">-</span></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="라떼 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 36px"><span class="subtle">└ </span>카페라떼</td><td class="n"><span class="mono">1</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="카페라떼 이 점포에서 사용"></button></td></tr></tbody></table></div>
-<div class="tblwrap" data-catlist-body="basic" hidden><table class="tbl" style="min-width: 560px"><thead><tr><th scope="col">분류</th><th scope="col" class="n">배정 상품</th><th scope="col" class="c">이 점포에서 사용</th></tr></thead><tbody><tr><td style="padding-left: 16px"><span class="k" style="font-weight: 600; color: var(--ink)">커피</span></td><td class="n"><span class="nil">-</span></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="커피 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 36px"><span class="subtle">└ </span>아메리카노</td><td class="n"><span class="mono">1</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="아메리카노 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 36px"><span class="subtle">└ </span>콜드브루</td><td class="n"><span class="mono">1</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="콜드브루 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 16px"><span class="k" style="font-weight: 600; color: var(--ink)">라떼</span></td><td class="n"><span class="nil">-</span></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="라떼 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 36px"><span class="subtle">└ </span>카페라떼</td><td class="n"><span class="mono">2</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="카페라떼 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 16px"><span class="k" style="font-weight: 600; color: var(--ink)">베이커리</span></td><td class="n"><span class="mono">1</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="베이커리 이 점포에서 사용"></button></td></tr></tbody></table></div>
-  <span class="help" style="padding: 0 20px 16px">점포에 걸어 둔 상품 리스트(기본 · 기간)마다 분류를 따로 켜고 끕니다. 「카테고리 사용」을 끄면 그 리스트의 상품이 분류 없이 보입니다. 기간 상품 리스트의 분류는 기간이 되기 전에 미리 정해 둘 수 있습니다.</span>
-</div>
-<div class="tblwrap" data-show="unit" hidden><table class="tbl" style="min-width: 560px"><thead><tr><th scope="col">분류</th><th scope="col" class="n">배정 상품</th><th scope="col" class="c">이 점포에서 사용</th></tr></thead><tbody><tr><td style="padding-left: 16px"><span class="k" style="font-weight: 600; color: var(--ink)">커피</span></td><td class="n"><span class="nil">-</span></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="커피 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 36px"><span class="subtle">└ </span>에스프레소</td><td class="n"><span class="mono">1</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="에스프레소 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 36px"><span class="subtle">└ </span>콜드브루</td><td class="n"><span class="mono">1</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="콜드브루 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 16px"><span class="k" style="font-weight: 600; color: var(--ink)">논커피</span></td><td class="n"><span class="nil">-</span></td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="논커피 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 36px"><span class="subtle">└ </span>라떼</td><td class="n"><span class="mono">3</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="라떼 이 점포에서 사용"></button></td></tr><tr><td style="padding-left: 36px"><span class="subtle">└ </span>시즌 <span class="tag">본사 미사용</span></td><td class="n"><span class="mono">1</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="false" aria-label="시즌 이 점포에서 사용" disabled title="본사에서 미사용으로 둔 분류입니다."></button></td></tr><tr><td style="padding-left: 16px"><span class="k" style="font-weight: 600; color: var(--ink)">베이커리</span></td><td class="n"><span class="mono">1</span>개</td><td class="c"><button class="toggle" type="button" aria-pressed="true" aria-label="베이커리 이 점포에서 사용"></button></td></tr></tbody></table></div>
-<div class="tblwrap" data-show="empty" hidden><table class="tbl"><thead><tr><th scope="col">분류</th></tr></thead></table><div class="empty"><span class="empty__ic" data-icon="store" data-icon-size="22"></span><p>이 점포에 적용된 카테고리가 없습니다.</p><p class="subtle" style="font-size: 12.5px">상품 · 카테고리는 본사가 정합니다. 적용이 필요하면 본사에 문의해 주세요.</p></div></div>
-              </section>
-
-              <p class="note">
-                <span data-icon="info" data-icon-size="14"></span>
-                <span>본사가 상품 정보를 고쳐도 여기서 정한 판매 상태 · 품절은 그대로입니다. 바꾸면 바로 저장됩니다.</span>
-              </p>
-            </div>
+            <p class="note" style="margin: 0">
+              <span data-icon="info" data-icon-size="14"></span>
+              <span>판매 상태 · 품절 · 분류 사용은 바꾸면 바로 저장됩니다. 본사가 상품 정보를 고쳐도 그대로입니다.</span>
+            </p>
           </div>
         </div>
       </main>
     </div>
 
-    <!-- 다른 점포에 복사 — 본사 역할만. 지금 점포에 「저장된」 설정을 기준으로 고른 점포들에 같은 설정을 넣는다(2026-11-25 사용자 지정).
-         점포 적용(상품 방식 · 기본 · 기간 상품 리스트 · 가격 리스트)은 늘 복사하고, 카테고리 분류 사용 여부 · 상품 판매 상태 · 품절은 골라서 복사한다.
-         대상 점포 고르기는 BP 관리자 등록의 대상 점포와 같은 칸(찾기 · 일괄 검색 · 선택한 점포). 기준 점포 자신 · 본사 · 폐점 점포는 후보에 없다.
-         대상 점포의 기존 설정은 덮어쓴다 — 단위 상품 방식 점포는 단위 상품 매핑이 풀린다(PL-6). 목업은 을지로점(상품 리스트 방식)을 기준으로 보인다 -->
+    <!-- 다른 점포에 복사 — 본사 역할만. 지금 점포에 「저장된」 설정을 기준으로 고른 점포들에 같은 설정을 넣는다.
+         점포 적용은 늘 복사하고 카테고리 분류 사용 여부 · 상품 판매 상태 · 품절은 골라서 복사한다. 대상 점포의 기존 설정은 덮어쓴다(단위 상품 방식 점포는 매핑이 풀린다, PL-6).
+         대상 점포 후보는 목업이라 을지로점 기준으로 둔다 -->
     <div class="modal" id="pop-copy" hidden role="dialog" aria-modal="true" aria-labelledby="pc-t">
       <div class="modal__box modal__box--wide">
         <div class="modal__head">
@@ -282,16 +222,14 @@
           <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
         </div>
         <div class="modal__body stack--lg" style="display: flex; flex-direction: column">
-          <dl class="kv" style="margin: 0; font-size: 13.5px">
-            <dt>기준 점포</dt><dd>모리커피 을지로점</dd>
-            <dt>상품 방식</dt><dd>상품 리스트</dd>
-            <dt>기본</dt><dd>여름 메뉴 <span class="subtle">· 일반 역세권가 · 프로모션 없음</span></dd>
-            <dt>기간</dt><dd>기본 메뉴 <span class="subtle">· 2026-12-20 ~ 2026-12-31 · 일반 기본가</span></dd>
-          </dl>
+          <div class="spz-preview">
+            <div style="font-size: 13px; color: #888; margin-bottom: 8px">기준 점포 <b style="color: #3c4046" data-copy-base></b>의 저장된 설정</div>
+            <dl class="spz-kv" data-copy-kv></dl>
+          </div>
           <div class="field">
             <label>복사할 항목</label>
             <div class="stack" style="display: flex; flex-direction: column; gap: 8px">
-              <label class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="true" aria-disabled="true" data-icon="check" data-icon-size="11"></span>점포 적용 <span class="subtle">— 상품 방식 · 기본 · 기간 상품 리스트 · 가격 리스트 (늘 복사)</span></label>
+              <label class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="true" aria-disabled="true" disabled data-icon="check" data-icon-size="11"></span>점포 적용 <span class="subtle">— 상품 방식 · 기본 · 기간 상품 리스트 · 가격 리스트 (늘 복사)</span></label>
               <label class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="true" tabindex="0" data-icon="check" data-icon-size="11"></span>카테고리 분류 사용 여부</label>
               <label class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" data-icon="check" data-icon-size="11"></span>상품 판매 상태 · 품절 <span class="subtle">— 부가서비스별 판매 상태와 품절</span></label>
             </div>
@@ -326,7 +264,7 @@
       </div>
     </div>
 
-    <!-- 상품 방식 변경 확인(PL-6) — [저장] 때 저장된 방식과 다르면 연다. 풀리는 매핑 수를 보이고 [변경]해야 저장한다. 문구는 아래 스크립트가 채운다 -->
+    <!-- 상품 방식 변경 확인(PL-6) — 저장된 방식과 다르면 연다. 문구는 스크립트가 채운다 -->
     <div class="modal" id="pop-mode" hidden role="dialog" aria-modal="true" aria-labelledby="pm-t">
       <div class="modal__box">
         <div class="modal__head">
@@ -345,136 +283,571 @@
     </div>
 
     <script>
-      /* 목업 전용 — [복사]를 누르면 결과를 알린다. 목업은 청담점이 있으면 「일부만 적용」 띠, 없으면 토스트만 */
-      document.addEventListener("click", function (e) {
-        var band = document.querySelector("[data-copy-result]");
-        if (e.target.closest("[data-copy-close]")) { band.hidden = true; return; }
-        if (!e.target.closest("[data-copy-go]")) return;
-        var picked = [].map.call(document.querySelectorAll("#pop-copy [data-spick-list] li"), function (li) { return li.textContent; });
-        var partial = picked.some(function (t) { return t.indexOf("청담") > -1; });
-        if (partial) {
-          band.querySelector("[data-copy-total]").textContent = picked.length;
-          band.hidden = false;
-          band.scrollIntoView({ block: "nearest" });
-          return;
-        }
-        band.hidden = true;
-        var d = document.createElement("div");
-        d.className = "scopetoast";
-        d.setAttribute("role", "status");
-        d.textContent = picked.length + "개 점포에 복사했습니다.";
-        document.body.appendChild(d);
-        setTimeout(function () { d.remove(); }, 2000);
-      });
-
-      /* 목업 전용 — 점포 적용: 목업 상태대로 처음 값을 채우고, 방식을 바꾸면 칸을 열고 닫는다. 방식을 바꿔 [저장]하면 풀리는 매핑 수를 확인창으로 묻는다(PL-6).
-         [기간 상품 리스트 추가]는 빈 줄을 더하고 [빼기]는 줄을 지운다. 가맹 역할이면 모든 칸을 막는다 */
+      /* 목업 전용 — 화면 전체를 아래 자료로 그린다. 공통 스크립트(app.js)가 .toggle · .check 를 누를 때 값을 뒤집으므로,
+         이 화면은 누른 뒤 한 박자 늦게(setTimeout) 바뀐 값을 읽어 자료에 넣는다. */
       (function () {
-        var box = document.querySelector("[data-sp-apply]");
-        /* mapped — 지금 방식에서 이 점포에 매핑된 것(상품 리스트 이름 · 단위 상품 수). 방식을 바꾸면 모두 풀린다 */
-        var SAVED = { lists: { mode: "list", base: "여름 메뉴", mapped: ["여름 메뉴", "기본 메뉴"] }, unit: { mode: "unit", base: "", mapped: 3 }, empty: { mode: "list", base: "", mapped: ["여름 메뉴"] } };
-        var body = box.querySelector("[data-sp-periods]");
-        var tpl = body.querySelector("[data-sp-period]").cloneNode(true);
-        function bar(key) { return document.querySelector('[data-demo="sp"]' + (key ? '[data-demo-key="' + key + '"]' : ":not([data-demo-key])")); }
-        function cur(key) { var b = bar(key); return (b && b.dataset.current) || (key ? "bp" : "lists"); }
-        function q(sel) { return box.querySelector(sel); }
-        function mode() { var r = q("[data-sp-mode]:checked"); return r ? r.dataset.spMode : ""; }
-        function base() { var s = q("[data-sp-base] select"); return s && s.selectedIndex > 0 ? s.value : ""; }
-        function paint() {
-          var m = mode(), saved = SAVED[cur()], ro = cur("role") === "fr";
-          q("[data-sp-unit]").hidden = m !== "unit";
-          q("[data-sp-list]").hidden = m !== "list";
-          box.querySelectorAll("[data-sp-mode], [data-sp-ctl]").forEach(function (c) { c.disabled = ro; });
-          box.querySelectorAll("[data-sp-del]").forEach(function (d) { d.hidden = ro; });
-          q("[data-sp-noperiod]").hidden = !!body.querySelector("[data-sp-period]");
-          var b = base();
-          var warn = q("[data-sp-warn]"), txt = q("[data-sp-warn-text]"), msg = "";
-          if (m === "list" && !b) msg = "기본 상품 리스트를 고르지 않으면 기간 상품 리스트의 기간 밖에는 이 점포에 상품이 보이지 않습니다.";
-          txt.textContent = msg;
-          warn.hidden = !msg;
-        }
-        function load() {
-          var v = SAVED[cur()];
-          box.querySelectorAll("[data-sp-mode]").forEach(function (r) { r.checked = r.dataset.spMode === v.mode; });
-          var bs = q("[data-sp-base] select");
-          bs.value = v.base || "선택";
-          /* 고를 수 있는 상품 리스트는 이 점포에 매핑된 것뿐(PL-17) */
-          [].forEach.call(bs.options, function (o) { o.hidden = o.index > 0 && Array.isArray(v.mapped) && v.mapped.indexOf(o.value) < 0; });
-          body.innerHTML = "";
-          if (cur() === "lists") body.appendChild(tpl.cloneNode(true));
-          paint();
-        }
-        box.addEventListener("change", paint);
-        document.querySelectorAll('[data-demo="sp"]').forEach(function (b) {
-          b.addEventListener("click", function (e) { if (e.target.closest("[data-state]")) setTimeout(load); });
-        });
-        box.addEventListener("click", function (e) {
-          if (e.target.closest("[data-sp-add]")) {
-            var r = tpl.cloneNode(true);
-            r.querySelectorAll("select").forEach(function (s) { s.selectedIndex = 0; });
-            r.querySelectorAll("input").forEach(function (i) { i.value = ""; i.placeholder = "YYYY-MM-DD"; });
-            r.querySelector(".badge").textContent = "-";
-            body.appendChild(r);
-            paint();
-          }
-          var d = e.target.closest("[data-sp-del]");
-          if (d) { d.closest("[data-sp-period]").remove(); paint(); }
-          if (e.target.closest("[data-sp-reset]")) load();
-          if (e.target.closest("[data-sp-save]")) {
-            var sv = SAVED[cur()], n = sv.mode === "unit" ? sv.mapped : sv.mapped.length;
-            if (mode() !== sv.mode && n) {
-              var pop = document.getElementById("pop-mode");
-              pop.querySelector("[data-pm-title]").textContent = (mode() === "list" ? "상품 리스트" : "단위 상품") + " 방식으로 바꾸시겠습니까?";
-              pop.querySelector("[data-pm-text]").textContent = sv.mode === "unit"
-                ? "이 점포의 단위 상품 매핑 " + n + "건이 풀립니다."
-                : "이 점포의 상품 리스트 매핑 " + n + "건(" + sv.mapped.join(" · ") + ")이 풀립니다.";
-              pop.querySelector("[data-pm-sub]").textContent = sv.mode === "unit"
-                ? "저장한 뒤 기본 상품 리스트를 골라야 이 점포에 상품이 보입니다."
-                : "기본 · 기간 상품 리스트와 가격 리스트 선택도 함께 풀립니다. 단위 상품을 매핑하기 전까지 이 점포에는 상품이 보이지 않습니다.";
-              pop.hidden = false;
-              return;
-            }
-            saved();
-          }
-        });
-        document.addEventListener("click", function (e) { if (e.target.closest("[data-pm-go]")) saved(); });
-        function saved() {
-          var t = document.createElement("div");
-          t.className = "scopetoast";
-          t.setAttribute("role", "status");
-          t.textContent = "점포 적용을 저장했습니다.";
-          document.body.appendChild(t);
-          setTimeout(function () { t.remove(); }, 2000);
-        }
-        load();
-      })();
-
-      /* 목업 전용 — 카테고리 분류 탭: 상품 리스트를 고르면 그 리스트의 카테고리 분류만 보인다(리스트가 많아도 되게 선택칸) */
-      document.addEventListener("change", function (e) {
-        var sel = e.target.closest("[data-catlist-select]");
-        if (!sel) return;
-        var box = sel.closest("[data-catlists]");
-        box.querySelectorAll("[data-catlist-body]").forEach(function (x) { x.hidden = x.dataset.catlistBody !== sel.value; });
-        box.querySelector("[data-catlist-name]").textContent = sel.value === "basic" ? "기본 카테고리" : "여름 카테고리";
-      });
-
-      /* 목업 전용 — 판매 상태 · 분류 사용을 바꾸면 바로 저장한 것처럼 토스트를 띄우고, [옵션]이 옵션 줄을 펼친다 */
-      document.addEventListener("click", function (e) {
-        var t = e.target.closest(".toggle");
-        if (t && !t.disabled && e.target.closest("#sp-tabs")) {
+        var TODAY = "2026-11-30";
+        var CH = ["POS", "KIOSK", "테이블오더", "픽업오더", "QR오더"];
+        function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+        function won(n) { return n.toLocaleString("ko-KR"); }
+        function sale(offs) { var o = {}; CH.forEach(function (c) { o[c] = !(offs || []).includes(c); }); return o; }
+        function clone(o) { return JSON.parse(JSON.stringify(o)); }
+        function toast(msg) {
           var d = document.createElement("div");
-          d.className = "scopetoast";
-          d.setAttribute("role", "status");
-          d.textContent = t.closest("[data-panel='categories']") ? "분류 사용을 바꿨습니다." : "판매 상태를 바꿨습니다.";
-          document.body.appendChild(d);
-          setTimeout(function () { d.remove(); }, 2000);
+          d.className = "scopetoast"; d.setAttribute("role", "status"); d.textContent = msg;
+          document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2000);
         }
-        var o = e.target.closest("[data-optrow]");
-        if (o) {
-          var b = document.querySelector('[data-optbody="' + o.dataset.optrow + '"]');
-          if (b) b.hidden = !b.hidden;
+
+        /* 상품 리스트마다 붙은 가격 리스트 — 고를 수 있는 후보는 그 리스트에 붙은 것뿐(PL-34 · PL-36). disabled 는 비활성 · 종료 */
+        var PRICE = {
+          "여름 메뉴": { normal: ["역세권가", "상권 일반가"], promo: [{ name: "연말 감사 할인 — 대기", period: "2026.12.15 ~ 2026.12.31" }] }, /* 프로모션 선택지는 이름 — 상태만, 고르면 칸 아래에 적용 기간. 종료된 프로모션(8월 할인)은 넣지 않는다(2026-12-09 사용자 지정) */
+          "기본 메뉴": { normal: ["기본가"], promo: [{ name: "11월 감사제 — 진행 중", period: "2026.11.01 ~ 2026.11.30" }, { name: "겨울 시즌 할인 — 대기", period: "2026.12.01 ~ 2026.12.31" }] }
+        };
+        function opt(g, n, o) { return { grp: g, name: n, soldout: false, sale: sale(), note: o || "" }; }
+        var LATTE_OPTS = function () { return [opt("추가", "샷 추가"), opt("추가", "바닐라 시럽")]; };
+        var AMERICANO_OPTS = function () { return [opt("원두 선택", "디카페인 원두"), opt("추가", "샷 추가"), opt("추가", "바닐라 시럽")]; };
+        /* 여름 메뉴의 상품 — 기본 상품 리스트를 처음 고른 점포(청담점)에도 이 상품이 들어온다 */
+        function summerProducts() {
+          return [
+            { name: "아메리카노", code: "PD000001", cat: "아이스 커피 › 아메리카노", price: 3300, src: "일반", soldout: false, sale: sale(), block: [], opts: AMERICANO_OPTS() },
+            { name: "카페라떼", code: "PD000002", cat: "라떼 › 카페라떼", price: 3800, src: "일반", soldout: false, sale: sale(["KIOSK"]), block: [], opts: LATTE_OPTS() },
+            { name: "콜드브루", code: "PD000004", cat: "아이스 커피 › 콜드브루", price: 4500, src: "일반", soldout: true, sale: sale(), block: [], opts: [opt("얼음 양", "얼음 많이", "옵션 상품 비활성")] },
+            { name: "흑당라떼", code: "PD000005", cat: "", price: 4500, src: "표준", soldout: false, sale: sale(), block: [{ why: "카테고리 미배정 — 여름 카테고리의 분류에 배정되지 않았습니다.", label: "카테고리에서 배정 ›", href: "categories.html" }], opts: [] },
+            { name: "바닐라라떼", code: "PD000003", cat: "", price: 4000, src: "표준", soldout: false, sale: sale(), block: [{ why: "카테고리 미배정 — 여름 메뉴에 넣은 뒤 분류를 정하지 않았습니다.", label: "여름 카테고리 ›", href: "categories.html#lists" }], opts: [opt("추가", "샷 추가")] }
+          ];
         }
-      });
+        /* 기본 메뉴의 상품 — 가격은 일반 가격 리스트 「기본가」. 카테고리는 기본 카테고리 분류 */
+        function basicProducts() {
+          return [
+            { name: "아메리카노", code: "PD000001", cat: "커피 › 아메리카노", price: 3200, src: "일반", soldout: false, sale: sale(), block: [], opts: AMERICANO_OPTS() },
+            { name: "콜드브루", code: "PD000004", cat: "커피 › 콜드브루", price: 4500, src: "일반", soldout: false, sale: sale(), block: [], opts: [opt("얼음 양", "얼음 많이", "옵션 상품 비활성")] },
+            { name: "카페라떼", code: "PD000002", cat: "라떼 › 카페라떼", price: 3600, src: "일반", soldout: false, sale: sale(), block: [], opts: LATTE_OPTS() },
+            { name: "바닐라라떼", code: "PD000003", cat: "라떼 › 카페라떼", price: 4100, src: "일반", soldout: false, sale: sale(), block: [], opts: [opt("추가", "샷 추가")] },
+            { name: "크루아상", code: "PD000006", cat: "베이커리", price: 3200, src: "표준", soldout: false, sale: sale(), block: [], opts: [opt("포장", "포장 봉투")] }
+          ];
+        }
+        /* 그 밖의 기간 상품 리스트(목업 상태 「기간 상품 리스트 많음」) — 표준가격 그대로 */
+        function simpleProducts() {
+          return [
+            { name: "아메리카노", code: "PD000001", cat: "커피 › 아메리카노", price: 3000, src: "표준", soldout: false, sale: sale(), block: [], opts: AMERICANO_OPTS() },
+            { name: "카페라떼", code: "PD000002", cat: "커피 › 카페라떼", price: 3500, src: "표준", soldout: false, sale: sale(), block: [], opts: LATTE_OPTS() },
+            { name: "흑당라떼", code: "PD000005", cat: "시즌", price: 4500, src: "표준", soldout: false, sale: sale(), block: [], opts: [] },
+            { name: "크루아상", code: "PD000006", cat: "시즌", price: 3200, src: "표준", soldout: false, sale: sale(), block: [], opts: [opt("포장", "포장 봉투")] }
+          ];
+        }
+        /* 품절 · 판매 채널은 점포 상품마다 하나다 — 같은 상품이 여러 상품 리스트에 있으면 처음 것의 값(판매 채널 · 옵션)을 함께 쓴다.
+           품절은 값이라 바꿀 때 sameCode 로 함께 바꾼다 */
+        function linkLists(st) {
+          var first = {};
+          st.plists.forEach(function (l) {
+            l.products.forEach(function (p) {
+              var f = first[p.code];
+              if (!f) { first[p.code] = p; return; }
+              p.soldout = f.soldout; p.sale = f.sale; p.opts = f.opts;
+            });
+          });
+          return st;
+        }
+        function sameCode(st, code) {
+          var out = [];
+          (st.plists || []).forEach(function (l) { l.products.forEach(function (p) { if (p.code === code) out.push(p); }); });
+          return out;
+        }
+        function tree(rows) { return rows.map(function (r) { return { name: r[0], n: r[1], use: true, hq: !!r[3], kids: (r[2] || []).map(function (k) { return { name: k[0], n: k[1], use: !k[2], hq: !!k[2] }; }) }; }); }
+        var SUMMER_CAT = function () { return { key: "여름 메뉴", catName: "여름 카테고리", use: true, tree: tree([["아이스 커피", 0, [["아메리카노", 1], ["콜드브루", 1]]], ["라떼", 0, [["카페라떼", 1]]]]) }; };
+        var BASIC_CAT = function () { return { key: "기본 메뉴", catName: "기본 카테고리", use: true, tree: tree([["커피", 0, [["아메리카노", 1], ["콜드브루", 1]]], ["라떼", 0, [["카페라떼", 2]]], ["베이커리", 1]]) }; };
+        /* 목업 상태 「기간 상품 리스트 많음」 — 을지로점에 기간 상품 리스트 7개(종료 · 진행 중 · 예정)를 걸어 영역 안 스크롤을 본다 */
+        var MANY = [
+          ["기본 메뉴", "2026-11-01", "2026-11-15", "기본가"], ["겨울 메뉴", "2026-11-25", "2026-12-10", "겨울가"], ["크리스마스 메뉴", "2026-12-20", "2026-12-25", "기념일가"],
+          ["신년 메뉴", "2026-12-31", "2027-01-03", "기념일가"], ["설 메뉴", "2027-02-14", "2027-02-18", "기념일가"], ["봄 메뉴", "2027-03-01", "2027-03-31", "봄가"], ["벚꽃 메뉴", "2027-04-01", "2027-04-10", "봄가"]
+        ];
+        MANY.forEach(function (m) { if (!PRICE[m[0]]) PRICE[m[0]] = { normal: [m[3]], promo: [] }; });
+        function simpleCat(list) { return { key: list, catName: list.replace(" 메뉴", "") + " 카테고리", use: true, tree: tree([["커피", 0, [["아메리카노", 1], ["카페라떼", 1]]], ["시즌", 2]]) }; }
+        function euljiro(many) {
+          var s = { key: "euljiro", name: "모리커피 을지로점", code: "ST000005", type: "가맹",
+            apply: { mode: "list", base: { list: "여름 메뉴", normal: "역세권가", promo: "" }, periods: [{ list: "기본 메뉴", from: "2026-12-20", to: "2026-12-31", normal: "기본가", promo: "" }] },
+            mapped: ["여름 메뉴", "기본 메뉴"], products: summerProducts(), cats: [SUMMER_CAT(), BASIC_CAT()] };
+          s.plists = [{ key: "여름 메뉴", products: s.products }, { key: "기본 메뉴", products: basicProducts() }];
+          /* 목업 상태 「상품 많음」 — 여름 메뉴 5개에 25개를 더해 30개. 몇 개는 품절 · 판매 중지로 둔다 */
+          if (many === "2") {
+            var EXTRA = [["아이스티", 3000], ["레몬에이드", 4500], ["자몽에이드", 4800], ["녹차라떼", 4300], ["초코라떼", 4300], ["딸기스무디", 5300], ["망고스무디", 5300], ["플레인요거트", 5000], ["카라멜마키아토", 4600], ["카푸치노", 3800],
+              ["에스프레소", 2800], ["돌체라떼", 4800], ["토피넛라떼", 4800], ["밀크티", 4500], ["고구마라떼", 4500], ["유자차", 4000], ["캐모마일", 3800], ["페퍼민트", 3800], ["얼그레이", 3800], ["크루아상", 3200],
+              ["치즈케익", 4800], ["티라미수", 5500], ["마카롱", 2500], ["스콘", 3000], ["베이글", 3300]];
+            EXTRA.forEach(function (x, i) {
+              var bakery = i >= 19;
+              s.products.push({ name: x[0], code: "PD" + String(101 + i).padStart(6, "0"), cat: bakery ? "베이커리" : "음료 › " + (i < 8 ? "에이드 · 스무디" : "라떼 · 티"), price: x[1], src: i % 4 === 0 ? "표준" : "일반",
+                soldout: i % 7 === 3, sale: sale(i % 6 === 2 ? ["KIOSK"] : i % 9 === 5 ? ["테이블오더", "QR오더"] : []), block: [], opts: i % 3 === 0 ? [opt("추가", "샷 추가")] : [] });
+            });
+          } else if (many) {
+            s.apply.periods = MANY.map(function (m) { return { list: m[0], from: m[1], to: m[2], normal: m[3], promo: "" }; });
+            s.mapped = ["여름 메뉴"].concat(MANY.map(function (m) { return m[0]; }));
+            s.cats = [SUMMER_CAT(), BASIC_CAT()].concat(MANY.slice(1).map(function (m) { return simpleCat(m[0]); }));
+            s.plists = s.plists.concat(MANY.slice(1).map(function (m) { return { key: m[0], products: simpleProducts() }; }));
+          }
+          return linkLists(s);
+        }
+
+        var STORES = [
+          { key: "seocho", name: "모리커피 서초점", code: "ST000001", type: "직영",
+            apply: { mode: "unit", base: null, periods: [] }, mapped: [], units: 3,
+            products: [
+              { name: "아메리카노", code: "PD000001", cat: "커피 › 에스프레소", price: 3000, src: "표준", soldout: false, sale: sale(), block: [], opts: AMERICANO_OPTS() },
+              { name: "카페라떼", code: "PD000002", cat: "논커피 › 라떼", price: 3500, src: "표준", soldout: false, sale: sale(), block: [], opts: LATTE_OPTS() },
+              { name: "딸기라떼", code: "PD000009", cat: "논커피 › 시즌", price: 5500, src: "표준", soldout: false, sale: sale(), block: [{ why: "비활성 — 상품을 활성으로 바꿔야 보입니다.", label: "상품 상세 ›", href: "products-detail.html?state=never" }, { why: "분류 미사용(시즌) — 본사가 시즌 분류를 미사용으로 두었습니다.", label: "카테고리 ›", href: "categories.html" }], opts: [] }
+            ],
+            cats: [{ key: "std", catName: "표준 카테고리", use: true, tree: tree([["커피", 0, [["에스프레소", 1], ["콜드브루", 1]]], ["논커피", 0, [["라떼", 3], ["시즌", 1, true]]], ["베이커리", 1]]) }] },
+          { key: "seongsu", name: "모리커피 성수점", code: "ST000002", type: "직영", nodata: true },
+          euljiro(false),
+          { key: "yeonnam", name: "모리커피 연남점", code: "ST000006", type: "가맹", nodata: true },
+          { key: "cheongdam", name: "모리커피 청담점", code: "ST000007", type: "가맹",
+            apply: { mode: "list", base: null, periods: [] }, mapped: ["여름 메뉴"], products: [], cats: [] },
+          { key: "hapjeong", name: "모리커피 합정점", code: "ST000008", type: "가맹", closed: true, nodata: true }
+        ];
+
+        var S = { role: "bp", store: "euljiro", filter: "all", q: "", open: {}, picked: {}, catKey: null, listKey: null, draft: null };
+        function store() { return STORES.find(function (s) { return s.key === S.store; }); }
+        /* 상품 탭의 상품 리스트 — 상품 리스트 방식은 점포에 걸린 기본 · 기간 상품 리스트마다, 단위 상품 방식은 하나(std) */
+        function plists(st) {
+          if (!st.plists) st.plists = st.products.length ? [{ key: st.apply.mode === "list" && st.apply.base ? st.apply.base.list : "std", products: st.products }] : [];
+          return st.plists;
+        }
+        function curList(st) {
+          var ls = plists(st);
+          if (!ls.some(function (l) { return l.key === S.listKey; })) S.listKey = ls.length ? ls[0].key : null;
+          return ls.find(function (l) { return l.key === S.listKey; });
+        }
+        function prods(st) { var l = curList(st); return l ? l.products : []; }
+        /* 선택칸 글자 — 카테고리 분류 탭과 같다: 「여름 메뉴 — 기본」, 「기본 메뉴 — 기간 12.20 ~ 12.31 · 예정」 */
+        function listText(st, key) {
+          var a = st.apply;
+          if (a.base && a.base.list === key) return key + " — 기본";
+          var p = a.periods.find(function (x) { return x.list === key; });
+          return p ? key + " — 기간 " + short(p.from) + " ~ " + short(p.to) + " · " + periodState(p) : key;
+        }
+        function $(sel, root) { return (root || document).querySelector(sel); }
+        function $$(sel, root) { return [].slice.call((root || document).querySelectorAll(sel)); }
+
+        /* ── 날짜 · 시간 줄 ── */
+        function d2n(s) { return Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); }
+        function n2d(n) { return new Date(n).toISOString().slice(0, 10); }
+        var DAY = 86400000;
+        function short(s) { return s ? s.slice(5).replace("-", ".") : ""; }
+        function periodState(p) { if (!p.from || !p.to) return "-"; if (p.to < TODAY) return "종료"; if (p.from > TODAY) return "예정"; return "진행 중"; }
+        /* 오늘부터 보이는 상품 리스트를 차례로 — 기간 상품 리스트 기간에는 그 리스트, 끝나면 기본으로 돌아간다 */
+        function segments(a) {
+          if (a.mode !== "list") return [];
+          var ps = a.periods.filter(function (p) { return p.list && p.from && p.to && p.to >= TODAY && p.from <= p.to; })
+            .sort(function (x, y) { return x.from < y.from ? -1 : 1; });
+          var out = [], cur = d2n(TODAY);
+          ps.forEach(function (p) {
+            var f = Math.max(d2n(p.from), cur);
+            if (f > cur) out.push({ from: n2d(cur), to: n2d(f - DAY), list: a.base && a.base.list, normal: a.base && a.base.normal, promo: a.base && a.base.promo });
+            if (d2n(p.to) >= f) out.push({ from: n2d(f), to: p.to, list: p.list, normal: p.normal, promo: p.promo, period: true });
+            cur = Math.max(cur, d2n(p.to) + DAY);
+          });
+          out.push({ from: n2d(cur), to: null, list: a.base && a.base.list, normal: a.base && a.base.normal, promo: a.base && a.base.promo });
+          return out;
+        }
+        function overlaps(a) {
+          var ps = a.periods.filter(function (p) { return p.from && p.to; }), bad = {};
+          ps.forEach(function (p, i) { ps.forEach(function (q, j) { if (i < j && p.from <= q.to && q.from <= p.to) { bad[a.periods.indexOf(p)] = 1; bad[a.periods.indexOf(q)] = 1; } }); });
+          return bad;
+        }
+        function priceText(sg) {
+          if (!sg.list) return "";
+          return "일반 " + (sg.normal || "선택 안 함(표준가격)") + (sg.promo ? " · 프로모션 " + sg.promo : "");
+        }
+        /* ── 노출 계산 — 막힌 이유(미배정 · 비활성 · 분류 미사용)가 있으면 안 보임, 판매 채널을 모두 끄면 안 보임, 일부 끄면 일부 안 보임. 품절은 보이되 주문만 막혀 세지 않는다(PL-38 · PL-39) ── */
+        function vis(p) {
+          var offs = CH.filter(function (c) { return !p.sale[c]; });
+          if (p.block.length) return { k: "hide", badge: '<span class="badge badge--quiet">안 보임</span>', offs: offs };
+          if (offs.length === CH.length) return { k: "hide", badge: '<span class="badge badge--quiet">안 보임</span>', offs: offs, why: "판매 중지(모든 채널)" };
+          if (offs.length) return { k: "part", badge: '<span class="badge badge--warn">일부 안 보임</span>', offs: offs, why: "판매 중지(" + offs.join(" · ") + ")" };
+          return { k: "ok", badge: '<span class="badge badge--ok">노출</span>', offs: offs };
+        }
+        function counts(st) {
+          var ps = prods(st), c = { all: ps.length, show: 0, hide: 0, sold: 0 };
+          ps.forEach(function (p) { var v = vis(p); if (v.k === "ok") c.show++; else c.hide++; if (p.soldout) c.sold++; });
+          return c;
+        }
+
+        /* ── 점포 고르기 ── */
+        function pickable() { return STORES.filter(function (s) { return S.role === "bp" || s.type === "가맹"; }); }
+        function renderPick() {
+          var st = store();
+          $("[data-pick-btn]").innerHTML = "<b>" + esc(st.name) + "</b><small>" + st.code + '</small><span class="spz-caret">▾</span>';
+          $("[data-store-tags]").innerHTML = '<span class="spz-tag' + (st.type === "직영" ? " spz-tag--direct" : "") + '">' + st.type + "</span>";
+          var q = $("[data-pick-q]").value.trim().toLowerCase(), html = "";
+          ["직영", "가맹"].forEach(function (t) {
+            var xs = pickable().filter(function (s) { return s.type === t && (!q || (s.name + s.code).toLowerCase().includes(q)); });
+            if (!xs.length) return;
+            html += '<div class="spz-pick__grp">' + t + "점포 · " + xs.length + "</div>" + xs.map(function (s) {
+              return '<button type="button" class="spz-opt" role="option" aria-selected="' + (s.key === S.store) + '" data-pick-opt="' + s.key + '"' + (s.nodata ? " disabled" : "") + ">" + esc(s.name) + (s.closed ? " (폐점)" : "") + "<small>" + (s.nodata ? "목업 예시 없음" : s.code) + "</small></button>";
+            }).join("");
+          });
+          $("[data-pick-list]").innerHTML = html || '<div class="spz-opt__none">찾는 점포가 없습니다.</div>';
+        }
+        function openPick(on) {
+          $("[data-pick-pop]").hidden = !on;
+          $("[data-pick-btn]").setAttribute("aria-expanded", String(on));
+          if (on) { $("[data-pick-q]").value = ""; renderPick(); $("[data-pick-q]").focus(); }
+        }
+
+        /* ── 점포 적용 — 참고 화면(store-products.html)과 같은 구성: 상품 방식 라디오 + 기본 상품 리스트 표 + 기간 상품 리스트 표.
+           기간 상품 리스트 표는 높이를 잡아 두고 줄이 많아지면 표 영역 안에서만 세로로 민다(열 이름 줄은 고정). 가맹 역할은 읽기만 ── */
+        function sel(attr, list, v, first) {
+          return '<select class="select" ' + attr + ">" + (first ? '<option value="">' + first + "</option>" : "") + list.map(function (x) {
+            var n = typeof x === "string" ? x : x.name, off = typeof x === "object" && x.off;
+            return "<option" + (n === v ? " selected" : "") + (off ? " disabled" : "") + ">" + esc(n) + "</option>";
+          }).join("") + "</select>";
+        }
+        function priceCells(p, at, lbl, dis) {
+          var pr = PRICE[p.list] || { normal: [], promo: [] }, off = dis || !p.list ? " disabled" : "";
+          return "<td>" + sel('data-f="normal"' + at + ' aria-label="' + lbl + ' 일반 가격 리스트"' + off, pr.normal, p.normal, "선택 안 함 (표준가격)") + "</td>" +
+            "<td>" + sel('data-f="promo"' + at + ' aria-label="' + lbl + ' 프로모션 가격 리스트"' + off, pr.promo, p.promo, "선택 안 함") + "</td>" +
+            "<td>" + periodBox(promoPeriod(pr.promo, p.promo), lbl) + "</td>";
+        }
+        /* 프로모션 기간 칸 — 기간 칸처럼 날짜칸 둘(읽기 전용). 프로모션을 고르면 그 적용 기간이 채워지고, 고르지 않으면 비운다(2026-12-09 사용자 지정) */
+        var UNIT_PROMO = [{ name: "연말 단위 상품 할인 — 대기", period: "2026.12.20 ~ 2026.12.31" }];
+        function promoPeriod(list, v) { var hit = list.find(function (x) { return x.name === v; }); return hit ? hit.period : ""; }
+        function periodBox(period, lbl) {
+          var d = period ? period.split(" ~ ") : ["", ""];
+          function f(v, t) { return '<input class="input mono" readonly style="width:110px;background:#f8f9fb" aria-label="' + lbl + " 프로모션 " + t + '" value="' + v + '" />'; }
+          return '<div class="inline" style="gap:6px;flex-wrap:nowrap">' + f(d[0], "시작일") + '<span class="subtle">~</span>' + f(d[1], "종료일") + "</div>";
+        }
+        function renderApply() {
+          var st = store(), d = S.draft, ro = S.role !== "bp", dis = ro ? " disabled" : "", bad = overlaps(d), msgs = [], html = "";
+          var keep = $("[data-ptbl]") ? $("[data-ptbl]").scrollTop : 0;
+          html += '<div class="field"><label>상품 방식' + (ro ? ' <span class="spz-tag">본사가 정합니다</span>' : "") + '</label><div class="ez-cards" role="radiogroup" aria-label="상품 방식">' +
+            [["unit", "단위 상품"], ["list", "상품 리스트"]].map(function (m) { var on = d.mode === m[0]; return '<button type="button" class="ez-card" role="radio" aria-checked="' + on + '" tabindex="' + (on ? 0 : -1) + '" data-sp-mode="' + m[0] + '"' + dis + '><span class="ez-radio"></span>' + m[1] + "</button>"; }).join("") +
+            '</div><span class="help">점포는 두 방식 중 하나만 씁니다.</span></div>';
+          if (d.mode === "unit") {
+            /* 2026-12-09 기초정보 회의: 단위 상품은 대상 점포가 전체(기본)이거나 이 점포를 고른 것이 보인다. 표준 상품 리스트 · 프로모션 가격 리스트도 만든다(회의 7번) */
+            html += '<dl class="kv" style="margin:0"><dt>상품</dt><dd>표준 상품 리스트 ' + (st.apply.mode === "unit" ? '<span class="subtle">대상 점포가 전체이거나 이 점포를 고른 단위 상품 ' + st.units + "개</span>" : "") + ' <a class="tlink" href="products.html" style="margin-left:8px">단위 상품 보기 ›</a></dd><dt>카테고리</dt><dd>표준 카테고리</dd><dt>가격</dt><dd>표준가격</dd>' +
+              '<dt>프로모션</dt><dd><span style="display:inline-block;width:300px">' + sel('data-unit-promo aria-label="표준 상품 리스트 프로모션 가격 리스트"' + dis, UNIT_PROMO, S.unitPromo || "", "선택 안 함") + '</span> ' + '<span style="display:inline-block;vertical-align:middle">' + periodBox(promoPeriod(UNIT_PROMO, S.unitPromo), "표준 상품 리스트") + '</span> <span class="subtle">기간 안에는 표준가격 대신 이 가격이 적용됩니다.</span></dd></dl>';
+          } else {
+            var b = d.base || { list: "", normal: "", promo: "" };
+            if (!b.list) msgs.push("기본 상품 리스트를 고르지 않으면 기간 상품 리스트의 기간 밖에는 이 점포에 상품이 보이지 않습니다.");
+            html += '<div><div class="inline" style="gap:8px;margin-bottom:8px"><b style="font-size:13px">기본 상품 리스트</b><span class="subtle" style="font-size:12px">기간 없이 늘 적용됩니다</span></div>' +
+              '<div class="tblwrap"><table class="tbl"><thead><tr><th scope="col">상품 리스트</th><th scope="col" style="width:260px">일반 가격 리스트</th><th scope="col" style="width:260px">프로모션 가격 리스트</th><th scope="col" style="width:260px">프로모션 기간</th></tr></thead><tbody><tr>' +
+              "<td>" + sel('data-f="list" data-at="base" aria-label="기본 상품 리스트"' + dis, st.mapped, b.list, "선택") + "</td>" + priceCells(b, ' data-at="base"', "기본 상품 리스트", ro) + "</tr></tbody></table></div></div>";
+            html += '<div><div class="inline" style="gap:8px;margin-bottom:8px"><b style="font-size:13px">기간 상품 리스트</b><span class="badge badge--quiet">' + d.periods.length + '개</span><span class="subtle" style="font-size:12px">기간 동안 기본 상품 리스트 대신 보입니다</span>' +
+              '<span class="badge badge--warn" title="기간 상품 리스트끼리 기간이 겹칠 때 어떻게 할지는 문의 Q9 답변을 기다린다.">Q9</span>' +
+              (ro ? "" : '<button class="btn btn--secondary btn--sm" type="button" data-padd style="margin-left:auto">+ 기간 상품 리스트 추가</button>') + "</div>";
+            html += '<div class="tblwrap spz-ptbl" data-ptbl><table class="tbl" style="min-width:' + (ro ? 1340 : 1420) + 'px"><thead><tr><th scope="col" style="width:200px">상품 리스트</th><th scope="col" style="width:340px">기간</th><th scope="col" style="width:90px" class="c">상태</th><th scope="col" style="width:210px">일반 가격 리스트</th><th scope="col" style="width:240px">프로모션 가격 리스트</th><th scope="col" style="width:260px">프로모션 기간</th>' + (ro ? "" : '<th scope="col" style="width:80px"></th>') + "</tr></thead><tbody>";
+            d.periods.forEach(function (p, i) {
+              var at = ' data-at="' + i + '"', stt = periodState(p), rev = p.from && p.to && p.to < p.from;
+              if (rev) msgs.push("기간 " + (i + 1) + "(" + (p.list || "상품 리스트 선택 전") + "): 종료일은 시작일 이후로 골라 주세요.");
+              else if (bad[i]) msgs.push("기간 " + (i + 1) + "(" + (p.list || "상품 리스트 선택 전") + "): 다른 기간 상품 리스트와 기간이 겹칩니다(문의 Q9).");
+              html += '<tr class="' + (rev || bad[i] ? "is-err" : "") + '">' +
+                "<td>" + sel('data-f="list"' + at + ' aria-label="기간 상품 리스트 ' + (i + 1) + '"' + dis, st.mapped, p.list, "선택") + "</td>" +
+                '<td><div class="inline" style="gap:6px;flex-wrap:nowrap"><input class="input mono" type="date" style="width:140px" value="' + (p.from || "") + '" aria-label="시작일" data-f="from"' + at + dis + ' /><span class="subtle">~</span><input class="input mono" type="date" style="width:140px" value="' + (p.to || "") + '" aria-label="종료일" data-f="to"' + at + dis + " /></div></td>" +
+                '<td class="c"><span class="badge ' + (stt === "진행 중" ? "badge--ok" : "badge--quiet") + '">' + stt + "</span></td>" +
+                priceCells(p, at, "기간 상품 리스트 " + (i + 1), ro) +
+                (ro ? "" : '<td class="c"><button class="tbtn" type="button" data-pdel="' + i + '">빼기</button></td>') + "</tr>";
+            });
+            html += "</tbody></table>" + (d.periods.length ? "" : '<p class="subtle" style="margin:0;padding:16px;text-align:center;font-size:13px">걸어 둔 기간 상품 리스트가 없습니다.</p>') + "</div></div>";
+            html += '<span class="help" style="display:block">상품 리스트는 이 점포에 매핑된 것만 고를 수 있습니다 — 매핑은 상품 정보 관리 › 상품 리스트 상세의 「적용 점포」에서 합니다. 기간 상품 리스트는 시작일 0시부터 종료일 24시까지 그 리스트만 보이고, 끝나면 기본 상품 리스트로 돌아갑니다. 가격 리스트는 리스트마다 그 리스트에 붙은 것만 고를 수 있고, 비우면 다음 순위 가격(일반 → 표준가격)이 적용됩니다.</span>';
+          }
+          if (msgs.length) html += '<div class="band band--risk" style="margin:0"><span class="band__ic">!</span><div class="band__body">' + msgs.map(function (m) { return '<div class="band__title">' + esc(m) + "</div>"; }).join("") + "</div></div>";
+          if (!ro) {
+            var dirty = JSON.stringify(d) !== JSON.stringify(st.apply);
+            html += '<div class="inline" style="justify-content:flex-end;gap:6px"><button class="btn btn--secondary btn--sm" type="button" data-open="pop-copy" style="margin-right:auto">다른 점포에 복사</button>' +
+              (dirty ? '<span class="subtle" style="font-size:12.5px;margin-right:6px">저장하지 않은 변경이 있습니다.</span>' : "") +
+              '<button class="btn btn--ghost btn--sm" type="button" data-sp-reset>되돌리기</button><button class="btn btn--primary btn--sm" type="button" data-sp-save>저장</button></div>';
+          }
+          $("[data-apply]").innerHTML = html;
+          if ($("[data-ptbl]")) $("[data-ptbl]").scrollTop = keep;
+        }
+
+        /* ── 상품 탭 ── */
+        function chips(p, label) {
+          return '<div class="spz-chs">' + CH.map(function (c) {
+            return '<button type="button" class="spz-ch" aria-pressed="' + p.sale[c] + '" aria-label="' + esc(label + " " + c + " 판매") + '" data-ch="' + esc(c) + '">' + c + "</button>";
+          }).join("") + "</div>";
+        }
+        function renderProducts() {
+          var st = store(), c = counts(st), box = $("[data-products]"), ls = plists(st), cl = curList(st), ps = prods(st);
+          $("[data-n-products]").textContent = c.all;
+          if (!ps.length) {
+            var why = st.apply.mode === "list" && !st.apply.base
+              ? (st.mapped.length ? "매핑된 상품 리스트(" + esc(st.mapped.join(" · ")) + ")는 있지만 기본 상품 리스트를 고르지 않았습니다." : "이 점포에 매핑된 상품 리스트가 없습니다.")
+              : "대상 점포가 전체이거나 이 점포를 고른 단위 상품이 없습니다.";
+            box.innerHTML = '<div class="panel__head"><h2 class="t-h2">상품</h2><span class="badge badge--quiet">0개</span></div>' +
+              '<div class="spz-empty"><b>이 점포에 보이는 상품이 없습니다.</b><span style="font-size:13px">' + why + "</span>" +
+              (S.role === "bp" && st.apply.mode === "list" ? '<button class="btn btn--primary btn--sm" type="button" data-go-base style="margin-top:8px">기본 상품 리스트 고르기</button>' : S.role === "bp" ? "" : '<span style="font-size:13px">상품 · 카테고리는 본사가 정합니다. 적용이 필요하면 본사에 문의해 주세요.</span>') + "</div>";
+            return;
+          }
+          var rows = ps.map(function (p, i) { return { p: p, i: i, v: vis(p) }; }).filter(function (r) {
+            if (S.q && !r.p.name.includes(S.q) && !r.p.code.toLowerCase().includes(S.q.toLowerCase())) return false;
+            if (S.filter === "hide") return r.v.k !== "ok";
+            if (S.filter === "show") return r.v.k === "ok";
+            if (S.filter === "sold") return r.p.soldout;
+            return true;
+          });
+          var picked = Object.keys(S.picked).filter(function (k) { return S.picked[k]; }).length;
+          var allOn = rows.length && rows.every(function (r) { return S.picked[r.i]; });
+          var someOn = rows.some(function (r) { return S.picked[r.i]; });
+          var seg = [["all", "전체", c.all], ["show", "노출", c.show], ["hide", "안 보임", c.hide], ["sold", "품절", c.sold]];
+          var html = '<div class="panel__head"><h2 class="t-h2">상품</h2><span class="badge badge--quiet">' + c.all + "개</span>" +
+            '<span class="subtle" style="font-size:12.5px;margin-left:auto">판매 채널을 누르면 켜고 끕니다 · 바로 저장</span></div>';
+          /* 상품 리스트 선택칸 — 카테고리 분류 탭과 같은 자리 · 모양. 기간 상품 리스트의 상품도 기간 전에 품절 · 판매 상태를 미리 정한다(2026-12-09 사용자 지정) */
+          if (cl.key !== "std") {
+            var per = st.apply.periods.find(function (x) { return x.list === cl.key && !(st.apply.base && st.apply.base.list === cl.key); });
+            html += '<div class="inline" style="gap:10px;flex-wrap:wrap;padding:12px 20px 0"><label class="subtle" style="font-size:13px" for="spz-plist">상품 리스트</label><select class="select" id="spz-plist" style="width:360px" data-plist-select>' +
+              ls.map(function (l) { return '<option value="' + esc(l.key) + '"' + (l.key === cl.key ? " selected" : "") + ">" + esc(listText(st, l.key)) + "</option>"; }).join("") + "</select>" +
+              '<span class="subtle" style="font-size:12.5px;margin-left:auto">품절 · 판매 상태는 점포 상품마다 하나입니다 — 같은 상품이 다른 상품 리스트에도 있으면 함께 바뀝니다.</span></div>';
+            /* 기간 상품 리스트를 골라도 기간 안내 띠는 두지 않는다 — 선택칸 글자에 기간 · 상태가 이미 있다(2026-12-09 사용자 지정) */
+          }
+          html +=
+            '<div class="spz-tools"><div class="inputwrap"><span>⌕</span><input class="input" placeholder="상품명 · 상품 코드" autocomplete="off" aria-label="상품 찾기" data-pq value="' + esc(S.q) + '" /></div>' +
+            '<div class="ez-seg" role="group" aria-label="노출 상태">' + seg.map(function (x) { return '<button type="button" data-filter-go="' + x[0] + '" aria-pressed="' + (S.filter === x[0]) + '">' + x[1] + ' <span class="' + (x[0] === "hide" && x[2] ? "warn" : "") + '">' + x[2] + "</span></button>"; }).join("") + "</div>" +
+            '<span class="ez-count">' + rows.length + "개 보는 중</span></div>";
+          if (picked) {
+            html += '<div class="spz-bulk"><b>' + picked + '개 선택</b><span class="spz-bulk__sep"></span>' +
+              '<button class="btn btn--secondary btn--sm" type="button" data-bulk="sold">품절</button><button class="btn btn--secondary btn--sm" type="button" data-bulk="unsold">품절 해제</button><span class="spz-bulk__sep"></span>' +
+              '<select class="select" aria-label="판매 채널" data-bulk-ch><option value="*">모든 채널</option>' + CH.map(function (x) { return "<option>" + x + "</option>"; }).join("") + "</select>" +
+              '<button class="btn btn--secondary btn--sm" type="button" data-bulk="on">판매 켜기</button><button class="btn btn--secondary btn--sm" type="button" data-bulk="off">판매 끄기</button>' +
+              '<button class="tbtn" type="button" data-bulk="clear" style="margin-left:auto">선택 풀기</button></div>';
+          }
+          if (!rows.length) {
+            html += '<div class="spz-empty"><b>' + (S.filter === "hide" ? "안 보이는 상품이 없습니다." : S.filter === "sold" ? "품절인 상품이 없습니다." : "조건에 맞는 상품이 없습니다.") + "</b></div>";
+            box.innerHTML = html; return;
+          }
+          html += '<div class="tblwrap spz-pscroll" data-pscroll><table class="tbl spz-tbl" style="min-width: 900px"><thead><tr>' +
+            '<th scope="col" style="width:44px"><span class="check" role="checkbox" tabindex="0" aria-label="보이는 상품 모두 선택" aria-checked="' + (allOn ? "true" : someOn ? "mixed" : "false") + '" data-pick-all>' + (someOn && !allOn ? "–" : "✓") + "</span></th>" +
+            '<th scope="col">상품</th><th scope="col" style="width:210px">노출</th><th scope="col" class="n" style="width:130px">적용 가격</th><th scope="col" class="c" style="width:64px">품절</th><th scope="col" style="width:300px">판매 채널</th><th scope="col" class="c" style="width:84px">옵션</th></tr></thead>';
+          rows.forEach(function (r) {
+            var p = r.p, v = r.v, open = S.open[r.i];
+            var why = "";
+            if (p.block.length) why = p.block.map(function (b) { return esc(b.why) + ' <a class="tlink" href="' + b.href + '">' + esc(b.label) + "</a>"; }).join("<br>");
+            else if (v.why) why = esc(v.why);
+            html += '<tbody><tr class="' + (S.picked[r.i] ? "is-picked " : "") + (v.k !== "ok" ? "is-hide" : "") + '" data-row="' + r.i + '">' +
+              '<td><span class="check" role="checkbox" tabindex="0" aria-label="' + esc(p.name) + ' 선택" aria-checked="' + !!S.picked[r.i] + '" data-pick-row="' + r.i + '">✓</span></td>' +
+              '<td><div class="spz-pname"><div><b><a class="tlink" href="products-detail.html?state=act">' + esc(p.name) + "</a></b>" + (p.soldout ? ' <span class="badge badge--risk" style="margin-left:4px">품절</span>' : "") +
+              '<div class="spz-pname__sub"><span class="mono">' + p.code + "</span>" + (p.cat ? " · " + esc(p.cat) : "") + "</div></div></div></td>" +
+              "<td>" + v.badge + (why ? '<div class="spz-why">' + why + "</div>" : "") + "</td>" +
+              '<td class="n"><span class="mono">' + won(p.price) + '</span>원<span class="spz-src">' + p.src + "</span></td>" +
+              '<td class="c"><button class="toggle" type="button" aria-pressed="' + p.soldout + '" aria-label="' + esc(p.name) + ' 품절" data-sold="' + r.i + '"></button></td>' +
+              "<td>" + chips(p, p.name) + "</td>" +
+              '<td class="c">' + (p.opts.length ? '<button type="button" class="spz-optbtn" aria-expanded="' + !!open + '" data-optrow="' + r.i + '"><span>›</span>옵션 ' + p.opts.length + "</button>" : '<span class="nil">-</span>') + "</td></tr>";
+            if (open) p.opts.forEach(function (o, j) {
+              html += '<tr class="is-opt" data-row="' + r.i + '" data-opt="' + j + '"><td></td><td><span class="subtle">' + esc(o.grp) + " ›</span> " + esc(o.name) + (o.note ? ' <span class="badge badge--quiet">' + esc(o.note) + "</span>" : "") + (o.soldout ? ' <span class="badge badge--risk">품절</span>' : "") + "</td><td></td><td></td>" +
+                '<td class="c"><button class="toggle" type="button" aria-pressed="' + o.soldout + '" aria-label="' + esc(o.name) + ' 품절" data-sold="' + r.i + '" data-sold-opt="' + j + '"></button></td><td>' + chips(o, o.name) + "</td><td></td></tr>";
+            });
+            html += "</tbody>";
+          });
+          html += "</table></div>";
+          if (S.filter === "hide") html += '<p class="subtle" style="margin:0;padding:12px 20px;font-size:12.5px">품절은 보이되 주문할 수 없으므로 여기에 세지 않습니다. 카테고리 미배정 상품은 「노출」로 보이지 않습니다.</p>';
+          /* 다시 그려도 보던 자리를 지킨다 — 필터 · 찾기를 바꾸면 맨 위부터 */
+          var sc = $("[data-pscroll]"), pk = S.filter + "|" + S.q + "|" + S.store + "|" + S.listKey, keepTop = sc && S.pkey === pk ? sc.scrollTop : 0;
+          S.pkey = pk;
+          box.innerHTML = html;
+          if ($("[data-pscroll]")) $("[data-pscroll]").scrollTop = keepTop;
+        }
+
+        /* ── 카테고리 분류 탭 ── */
+        function renderCats() {
+          var st = store(), box = $("[data-cats]");
+          if (!st.cats.length) {
+            box.innerHTML = '<div class="panel__head"><h2 class="t-h2">카테고리 분류</h2></div><div class="spz-empty"><b>이 점포에 적용된 카테고리가 없습니다.</b><span style="font-size:13px">상품 리스트를 적용하면 그 리스트의 카테고리 분류가 여기에 나옵니다.</span></div>';
+            return;
+          }
+          if (!st.cats.some(function (c) { return c.key === S.catKey; })) S.catKey = st.cats[0].key;
+          var cur = st.cats.find(function (c) { return c.key === S.catKey; }), a = st.apply;
+          function lab(c) {
+            if (c.key === "std") return "표준 카테고리<small>단위 상품 방식</small>";
+            if (a.base && a.base.list === c.key) return esc(c.key) + "<small>기본</small>";
+            var p = a.periods.find(function (x) { return x.list === c.key; });
+            return esc(c.key) + "<small>" + (p ? "기간 " + short(p.from) + " ~ " + short(p.to) + " · " + periodState(p) : "") + "</small>";
+          }
+          var html = '<div class="panel__head"><h2 class="t-h2">카테고리 분류</h2><span class="badge badge--warn" title="카테고리 전체를 점포 단위로 끄는 방법은 쟁점 3 — 추천안 B(상품 리스트마다 「카테고리 사용」)로 그렸다.">쟁점 3</span></div>' +
+            '<div class="panel__body" style="display:flex;flex-direction:column;gap:14px">';
+          if (st.cats.length > 1 || a.mode === "list") html += '<div class="inline" style="gap:10px;flex-wrap:wrap"><label class="subtle" style="font-size:13px" for="spz-catlist">상품 리스트</label><select class="select" id="spz-catlist" style="width:360px" data-catlist-select>' + st.cats.map(function (c) { return '<option value="' + esc(c.key) + '"' + (c.key === S.catKey ? " selected" : "") + ">" + lab(c).replace(/<small>/, " — ").replace(/<\/small>/, "") + "</option>"; }).join("") + "</select></div>";
+          html += '<div class="inline" style="gap:10px;flex-wrap:wrap"><span style="font-size:13.5px">카테고리 리스트 <b>' + esc(cur.catName) + "</b></span>" +
+            (cur.key !== "std" ? '<span class="inline" style="gap:6px;margin-left:auto"><button class="toggle" type="button" aria-pressed="' + cur.use + '" aria-label="이 상품 리스트의 카테고리 사용" data-catuse></button><span style="font-size:13.5px">카테고리 사용</span></span>' : "") + "</div>";
+          if (!cur.use) html += '<div class="band band--info" style="margin:0"><span class="band__ic">i</span><div class="band__body"><div class="band__title">카테고리 사용을 껐습니다. 이 상품 리스트의 상품은 분류 없이 보입니다.</div></div></div>';
+          /* 참고 화면(store-products.html)과 같은 표 — 분류 · 배정 상품 · 이 점포에서 사용(스위치로 바로 저장). 하위 분류가 있는 1단계는 상품을 직접 배정하지 않아 「-」 */
+          html += '<div class="tblwrap' + (cur.use ? "" : " spz-ctree is-off") + '"><table class="tbl" style="min-width:560px"><thead><tr><th scope="col">분류</th><th scope="col" class="n" style="width:140px">배정 상품</th><th scope="col" class="c" style="width:140px">이 점포에서 사용</th></tr></thead><tbody>';
+          cur.tree.forEach(function (t, i) {
+            html += '<tr><td style="padding-left:16px"><span class="k" style="font-weight:600;color:var(--ink)">' + esc(t.name) + "</span></td>" +
+              '<td class="n">' + (t.kids.length ? '<span class="nil">-</span>' : '<span class="mono">' + t.n + "</span>개") + "</td>" +
+              '<td class="c"><button class="toggle" type="button" aria-pressed="' + t.use + '" aria-label="' + esc(t.name) + ' 이 점포에서 사용" data-cat="' + i + '"></button></td></tr>';
+            /* 상위 분류가 미사용이면 하위 분류 줄에 회색 바탕만 깐다 — 하위 스위치 값 · 동작은 그대로다(2026-11-30 사용자 지정) */
+            t.kids.forEach(function (k, j) {
+              html += '<tr class="' + (t.use ? "" : "spz-off-by-parent") + '"><td style="padding-left:36px"><span class="subtle">└ </span>' + esc(k.name) + (k.hq ? ' <span class="tag">본사 미사용</span>' : "") + "</td>" +
+                '<td class="n"><span class="mono">' + k.n + "</span>개</td>" +
+                '<td class="c"><button class="toggle" type="button" aria-pressed="' + k.use + '" aria-label="' + esc(k.name) + ' 이 점포에서 사용" data-cat="' + i + '" data-cat-kid="' + j + '"' + (k.hq ? ' disabled title="본사에서 미사용으로 둔 분류입니다."' : "") + "></button></td></tr>";
+            });
+          });
+          html += "</tbody></table></div>";
+          html += '<span class="help">' + (cur.key === "std" ? "표준 카테고리의 분류를 이 점포에서 켜고 끕니다. 본사가 미사용으로 둔 분류는 켤 수 없습니다." : "점포에 걸어 둔 상품 리스트(기본 · 기간)마다 분류를 따로 켜고 끕니다. 기간 상품 리스트의 분류는 기간이 되기 전에 미리 정해 둘 수 있습니다.") + "</span></div>";
+          box.innerHTML = html;
+        }
+
+        function draftValid() {
+          var d = S.draft;
+          return !(d.mode === "list" && d.periods.some(function (p) { return p.from && p.to && p.to < p.from; }));
+        }
+        function commit() {
+          var st = store(), d = S.draft, changed = d.mode !== st.apply.mode;
+          if (d.mode === "list" && d.base && !d.base.list) d.base = null;
+          d.periods = d.periods.filter(function (p) { return p.list && p.from && p.to; });
+          st.apply = d;
+          if (changed) { st.products = []; st.cats = []; if (d.mode === "list") st.mapped = st.mapped.length ? st.mapped : ["여름 메뉴"]; else st.units = 0; }
+          if (d.mode === "list" && d.base && !st.products.length) { st.products = summerProducts(); st.cats = [SUMMER_CAT()]; }
+          if (changed || !(st.plists || []).length) st.plists = null;
+          renderAll(); toast("점포 적용을 저장했습니다.");
+        }
+        function trySave() {
+          if (!draftValid()) { toast("기간을 확인해 주세요."); return; }
+          var st = store(), sv = st.apply, n = sv.mode === "unit" ? st.units : st.mapped.length;
+          if (S.draft.mode !== sv.mode && n) {
+            var pop = $("#pop-mode");
+            $("[data-pm-title]", pop).textContent = (S.draft.mode === "list" ? "상품 리스트" : "단위 상품") + " 방식으로 바꾸시겠습니까?";
+            $("[data-pm-text]", pop).textContent = sv.mode === "unit" ? "이 점포에 보이던 단위 상품 " + n + "개가 빠집니다." : "이 점포의 상품 리스트 매핑 " + n + "건(" + st.mapped.join(" · ") + ")이 풀립니다.";
+            $("[data-pm-sub]", pop).textContent = sv.mode === "unit" ? "저장한 뒤 기본 상품 리스트를 골라야 이 점포에 상품이 보입니다." : "기본 · 기간 상품 리스트와 가격 리스트 선택도 함께 풀립니다. 대상 점포가 전체이거나 이 점포를 고른 단위 상품이 보입니다.";
+            pop.hidden = false; return;
+          }
+          commit();
+        }
+
+        function renderCopy() {
+          var st = store(), a = st.apply;
+          $("[data-copy-base]").textContent = st.name;
+          $("[data-copy-kv]").innerHTML = "<dt>상품 방식</dt><dd>" + (a.mode === "unit" ? "단위 상품" : "상품 리스트") + "</dd>" +
+            (a.mode === "list" ? "<dt>기본</dt><dd>" + (a.base ? esc(a.base.list) + ' <span class="subtle">· ' + esc(priceText(a.base)) + "</span>" : '<span class="nil">-</span>') + "</dd>" +
+              a.periods.map(function (p) { return "<dt>기간</dt><dd>" + esc(p.list) + ' <span class="subtle">· ' + p.from + " ~ " + p.to + " · " + esc(priceText(p)) + "</span></dd>"; }).join("") : "");
+        }
+        function renderRole() {
+          var bp = S.role === "bp";
+          $$("[data-bp-only]").forEach(function (e) { e.hidden = !bp; });
+          $$("[data-fr-only]").forEach(function (e) { e.hidden = bp; });
+          $("[data-fr-band]").hidden = bp;
+        }
+        function renderAll() { S.draft = clone(store().apply); renderRole(); renderPick(); renderApply(); renderProducts(); renderCats(); renderCopy(); }
+
+        /* ── 사건 ── */
+        document.addEventListener("click", function (e) {
+          var t = e.target;
+          var mb = t.closest("[data-spz-many] [data-many]");
+          if (mb) {
+            STORES[STORES.findIndex(function (s) { return s.key === "euljiro"; })] = euljiro(mb.dataset.many === "0" ? false : mb.dataset.many);
+            S.store = "euljiro"; S.filter = "all"; S.q = ""; S.open = {}; S.picked = {}; S.catKey = null; S.listKey = null;
+            renderAll(); return;
+          }
+          var rb = t.closest("[data-spz-role] [data-role]");
+          if (rb) {
+            S.role = rb.dataset.role;
+            if (S.role === "fr" && store().type === "직영") S.store = "euljiro";
+            S.picked = {}; renderAll(); return;
+          }
+          if (t.closest("[data-pick-btn]")) { openPick($("[data-pick-pop]").hidden); return; }
+          var po = t.closest("[data-pick-opt]");
+          if (po && !po.disabled) { S.store = po.dataset.pickOpt; S.filter = "all"; S.q = ""; S.open = {}; S.picked = {}; S.catKey = null; S.listKey = null; openPick(false); renderAll(); return; }
+          if (!t.closest("[data-pick]") && !$("[data-pick-pop]").hidden) openPick(false);
+
+          var fg = t.closest("[data-filter-go]");
+          if (fg) { S.filter = fg.dataset.filterGo; renderProducts(); return; }
+
+          var st = store();
+          var ch = t.closest("[data-ch]");
+          if (ch) {
+            var row = ch.closest("[data-row]"), p = prods(st)[+row.dataset.row], o = row.dataset.opt != null ? p.opts[+row.dataset.opt] : p;
+            o.sale[ch.dataset.ch] = !o.sale[ch.dataset.ch];
+            renderProducts(); toast((o.name) + " · " + ch.dataset.ch + " 판매를 " + (o.sale[ch.dataset.ch] ? "켰습니다." : "껐습니다.")); return;
+          }
+          var ob = t.closest("[data-optrow]");
+          if (ob) { S.open[ob.dataset.optrow] = !S.open[ob.dataset.optrow]; renderProducts(); return; }
+
+          /* 품절 · 분류 사용 · 카테고리 사용 · 체크 — app.js 가 값을 뒤집은 뒤에 읽는다 */
+          var sw = t.closest("[data-sold], [data-cat], [data-catuse], [data-pick-row], [data-pick-all]");
+          if (sw && !sw.disabled) setTimeout(function () {
+            if (sw.matches("[data-sold]")) {
+              var sp = prods(st)[+sw.dataset.sold], so = sw.dataset.soldOpt != null ? sp.opts[+sw.dataset.soldOpt] : sp;
+              so.soldout = sw.getAttribute("aria-pressed") === "true";
+              if (so === sp) sameCode(st, sp.code).forEach(function (x) { x.soldout = so.soldout; });
+              renderProducts(); toast(so.name + (so.soldout ? " 품절로 바꿨습니다." : " 품절을 풀었습니다."));
+            } else if (sw.matches("[data-cat]")) {
+              var cur = st.cats.find(function (c) { return c.key === S.catKey; }), node = cur.tree[+sw.dataset.cat];
+              if (sw.dataset.catKid != null) node = node.kids[+sw.dataset.catKid];
+              node.use = sw.getAttribute("aria-pressed") === "true"; renderCats(); toast("분류 사용을 바꿨습니다.");
+            } else if (sw.matches("[data-catuse]")) {
+              st.cats.find(function (c) { return c.key === S.catKey; }).use = sw.getAttribute("aria-pressed") === "true"; renderCats(); toast("카테고리 사용을 바꿨습니다.");
+            } else if (sw.matches("[data-pick-row]")) {
+              S.picked[sw.dataset.pickRow] = sw.getAttribute("aria-checked") === "true"; renderProducts();
+            } else {
+              var on = sw.getAttribute("aria-checked") === "true";
+              $$("[data-pick-row]").forEach(function (c) { S.picked[c.dataset.pickRow] = on; }); renderProducts();
+            }
+          });
+
+          var bk = t.closest("[data-bulk]");
+          if (bk) {
+            var ids = Object.keys(S.picked).filter(function (k) { return S.picked[k]; }), act = bk.dataset.bulk;
+            if (act === "clear") { S.picked = {}; renderProducts(); return; }
+            var chv = ($("[data-bulk-ch]") || {}).value || "*";
+            ids.forEach(function (k) {
+              var p = prods(st)[+k];
+              if (act === "sold" || act === "unsold") sameCode(st, p.code).concat([p]).forEach(function (x) { x.soldout = act === "sold"; });
+              else CH.forEach(function (c) { if (chv === "*" || chv === c) p.sale[c] = act === "on"; });
+            });
+            var msg = { sold: "품절로 바꿨습니다.", unsold: "품절을 풀었습니다.", on: (chv === "*" ? "모든 채널" : chv) + " 판매를 켰습니다.", off: (chv === "*" ? "모든 채널" : chv) + " 판매를 껐습니다." }[act];
+            S.picked = {}; renderProducts(); toast(ids.length + "개 상품을 " + msg); return;
+          }
+
+          if (t.closest("[data-go-base]")) { $("[data-apply]").scrollIntoView({ block: "center" }); var bs = $('[data-f="list"][data-at="base"]'); if (bs) bs.focus(); return; }
+          var mc = t.closest("[data-apply] [data-sp-mode]");
+          if (mc && !mc.disabled) { S.draft.mode = mc.dataset.spMode; if (!S.draft.periods) S.draft.periods = []; renderApply(); $('[data-sp-mode="' + S.draft.mode + '"]').focus(); return; }
+          if (t.closest("[data-sp-save]")) { trySave(); return; }
+          if (t.closest("[data-sp-reset]")) { S.draft = clone(store().apply); renderApply(); return; }
+          if (t.closest("[data-pm-go]")) { commit(); return; }
+          if (t.closest("[data-padd]")) {
+            S.draft.periods.push({ list: "", from: "", to: "", normal: "", promo: "" }); renderApply();
+            var pt = $("[data-ptbl]"); pt.scrollTop = pt.scrollHeight; var last = pt.querySelector("tbody tr:last-child select"); if (last) last.focus();
+            return;
+          }
+          var pd = t.closest("[data-pdel]");
+          if (pd) { S.draft.periods.splice(+pd.dataset.pdel, 1); renderApply(); return; }
+
+          if (t.closest("[data-copy-close]")) { $("[data-copy-result]").hidden = true; return; }
+          if (t.closest("[data-copy-go]")) {
+            var picked = $$("#pop-copy [data-spick-list] li").map(function (li) { return li.textContent; });
+            if (picked.some(function (x) { return x.includes("청담"); })) { $("[data-copy-total]").textContent = picked.length; $("[data-copy-result]").hidden = false; }
+            else { $("[data-copy-result]").hidden = true; toast(picked.length + "개 점포에 복사했습니다."); }
+          }
+        });
+        document.addEventListener("change", function (e) {
+          var pls = e.target.closest("[data-plist-select]");
+          if (pls) { S.listKey = pls.value; S.picked = {}; S.open = {}; renderProducts(); return; }
+          var cs = e.target.closest("[data-catlist-select]");
+          if (cs) { S.catKey = cs.value; renderCats(); return; }
+          if (e.target.matches("[data-unit-promo]")) { S.unitPromo = e.target.value; renderApply(); return; }
+          var f = e.target.closest("[data-apply] [data-f]");
+          if (!f) return;
+          var d = S.draft, at = f.dataset.at, obj;
+          if (at === "base") { d.base = d.base || { list: "", normal: "", promo: "" }; obj = d.base; } else obj = d.periods[+at];
+          obj[f.dataset.f] = f.value;
+          if (f.dataset.f === "list") { obj.normal = ""; obj.promo = ""; }
+          renderApply();
+        });
+        document.addEventListener("input", function (e) {
+          if (e.target.matches("[data-pq]")) { S.q = e.target.value.trim(); var pos = e.target.selectionStart; renderProducts(); var q = $("[data-pq]"); q.focus(); q.setSelectionRange(pos, pos); }
+          if (e.target.matches("[data-pick-q]")) renderPick();
+        });
+        document.addEventListener("keydown", function (e) {
+          /* 상품 방식 카드 — 라디오처럼 ← → ↑ ↓ 로 옮겨 고른다 */
+          var mk = e.target.closest && e.target.closest("[data-sp-mode]");
+          if (mk && /^Arrow/.test(e.key)) { e.preventDefault(); var other = $$("[data-sp-mode]").find(function (b) { return b !== mk; }); if (other && !other.disabled) other.click(); return; }
+          if (e.key === "Escape") {
+            if (!$("[data-pick-pop]").hidden) { openPick(false); $("[data-pick-btn]").focus(); }
+          }
+          if (e.key === "Enter" && e.target.matches("[data-pick-q]")) { var first = $("[data-pick-list] .spz-opt:not(:disabled)"); if (first) first.click(); }
+          if ((e.key === " " || e.key === "Enter") && e.target.matches(".check[tabindex]")) { e.preventDefault(); e.target.click(); }
+        });
+
+        renderAll();
+      })();
     </script>
     <script src="../assets/app.js"></script>
     <script src="../assets/auth.js"></script>

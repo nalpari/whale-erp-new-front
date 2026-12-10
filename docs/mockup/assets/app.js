@@ -204,21 +204,10 @@
         { key: "master", text: "기초정보관리", team: "1팀", toggle: 1, items: [
           { text: "영역 개요", href: "master/overview.html", mock: 1 },
           { text: "상품 정보 관리", phase: "2", href: "master/products.html" },
-          /* UI 보완안(2026-11-27 사용자 지정) — 목록 · 상세 · 등록 · 수정 · 상품 리스트 상세를 기능은 그대로 두고 한눈에 보이게 다시 짠 안. 기존 화면은 그대로 둔다 */
-          { text: "상품 정보 관리 · UI 보완", phase: "2", href: "master/products-easy.html" },
           { text: "카테고리 정보 관리", phase: "2", href: "master/categories.html" },
-          /* UI 보완안(2026-11-27 사용자 지정) — 기능은 카테고리 정보 관리와 같고 쓰기 쉽게 다시 짠 안. 기존 화면은 그대로 둔다 */
-          { text: "카테고리 정보 관리 · UI 보완", phase: "2", href: "master/categories-easy.html" },
           { text: "가격 정보 관리", phase: "2", href: "master/prices.html" },
-          /* UI 보완안(2026-11-27 사용자 지정) — 기능은 가격 정보 관리와 같고 상세 · 등록을 쓰기 쉽게 다시 짠 안(목록은 공통 틀 그대로). 기존 화면은 그대로 둔다 */
-          { text: "가격 정보 관리 · UI 보완", phase: "2", href: "master/prices-easy.html" },
           { text: "옵션 상품 관리", phase: "2", href: "master/option-products.html" },
-          /* UI 보완안(2026-11-30 사용자 지정) — 기능은 옵션 상품 관리와 같고 숫자 카드 · 바로 걸러지는 검색 · 줄 안 상태 스위치로 다시 짠 안(등록 · 수정은 기존처럼 레이어 팝업).
-             즐겨찾기 옵션(상품 등록 보완안의 칩 목록)을 여기서 넣고 순서를 정한다. 기존 화면은 그대로 둔다 */
-          { text: "옵션 상품 관리 · UI 보완", phase: "2", href: "master/option-products-easy.html" },
           { text: "점포 상품 관리", phase: "2", href: "master/store-products.html" },
-          /* UI 보완안(2026-11-30 사용자 지정) — 기능은 점포 상품 관리와 같고 점포 적용 · 판매 상태를 쓰기 쉽게 다시 짠 안. 기존 화면은 그대로 둔다 */
-          { text: "점포 상품 관리 · UI 보완", phase: "2", href: "master/store-products-easy.html" },
           { text: "자재 정보 관리", phase: "1.5" }
         ]},
 
