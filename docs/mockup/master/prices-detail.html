@@ -115,8 +115,8 @@
     <script>
       /* 목업 전용 — 가격 리스트 데이터(원래 가격 상세 목업과 같은 예시) */
       (function () {
-        var STD = { PD000001: ["아메리카노", 3000], PD000002: ["카페라떼", 3500], PD000003: ["바닐라라떼", 4000], PD000004: ["콜드브루", 4200], PD000005: ["흑당라떼", 4500], PD000006: ["크루아상", 3200], PD000010: ["시즌 밤라떼", 5000] };
-        var LISTS = { basic: ["기본 메뉴", ["PD000001", "PD000002", "PD000003", "PD000004", "PD000006"], ""], summer: ["여름 메뉴", ["PD000001", "PD000002", "PD000004", "PD000005", "PD000003"], ""], std: ["표준 상품 리스트", ["PD000001", "PD000002", "PD000003", "PD000004", "PD000005", "PD000006", "PD000010"], ""] };
+        var STD = { PD000001: ["아메리카노", 3000], PD000002: ["카페라떼", 3500], PD000003: ["바닐라라떼", 4000], PD000004: ["콜드브루", 4200], PD000005: ["흑당라떼", 4500], PD000006: ["크루아상", 3200], PD000009: ["딸기라떼", 5500], PD000010: ["시즌 밤라떼", 5000], PD000011: ["치즈케익", 4800], PD000012: ["아메리카노 2잔 + 치즈케익 세트", 9500] };
+        var LISTS = { basic: ["기본 메뉴", ["PD000001", "PD000002", "PD000003", "PD000004", "PD000006"], ""], summer: ["여름 메뉴", ["PD000001", "PD000002", "PD000004", "PD000005", "PD000003"], ""], std: ["표준 상품 리스트", ["PD000001", "PD000002", "PD000003", "PD000004", "PD000005", "PD000006", "PD000009", "PD000010", "PD000011", "PD000012"], ""] };
         var D = {
           yeok: { name: "역세권가", promo: false, list: "summer", stores: ["을지로점", "연남점", "합정점"], closed: "합정점", updated: "2026-11-25 10:10 · 정하윤",
             p: { PD000001: [3300, { KIOSK: 3500 }, "2026-11-17 14:20 · 정하윤"], PD000002: [3800, {}, "2026-10-20 16:05 · 이도윤"], PD000004: [4500, {}, "2026-10-20 16:05 · 이도윤"], PD000005: [null, {}, "2026-11-25 10:10 · 정하윤"] } },
@@ -153,11 +153,11 @@
         var storeTxt = L.stores.length ? L.stores.map(function (s) { return esc(s) + (s === L.closed ? ' <span class="badge badge--risk">폐점</span>' : ""); }).join(" · ") : '<span class="subtle">없음</span>';
         function meta() {
           $("[data-meta]").innerHTML = '<span class="tag">' + (L.promo ? "프로모션" : "일반") + "</span>" + (st ? st[2] + ' <span class="mono">' + L.from + " ~ " + L.to + "</span>" : "") +
-            '<span>상품 리스트 <a class="tlink" href="product-lists-detail.html">' + esc(list[0]) + "</a></span><span>고른 점포 " + storeTxt + "</span>";
+            '<span>상품 리스트 ' + (L.list === "std" ? esc(list[0]) : '<a class="tlink" href="product-lists-detail.html">' + esc(list[0]) + "</a>") + "</span><span>고른 점포 " + storeTxt + "</span>";
         }
         function strip() {
           var filled = grid ? grid.filled() : 0, n = list[1].length;
-          var s = [["상품", n + "개"], ["가격 적은 상품", filled + " / " + n + (filled < n ? ' <span class="subtle" style="font-size: 12.5px; font-weight: 400">나머지 ' + (L.promo ? "일반 가격" : "표준가") + " 적용</span>" : "")], ["고른 점포", L.stores.length + "곳"]];
+          var s = [["상품", n + "개"], ["가격 적은 상품", filled + " / " + n + (filled < n ? ' <span class="subtle" style="font-size: 12.5px; font-weight: 400">나머지 ' + (L.promo && L.list !== "std" ? "일반 가격" : "표준가") + " 적용</span>" : "")], ["고른 점포", L.stores.length + "곳"]];
           if (L.promo) s.push(["기간", L.from.slice(5) + " ~ " + L.to.slice(5)]);
           s.push(["최종수정", L.updated.split(" · ")[0]]);
           $("[data-strip]").innerHTML = s.map(function (x) { return "<div><span>" + x[0] + "</span><b>" + x[1] + "</b></div>"; }).join("");

@@ -31,7 +31,8 @@ export const render = ({ A, R }, { id = "yeok", state = "base" } = {}) => {
   const meta = [
     tag(promo ? "프로모션" : "일반"),
     ...(promo ? [`<span data-status class="inline-flex">${promoBadge(status)}</span><span data-period-text>${period}</span>`] : []),
-    `<span class="text-erp-label">상품 리스트</span>${ui.link(listName(listKey), productListHref(R, listKey))}`,
+    // 표준 상품 리스트는 상품 리스트 상세가 없어 링크를 달지 않는다 — 가격 목록과 같다(리뷰 반영)
+    `<span class="text-erp-label">상품 리스트</span>${listKey === "std" ? listName(listKey) : ui.link(listName(listKey), productListHref(R, listKey))}`,
     `<span class="text-erp-label">고른 점포</span>${storeText}`,
   ];
   const head = `<div class="flex items-center gap-[18px] py-[6px]">

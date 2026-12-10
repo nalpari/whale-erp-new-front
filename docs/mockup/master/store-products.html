@@ -554,7 +554,7 @@
           }
           if (msgs.length) html += '<div class="band band--risk" style="margin:0"><span class="band__ic">!</span><div class="band__body">' + msgs.map(function (m) { return '<div class="band__title">' + esc(m) + "</div>"; }).join("") + "</div></div>";
           if (!ro) {
-            var dirty = JSON.stringify(d) !== JSON.stringify(st.apply);
+            var dirty = JSON.stringify(applyKey(d)) !== JSON.stringify(applyKey(st.apply));
             html += '<div class="inline" style="justify-content:flex-end;gap:6px"><button class="btn btn--secondary btn--sm" type="button" data-open="pop-copy" style="margin-right:auto">다른 점포에 복사</button>' +
               (dirty ? '<span class="subtle" style="font-size:12.5px;margin-right:6px">저장하지 않은 변경이 있습니다.</span>' : "") +
               '<button class="btn btn--ghost btn--sm" type="button" data-sp-reset>되돌리기</button><button class="btn btn--primary btn--sm" type="button" data-sp-save>저장</button></div>';
@@ -692,8 +692,10 @@
           var d = S.draft;
           return !(d.mode === "list" && d.periods.some(function (p) { return p.from && p.to && p.to < p.from; }));
         }
+        /* 단위 상품 프로모션은 단위 상품 방식에서만 뜻이 있다 — 상품 리스트 방식이면 비교 · 저장에서 뺀다(데모 key() 와 같다, 리뷰 반영) */
+        function applyKey(a) { var c = clone(a); if (c.mode !== "unit") delete c.unitPromo; return c; }
         function commit() {
-          var st = store(), d = S.draft, changed = d.mode !== st.apply.mode;
+          var st = store(), d = applyKey(S.draft), changed = d.mode !== st.apply.mode;
           if (d.mode === "list" && d.base && !d.base.list) d.base = null;
           d.periods = d.periods.filter(function (p) { return p.list && p.from && p.to; });
           st.apply = d;
