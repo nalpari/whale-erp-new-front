@@ -54,7 +54,7 @@ export function entryUrlOf(menu: AdminMenu): string | undefined {
 /**
  * 플랫폼 계정은 홈이 없다 — /platform 에 오면 헤더 순서상 첫 화면으로 보낸다(2026-10-28 재영). 그 첫 화면의 주소이고, 없으면 null.
  * 1단계 순서대로 그 안의 첫 하위 항목(entryUrlOf), 열 수 있는 하위 항목이 없으면 조회 권한이 있는 1단계 자신 — 헤더(admin-header.tsx)가 그리는 순서와 같다.
- * 계정에 등록된 메뉴만 본다 — 임시로 여는 PENDING_PLATFORM_MENU 는 넣지 않는다. 홈 주소는 다시 홈으로 돌아와 맴돌므로 뺀다.
+ * 계정에 등록된 메뉴만 본다. 홈 주소는 다시 홈으로 돌아와 맴돌므로 뺀다.
  */
 export function firstMenuUrl(menus: AdminMenu[], service: ServiceCode): string | null {
   for (const m of menusOf(menus, service)) {
@@ -87,10 +87,6 @@ export function menusOf(menus: AdminMenu[], service: ServiceCode): AdminMenu[] {
   return menus.filter((m) => m.serviceCode === service).map((m) => ({ ...m, children: menusOf(m.children, service) }));
 }
 
-// shortcut: 알림 템플릿 관리는 api 메뉴 데이터에 아직 없어(1팀 전달 사항 14번) 플랫폼 서비스에서 임시로 열고 헤더에도 공통코드 관리 다음에 넣는다.
-// api 에 메뉴 행이 생기면 이 상수와 쓰는 곳(isAllowed · serviceOfPath · admin-header)을 지운다. 메뉴에 이미 있으면 따로 더하지 않는다.
-export const PENDING_PLATFORM_MENU = { name: "알림 템플릿 관리", url: "/platform/notification-templates", after: "/code-groups" };
-
 /**
  * 메뉴 없이 로그인한 관리자면 어느 탭 서비스에서나 여는 화면. 권한은 메뉴가 아니라 api 가 따로 본다.
  * /excel-downloads/{id} — 1만 건 이상 엑셀 예약 생성 완료 메일의 링크. 요청한 본인인지(404)와 그 화면 조회 권한이 아직 있는지(403)는
@@ -109,7 +105,6 @@ export function serviceOfPath(menus: AdminMenu[], path: string): ServiceCode | n
   for (const service of Object.keys(HOME) as ServiceCode[]) if (pathname === HOME[service]) return service;
   // 시작 가이드는 메뉴 행이 없는 웨일ERP 화면이다(isAllowed 의 예외와 짝) — 플랫폼 계정이 새 탭으로 열어도 고른 BP 의 웨일ERP 탭으로 열린다(#263 리뷰)
   if (pathname === "/start-guide") return "WHALE_ERP";
-  if (isUnder(pathname, PENDING_PLATFORM_MENU.url)) return "PLATFORM";
   const menu = findMenu(menus, (m) => m.permission.read && !!m.url && isUnder(pathname, m.url));
   // 공통코드 SERVICE 에는 POS·KIOSK 도 있다. 관리자 웹이 여는 서비스(HOME 에 있는 것)만 받는다.
   const s = menu?.serviceCode;
@@ -117,7 +112,7 @@ export function serviceOfPath(menus: AdminMenu[], path: string): ServiceCode | n
 }
 
 /**
- * 이 탭(서비스)에서 이 주소를 열 수 있는가 — 그 서비스의 홈, 메뉴 없는 화면(MENULESS_PATHS), 임시 플랫폼 메뉴(PENDING_PLATFORM_MENU), 또는 menuOfPath 가 메뉴를 찾는 주소.
+ * 이 탭(서비스)에서 이 주소를 열 수 있는가 — 그 서비스의 홈, 메뉴 없는 화면(MENULESS_PATHS), 또는 menuOfPath 가 메뉴를 찾는 주소.
  * 다른 서비스의 화면은 권한이 있어도 열지 않는다 — 플랫폼 탭에서 ERP 주소를 치면 BP 없이 ERP 화면이 열리게 된다.
  * 하위 메뉴로 가는 길로만 들어온 상위 메뉴는 조회 권한이 false 라, 그 url 아래의 권한 없는 화면을 열어 주지 않는다(2026-10-14).
  * 헤더는 2단계까지 그리지만 판정은 모든 깊이(메뉴는 최대 3단계)를 본다.
@@ -126,7 +121,6 @@ export function isAllowed(menus: AdminMenu[], path: string, service: ServiceCode
   const pathname = stripBp(path);
   if (pathname === HOME[service]) return true;
   if (MENULESS_PATHS.some((url) => isUnder(pathname, url))) return true;
-  if (service === "PLATFORM" && isUnder(pathname, PENDING_PLATFORM_MENU.url)) return true;
   // 운영 알림함 — 메뉴 MN000042 는 웨일ERP 행뿐이라 플랫폼 운영자가 받은 문의 알림을 열 수 없었다(2026-10-29 재영 A안). 웨일ERP 는 메뉴 권한 그대로
   if (service === "PLATFORM" && isUnder(pathname, "/notifications")) return true;
   // 시작 가이드(/start-guide) — 메뉴 행이 없는 안내 화면이다. 헤더 [시작 가이드]처럼 웨일ERP 탭에서만 연다(2026-11-11 사용자 지정)

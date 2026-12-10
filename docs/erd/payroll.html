@@ -48,7 +48,7 @@ h2{font-family:var(--sans);font-size:20px;font-weight:600;letter-spacing:-.4px;m
 <div class="header">
 <p class="eyebrow">WHALE ERP · LOGICAL ERD · 1차 범위 · 3팀</p>
 <h1>급여명세서</h1>
-<p class="subtitle">근로계약과 출퇴근 기록을 참조해 초안을 만든다. 지급 항목은 시스템 계산값과 관리자 수정값을 나눠 두고 공제 항목은 미입력과 0을 구분한다. 검토 대기 사유가 붙은 명세서도 확인하면 확정할 수 있다. 연장·야간·휴일 가산 적용 여부는 명세서마다 정한다. 5인 미만 사업장에는 근로기준법 제56조와 기간제법 제6조가 모두 걸리지 않아 셋을 한 스위치로 묶었다. 새 명세서는 같은 직원의 지난 명세서 값을 따르고 첫 명세서는 적용으로 시작하며, 끄면 연장수당을 계산하지 않고 야간·휴일수당도 가산 대상이 아니다.</p>
+<p class="subtitle">근로계약과 출퇴근 기록을 참조해 초안을 만든다. 지급 항목은 시스템 계산값과 관리자 수정값을 나눠 두고 공제 항목은 미입력과 0을 구분한다. 검토 대기 사유가 붙은 명세서도 확인하면 확정할 수 있다. 연장·야간·휴일 가산 적용 여부는 명세서마다 정한다. 5인 미만 사업장에는 근로기준법 제56조와 기간제법 제6조가 모두 걸리지 않아 셋을 한 스위치로 묶었다. 새 명세서는 같은 직원의 지난 명세서 값을 따르고 첫 명세서는 적용으로 시작하며, 끄면 연장근로수당을 계산하지 않고 야간·휴일근로수당도 가산 대상이 아니다.</p>
 </div>
 <nav aria-label="ERD 영역"><a href="index.html">개요</a><a href="account.html">계정·접속</a><a href="hiring.html">채용·초대</a><a href="contract.html">근로계약</a><a href="attendance.html">근무스케줄·출퇴근</a><a href="todo.html">TO-DO</a><a href="payroll.html" aria-current="page">급여명세서</a><a href="notify.html">알림</a><a href="support.html">고객지원·커뮤니티</a><a href="export.html">일괄 저장</a></nav>
 <div class="diagram">
@@ -300,7 +300,7 @@ h2{font-family:var(--sans);font-size:20px;font-weight:600;letter-spacing:-.4px;m
 <text x="748" y="763" fill="#60646c" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="500">관계 수</text>
 </svg>
 </div>
-<div class="cards"><div class="card"><p class="ey">중심</p><div class="card-h"><span class="dot coral"></span><h3>지급은 계산, 공제는 입력</h3></div><ul><li>기본급·주휴수당·연장수당은 시스템이 계산하고 관리자가 고친다</li><li>4대보험·소득세·지방소득세는 관리자가 넣거나 지난 명세서에서 불러온다</li><li>공제가 비어 있으면 확정하지 못한다</li></ul></div><div class="card"><div class="card-h"><span class="dot ink"></span><h3>상태와 이력</h3></div><ul><li>상태는 작성 중·검토 중·확정·발송 완료 4종이다</li><li>확정 취소는 발송 후에도 되고 검토 중으로 돌아간다</li><li>명세서 데이터는 생성일부터 3년 보존한다</li></ul></div><div class="card"><p class="ey">미정</p><div class="card-h"><span class="dot muted"></span><h3>남은 결정</h3></div><ul><li>주휴·연장 계산식과 가산율은 노무사 검토 뒤 확정한다</li><li>공제 항목을 행으로 둘지 고정 컬럼으로 둘지는 물리 설계에서 정한다</li></ul></div></div>
+<div class="cards"><div class="card"><p class="ey">중심</p><div class="card-h"><span class="dot coral"></span><h3>지급은 계산, 공제는 입력</h3></div><ul><li>기본급·주휴수당·연장근로수당은 시스템이 계산하고 관리자가 고친다</li><li>4대보험·소득세·지방소득세는 관리자가 넣거나 지난 명세서에서 불러온다</li><li>공제가 비어 있으면 확정하지 못한다</li></ul></div><div class="card"><div class="card-h"><span class="dot ink"></span><h3>상태와 이력</h3></div><ul><li>상태는 작성 중·검토 중·확정·발송 완료 4종이다</li><li>확정 취소는 발송 후에도 되고 검토 중으로 돌아간다</li><li>명세서 데이터는 생성일부터 3년 보존한다</li></ul></div><div class="card"><p class="ey">미정</p><div class="card-h"><span class="dot muted"></span><h3>남은 결정</h3></div><ul><li>주휴·연장 계산식과 가산율은 노무사 검토 뒤 확정한다</li><li>공제 항목을 행으로 둘지 고정 컬럼으로 둘지는 물리 설계에서 정한다</li></ul></div></div>
 
 <div class="footer"><span>근거 · Manyfast 명세 dataSpec 2026-09-15 · front·staff 목업 확정 쟁점</span><span>docs/erd/_build.py 로 생성 · 손으로 고치지 말 것</span></div>
 </div>

@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { Button, Checkbox, ConfirmDialog, DataTable, PageBar, Select, Textarea, TextField, Toggle, useAction, useToast, type Column } from "@/components/common";
+import { Badge, Button, Checkbox, ConfirmDialog, DataTable, NoticeBand, PageBar, Select, Textarea, TextField, Toggle, useAction, useToast, type Column } from "@/components/common";
+import { usePagePermission } from "@/components/site/session-gate";
 import type { EnumValue } from "@/lib/enums";
 import { formatAt } from "@/lib/notification-view";
 import {
@@ -23,7 +24,7 @@ import { createTemplateAction, restoreTemplateAction, setTemplateActiveAction, u
 // 등록한 것과 기본 문구 모두 모든 칸을 고친다(NOTIFY-10). 템플릿은 채널 + 템플릿 이름 + 템플릿 코드로 구분한다(NOTIFY-11).
 // 저장 전에 api 와 같은 규칙으로 먼저 검사해 폼 위 빨간 띠에 보이고, api 가 최종으로 다시 본다.
 
-const BASE = "/platform/notification-templates";
+const BASE = "/notification-templates";
 const HELP = "text-[12px] leading-[1.5] text-erp-muted";
 
 /** 변수 목록 줄. key 는 입력칸이 줄을 잃지 않게 화면에서만 붙이고, 보낼 때는 templateInput 이 뺀다. */
@@ -155,6 +156,9 @@ export function TemplateForm({ detail, channels, categories }: { detail?: Templa
   const isNew = !detail;
   const router = useRouter();
   const toast = useToast();
+  // 등록은 create, 수정 화면의 [저장] · [기본 문구로 되돌리기] · 사용 여부는 update 권한일 때만 둔다 — 막는 것은 api 다(WHALEERP-737).
+  const can = usePagePermission();
+  const canSave = isNew ? can.create : can.update;
   const createTemplate = useAction(createTemplateAction, { overlay: false });
   const updateTemplate = useAction(updateTemplateAction, { overlay: false });
   const restoreTemplate = useAction(restoreTemplateAction, { overlay: false });
@@ -330,18 +334,21 @@ export function TemplateForm({ detail, channels, categories }: { detail?: Templa
           <Button href={`${BASE}${saved ? `?channel=${saved.channel}` : ""}`}>
             목록
           </Button>
-          {saved?.hasDefault && (
+          {canSave && saved?.hasDefault && (
             <Button variant="soft" disabled={busy} onClick={() => setDialog("restore")}>
               기본 문구로 되돌리기
             </Button>
           )}
-          <Button disabled={busy} onClick={handleSave}>
-            저장
-          </Button>
+          {canSave && (
+            <Button disabled={busy} onClick={handleSave}>
+              저장
+            </Button>
+          )}
         </div>
       </PageBar>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-[24px]">
         <div className="flex flex-col gap-[24px] rounded-[4px] border border-erp-panel-line bg-white p-[24px]">
+          {!isNew && !canSave && <NoticeBand tone="info" title="수정 권한이 없어 내용만 볼 수 있습니다." />}
           {errors.length > 0 && (
             <div ref={errorRef} role="alert" className="flex flex-col gap-[4px] rounded-[2px] border border-erp-off bg-erp-off-bg px-[16px] py-[12px] text-[14px] leading-[1.6] text-erp-off">
               {errors.map((m, i) => (
@@ -350,8 +357,18 @@ export function TemplateForm({ detail, channels, categories }: { detail?: Templa
             </div>
           )}
           <div className="grid grid-cols-[7fr_5fr] items-start gap-[24px]">
-            <div className="flex min-w-0 flex-col gap-[24px]">
-              <Box title="템플릿" right={<Toggle label="사용" checked={isActive} disabled={busy} onChange={(e) => handleActive(e.target.checked)} />}>
+            {/* 저장할 권한이 없으면 입력 · 단추를 모두 막는다 — 저장할 수 없는 변경을 만들지 않는다. */}
+            <fieldset disabled={!canSave} className="flex min-w-0 flex-col gap-[24px]">
+              <Box
+                title="템플릿"
+                right={
+                  canSave ? (
+                    <Toggle label="사용" checked={isActive} disabled={busy} onChange={(e) => handleActive(e.target.checked)} />
+                  ) : (
+                    saved && <Badge tone={saved.isActive ? "on" : "off"}>{saved.isActive ? "사용" : "사용 안 함"}</Badge>
+                  )
+                }
+              >
                 <div className="flex w-full gap-[6px]">
                   <Item label="발송 채널">
                     {(id) => (
@@ -433,7 +450,7 @@ export function TemplateForm({ detail, channels, categories }: { detail?: Templa
               >
                 <DataTable columns={varColumns} rows={draft.variables} rowKey={(r) => r.key} empty="변수가 없습니다. 줄 추가로 넣습니다." />
               </Box>
-            </div>
+            </fieldset>
 
             <div className="flex min-w-0 flex-col gap-[24px]">
               <Box title="미리보기">

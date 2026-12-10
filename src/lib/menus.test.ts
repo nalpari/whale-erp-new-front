@@ -66,10 +66,15 @@ test("isAllowed: 권한이 있어도 탭의 서비스가 아닌 화면·홈은 �
   assert.equal(isAllowed(platformAccount, "/code-groups", "PLATFORM"), true);
 });
 
-test("isAllowed: 알림 템플릿 관리는 api 메뉴에 없어도 플랫폼 서비스에서만 임시로 열린다", () => {
-  for (const p of ["/platform/notification-templates", "/platform/notification-templates/new", "/platform/notification-templates/3"])
-    assert.equal(isAllowed([], p, "PLATFORM"), true, p);
-  assert.equal(isAllowed([], "/platform/notification-templates", "WHALE_ERP"), false);
+test("isAllowed: 알림 템플릿 관리는 메뉴(조회 권한)에 있으면 열리고 없으면 막힌다(WHALEERP-737)", () => {
+  const templates = menu("/notification-templates", true, [], "PLATFORM");
+  for (const p of ["/notification-templates", "/notification-templates/new", "/notification-templates/3"]) {
+    assert.equal(isAllowed([...platformAccount, templates], p, "PLATFORM"), true, p);
+    // 공통코드 관리 권한만 있으면 막힌다
+    assert.equal(isAllowed(platformAccount, p, "PLATFORM"), false, p);
+  }
+  assert.equal(isAllowed([...platformAccount, menu("/notification-templates", false, [], "PLATFORM")], "/notification-templates", "PLATFORM"), false);
+  assert.equal(isAllowed([...platformAccount, templates], "/notification-templates", "WHALE_ERP"), false);
 });
 
 test("isAllowed: 3단계에만 있는 주소도 열리고, url 없는 메뉴가 있어도 깨지지 않는다", () => {
@@ -82,7 +87,8 @@ test("serviceOfPath: 홈 · 메뉴 주소로 서비스를 고르고 모르면 nu
   assert.equal(serviceOfPath([], "/platform"), "PLATFORM");
   assert.equal(serviceOfPath(platformAccount, "/settings/admins/3"), "WHALE_ERP");
   assert.equal(serviceOfPath(platformAccount, "/code-groups"), "PLATFORM");
-  assert.equal(serviceOfPath([], "/platform/notification-templates/new"), "PLATFORM");
+  assert.equal(serviceOfPath([menu("/notification-templates", true, [], "PLATFORM")], "/notification-templates/new"), "PLATFORM");
+  assert.equal(serviceOfPath([], "/notification-templates/new"), null);
   assert.equal(serviceOfPath(platformAccount, "/unknown"), null);
 });
 
@@ -133,7 +139,7 @@ test("menuOfPath: 지금 주소의 메뉴 — 그 url 이거나 그 아래, 이 
   // 다른 서비스 탭 · 홈 · 메뉴 없는 화면 · 접두만 같은 주소는 메뉴가 없다
   assert.equal(menuOfPath(account, "/platform-admins", "WHALE_ERP"), null);
   assert.equal(menuOfPath(account, "/platform", "PLATFORM"), null);
-  assert.equal(menuOfPath(account, "/platform/notification-templates", "PLATFORM"), null);
+  assert.equal(menuOfPath(account, "/notification-templates", "PLATFORM"), null);
   assert.equal(menuOfPath(account, "/platform-admins-x", "PLATFORM"), null);
   // 조회 권한이 없는 상위(하위로 가는 길)는 그 아래 화면의 메뉴가 아니다
   assert.equal(menuOfPath(menus, "/settings/roles", "WHALE_ERP"), null);

@@ -1,16 +1,16 @@
 "use server";
 
 import { ApiError, authHeaders, expiredFailureOf, request } from "@/lib/api";
-import type { PayslipAdditionalItem, PayslipPrevious, SavePayslipBody } from "@/lib/payslips";
+import type { PayslipAdditionalItem, PayslipBonusTypes, PayslipPrevious, SavePayslipBody } from "@/lib/payslips";
 
-// 급여명세서 검토 화면의 임시저장 · 지난 명세서 불러오기 · 추가 공제 항목(WHALEERP-228), 확정 · 확정 취소(WHALEERP-230), 발송 · 재발송(WHALEERP-231 · 237).
+// 급여명세서 검토 화면의 임시저장 · 지난 명세서 불러오기 · 추가 공제 항목(WHALEERP-228), 확정 · 확정 취소(WHALEERP-230), 발송 · 재발송(WHALEERP-231 · 237), 상여 종류 조회(WHALEERP-796).
 // 메뉴 권한(급여명세서 관리 수정) · 관리 범위 · 가림 · 상태 · 동시 저장(updatedAt)은 api 가 본다. server action 은 공개
 // 엔드포인트라 id 모양만 다시 본다. 성공하면 화면이 router.refresh() 로 상세를 다시 받는다.
 
 export type EditFailure = {
   ok: false;
   message: string;
-  /** 확정 422 DEDUCTION_MISSING 의 비어 있는 공제 이름 */
+  /** 확정 422 DEDUCTION_MISSING 의 비어 있는 공제 · 종류 있는 상여 줄 이름 */
   missing?: string[];
   /** 결과 모름(code 없는 5xx · 연결 실패 · action 호출 끊김) — 화면이 상세를 다시 받는다 */
   unknown?: true;
@@ -54,7 +54,7 @@ export async function savePayslip(payslipId: number, body: SavePayslipBody): Pro
   }
 }
 
-/** 출퇴근으로 다시 계산 — 기본급 · 주휴수당 · 연장수당을 지금 출퇴근 기록으로 다시 채우고 고친 값은 버린다(WHALEERP-227). */
+/** 출퇴근으로 다시 계산 — 기본급 · 주휴수당 · 연장근로수당을 지금 출퇴근 기록으로 다시 채우고 고친 값은 버린다(WHALEERP-227). */
 export async function recalculatePayslip(payslipId: number, updatedAt: string): Promise<Result> {
   if (!validId(payslipId)) return NOT_FOUND;
   try {
@@ -65,7 +65,7 @@ export async function recalculatePayslip(payslipId: number, updatedAt: string): 
   }
 }
 
-/** 확정 — 비어 있는 공제가 있으면 422(missing 에 이름). */
+/** 확정 — 비어 있는 공제 · 종류 있는 상여 줄이 있으면 422(missing 에 이름). */
 export async function confirmPayslip(payslipId: number, updatedAt: string): Promise<Result> {
   if (!validId(payslipId)) return NOT_FOUND;
   try {
@@ -127,5 +127,16 @@ export async function getAdditionalItems(): Promise<Result<{ items: PayslipAddit
     return { ok: true, items };
   } catch (error) {
     return failureOf(error, "항목 목록 조회");
+  }
+}
+
+/** 「상여 추가」로 붙일 수 있는 상여 종류 — 명세서 BP 의 사용 중인 BONUS_TYPE 과 상여 급여 항목 id(WHALEERP-796). 불러오기도 같은 목록으로 가른다. */
+export async function getBonusTypes(payslipId: number): Promise<Result<{ bonusTypes: PayslipBonusTypes }>> {
+  if (!validId(payslipId)) return NOT_FOUND;
+  try {
+    const bonusTypes = await request<PayslipBonusTypes>(`/payslips/${payslipId}/bonus-types`, await send("GET"));
+    return { ok: true, bonusTypes };
+  } catch (error) {
+    return failureOf(error, "상여 종류 조회");
   }
 }

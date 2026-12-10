@@ -7,565 +7,767 @@
     <link rel="icon" href="../assets/img/favicon.svg" />
     <link rel="stylesheet" href="../assets/whale.css" />
     <style>
-      /* 고른 분류 줄 — 한 단계 어두운 바탕(#f0f1f3) + 왼쪽 3px 브랜드색 안쪽 선(DataTable current). 공통코드 그룹 목록과 같다 */
-      tr.cur > td { background: #f0f1f3; }
-      tr.cur > td:first-child { box-shadow: inset 3px 0 0 #6b7988; }
-      tr.dim > td { opacity: 0.5; }
+      /* 이 화면 전용 — 목업이라 DESIGN.md 를 적용하지 않는다 */
+      .cz { display: flex; flex-direction: column; gap: var(--s-4); }
+      .cz-grid { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+      .cz-grid > .panel, .cz-side > .panel { overflow: visible; }
+      .cz-side { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+      .cz-side > .panel:focus-within { position: relative; z-index: 5; }
+      /* 트리 */
+      .cz-tree { display: flex; flex-direction: column; padding: 6px 0; }
+      .cz-row { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px 0 16px; cursor: pointer; border-left: 3px solid transparent; }
+      .cz-row:hover { background: #f8f9fb; }
+      .cz-row[aria-current="true"] { background: #eef1f4; border-left-color: #6b7988; }
+      .cz-row--2 { padding-left: 58px; }
+      .cz-row__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cz-row--1 .cz-row__name { font-weight: 600; }
+      .cz-row.is-off .cz-row__name { color: #999; }
+      .cz-usetext.is-off { color: #ef6363; font-weight: 600; }
+      .cz-row--2 .cz-row__name::before { content: "└ "; color: #b5bcc6; }
+      .cz-row__n { font-size: 12.5px; color: #888; font-variant-numeric: tabular-nums; min-width: 36px; text-align: right; }
+      .cz-row__act { display: inline-flex; gap: 2px; opacity: 0; }
+      /* 끌어다 놓기 — 손잡이(⋮⋮)를 잡고 옮긴다. 놓을 자리는 줄 위 · 아래 2px 선으로 보인다 */
+      .cz-grip { width: 14px; flex: none; color: #b5bcc6; cursor: grab; display: inline-grid; place-items: center; font-size: 13px; letter-spacing: -2px; user-select: none; }
+      .cz-row:hover .cz-grip { color: #6b7988; }
+      .cz-row.is-dragging { opacity: 0.4; }
+      .cz-row.drop-before { box-shadow: inset 0 2px 0 #6b7988; }
+      .cz-row.drop-after { box-shadow: inset 0 -2px 0 #6b7988; }
+      .cz-row.drop-no { cursor: not-allowed; }
+      .cz-caret { width: 20px; height: 20px; flex: none; border: 0; background: none; padding: 0; cursor: pointer; color: #6b7988; display: inline-grid; place-items: center; transition: transform 0.15s; }
+      .cz-caret[aria-expanded="false"] { transform: rotate(-90deg); }
+      .cz-caret--none { visibility: hidden; }
+      .cz-misslist { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; }
+      .cz-misslist__box { display: flex; flex-wrap: wrap; gap: 8px; max-height: 132px; overflow-y: auto; padding: 2px; }
+      .cz-row:hover .cz-row__act, .cz-row[aria-current="true"] .cz-row__act, .cz-row:focus-within .cz-row__act { opacity: 1; }
+      .cz-mini { height: 24px; min-width: 24px; padding: 0 6px; border: 1px solid var(--hairline-strong); border-radius: 4px; background: #fff; font: inherit; font-size: 12px; cursor: pointer; color: #555; display: inline-grid; place-items: center; }
+      .cz-mini:hover { border-color: #6b7988; }
+      .cz-mini:disabled { opacity: 0.35; cursor: not-allowed; }
+      .cz-addrow { display: flex; gap: 6px; padding: 6px 12px 6px 16px; }
+      .cz-addrow--2 { padding-left: 58px; }
+      .cz-addrow .input { flex: 1; height: 32px; }
+      .cz-addbtn { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; border-top: 1px solid var(--hairline); background: #fff; padding: 12px 16px; font: inherit; font-size: 13.5px; color: #6b7988; cursor: pointer; text-align: left; border-radius: 0 0 var(--r-lg) var(--r-lg); }
+      .cz-addbtn:hover { background: #f8f9fb; }
+      /* 오른쪽 */
+      .cz-path { font-size: 13px; color: #888; }
+      .cz-kv { display: grid; grid-template-columns: 90px minmax(0, 1fr) 90px minmax(0, 1fr); gap: 12px 14px; align-items: center; margin: 0; font-size: 14px; }
+      .cz-kv dt { color: #888; }
+      .cz-kv dd { margin: 0; }
+      .cz-kv .full { grid-column: 2 / -1; }
+      .cz-empty { color: #999; text-align: center; padding: 28px 0; font-size: 13.5px; }
+      /* 배정 상품 순서 — 순번 + ▲ ▼(맨 위 ▲ · 맨 아래 ▼ 는 막힘), 표 위 회청 느낌표 안내(2026-12-09 기초정보 회의) */
+      .cz-order { display: inline-flex; align-items: center; gap: 6px; }
+      .cz-order b { width: 18px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+      /* 배정 상품 순서 — 손잡이(⋮⋮)를 잡아 줄을 끌어 옮긴다(카테고리 순서와 같은 방식, 2026-12-09 사용자 지정) */
+      tr:hover .cz-grip, .cz-grip:focus-visible { color: #6b7988; outline: none; }
+      tr.is-dragging { opacity: 0.4; }
+      tr.drop-before > td { box-shadow: inset 0 2px 0 #6b7988; }
+      tr.drop-after > td { box-shadow: inset 0 -2px 0 #6b7988; }
+      .cz-guide { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 500; color: #3c4046; }
+      .cz-guide svg { flex: none; }
+      /* 미배정 띠 */
+      .cz-miss { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px solid #f3d6b5; background: #fff8f0; border-radius: 8px; padding: 10px 14px; font-size: 13.5px; }
+      .cz-miss b { color: #c2410c; }
+      .cz-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--hairline-strong); border-radius: 100px; background: #fff; padding: 3px 4px 3px 12px; font-size: 13px; }
+      .cz-chip button { border: 0; background: #6b7988; color: #fff; border-radius: 100px; height: 22px; padding: 0 10px; font: inherit; font-size: 12px; cursor: pointer; }
+      /* 카테고리 리스트 칩 */
+      .cz-lists { display: flex; flex-wrap: wrap; gap: 8px; }
+      /* 카테고리 리스트 찾기 선택칸 — 리스트가 많아도 한 줄. 누르면 찾기 칸 + 목록(이름 · 상품 리스트 · 코드로 거른다) */
+      .cz-pickrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .cz-pickrow__lbl { font-size: 13px; color: #777; }
+      .cz-pick { position: relative; width: 420px; max-width: 100%; }
+      .cz-pick__btn { width: 100%; height: 40px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--hairline-strong); border-radius: 8px; background: #fff; padding: 0 12px; font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+      .cz-pick__btn:hover, .cz-pick__btn[aria-expanded="true"] { border-color: #6b7988; }
+      .cz-pick__btn b { font-weight: 600; }
+      .cz-pick__btn [data-lpick-label] { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+      .cz-pick__btn small { color: #888; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .cz-pick__btn svg { margin-left: auto; flex: none; color: #888; }
+      .cz-pick__pop { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; right: 0; background: #fff; border: 1px solid #ededee; border-radius: 12px; box-shadow: 0 2px 6px rgba(40, 47, 55, 0.08); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+      .cz-pick__list { max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; }
+      .cz-opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+      .cz-opt[aria-selected="true"], .cz-opt:hover { background: #f0f1f3; }
+      .cz-opt[aria-current="true"] { font-weight: 600; }
+      .cz-opt__sub { display: block; font-size: 12px; color: #888; font-weight: 400; }
+      .cz-opt mark { background: none; color: #366fe3; font-weight: 600; }
+      .cz-opt__end { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; flex: none; }
+      .cz-opt__none { padding: 14px 10px; color: #999; font-size: 13px; text-align: center; }
+      .cz-pick__count { font-size: 12px; color: #888; padding: 0 4px; }
+      .cz-list { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--hairline-strong); border-radius: 8px; background: #fff; height: 40px; padding: 0 14px; font: inherit; font-size: 14px; cursor: pointer; }
+      .cz-list small { color: #888; font-size: 12px; }
+      .cz-list[aria-pressed="true"] { border-color: #6b7988; box-shadow: inset 0 0 0 1px #6b7988; background: #f8f9fb; font-weight: 600; }
+      .cz-list--add { border-style: dashed; color: #6b7988; }
+      @media (max-width: 1280px) { .cz-grid { grid-template-columns: minmax(0, 1fr); } }
     </style>
   </head>
   <body data-root="../" data-page="master" data-sub="master/categories.html">
-    <!-- 카테고리 정보 관리 · /categories · 1팀 · 2차
-         기준: 「기초정보(상품 · 카테고리 · 가격) 정책서」 PL-20 ~ 27(표준 카테고리 · 카테고리 리스트 · 분류 · 상품 배정), PL-22(미배정 상품은 부가서비스에 안 보임), PL-23(표준 카테고리는 지울 수 없음), PL-25(카테고리 리스트 - 상품 리스트 1:1), PL-27(카테고리 리스트 삭제).
-         탭 둘 — 표준 카테고리(#standard) · 카테고리 리스트(#lists). 둘 다 왼쪽 분류 트리(1단계 · 2단계) + 오른쪽 분류 설정 · 배정 상품이다. 표준 카테고리는 단위 상품 방식 점포, 카테고리 리스트는 상품 리스트 방식 점포가 쓴다.
-         표준 카테고리 자체는 지울 수 없어 삭제 버튼이 없고(분류만 지운다), 카테고리 리스트는 실제로 삭제한다. 미사용 분류에도 상품을 배정할 수 있다(PL-21).
-         쟁점 — 이 화면에 걸린 쟁점은 없다(점포 단위 「카테고리 사용」 쟁점 3 은 점포 상품 관리에 꼬리표만).
-         트리 줄을 누르면 오른쪽이 바뀌는 것은 목업 전용 스크립트다. 위쪽 점선 줄은 목업 전용이다. 목업 사용자는 BP 마스터. -->
+    <!-- 카테고리 정보 관리 · /categories · 1팀 · 2차 (2026-11-27 사용자 지정)
+         기능은 카테고리 정보 관리(categories.html)와 같다 — 「기초정보 정책서」 PL-20 ~ 27.
+         · 탭 둘: 표준 카테고리(단위 상품 방식 점포) · 카테고리 리스트(상품 리스트 방식 점포). 둘 다 1단계 · 2단계 분류 트리 + 분류 설정 + 배정 상품.
+         · 분류: 추가(2단계는 1단계 아래에만) · 이름 · 상태(사용 · 미사용, 미사용에도 배정 가능 PL-21) · 노출 순서 · 삭제(하위 분류와 배정이 함께 풀림, 상품은 남음).
+         · 배정: 상품 하나는 여러 분류에 배정할 수 있다. 1단계는 하위 분류의 상품까지 보이고, 하위 분류 상품은 그 분류에서 뺀다. 미배정 상품은 그 방식의 점포에 보이지 않는다(PL-22).
+         · 표준 카테고리는 지울 수 없다(PL-23). 카테고리 리스트는 상품 리스트와 1:1(PL-25)로 그 상품 리스트의 상품만 배정하고, 등록 · 이름 수정 · 상태 · 삭제(PL-27, 실제 삭제)가 있다.
+         바꾼 것: ① 분류 추가는 팝업 대신 트리 안 입력 줄(1단계는 트리 아래, 2단계는 1단계 줄의 [+]). ② 순서는 끌어다 놓기(줄 왼쪽 ⋮⋮ 손잡이, 키보드는 Alt + ↑ ↓). 1단계끼리 옮기고 하위 분류는 함께 따라간다. 2단계는 같은 1단계 안에서만 옮기고,
+            다른 1단계로 옮기거나 단계를 바꾸지 않는다(놓을 수 없는 줄은 금지 커서). 1단계 줄의 접기 표시와 트리 머리 [모두 펼치기] · [모두 접기]로 2단계를 여닫는다.
+            줄에 마우스를 올리면 1단계에 [+](2단계 추가)가 보인다(2026-11-27 사용자 지정).
+         ③ 상품 배정은 팝업 대신 배정 상품 칸 위 찾기 칸에서 바로 고른다. 배정 상품 머리 [모두 빼기]는 이 분류에 직접 배정한 상품을 확인창 뒤 모두 뺀다.
+            2단계가 있는 1단계에는 상품을 배정하지 않는다 — 고르면 배정 상품 칸이 숨고, 분류 설정 「하위 분류」 칩으로 2단계에 간다. 미배정 띠 [배정]도 막는다.
+            상품이 직접 배정된 1단계에는 2단계를 만들 수 없다 — [+]를 누르면 「상품 N개를 모두 빼야 2단계 분류를 만들 수 있습니다」 알림창이 뜨고, [상품 모두 빼고 2단계 추가]로 바로 이어 갈 수 있다(2026-11-27 사용자 지정). ④ 미배정 상품을 띠에 칩으로 보이고 [배정]을 누르면 지금 고른 분류에 넣는다. 많을 수 있어 3개까지만 보이고, 「외 N개 · 모두 보기 ›」는 미배정 상품 목록 화면으로 간다 — 표준은 상품 목록의 「미배정만」(products.html?state=unassigned), 카테고리 리스트는 그 상품 리스트 상세의 「미배정만」(?only=none).
+         ⑤ 카테고리 리스트는 찾기 선택칸으로 고른다 — 리스트가 많아도 한 줄이고, 누르면 리스트명 · 상품 리스트 · 코드로 거르는 목록(줄마다 상태 · 미배정 수, 키보드 ↑ ↓ Enter Esc)이다.
+            등록 팝업의 상품 리스트도 찾기 칸으로 거른다(2026-11-27 사용자 지정 — 칩은 리스트가 많으면 여러 줄이 되어 바꿨다). 이름 수정은 팝업 대신 리스트 정보 칸에서 고친다.
+         2026-12-09 기초정보 회의 반영: 상품 정보의 「노출 순서」 칸을 없애고 분류 안 상품 순서를 여기서 정한다 — 배정 상품 표 맨 앞 「순서」 열(순번 + ▲ ▼), 머리 [등록순으로], 표 위 안내.
+            처음 순서는 상품 등록순(상품 코드 오름차순), 새로 배정한 상품은 맨 아래. 표준 카테고리 미배정은 분류가 삭제되었거나 미사용(2단계 자신 또는 상위 1단계)인 상품도 센다.
+         1팀 확인 필요. 화면 동작은 모두 목업 전용 스크립트다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
       <main class="main" id="main">
         <div class="titlebar">
           <h1 class="t-h1">카테고리 정보 관리</h1>
           <span class="badge badge--warn">1팀 작업</span>
-          <div class="titlebar__end">
-            <span class="filters__count mono">2차 · /categories</span>
-          </div>
+          <div class="titlebar__end"><span class="filters__count mono">2차 · /categories</span></div>
         </div>
 
         <div class="content">
-          <div class="tabs" data-tabs="catp">
+          <div class="tabs" data-tabs="ctab">
             <button type="button" data-tab="standard" aria-selected="true">표준 카테고리</button>
-            <button type="button" data-tab="lists" aria-selected="false">카테고리 리스트 <span class="count">2</span></button>
+            <button type="button" data-tab="lists" aria-selected="false">카테고리 리스트 <span class="count" data-lists-count>2</span></button>
           </div>
 
-          <div id="catp">
-          <div id="cs" data-panel="standard">
-            <div class="stack">
-              <div class="demo" data-demo="cs">
-                <b>목업 상태</b>
-                <div class="seg">
-                  <button type="button" data-state="base" aria-pressed="true">기본 · 1단계 고름</button>
-                  <button type="button" data-state="sub" aria-pressed="false">2단계 고름</button>
-                  <button type="button" data-state="del" aria-pressed="false">분류 삭제 확인</button>
-                  <button type="button" data-state="empty" aria-pressed="false">분류 없음</button>
-                </div>
-              </div>
-              <div class="band band--info" data-show="base sub del">
-                <span class="band__ic" data-icon="info" data-icon-size="20"></span>
-                <div class="band__body">
-                  <div class="band__title">카테고리에 배정되지 않은 단위 상품 3개는 단위 상품 방식 점포에 보이지 않습니다.</div>
-                </div>
-                <div class="band__act"><a class="btn btn--secondary btn--sm" href="products.html#units">미배정 상품 보기</a></div>
-              </div>
+          <div id="ctab" style="margin-top: var(--s-4)">
+            <div data-panel="standard" style="display: flex; flex-direction: column; gap: var(--s-4)">
+              <div class="demo"><b>목업 상태</b><div class="seg" data-demo-std>
+                <button type="button" data-st="base" aria-pressed="true">기본 · 1단계 고름</button>
+                <button type="button" data-st="sub" aria-pressed="false">2단계 고름</button>
+                <button type="button" data-st="delcat" aria-pressed="false">분류 삭제 확인</button>
+                <button type="button" data-st="empty" aria-pressed="false">분류 없음</button>
+                <button type="button" data-st="many" aria-pressed="false">미배정 상품 많음</button>
+                <button type="button" data-st="subblock" aria-pressed="false">2단계 추가 막힘</button>
+              </div></div>
+              <div class="cz" data-scope="std"></div>
             </div>
-
-            <div class="grid" style="align-items: start; grid-template-columns: 360px minmax(0, 1fr); gap: var(--s-3); margin-top: var(--s-4)" data-show="base sub del">
-            <section class="panel">
-              <div class="panel__head">
-                <h2 class="t-h2">표준 카테고리</h2>
-                <span class="badge badge--quiet">분류 7</span>
-              </div>
-              <div class="panel__body" style="padding-bottom: 0; flex-direction: row; gap: 6px">
-                <button class="btn btn--secondary btn--sm" type="button" data-open="pop-cs-add" data-add="1">1단계 분류 추가</button>
-                <button class="btn btn--secondary btn--sm" type="button" data-open="pop-cs-add" data-add="2" data-f="add2">2단계 분류 추가</button>
-              </div>
-              <div class="tblwrap">
-                <table class="tbl tbl--dense tbl--fit">
-                  <thead><tr><th scope="col">분류</th><th scope="col">상태</th><th scope="col" style="text-align: right">배정</th><th scope="col" style="text-align: center">순서</th></tr></thead>
-                  <tbody data-f="tree">
-                    <tr data-node="coffee" style="cursor: pointer">
-                      <td><b>커피</b></td>
-                      <td><span class="badge badge--ok">사용</span></td>
-                      <td class="mono" style="text-align: right">2</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="커피 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="커피 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                    <tr data-node="espresso" style="cursor: pointer">
-                      <td><span class="subtle" style="margin-left: 6px">└ </span>에스프레소</td>
-                      <td><span class="badge badge--ok">사용</span></td>
-                      <td class="mono" style="text-align: right">1</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="에스프레소 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="에스프레소 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                    <tr data-node="coldbrew" style="cursor: pointer">
-                      <td><span class="subtle" style="margin-left: 6px">└ </span>콜드브루</td>
-                      <td><span class="badge badge--ok">사용</span></td>
-                      <td class="mono" style="text-align: right">1</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="콜드브루 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="콜드브루 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                    <tr data-node="noncoffee" style="cursor: pointer">
-                      <td><b>논커피</b></td>
-                      <td><span class="badge badge--ok">사용</span></td>
-                      <td class="mono" style="text-align: right">4</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="논커피 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="논커피 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                    <tr data-node="latte" style="cursor: pointer">
-                      <td><span class="subtle" style="margin-left: 6px">└ </span>라떼</td>
-                      <td><span class="badge badge--ok">사용</span></td>
-                      <td class="mono" style="text-align: right">3</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="라떼 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="라떼 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                    <tr data-node="season" style="cursor: pointer">
-                      <td><span class="subtle" style="margin-left: 6px">└ </span>시즌</td>
-                      <td><span class="badge badge--quiet">미사용</span></td>
-                      <td class="mono" style="text-align: right">1</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="시즌 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="시즌 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                    <tr data-node="bakery" style="cursor: pointer">
-                      <td><b>베이커리</b></td>
-                      <td><span class="badge badge--ok">사용</span></td>
-                      <td class="mono" style="text-align: right">1</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="베이커리 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="베이커리 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <p class="note" style="margin: 0; padding: 12px var(--s-5)">
-                <span data-icon="info" data-icon-size="14"></span>
-                <span>고른 줄은 회색 바탕과 왼쪽 선으로 보인다. 2단계 분류는 1단계 분류 아래에만 만든다.</span>
-              </p>
-            </section>
-            <div class="stack">
-              <section class="panel">
-                <div class="panel__head">
-                  <h2 class="t-h2">분류 설정</h2>
-                  <span class="badge badge--quiet" data-f="lvl">1단계</span>
-                  <div class="panel__end">
-                    <button class="btn btn--secondary btn--sm" type="button" data-open="pop-cs-del" data-f="delbtn">분류 삭제</button>
-                    <button class="btn btn--primary btn--sm" type="button">저장</button>
-                  </div>
-                </div>
-                <div class="panel__body">
-                  <dl class="kv">
-                    <dt>분류명 <span class="risk">*</span></dt><dd><input class="input" data-f="name" maxlength="30" aria-label="분류명" style="width: 100%; max-width: 320px; padding-left: 10px" /></dd>
-                    <dt>분류 코드</dt><dd class="mono" data-f="code">-</dd>
-                    <dt>상위 분류</dt><dd data-f="parent">-</dd>
-                    <dt>상태</dt><dd><span class="inline" style="gap: 6px; flex-wrap: nowrap"><button class="toggle" type="button" aria-pressed="true" aria-label="분류 사용 상태" data-f="use"></button><span data-f="usetext">사용</span></span></dd>
-                  </dl>
-                </div>
-              </section>
-              <section class="panel">
-                <div class="panel__head">
-                  <h2 class="t-h2">배정 상품</h2>
-                  <span class="badge badge--quiet" data-f="count">0</span>
-                  <div class="panel__end">
-                    <button class="btn btn--secondary btn--sm" type="button" data-open="pop-cs-assign" data-f="assignbtn">상품 배정</button>
-                  </div>
-                </div>
-                <div class="tblwrap">
-                  <table class="tbl">
-                    <thead><tr><th scope="col">상품명</th><th scope="col">상품 코드</th><th scope="col">상태</th><th scope="col" style="width: 90px; text-align: center">빼기</th></tr></thead>
-                    <tbody data-f="rows"></tbody>
-                  </table>
-                </div>
-                <p class="note" style="margin: 0; padding: 12px var(--s-5)">
-                  <span data-icon="info" data-icon-size="14"></span>
-                  <span data-f="hint"></span>
-                </p>
-              </section>
+            <div data-panel="lists" hidden style="display: flex; flex-direction: column; gap: var(--s-4)">
+              <div class="demo"><b>목업 상태</b><div class="seg" data-demo-list>
+                <button type="button" data-st="base" aria-pressed="true">기본 · 1단계 고름</button>
+                <button type="button" data-st="sub" aria-pressed="false">2단계 고름</button>
+                <button type="button" data-st="delcat" aria-pressed="false">분류 삭제 확인</button>
+                <button type="button" data-st="dellist" aria-pressed="false">리스트 삭제 확인</button>
+                <button type="button" data-st="newlist" aria-pressed="false">리스트 등록</button>
+                <button type="button" data-st="nolist" aria-pressed="false">리스트 없음</button>
+                <button type="button" data-st="manylist" aria-pressed="false">리스트 많음</button>
+              </div></div>
+              <div class="cz" data-scope="list"></div>
             </div>
-            </div>
-
-            <section class="panel" data-show="empty" hidden style="margin-top: var(--s-4)">
-              <div class="empty">
-                <span class="empty__ic" data-icon="list" data-icon-size="22"></span>
-                <p>등록된 분류가 없습니다.</p>
-                <button class="btn btn--primary btn--sm" type="button" data-open="pop-cs-add" data-add="1">1단계 분류 추가</button>
-              </div>
-            </section>
-
-            <p class="note" style="margin-top: var(--s-4)">
-              <span data-icon="info" data-icon-size="14"></span>
-              <span>표준 카테고리는 BP 하나에 하나뿐이라 통째로 지울 수 없다 — 분류만 지울 수 있다(PL-23). 미사용 분류에도 상품을 배정할 수 있다(PL-21).</span>
-            </p>
-
-          <div class="modal" id="pop-cs-assign" hidden role="dialog" aria-modal="true" aria-labelledby="pop-cs-assign-t">
-            <div class="modal__box" style="max-width: 640px">
-              <div class="modal__head">
-                <h2 class="t-h2" id="pop-cs-assign-t">상품 배정</h2>
-                <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
-              </div>
-              <div class="modal__body">
-                <div class="inputwrap">
-                  <input class="input" placeholder="상품명 · 상품 코드" aria-label="상품 검색" style="padding-left: 10px; padding-right: 36px" />
-                  <button class="iconbtn" type="button" aria-label="상품 검색" data-icon="search" data-icon-size="15" style="position: absolute; right: 1px"></button>
-                </div>
-                <p class="subtle" style="margin: 0"><span data-f="assigntarget">고른 분류</span>에 배정할 상품을 고릅니다. 이미 배정한 상품은 흐리게 보입니다.</p>
-                <div class="tblwrap" style="max-height: 300px; overflow-y: auto">
-                  <table class="tbl tbl--dense">
-                    <thead><tr><th scope="col" style="width: 40px"></th><th scope="col">상품명</th><th scope="col">상품 코드</th><th scope="col">상태</th><th scope="col">배정</th></tr></thead>
-                    <tbody>
-                      <tr class="dim"><td><span class="check" role="checkbox" aria-checked="true" disabled aria-label="아메리카노 이미 배정" data-icon="check" data-icon-size="11"></span></td><td>아메리카노</td><td class="mono">PD000001</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">배정됨 · 에스프레소</td></tr>
-                      <tr class="dim"><td><span class="check" role="checkbox" aria-checked="true" disabled aria-label="카페라떼 이미 배정" data-icon="check" data-icon-size="11"></span></td><td>카페라떼</td><td class="mono">PD000002</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">배정됨 · 라떼</td></tr>
-                      <tr class="dim"><td><span class="check" role="checkbox" aria-checked="true" disabled aria-label="바닐라라떼 이미 배정" data-icon="check" data-icon-size="11"></span></td><td>바닐라라떼</td><td class="mono">PD000003</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">배정됨 · 라떼</td></tr>
-                      <tr class="dim"><td><span class="check" role="checkbox" aria-checked="true" disabled aria-label="콜드브루 이미 배정" data-icon="check" data-icon-size="11"></span></td><td>콜드브루</td><td class="mono">PD000004</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">배정됨 · 콜드브루</td></tr>
-                      <tr class="dim"><td><span class="check" role="checkbox" aria-checked="true" disabled aria-label="흑당라떼 이미 배정" data-icon="check" data-icon-size="11"></span></td><td>흑당라떼</td><td class="mono">PD000005</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">배정됨 · 라떼</td></tr>
-                      <tr class="dim"><td><span class="check" role="checkbox" aria-checked="true" disabled aria-label="크루아상 이미 배정" data-icon="check" data-icon-size="11"></span></td><td>크루아상</td><td class="mono">PD000006</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">배정됨 · 베이커리</td></tr>
-                      <tr class="dim"><td><span class="check" role="checkbox" aria-checked="true" disabled aria-label="딸기라떼 이미 배정" data-icon="check" data-icon-size="11"></span></td><td>딸기라떼</td><td class="mono">PD000009</td><td><span class="badge badge--quiet">비활성</span></td><td class="subtle">배정됨 · 시즌</td></tr>
-                      <tr><td><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="시즌 밤라떼" data-icon="check" data-icon-size="11"></span></td><td>시즌 밤라떼</td><td class="mono">PD000010</td><td><span class="badge badge--quiet">비활성</span></td><td class="subtle">미배정</td></tr>
-                      <tr><td><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="치즈케익" data-icon="check" data-icon-size="11"></span></td><td>치즈케익</td><td class="mono">PD000011</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">미배정</td></tr>
-                      <tr><td><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="아메리카노 2잔 + 치즈케익 세트" data-icon="check" data-icon-size="11"></span></td><td>아메리카노 2잔 + 치즈케익 세트</td><td class="mono">PD000012</td><td><span class="badge badge--quiet">비활성</span></td><td class="subtle">미배정</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <div class="modal__foot">
-                <button class="btn btn--ghost" type="button" data-close>취소</button>
-                <button class="btn btn--primary" type="button" data-close>배정</button>
-              </div>
-            </div>
-          </div>
-          <div class="modal" id="pop-cs-add" hidden role="dialog" aria-modal="true" aria-labelledby="pop-cs-add-t">
-            <div class="modal__box">
-              <div class="modal__head">
-                <h2 class="t-h2" id="pop-cs-add-t"><span data-f="addtitle">1단계 분류 추가</span></h2>
-                <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
-              </div>
-              <div class="modal__body">
-                <p class="subtle" style="margin: 0" data-f="addparent">1단계 분류를 만듭니다.</p>
-                <div class="field">
-                  <label for="cs-addname">분류명 <span class="risk">*</span></label>
-                  <input class="input" id="cs-addname" maxlength="30" placeholder="분류명을 입력해 주세요" style="padding-left: 10px" />
-                </div>
-              </div>
-              <div class="modal__foot">
-                <button class="btn btn--ghost" type="button" data-close>취소</button>
-                <button class="btn btn--primary" type="button" data-close>추가</button>
-              </div>
-            </div>
-          </div>
-          <div class="modal" id="pop-cs-del" hidden data-show="del" role="dialog" aria-modal="true" aria-labelledby="pop-cs-del-t">
-            <div class="modal__box">
-              <div class="modal__head">
-                <h2 class="t-h2" id="pop-cs-del-t"><span data-f="deltitle">「라떼」 분류를 삭제하시겠습니까?</span></h2>
-                <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
-              </div>
-              <div class="modal__body">
-                <p style="margin: 0" data-f="delmsg">배정된 상품 3개의 배정이 풀립니다.</p>
-                <p style="margin: 0" class="subtle">상품 자체는 지워지지 않습니다.</p>
-              </div>
-              <div class="modal__foot">
-                <button class="btn btn--ghost" type="button" data-close>취소</button>
-                <button class="btn btn--primary" type="button" data-close>삭제</button>
-              </div>
-            </div>
-          </div>
-          </div>
-
-          <div id="cl" data-panel="lists" hidden>
-            <div class="stack">
-              <div class="demo" data-demo="cl">
-                <b>목업 상태</b>
-                <div class="seg">
-                  <button type="button" data-state="base" aria-pressed="true">기본 · 1단계 고름</button>
-                  <button type="button" data-state="sub" aria-pressed="false">2단계 고름</button>
-                  <button type="button" data-state="delcat" aria-pressed="false">분류 삭제 확인</button>
-                  <button type="button" data-state="dellist" aria-pressed="false">리스트 삭제 확인</button>
-                  <button type="button" data-state="newlist" aria-pressed="false">리스트 등록</button>
-                </div>
-              </div>
-              <section class="panel">
-                <div class="panel__body" style="flex-direction: row; align-items: flex-end; gap: 18px; flex-wrap: wrap">
-                  <div class="field" style="min-width: 360px">
-                    <label for="cl-pick">카테고리 리스트</label>
-                    <select class="select" id="cl-pick"><option selected>여름 카테고리 — 상품 리스트 여름 메뉴</option><option>기본 카테고리 — 상품 리스트 기본 메뉴</option></select>
-                  </div>
-                  <div class="field">
-                    <label>상태</label>
-                    <span class="inline" style="gap: 6px; flex-wrap: nowrap; height: 34px"><button class="toggle" type="button" aria-pressed="true" aria-label="카테고리 리스트 상태"></button><span class="badge badge--ok">사용</span></span>
-                  </div>
-                  <div class="inline" style="gap: 6px; margin-left: auto">
-                    <button class="btn btn--secondary btn--sm" type="button" data-open="pop-cl-rename">리스트 이름 수정</button>
-                    <button class="btn btn--secondary btn--sm" type="button" data-open="pop-cl-listdel">카테고리 리스트 삭제</button>
-                    <button class="btn btn--primary btn--sm" type="button" data-open="pop-cl-listnew">카테고리 리스트 등록</button>
-                  </div>
-                </div>
-              </section>
-              <div class="band band--info">
-                <span class="band__ic" data-icon="info" data-icon-size="20"></span>
-                <div class="band__body">
-                  <div class="band__title">여름 메뉴의 상품 중 흑당라떼 · 바닐라라떼 2건이 배정되지 않아 이 리스트를 쓰는 점포에 보이지 않습니다.</div>
-                </div>
-              </div>
-            </div>
-
-            <div class="grid" style="align-items: start; grid-template-columns: 360px minmax(0, 1fr); gap: var(--s-3); margin-top: var(--s-4)">
-            <section class="panel">
-              <div class="panel__head">
-                <h2 class="t-h2">여름 카테고리 분류</h2>
-                <span class="badge badge--quiet">분류 5</span>
-              </div>
-              <div class="panel__body" style="padding-bottom: 0; flex-direction: row; gap: 6px">
-                <button class="btn btn--secondary btn--sm" type="button" data-open="pop-cl-add" data-add="1">1단계 분류 추가</button>
-                <button class="btn btn--secondary btn--sm" type="button" data-open="pop-cl-add" data-add="2" data-f="add2">2단계 분류 추가</button>
-              </div>
-              <div class="tblwrap">
-                <table class="tbl tbl--dense tbl--fit">
-                  <thead><tr><th scope="col">분류</th><th scope="col">상태</th><th scope="col" style="text-align: right">배정</th><th scope="col" style="text-align: center">순서</th></tr></thead>
-                  <tbody data-f="tree">
-                    <tr data-node="ice" style="cursor: pointer">
-                      <td><b>아이스 커피</b></td>
-                      <td><span class="badge badge--ok">사용</span></td>
-                      <td class="mono" style="text-align: right">2</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="아이스 커피 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="아이스 커피 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                    <tr data-node="americano" style="cursor: pointer">
-                      <td><span class="subtle" style="margin-left: 6px">└ </span>아메리카노</td>
-                      <td><span class="badge badge--ok">사용</span></td>
-                      <td class="mono" style="text-align: right">1</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="아메리카노 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="아메리카노 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                    <tr data-node="coldbrew2" style="cursor: pointer">
-                      <td><span class="subtle" style="margin-left: 6px">└ </span>콜드브루</td>
-                      <td><span class="badge badge--ok">사용</span></td>
-                      <td class="mono" style="text-align: right">1</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="콜드브루 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="콜드브루 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                    <tr data-node="latte2" style="cursor: pointer">
-                      <td><b>라떼</b></td>
-                      <td><span class="badge badge--ok">사용</span></td>
-                      <td class="mono" style="text-align: right">1</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="라떼 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="라떼 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                    <tr data-node="cafelatte" style="cursor: pointer">
-                      <td><span class="subtle" style="margin-left: 6px">└ </span>카페라떼</td>
-                      <td><span class="badge badge--ok">사용</span></td>
-                      <td class="mono" style="text-align: right">1</td>
-                      <td style="text-align: center; white-space: nowrap; width: 76px"><span style="display: inline-flex; gap: 2px"><button class="iconbtn" type="button" aria-label="카페라떼 위로" title="위로" data-icon="up" data-icon-size="13"></button><button class="iconbtn" type="button" aria-label="카페라떼 아래로" title="아래로" data-icon="down" data-icon-size="13"></button></span></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <p class="note" style="margin: 0; padding: 12px var(--s-5)">
-                <span data-icon="info" data-icon-size="14"></span>
-                <span>고른 줄은 회색 바탕과 왼쪽 선으로 보인다. 2단계 분류는 1단계 분류 아래에만 만든다.</span>
-              </p>
-            </section>
-            <div class="stack">
-              <section class="panel">
-                <div class="panel__head">
-                  <h2 class="t-h2">분류 설정</h2>
-                  <span class="badge badge--quiet" data-f="lvl">1단계</span>
-                  <div class="panel__end">
-                    <button class="btn btn--secondary btn--sm" type="button" data-open="pop-cl-del" data-f="delbtn">분류 삭제</button>
-                    <button class="btn btn--primary btn--sm" type="button">저장</button>
-                  </div>
-                </div>
-                <div class="panel__body">
-                  <dl class="kv">
-                    <dt>분류명 <span class="risk">*</span></dt><dd><input class="input" data-f="name" maxlength="30" aria-label="분류명" style="width: 100%; max-width: 320px; padding-left: 10px" /></dd>
-                    <dt>분류 코드</dt><dd class="mono" data-f="code">-</dd>
-                    <dt>상위 분류</dt><dd data-f="parent">-</dd>
-                    <dt>상태</dt><dd><span class="inline" style="gap: 6px; flex-wrap: nowrap"><button class="toggle" type="button" aria-pressed="true" aria-label="분류 사용 상태" data-f="use"></button><span data-f="usetext">사용</span></span></dd>
-                  </dl>
-                </div>
-              </section>
-              <section class="panel">
-                <div class="panel__head">
-                  <h2 class="t-h2">배정 상품</h2>
-                  <span class="badge badge--quiet" data-f="count">0</span>
-                  <div class="panel__end">
-                    <button class="btn btn--secondary btn--sm" type="button" data-open="pop-cl-assign" data-f="assignbtn">상품 배정</button>
-                  </div>
-                </div>
-                <div class="tblwrap">
-                  <table class="tbl">
-                    <thead><tr><th scope="col">상품명</th><th scope="col">상품 코드</th><th scope="col">상태</th><th scope="col" style="width: 90px; text-align: center">빼기</th></tr></thead>
-                    <tbody data-f="rows"></tbody>
-                  </table>
-                </div>
-                <p class="note" style="margin: 0; padding: 12px var(--s-5)">
-                  <span data-icon="info" data-icon-size="14"></span>
-                  <span data-f="hint"></span>
-                </p>
-              </section>
-            </div>
-            </div>
-
-            <p class="note" style="margin-top: var(--s-4)">
-              <span data-icon="info" data-icon-size="14"></span>
-              <span>분류에 배정할 수 있는 상품은 이 카테고리 리스트의 상품 리스트에 담긴 상품뿐이다(PL-25).</span>
-            </p>
-
-          <div class="modal" id="pop-cl-assign" hidden role="dialog" aria-modal="true" aria-labelledby="pop-cl-assign-t">
-            <div class="modal__box" style="max-width: 640px">
-              <div class="modal__head">
-                <h2 class="t-h2" id="pop-cl-assign-t">상품 배정</h2>
-                <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
-              </div>
-              <div class="modal__body">
-                <div class="inputwrap">
-                  <input class="input" placeholder="상품명 · 상품 코드" aria-label="상품 검색" style="padding-left: 10px; padding-right: 36px" />
-                  <button class="iconbtn" type="button" aria-label="상품 검색" data-icon="search" data-icon-size="15" style="position: absolute; right: 1px"></button>
-                </div>
-                <p class="subtle" style="margin: 0"><span data-f="assigntarget">고른 분류</span>에 배정할 상품을 고릅니다. 여름 메뉴에 담긴 상품만 나옵니다.</p>
-                <div class="tblwrap" style="max-height: 300px; overflow-y: auto">
-                  <table class="tbl tbl--dense">
-                    <thead><tr><th scope="col" style="width: 40px"></th><th scope="col">상품명</th><th scope="col">상품 코드</th><th scope="col">상태</th><th scope="col">배정</th></tr></thead>
-                    <tbody>
-                      <tr class="dim"><td><span class="check" role="checkbox" aria-checked="true" disabled aria-label="아메리카노 이미 배정" data-icon="check" data-icon-size="11"></span></td><td>아메리카노</td><td class="mono">PD000001</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">배정됨 · 아메리카노</td></tr>
-                      <tr class="dim"><td><span class="check" role="checkbox" aria-checked="true" disabled aria-label="카페라떼 이미 배정" data-icon="check" data-icon-size="11"></span></td><td>카페라떼</td><td class="mono">PD000002</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">배정됨 · 카페라떼</td></tr>
-                      <tr class="dim"><td><span class="check" role="checkbox" aria-checked="true" disabled aria-label="콜드브루 이미 배정" data-icon="check" data-icon-size="11"></span></td><td>콜드브루</td><td class="mono">PD000004</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">배정됨 · 콜드브루</td></tr>
-                      <tr><td><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="흑당라떼" data-icon="check" data-icon-size="11"></span></td><td>흑당라떼</td><td class="mono">PD000005</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">미배정</td></tr>
-                      <tr><td><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="바닐라라떼" data-icon="check" data-icon-size="11"></span></td><td>바닐라라떼</td><td class="mono">PD000003</td><td><span class="badge badge--ok">활성</span></td><td class="subtle">미배정</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <div class="modal__foot">
-                <button class="btn btn--ghost" type="button" data-close>취소</button>
-                <button class="btn btn--primary" type="button" data-close>배정</button>
-              </div>
-            </div>
-          </div>
-          <div class="modal" id="pop-cl-add" hidden role="dialog" aria-modal="true" aria-labelledby="pop-cl-add-t">
-            <div class="modal__box">
-              <div class="modal__head">
-                <h2 class="t-h2" id="pop-cl-add-t"><span data-f="addtitle">1단계 분류 추가</span></h2>
-                <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
-              </div>
-              <div class="modal__body">
-                <p class="subtle" style="margin: 0" data-f="addparent">1단계 분류를 만듭니다.</p>
-                <div class="field">
-                  <label for="cl-addname">분류명 <span class="risk">*</span></label>
-                  <input class="input" id="cl-addname" maxlength="30" placeholder="분류명을 입력해 주세요" style="padding-left: 10px" />
-                </div>
-              </div>
-              <div class="modal__foot">
-                <button class="btn btn--ghost" type="button" data-close>취소</button>
-                <button class="btn btn--primary" type="button" data-close>추가</button>
-              </div>
-            </div>
-          </div>
-          <div class="modal" id="pop-cl-del" hidden data-show="delcat" role="dialog" aria-modal="true" aria-labelledby="pop-cl-del-t">
-            <div class="modal__box">
-              <div class="modal__head">
-                <h2 class="t-h2" id="pop-cl-del-t"><span data-f="deltitle">「라떼」 분류를 삭제하시겠습니까?</span></h2>
-                <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
-              </div>
-              <div class="modal__body">
-                <p style="margin: 0" data-f="delmsg">배정된 상품 3개의 배정이 풀립니다.</p>
-                <p style="margin: 0" class="subtle">상품 자체는 지워지지 않습니다.</p>
-              </div>
-              <div class="modal__foot">
-                <button class="btn btn--ghost" type="button" data-close>취소</button>
-                <button class="btn btn--primary" type="button" data-close>삭제</button>
-              </div>
-            </div>
-          </div>
-          <div class="modal" id="pop-cl-rename" hidden role="dialog" aria-modal="true" aria-labelledby="pop-cl-rename-t">
-            <div class="modal__box">
-              <div class="modal__head">
-                <h2 class="t-h2" id="pop-cl-rename-t">리스트 이름 수정</h2>
-                <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
-              </div>
-              <div class="modal__body">
-                <div class="field">
-                  <label for="cl-rn">리스트명 <span class="risk">*</span></label>
-                  <input class="input" id="cl-rn" value="여름 카테고리" maxlength="30" style="padding-left: 10px" />
-                </div>
-              </div>
-              <div class="modal__foot">
-                <button class="btn btn--ghost" type="button" data-close>취소</button>
-                <button class="btn btn--primary" type="button" data-close>저장</button>
-              </div>
-            </div>
-          </div>
-          <div class="modal" id="pop-cl-listnew" hidden data-show="newlist" role="dialog" aria-modal="true" aria-labelledby="pop-cl-listnew-t">
-            <div class="modal__box">
-              <div class="modal__head">
-                <h2 class="t-h2" id="pop-cl-listnew-t">카테고리 리스트 등록</h2>
-                <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
-              </div>
-              <div class="modal__body">
-                <div class="field">
-                  <label for="cl-ln">리스트명 <span class="risk">*</span></label>
-                  <input class="input" id="cl-ln" maxlength="30" placeholder="리스트명을 입력해 주세요" style="padding-left: 10px" />
-                </div>
-                <div class="field">
-                  <label for="cl-lp">상품 리스트 <span class="risk">*</span></label>
-                  <select class="select" id="cl-lp"><option selected>선택해 주세요</option><option>가을 메뉴(준비)</option></select>
-                  <span class="subtle" style="font-size: 13px">카테고리 리스트가 없는 상품 리스트만 고를 수 있습니다. 상품 리스트 하나에 카테고리 리스트는 하나입니다.</span>
-                </div>
-              </div>
-              <div class="modal__foot">
-                <button class="btn btn--ghost" type="button" data-close>취소</button>
-                <button class="btn btn--primary" type="button" data-close>등록</button>
-              </div>
-            </div>
-          </div>
-          <div class="modal" id="pop-cl-listdel" hidden data-show="dellist" role="dialog" aria-modal="true" aria-labelledby="pop-cl-listdel-t">
-            <div class="modal__box">
-              <div class="modal__head">
-                <h2 class="t-h2" id="pop-cl-listdel-t">「여름 카테고리」를 삭제하시겠습니까?</h2>
-                <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
-              </div>
-              <div class="modal__body">
-                <p style="margin: 0">카테고리 리스트가 실제로 삭제되고, 배정된 상품 3개의 배정이 함께 지워집니다.</p>
-                <p style="margin: 0" class="subtle">삭제하면 복구할 수 없습니다.</p>
-              </div>
-              <div class="modal__foot">
-                <button class="btn btn--ghost" type="button" data-close>취소</button>
-                <button class="btn btn--primary" type="button" data-close>삭제</button>
-              </div>
-            </div>
-          </div>
-          </div>
           </div>
         </div>
       </main>
     </div>
 
+    <!-- 삭제 확인 — 분류 · 카테고리 리스트 함께 쓴다 -->
+    <div class="modal" id="pop-del" hidden role="dialog" aria-modal="true" aria-labelledby="pdel-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="pdel-t" data-del-title></h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body" style="display: flex; flex-direction: column; gap: 6px"><p style="margin: 0" data-del-msg></p><p class="subtle" style="margin: 0" data-del-sub></p></div>
+        <div class="modal__foot">
+          <button class="btn btn--ghost" type="button" data-close>취소</button>
+          <button class="btn btn--primary" type="button" data-close data-del-yes>삭제</button>
+        </div>
+      </div>
+    </div>
+    <!-- 알림 · 확인 — ① 상품이 배정된 1단계에 2단계를 만들려 할 때 ② 배정 상품 모두 빼기 -->
+    <div class="modal" id="pop-ask" hidden role="alertdialog" aria-modal="true" aria-labelledby="pask-t" aria-describedby="pask-d">
+      <div class="modal__box" style="max-width: 460px">
+        <div class="modal__head">
+          <h2 class="t-h2" id="pask-t" data-ask-title></h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body" style="display: flex; flex-direction: column; gap: 6px"><p style="margin: 0" id="pask-d" data-ask-msg></p><p class="subtle" style="margin: 0" data-ask-sub></p></div>
+        <div class="modal__foot">
+          <button class="btn btn--ghost" type="button" data-close>취소</button>
+          <button class="btn btn--primary" type="button" data-close data-ask-yes></button>
+        </div>
+      </div>
+    </div>
+    <!-- 카테고리 리스트 등록 — 카테고리 리스트가 없는 상품 리스트만(PL-25) -->
+    <div class="modal" id="pop-listnew" hidden role="dialog" aria-modal="true" aria-labelledby="pln-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="pln-t">카테고리 리스트 등록</h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body" style="display: flex; flex-direction: column; gap: var(--s-4)">
+          <div class="field"><label for="ln-name">리스트명 <span class="req">*</span></label><input class="input" id="ln-name" maxlength="30" /><span class="err" data-ln-err hidden></span></div>
+          <div class="field"><label for="ln-plq">상품 리스트 <span class="req">*</span></label>
+            <div class="inputwrap"><span data-icon="search" data-icon-size="15"></span><input class="input" id="ln-plq" placeholder="상품 리스트 찾기" autocomplete="off" aria-controls="ln-pllist" /></div>
+            <div class="cz-pick__list" id="ln-pllist" role="listbox" aria-label="카테고리 리스트가 없는 상품 리스트" style="max-height: 180px; border: 1px solid var(--hairline); border-radius: 8px; padding: 4px"></div>
+            <span class="err" data-ln-plerr hidden></span>
+          </div>
+        </div>
+        <div class="modal__foot">
+          <button class="btn btn--ghost" type="button" data-close>취소</button>
+          <button class="btn btn--primary" type="button" data-ln-yes>등록</button>
+        </div>
+      </div>
+    </div>
+
     <script src="../assets/app.js"></script>
     <script src="../assets/auth.js"></script>
     <script>
-      /* 목업 전용 — 왼쪽 트리 줄을 누르면 오른쪽 「분류 설정」 · 「배정 상품」을 그 분류 것으로 바꾼다. 실제 화면은 서버가 준다.
-         목업 상태 줄의 「2단계 고름」 · 「분류 삭제 확인」은 2단계 분류를 고른 채로 보여 준다. */
+      /* 목업 전용 — 데이터는 카테고리 정보 관리 목업과 같다 */
       (function () {
-        var D = {"cs": {"first": "coffee", "sub": "latte", "tree": {"coffee": {"name": "커피", "lvl": 1, "code": "SC0001", "use": true, "parent": null, "items": [], "kids": ["espresso", "coldbrew"]}, "espresso": {"name": "에스프레소", "lvl": 2, "code": "SC0011", "use": true, "parent": "coffee", "items": ["PD000001"], "kids": []}, "coldbrew": {"name": "콜드브루", "lvl": 2, "code": "SC0012", "use": true, "parent": "coffee", "items": ["PD000004"], "kids": []}, "noncoffee": {"name": "논커피", "lvl": 1, "code": "SC0002", "use": true, "parent": null, "items": [], "kids": ["latte", "season"]}, "latte": {"name": "라떼", "lvl": 2, "code": "SC0021", "use": true, "parent": "noncoffee", "items": ["PD000002", "PD000003", "PD000005"], "kids": []}, "season": {"name": "시즌", "lvl": 2, "code": "SC0022", "use": false, "parent": "noncoffee", "items": ["PD000009"], "kids": []}, "bakery": {"name": "베이커리", "lvl": 1, "code": "SC0003", "use": true, "parent": null, "items": ["PD000006"], "kids": []}}}, "cl": {"first": "ice", "sub": "cafelatte", "tree": {"ice": {"name": "아이스 커피", "lvl": 1, "code": "CL0001", "use": true, "parent": null, "items": [], "kids": ["americano", "coldbrew2"]}, "americano": {"name": "아메리카노", "lvl": 2, "code": "CL0011", "use": true, "parent": "ice", "items": ["PD000001"], "kids": []}, "coldbrew2": {"name": "콜드브루", "lvl": 2, "code": "CL0012", "use": true, "parent": "ice", "items": ["PD000004"], "kids": []}, "latte2": {"name": "라떼", "lvl": 1, "code": "CL0002", "use": true, "parent": null, "items": [], "kids": ["cafelatte"]}, "cafelatte": {"name": "카페라떼", "lvl": 2, "code": "CL0021", "use": true, "parent": "latte2", "items": ["PD000002"], "kids": []}}}}, P = {"PD000001": {"name": "아메리카노", "status": "활성"}, "PD000002": {"name": "카페라떼", "status": "활성"}, "PD000003": {"name": "바닐라라떼", "status": "활성"}, "PD000004": {"name": "콜드브루", "status": "활성"}, "PD000005": {"name": "흑당라떼", "status": "활성"}, "PD000006": {"name": "크루아상", "status": "활성"}, "PD000009": {"name": "딸기라떼", "status": "비활성"}, "PD000010": {"name": "시즌 밤라떼", "status": "비활성"}, "PD000011": {"name": "치즈케익", "status": "활성"}, "PD000012": {"name": "아메리카노 2잔 + 치즈케익 세트", "status": "비활성"}};
-        function badge(s) { return s === "활성" ? '<span class="badge badge--ok">활성</span>' : '<span class="badge badge--quiet">비활성</span>'; }
-        function pick(sid, id) {
-          var sc = document.getElementById(sid), T = D[sid].tree, n = T[id];
-          if (!n) return;
-          function f(k) { return sc.querySelector('[data-f="' + k + '"]'); }
-          sc.querySelectorAll("[data-node]").forEach(function (tr) { tr.classList.toggle("cur", tr.dataset.node === id); });
-          sc.dataset.node = id;
-          f("lvl").textContent = n.lvl + "단계";
-          f("name").value = n.name;
-          f("code").textContent = n.code;
-          f("parent").textContent = n.parent ? T[n.parent].name : "-";
-          f("use").setAttribute("aria-pressed", String(n.use));
-          f("usetext").textContent = n.use ? "사용" : "미사용";
-          var rows = [], hasKids = n.kids.length > 0, total = n.items.length;
-          n.items.forEach(function (c) { rows.push([c, null]); });
-          n.kids.forEach(function (k) { T[k].items.forEach(function (c) { rows.push([c, T[k].name]); total++; }); });
-          f("count").textContent = rows.length;
-          f("rows").innerHTML = rows.length ? rows.map(function (r) {
-            var p = P[r[0]];
-            return "<tr><td><a class=\"tlink\" href=\"products-detail.html\">" + p.name + "</a>" + (r[1] ? " <span class=\"subtle\">" + r[1] + "</span>" : "") + "</td><td class=\"mono\">" + r[0] + "</td><td>" + badge(p.status) + "</td><td style=\"text-align: center\">" +
-              (r[1] ? "<span class=\"subtle\">-</span>" : "<button class=\"btn btn--secondary btn--sm\" type=\"button\">빼기</button>") + "</td></tr>";
-          }).join("") : "<tr><td colspan=\"4\" style=\"height: 92px; text-align: center; color: #999999; white-space: normal\">배정된 상품이 없습니다.</td></tr>";
-          f("hint").textContent = hasKids ? "이 분류에 배정한 상품과 하위 분류의 상품을 함께 보여 준다. 하위 분류의 상품은 그 분류에서 뺀다." : "상품 하나는 여러 분류에 배정할 수 있다. 빼도 단위 상품은 그대로 남는다.";
-          var a2 = f("add2");
-          a2.disabled = n.lvl !== 1;
-          a2.title = n.lvl === 1 ? "" : "1단계 분류를 고르면 2단계 분류를 추가할 수 있습니다.";
-          f("assigntarget").textContent = "「" + n.name + "」";
-          f("deltitle").textContent = "「" + n.name + "」 분류를 삭제하시겠습니까?";
-          f("delmsg").textContent = (hasKids ? "하위 분류 " + n.kids.length + "개가 함께 삭제되고, " : "") + "배정된 상품 " + total + "개의 배정이 풀립니다.";
+        var P = { PD000001: ["아메리카노", "활성"], PD000002: ["카페라떼", "활성"], PD000003: ["바닐라라떼", "활성"], PD000004: ["콜드브루", "활성"], PD000005: ["흑당라떼", "활성"], PD000006: ["크루아상", "활성"],
+          PD000009: ["딸기라떼", "비활성"], PD000010: ["시즌 밤라떼", "비활성"], PD000011: ["치즈케익", "활성"], PD000012: ["아메리카노 2잔 + 치즈케익 세트", "비활성"] };
+        function N(name, code, lvl, parent, items, kids, use) { return { name: name, code: code, lvl: lvl, parent: parent || null, items: (items || []).slice().sort(), kids: kids || [], use: use !== false }; }
+        var S = {
+          std: { prefix: "SC", seq: 30, pool: Object.keys(P), order: ["coffee", "noncoffee", "bakery"], sel: "coffee", nodes: {
+            coffee: N("커피", "SC0001", 1, null, [], ["espresso", "coldbrew"]), espresso: N("에스프레소", "SC0011", 2, "coffee", ["PD000001", "PD000002"]), coldbrew: N("콜드브루", "SC0012", 2, "coffee", ["PD000004"]),
+            noncoffee: N("논커피", "SC0002", 1, null, [], ["latte", "season"]), latte: N("라떼", "SC0021", 2, "noncoffee", ["PD000002", "PD000003", "PD000005"]), season: N("시즌", "SC0022", 2, "noncoffee", ["PD000009", "PD000001"], [], false),
+            bakery: N("베이커리", "SC0003", 1, null, ["PD000006"]) } },
+          lists: {
+            summer: { name: "여름 카테고리", code: "CT000002", plist: "여름 메뉴", use: true, prefix: "CL", seq: 30, pool: ["PD000001", "PD000002", "PD000003", "PD000004", "PD000005"], order: ["ice", "latte2"], sel: "ice", nodes: {
+              ice: N("아이스 커피", "CL0001", 1, null, [], ["americano", "coldbrew2"]), americano: N("아메리카노", "CL0011", 2, "ice", ["PD000001"]), coldbrew2: N("콜드브루", "CL0012", 2, "ice", ["PD000004"]),
+              latte2: N("라떼", "CL0002", 1, null, [], ["cafelatte"]), cafelatte: N("카페라떼", "CL0021", 2, "latte2", ["PD000002"]) } },
+            basic: { name: "기본 카테고리", code: "CT000001", plist: "기본 메뉴", use: true, prefix: "CL", seq: 60, pool: ["PD000001", "PD000002", "PD000003", "PD000004", "PD000005"], order: ["coffee3", "latte3"], sel: "coffee3", nodes: {
+              coffee3: N("커피", "CL0101", 1, null, [], ["americano3", "coldbrew3"]), americano3: N("아메리카노", "CL0111", 2, "coffee3", ["PD000001"]), coldbrew3: N("콜드브루", "CL0112", 2, "coffee3", ["PD000004"]),
+              latte3: N("라떼", "CL0102", 1, null, ["PD000002", "PD000003", "PD000005"]) } }
+          },
+          cur: "summer",
+          /* 카테고리 리스트가 아직 없는 상품 리스트 — 등록 때 고른다 */
+          freePl: [["가을 메뉴(준비)", ["PD000001", "PD000002", "PD000010"]]]
+        };
+        var S0 = JSON.stringify(S);   /* 목업 상태를 고를 때마다 처음 데이터로 되돌린다 */
+        var adding = { std: null, list: null };   /* 입력 줄: "root" 또는 1단계 id */
+        var closed = { std: {}, list: {} };        /* 접은 1단계 id */
+        function folded(k, id) { return !!closed[k][(k === "list" ? S.cur + ":" : "") + id]; }
+        function setFold(k, id, v) { closed[k][(k === "list" ? S.cur + ":" : "") + id] = v; }
+        var $ = function (s, r) { return (r || document).querySelector(s); };
+        var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
+        var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+        var ic = function (n, s) { return '<svg width="' + (s || 13) + '" height="' + (s || 13) + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; };
+        function toast(t) { var d = document.createElement("div"); d.className = "scopetoast"; d.setAttribute("role", "status"); d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2400); }
+        var root = function (k) { return $('[data-scope="' + k + '"]'); };
+        var sc = function (k) { return k === "std" ? S.std : S.lists[S.cur]; };
+        function ids(s) { var a = []; s.order.forEach(function (id) { a.push(id); a = a.concat(s.nodes[id].kids); }); return a; }
+        function assigned(s) { var m = {}; ids(s).forEach(function (id) { s.nodes[id].items.forEach(function (c) { (m[c] = m[c] || []).push(s.nodes[id].name); }); }); return m; }
+        function countOf(s, id) { var n = s.nodes[id]; return n.items.length + n.kids.reduce(function (t, k) { return t + s.nodes[k].items.length; }, 0); }
+        /* 미사용은 눈에 띄게 빨간 배지 — 미사용 분류에도 배정은 되지만 점포에는 보이지 않는다(2026-11-27 사용자 지정) */
+        var useTag = function (u) { return u ? "" : ' <span class="badge badge--risk">미사용</span>'; };
+        /* 회청 느낌표 동그라미 — 배정 상품 순서 안내 앞 */
+        var stBadge = function (st) { return st === "활성" ? '<span class="badge badge--ok">활성</span>' : '<span class="badge badge--quiet">비활성</span>'; };
+
+        /* ---------- 틀 ---------- */
+        function frame(k) {
+          var listTop = k === "list" ? '<div class="cz-pickrow"><span class="cz-pickrow__lbl">카테고리 리스트</span>' +
+            '<div class="cz-pick" data-lpick><button type="button" class="cz-pick__btn" data-lpick-btn aria-haspopup="listbox" aria-expanded="false" aria-label="카테고리 리스트 고르기"><span data-lpick-label></span>' + ic("down", 15) + "</button>" +
+            '<div class="cz-pick__pop" data-lpick-pop hidden><div class="inputwrap"><span data-icon="search" data-icon-done="1">' + ic("search", 15) + '</span><input class="input" data-lpick-q role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="lpick-list" placeholder="리스트명 · 상품 리스트 · 코드" autocomplete="off" aria-label="카테고리 리스트 찾기" /></div>' +
+            '<div class="cz-pick__count" data-lpick-count></div><div class="cz-pick__list" id="lpick-list" role="listbox" aria-label="카테고리 리스트" data-lpick-list></div></div></div>' +
+            '<button class="btn btn--secondary" type="button" data-open="pop-listnew" data-listnew>' + ic("plus", 14) + "카테고리 리스트 등록</button></div>" +
+            '<section class="panel" data-listinfo><div class="panel__head"><h2 class="t-h2">리스트 정보</h2><div class="panel__end"><button class="btn btn--secondary btn--sm" type="button" data-list-del>리스트 삭제</button><button class="btn btn--primary btn--sm" type="button" data-list-save>저장</button></div></div>' +
+            '<div class="panel__body"><dl class="cz-kv"><dt>리스트명 <span class="risk">*</span></dt><dd><input class="input" data-list-name maxlength="30" aria-label="리스트명" /></dd><dt>상태</dt><dd><span class="inline" style="gap: 6px"><span class="toggle" role="switch" tabindex="0" aria-label="카테고리 리스트 상태" data-list-use></span><span class="cz-usetext" data-list-usetext></span></span></dd>' +
+            '<dt>상품 리스트</dt><dd><a class="tlink" data-list-pl href="product-lists-detail.html"></a></dd><dt>리스트 코드</dt><dd class="mono" data-list-code></dd></dl></div></section>' : "";
+          root(k).innerHTML = listTop +
+            '<div class="cz-miss" data-miss hidden></div>' +
+            '<div class="cz-grid" data-grid>' +
+            '<section class="panel"><div class="panel__head"><h2 class="t-h2" data-tree-title></h2><span class="badge badge--quiet" data-tree-n></span><div class="panel__end"><button class="tbtn" type="button" data-fold-all="open">모두 펼치기</button><span class="subtle">·</span><button class="tbtn" type="button" data-fold-all="close">모두 접기</button></div></div>' +
+            '<div class="cz-tree" data-tree></div><button type="button" class="cz-addbtn" data-add-root>' + ic("plus", 14) + "1단계 분류 추가</button></section>" +
+            '<div class="cz-side">' +
+            '<section class="panel"><div class="panel__head"><h2 class="t-h2">분류 설정</h2><span class="badge badge--quiet" data-lvl></span><span class="cz-path" data-path></span><div class="panel__end"><button class="btn btn--secondary btn--sm" type="button" data-node-del>분류 삭제</button><button class="btn btn--primary btn--sm" type="button" data-node-save>저장</button></div></div>' +
+            '<div class="panel__body" data-setting></div></section>' +
+            '<section class="panel" data-asg-panel><div class="panel__head"><h2 class="t-h2">배정 상품</h2><span class="badge badge--quiet" data-asg-n></span><div class="panel__end"><button class="btn btn--secondary btn--sm" type="button" data-order-reset>등록순으로</button><button class="btn btn--secondary btn--sm" type="button" data-unassign-all>모두 빼기</button></div></div>' +
+            '<div class="panel__body" style="display: flex; flex-direction: column; gap: var(--s-3)">' +
+            '<div class="addr__q" data-asg-ac style="max-width: 460px"><span data-icon="plus" data-icon-done="1">' + ic("plus", 15) + '</span><input class="input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="상품 배정" placeholder="상품명 또는 상품 코드로 배정" autocomplete="off" /><div class="addr__list spick__list" role="listbox" aria-label="배정할 수 있는 상품" hidden></div></div>' +
+            '<div class="tblwrap"><table class="tbl"><thead><tr><th scope="col" style="width: 96px; text-align: center">순서</th><th scope="col">상품</th><th scope="col">분류</th><th scope="col">상태</th><th scope="col" style="width: 80px; text-align: center"></th></tr></thead><tbody data-asg></tbody></table></div>' +
+            '<p class="cz-empty" data-asg-empty hidden>배정된 상품이 없습니다.</p></div></section></div></div>' +
+            '<section class="panel" data-noscope hidden><div class="empty"><span class="empty__ic" data-icon="list" data-icon-size="22"></span><p>등록된 카테고리 리스트가 없습니다.</p><button class="btn btn--primary btn--sm" type="button" data-open="pop-listnew">카테고리 리스트 등록</button></div></section>';
         }
-        Object.keys(D).forEach(function (sid) {
-          var sc = document.getElementById(sid);
-          sc.addEventListener("click", function (e) {
-            var tr = e.target.closest("[data-node]");
-            if (tr && !e.target.closest(".iconbtn")) pick(sid, tr.dataset.node);
-            var add = e.target.closest("[data-add]");
-            if (add) {
-              var n = D[sid].tree[sc.dataset.node], two = add.dataset.add === "2";
-              sc.querySelector('[data-f="addtitle"]').textContent = two ? "2단계 분류 추가" : "1단계 분류 추가";
-              sc.querySelector('[data-f="addparent"]').textContent = two ? "「" + n.name + "」 아래에 2단계 분류를 만듭니다." : "1단계 분류를 만듭니다.";
-            }
-            var st = e.target.closest("[data-demo] [data-state]");
-            if (st) pick(sid, st.dataset.state === "base" ? D[sid].first : (/^(sub|del|delcat)$/.test(st.dataset.state) ? D[sid].sub : sc.dataset.node));
+
+        /* ---------- 그리기 ---------- */
+        function draw(k) {
+          var r = root(k), s = sc(k);
+          if (k === "list") drawLists();
+          var none = k === "list" && !s;
+          $("[data-grid]", r).hidden = none; $("[data-noscope]", r).hidden = !none;
+          if (k === "list") $("[data-listinfo]", r).hidden = none;
+          $("[data-miss]", r).hidden = true;
+          if (none) return;
+          if (s.sel && !s.nodes[s.sel]) s.sel = s.order[0] || null;
+          drawTree(k); drawSide(k); drawMiss(k);
+        }
+        function drawLists() {
+          var r = root("list"), keys = Object.keys(S.lists);
+          $("[data-lists-count]").textContent = keys.length;
+          var cur = S.lists[S.cur];
+          $("[data-lpick]", r).hidden = !keys.length;
+          $("[data-lpick-label]", r).innerHTML = cur ? "<b>" + esc(cur.name) + "</b><small>" + esc(cur.plist) + " · " + cur.code + "</small>" + (cur.use ? "" : '<span class="badge badge--risk">미사용</span>') : "";
+          var l = cur; if (!l) return;   /* 리스트 없음 — 선택칸을 숨기고 [카테고리 리스트 등록]만 남긴다 */
+          $("[data-list-name]", r).value = l.name;
+          $("[data-list-use]", r).setAttribute("aria-pressed", String(l.use));
+          $("[data-list-usetext]", r).textContent = l.use ? "사용" : "미사용";
+          $("[data-list-usetext]", r).classList.toggle("is-off", !l.use);
+          $("[data-list-pl]", r).textContent = l.plist + " ›";
+          $("[data-list-pl]", r).href = "product-lists-detail.html" + (l.plist.indexOf("가을") === 0 ? "?state=nocat" : "");
+          $("[data-list-code]", r).textContent = l.code;
+        }
+        function drawTree(k) {
+          var r = root(k), s = sc(k), out = [];
+          $("[data-tree-title]", r).textContent = k === "std" ? "표준 카테고리" : s.name + " 분류";
+          $("[data-tree-n]", r).textContent = "분류 " + ids(s).length;
+          function row(id) {
+            var n = s.nodes[id], open = !folded(k, id);
+            return '<div class="cz-row cz-row--' + n.lvl + (n.use ? "" : " is-off") + '" data-node="' + id + '" data-parent="' + (n.parent || "") + '" draggable="true" aria-current="' + (id === s.sel) + '" tabindex="0" title="끌어서 순서를 바꿉니다 (Alt + ↑ ↓)">' +
+              '<span class="cz-grip" aria-hidden="true">⋮⋮</span>' +
+              (n.lvl === 1 ? '<button type="button" class="cz-caret' + (n.kids.length ? "" : " cz-caret--none") + '" data-fold aria-expanded="' + open + '" aria-label="' + esc(n.name) + (open ? " 접기" : " 펼치기") + '">' + ic("down", 14) + "</button>" : "") +
+              '<span class="cz-row__name">' + esc(n.name) + useTag(n.use) + (n.lvl === 1 && !open && n.kids.length ? ' <span class="subtle" style="font-weight: 400; font-size: 12px">하위 ' + n.kids.length + "</span>" : "") + '</span><span class="cz-row__n">' + countOf(s, id) + "개</span>" +
+              '<span class="cz-row__act">' + (n.lvl === 1 ? '<button type="button" class="cz-mini" data-add-sub aria-label="' + esc(n.name) + ' 아래에 2단계 분류 추가" title="2단계 분류 추가">' + ic("plus") + "</button>" : "") + "</span></div>";
+          }
+          var addRow = function (lvl, parent) { return '<div class="cz-addrow cz-addrow--' + lvl + '"><input class="input" data-add-input data-parent="' + (parent || "") + '" maxlength="30" placeholder="' + (lvl === 1 ? "1단계" : "2단계") + ' 분류 이름" aria-label="새 분류 이름" /><button class="btn btn--primary btn--sm" type="button" data-add-ok>추가</button><button class="btn btn--ghost btn--sm" type="button" data-add-cancel>취소</button></div>'; };
+          s.order.forEach(function (id) {
+            out.push(row(id));
+            if (folded(k, id) && adding[k] !== id) return;
+            s.nodes[id].kids.forEach(function (kid) { out.push(row(kid)); });
+            if (adding[k] === id) out.push(addRow(2, id));
           });
-          pick(sid, D[sid].first);
+          if (adding[k] === "root") out.push(addRow(1));
+          if (!s.order.length && adding[k] !== "root") out.push('<p class="cz-empty">등록된 분류가 없습니다.</p>');
+          $("[data-tree]", r).innerHTML = out.join("");
+          var inp = $("[data-add-input]", r); if (inp) inp.focus();
+        }
+        function drawSide(k) {
+          var r = root(k), s = sc(k), n = s.nodes[s.sel], has = !!n;
+          $$("[data-node-del], [data-node-save]", r).forEach(function (b) { b.disabled = !has; });
+          $("[data-asg-ac]", r).hidden = !has;
+          /* 모두 빼기 — 이 분류에 배정한 상품을 모두 뺀다 */
+          var ub = $("[data-unassign-all]", r); ub.disabled = !has || !n.items.length;
+          /* 등록순으로 — 상품이 2개 미만이면 되돌릴 순서가 없다 */
+          $("[data-order-reset]", r).disabled = !has || n.items.length < 2;
+
+          if (!has) {
+            $("[data-asg-panel]", r).hidden = false;
+            $("[data-lvl]", r).textContent = ""; $("[data-path]", r).textContent = "";
+            $("[data-setting]", r).innerHTML = '<p class="cz-empty" style="padding: 8px 0">왼쪽에서 분류를 고르세요.</p>';
+            $("[data-asg]", r).innerHTML = ""; $("[data-asg-n]", r).textContent = "0"; $("[data-asg-empty]", r).hidden = false;
+            $("[data-asg]", r).closest(".tblwrap").hidden = true;
+            return;
+          }
+          var par = n.parent ? s.nodes[n.parent] : null;
+          $("[data-lvl]", r).textContent = n.lvl + "단계";
+          $("[data-path]", r).textContent = (k === "list" ? s.name + " › " : "") + (par ? par.name + " › " : "") + n.name;
+          $("[data-setting]", r).innerHTML = '<dl class="cz-kv"><dt>분류명 <span class="risk">*</span></dt><dd class="full"><input class="input" data-node-name maxlength="30" aria-label="분류명" value="' + esc(n.name) + '" style="max-width: 360px" /><span class="err" data-node-err hidden></span></dd>' +
+            '<dt>상태</dt><dd><span class="inline" style="gap: 6px"><span class="toggle" role="switch" tabindex="0" aria-pressed="' + n.use + '" aria-label="분류 상태" data-node-use></span><span class="cz-usetext' + (n.use ? "" : " is-off") + '" data-node-usetext>' + (n.use ? "사용" : "미사용") + "</span></span></dd>" +
+            '<dt>분류 코드</dt><dd class="mono">' + n.code + "</dd><dt>상위 분류</dt><dd>" + (par ? esc(par.name) : '<span class="nil">-</span>') + "</dd><dt style=\"grid-column: 1\">하위 분류</dt><dd class=\"full\">" + (n.lvl === 1 && n.kids.length ? '<span class="inline" style="gap: 6px; flex-wrap: wrap">' + n.kids.map(function (kid) { return '<button type="button" class="cz-chip" style="padding: 3px 12px; cursor: pointer" data-go-node="' + kid + '">' + esc(s.nodes[kid].name) + useTag(s.nodes[kid].use) + ' <span class="subtle">' + s.nodes[kid].items.length + "개</span></button>"; }).join("") + "</span>" : '<span class="nil">-</span>') + "</dd></dl>";
+          /* 2단계가 있는 1단계는 상품을 배정하지 않는다 — 배정 상품 칸을 숨기고 2단계에서만 배정한다(2026-11-27 사용자 지정) */
+          var parentOnly = n.lvl === 1 && n.kids.length > 0;
+          $("[data-asg-panel]", r).hidden = parentOnly;
+          if (parentOnly) return;
+          drawAsg(k);
+        }
+        /* 배정 표만 다시 그린다 — 순서 바꾸기 · 등록순으로는 분류 설정 칸(저장 안 한 분류명 · 상태)을 건드리지 않는다 */
+        function drawAsg(k) {
+          var r = root(k), s = sc(k), n = s.nodes[s.sel];
+          var rows = n.items.map(function (c) { return [c, null]; });
+          $("[data-asg-n]", r).textContent = rows.length;
+          $("[data-asg]", r).innerHTML = rows.map(function (x, i) {
+            var p = P[x[0]];
+            /* 순서 칸 — 손잡이(⋮⋮) + 순번. 손잡이를 잡아 줄을 끌어 옮긴다 */
+            var ord = '<span class="cz-order"><span class="cz-grip" data-asg-grip tabindex="0" role="button" aria-label="' + esc(p[0]) + ' 순서 옮기기(Alt+↑ · ↓)" title="끌어서 순서를 바꿉니다">⋮⋮</span><b>' + (i + 1) + "</b></span>";
+            return '<tr draggable="true" data-asg-row="' + x[0] + '"><td style="text-align: center">' + ord + '</td><td><a class="tlink" style="font-weight: 600" href="products-detail.html?state=act">' + esc(p[0]) + '</a><div class="mono subtle" style="font-size: 12px">' + x[0] + "</div></td>" +
+              "<td>" + (x[1] ? '<span class="subtle">└ </span>' + esc(s.nodes[x[1]].name) : esc(n.name)) + "</td><td>" + stBadge(p[1]) + '</td><td style="text-align: center">' +
+              (x[1] ? '<button class="tbtn" type="button" data-go-node="' + x[1] + '" title="하위 분류의 상품은 그 분류에서 뺍니다">이동</button>' : '<button class="tbtn" type="button" data-unassign="' + x[0] + '">빼기</button>') + "</td></tr>";
+          }).join("");
+          $("[data-asg-empty]", r).hidden = rows.length > 0;
+          $("[data-asg]", r).closest(".tblwrap").hidden = rows.length === 0;
+        }
+        var onlyMiss = { std: false, list: false };   /* 배정 검색을 미배정 상품만으로 거르는 중 */
+        /* 「모두 보기」 — 미배정 상품 목록 화면으로 간다. 표준은 상품 목록의 「미배정만」, 카테고리 리스트는 그 상품 리스트 상세의 「미배정만」(2026-11-27 사용자 지정) */
+        function missHref(k) {
+          if (k === "std") return "products.html?state=unassigned";
+          var pl = sc(k).plist;
+          return "product-lists-detail.html?" + (pl.indexOf("가을") === 0 ? "state=nocat&" : "") + "only=none";
+        }
+        /* 미배정 상품 — 카테고리 리스트는 어느 분류에도 배정되지 않은 상품.
+           표준 카테고리는 상품 등록 때 분류를 꼭 고르므로, 그 분류가 삭제되었거나(배정이 풀림) 미사용인 상품이다 —
+           배정된 분류가 모두 미사용이거나 상위 1단계가 미사용이면 센다(2026-12-09 기초정보 회의) */
+        function missOf(k, s) {
+          if (k !== "std") { var m = assigned(s); return s.pool.filter(function (c) { return !m[c]; }); }
+          var live = {};
+          ids(s).forEach(function (id) { var n = s.nodes[id], par = n.parent ? s.nodes[n.parent] : null; if (n.use && (!par || par.use)) n.items.forEach(function (c) { live[c] = true; }); });
+          return s.pool.filter(function (c) { return !live[c]; });
+        }
+        function drawMiss(k) {
+          var r = root(k), s = sc(k);
+          var miss = missOf(k, s);
+          var el = $("[data-miss]", r);
+          el.hidden = !miss.length;
+          var chip = function (c) { return '<span class="cz-chip">' + esc(P[c][0]) + ' <button type="button" data-quick-assign="' + c + '" title="지금 고른 분류에 배정">배정</button></span>'; };
+          var LIMIT = 3, shown = miss.slice(0, LIMIT);
+          el.innerHTML = miss.length ? ic("warn", 16) + (k === "std" ? "<span>분류가 삭제되었거나 미사용인 상품 <b>" + miss.length + "개</b>는 단위 상품 방식 점포에 보이지 않습니다.</span>" : "<span>카테고리에 배정되지 않은 상품 <b>" + miss.length + "개</b>는 이 리스트를 쓰는 점포에 보이지 않습니다.</span>") +
+            shown.map(chip).join("") + (miss.length > LIMIT ? '<a class="tlink" data-miss-all href="' + missHref(k) + '">외 ' + (miss.length - LIMIT) + "개 · 모두 보기 ›</a>" : "")
+            : "";
+        }
+
+        /* ---------- 동작 ---------- */
+        var askFn = null;
+        function ask(title, msg, sub, yes, fn) {
+          $("[data-ask-title]").textContent = title; $("[data-ask-msg]").textContent = msg; $("[data-ask-sub]").textContent = sub || "";
+          $("[data-ask-yes]").textContent = yes; askFn = fn; $("#pop-ask").hidden = false;
+        }
+        /* 2단계 추가 — 1단계에 직접 배정한 상품이 있으면 막고 알린다. 상품은 1단계와 2단계에 함께 둘 수 없어서다(2026-11-27 사용자 지정).
+           알림창에서 [상품 모두 빼고 2단계 추가]를 누르면 1단계 상품을 모두 빼고 입력 줄을 연다 */
+        function openSub(k, pid) { var s = sc(k); s.sel = pid; adding[k] = pid; setFold(k, pid, false); drawTree(k); drawSide(k); drawMiss(k); }
+        function addSub(k, pid) {
+          var n = sc(k).nodes[pid];
+          if (!n.items.length) { openSub(k, pid); return; }
+          sc(k).sel = pid; drawTree(k); drawSide(k);
+          ask("2단계 분류를 만들 수 없습니다", "「" + n.name + "」에 배정된 상품 " + n.items.length + "개를 모두 빼야 2단계 분류를 만들 수 있습니다.", "뺀 상품은 2단계 분류를 만든 뒤 다시 배정해 주세요.", "상품 모두 빼고 2단계 추가", function () {
+            var cnt = n.items.length; n.items = []; openSub(k, pid); toast("「" + n.name + "」에서 상품 " + cnt + "개를 뺐습니다. 2단계 분류 이름을 입력하세요.");
+          });
+        }
+        function addNode(k, name, parent) {
+          var s = sc(k), id = "n" + (++s.seq), lvl = parent ? 2 : 1;
+          s.nodes[id] = N(name, s.prefix + String(s.seq).padStart(4, "0"), lvl, parent);
+          if (parent) s.nodes[parent].kids.push(id); else s.order.push(id);
+          s.sel = id; adding[k] = null; draw(k);
+          toast("「" + name + "」 " + lvl + "단계 분류를 추가했습니다.");
+        }
+        function assign(k, code) {
+          var s = sc(k), n = s.nodes[s.sel];
+          if (!n) { toast("배정할 분류를 먼저 고르세요."); return; }
+          if (n.lvl === 1 && n.kids.length) { toast("「" + n.name + "」에는 2단계 분류가 있어 상품을 배정할 수 없습니다. 2단계 분류를 고른 뒤 배정하세요."); return; }
+          if (n.items.indexOf(code) > -1) return;
+          n.items.push(code); draw(k);
+          toast("「" + P[code][0] + "」을(를) 「" + n.name + "」에 배정했습니다.");
+        }
+        var pending = null;
+        function askDel(kind, k) {
+          var t = $("[data-del-title]"), m = $("[data-del-msg]"), sub = $("[data-del-sub]");
+          if (kind === "node") {
+            var s = sc(k), n = s.nodes[s.sel], total = countOf(s, s.sel);
+            t.textContent = "「" + n.name + "」 분류를 삭제하시겠습니까?";
+            m.textContent = (n.kids.length ? "하위 분류 " + n.kids.length + "개가 함께 삭제되고, " : "") + "배정된 상품 " + total + "개의 배정이 풀립니다.";
+            sub.textContent = "상품 자체는 지워지지 않습니다.";
+          } else {
+            var l = S.lists[S.cur], cnt = Object.keys(assigned(l)).length;
+            t.textContent = "「" + l.name + "」를 삭제하시겠습니까?";
+            m.textContent = "카테고리 리스트가 실제로 삭제되고, 분류 " + ids(l).length + "개와 배정된 상품 " + cnt + "개의 배정이 함께 지워집니다.";
+            sub.textContent = "삭제하면 복구할 수 없습니다.";
+          }
+          pending = { kind: kind, k: k };
+          $("#pop-del").hidden = false;
+        }
+        function doDel() {
+          if (!pending) return;
+          if (pending.kind === "node") {
+            var k = pending.k, s = sc(k), id = s.sel, n = s.nodes[id], nm = n.name;
+            n.kids.forEach(function (kid) { delete s.nodes[kid]; });
+            if (n.parent) { var ks = s.nodes[n.parent].kids; ks.splice(ks.indexOf(id), 1); s.sel = n.parent; }
+            else { s.order.splice(s.order.indexOf(id), 1); s.sel = s.order[0] || null; }
+            delete s.nodes[id]; draw(k); toast("「" + nm + "」 분류를 삭제했습니다.");
+          } else {
+            var nm2 = S.lists[S.cur].name, pl = S.lists[S.cur].plist, pool = S.lists[S.cur].pool;
+            delete S.lists[S.cur]; S.freePl.push([pl, pool]); S.cur = Object.keys(S.lists)[0] || null;
+            draw("list"); toast("「" + nm2 + "」를 삭제했습니다.");
+          }
+          pending = null;
+        }
+
+        document.addEventListener("click", function (e) {
+          var t = e.target, x, sr = t.closest("[data-scope]"), k = sr && sr.dataset.scope;
+          if ((x = t.closest("[data-del-yes]"))) { doDel(); return; }
+          if ((x = t.closest("[data-ask-yes]"))) { var fn = askFn; askFn = null; if (fn) fn(); return; }
+          if ((x = t.closest("[data-ln-yes]"))) { registerList(); return; }
+          if ((x = t.closest("[data-listnew]")) || (t.closest('[data-open="pop-listnew"]'))) { fillListNew(); }
+          if (!k) return;
+          var s = sc(k);
+          if ((x = t.closest("[data-fold]"))) { var fid = x.closest("[data-node]").dataset.node; setFold(k, fid, !folded(k, fid)); drawTree(k); return; }
+          if ((x = t.closest("[data-fold-all]"))) { s.order.forEach(function (id) { setFold(k, id, x.dataset.foldAll === "close"); }); drawTree(k); return; }
+          if ((x = t.closest("[data-add-sub]"))) { addSub(k, x.closest("[data-node]").dataset.node); return; }
+          if ((x = t.closest("[data-unassign-all]"))) {
+            var an = s.nodes[s.sel];
+            ask("「" + an.name + "」에 배정된 상품 " + an.items.length + "개를 모두 빼시겠습니까?", "이 분류에 직접 배정한 상품만 빠집니다.", "상품 자체는 지워지지 않습니다.", "모두 빼기", function () {
+              var cnt = an.items.length; an.items = []; draw(k); toast("「" + an.name + "」에서 상품 " + cnt + "개를 뺐습니다.");
+            });
+            return;
+          }
+          if ((x = t.closest("[data-add-root]"))) { adding[k] = "root"; drawTree(k); return; }
+          if ((x = t.closest("[data-add-cancel]"))) { adding[k] = null; drawTree(k); return; }
+          if ((x = t.closest("[data-add-ok]"))) { var inp = $("[data-add-input]", sr); if (inp.value.trim()) addNode(k, inp.value.trim(), inp.dataset.parent || null); else inp.focus(); return; }
+          if ((x = t.closest("[data-node]"))) { s.sel = x.dataset.node; drawTree(k); drawSide(k); return; }
+          if ((x = t.closest("[data-go-node]"))) { s.sel = x.dataset.goNode; drawTree(k); drawSide(k); return; }
+          if ((x = t.closest("[data-unassign]"))) { var nn = s.nodes[s.sel], c = x.dataset.unassign; nn.items.splice(nn.items.indexOf(c), 1); draw(k); toast("「" + P[c][0] + "」을(를) 뺐습니다. 상품은 그대로 남습니다."); return; }
+          if ((x = t.closest("[data-quick-assign]"))) { assign(k, x.dataset.quickAssign); return; }
+          if ((x = t.closest("[data-order-reset]"))) { var on2 = s.nodes[s.sel]; on2.items.sort(); drawAsg(k); toast("「" + on2.name + "」의 상품 순서를 등록순으로 되돌렸습니다."); return; }
+          if ((x = t.closest("[data-miss-off]"))) { onlyMiss[k] = false; var bx = $("[data-asg-ac]", sr); acOpen(bx); $("input", bx).focus(); return; }
+          if ((x = t.closest("[data-node-save]"))) {
+            var nd = s.nodes[s.sel], nmI = $("[data-node-name]", sr), er = $("[data-node-err]", sr);
+            if (!nmI.value.trim()) { er.innerHTML = ic("alert") + "분류명을 입력해 주세요."; er.hidden = false; nmI.focus(); return; }
+            nd.name = nmI.value.trim(); nd.use = $("[data-node-use]", sr).getAttribute("aria-pressed") === "true";
+            draw(k); toast("「" + nd.name + "」 분류를 저장했습니다."); return;
+          }
+          if ((x = t.closest("[data-node-del]"))) { askDel("node", k); return; }
+          if ((x = t.closest("[data-list-save]"))) {
+            var l = S.lists[S.cur], li = $("[data-list-name]", sr);
+            if (!li.value.trim()) { toast("리스트명을 입력해 주세요."); li.focus(); return; }
+            l.name = li.value.trim(); l.use = $("[data-list-use]", sr).getAttribute("aria-pressed") === "true";
+            draw("list"); toast("「" + l.name + "」를 저장했습니다."); return;
+          }
+          if ((x = t.closest("[data-list-del]"))) { askDel("list", "list"); return; }
+          /* 스위치는 app.js 가 이 처리 뒤에 바꾼다 — 바뀐 뒤 글자를 맞춘다 */
+          if ((x = t.closest("[data-node-use], [data-list-use]"))) setTimeout(function () {
+            var on = x.getAttribute("aria-pressed") === "true";
+            var txt = x.parentNode.querySelector("[data-node-usetext], [data-list-usetext]"); if (txt) { txt.textContent = on ? "사용" : "미사용"; txt.classList.toggle("is-off", !on); }
+          }, 0);
         });
+        document.addEventListener("keydown", function (e) {
+          var inp = e.target.closest && e.target.closest("[data-add-input]");
+          if (inp) { var k = inp.closest("[data-scope]").dataset.scope; if (e.key === "Enter") { e.preventDefault(); if (inp.value.trim()) addNode(k, inp.value.trim(), inp.dataset.parent || null); } else if (e.key === "Escape") { adding[k] = null; drawTree(k); } return; }
+          var row = e.target.closest && e.target.closest(".cz-row");
+          if (row && e.key === "Enter" && e.target === row) row.click();
+        });
+
+        /* ---------- 순서 — 끌어다 놓기 ----------
+           1단계끼리 옮기고(하위 분류는 함께 따라간다), 2단계는 같은 1단계 안에서만 옮긴다. 다른 1단계로 옮기거나 단계를 바꾸지 않는다.
+           놓을 자리는 마우스가 줄의 위쪽 반이면 그 줄 앞, 아래쪽 반이면 그 줄 뒤다. 키보드는 줄에서 Alt + ↑ ↓ */
+        var drag = null;
+        function sameGroup(s, a, b) { var na = s.nodes[a], nb = s.nodes[b]; return na && nb && a !== b && na.lvl === nb.lvl && (na.parent || "") === (nb.parent || ""); }
+        function clearMarks() { $$(".cz-row.drop-before, .cz-row.drop-after, .cz-row.drop-no").forEach(function (r) { r.classList.remove("drop-before", "drop-after", "drop-no"); }); }
+        function moveNode(k, id, target, after) {
+          var s = sc(k), n = s.nodes[id], arr = n.parent ? s.nodes[n.parent].kids : s.order;
+          arr.splice(arr.indexOf(id), 1);
+          var j = arr.indexOf(target) + (after ? 1 : 0);
+          arr.splice(j, 0, id);
+          drawTree(k);
+          var moved = $('[data-scope="' + k + '"] [data-node="' + id + '"]'); if (moved) moved.focus();
+        }
+        document.addEventListener("dragstart", function (e) {
+          var r = e.target.closest && e.target.closest(".cz-row[draggable]"); if (!r) return;
+          drag = { k: r.closest("[data-scope]").dataset.scope, id: r.dataset.node };
+          r.classList.add("is-dragging");
+          e.dataTransfer.effectAllowed = "move";
+          try { e.dataTransfer.setData("text/plain", drag.id); } catch (err) {}
+        });
+        document.addEventListener("dragover", function (e) {
+          if (!drag) return;
+          var r = e.target.closest && e.target.closest(".cz-row"); clearMarks();
+          if (!r || r.closest("[data-scope]").dataset.scope !== drag.k || r.dataset.node === drag.id) return;
+          if (!sameGroup(sc(drag.k), drag.id, r.dataset.node)) { r.classList.add("drop-no"); return; }
+          e.preventDefault(); e.dataTransfer.dropEffect = "move";
+          var b = r.getBoundingClientRect();
+          r.classList.add(e.clientY < b.top + b.height / 2 ? "drop-before" : "drop-after");
+        });
+        document.addEventListener("drop", function (e) {
+          if (!drag) return;
+          var r = e.target.closest && e.target.closest(".cz-row");
+          if (r && sameGroup(sc(drag.k), drag.id, r.dataset.node)) { e.preventDefault(); var b = r.getBoundingClientRect(); moveNode(drag.k, drag.id, r.dataset.node, e.clientY >= b.top + b.height / 2); }
+          clearMarks();
+        });
+        document.addEventListener("dragend", function () { clearMarks(); $$(".cz-row.is-dragging").forEach(function (r) { r.classList.remove("is-dragging"); }); drag = null; });
+
+        /* 배정 상품 순서 — 손잡이(⋮⋮)를 잡아 줄을 끌어 놓는다. 놓을 자리는 줄 위쪽 반이면 앞, 아래쪽 반이면 뒤. 키보드는 손잡이에서 Alt+↑ · ↓ */
+        var asgDrag = null, asgGrabbed = false;
+        function asgClear() { $$("tr.drop-before, tr.drop-after").forEach(function (r) { r.classList.remove("drop-before", "drop-after"); }); }
+        function moveItem(k, c, target, after) {
+          var s = sc(k), it = s.nodes[s.sel].items;
+          it.splice(it.indexOf(c), 1);
+          it.splice(it.indexOf(target) + (after ? 1 : 0), 0, c);
+          drawAsg(k);
+          var g = $('[data-scope="' + k + '"] [data-asg-row="' + c + '"] [data-asg-grip]'); if (g) g.focus();
+        }
+        document.addEventListener("mousedown", function (e) { asgGrabbed = !!(e.target.closest && e.target.closest("[data-asg-grip]")); });
+        document.addEventListener("dragstart", function (e) {
+          var r = e.target.closest && e.target.closest("[data-asg-row]"); if (!r) return;
+          if (!asgGrabbed) { e.preventDefault(); return; }
+          asgDrag = { k: r.closest("[data-scope]").dataset.scope, c: r.dataset.asgRow };
+          r.classList.add("is-dragging");
+          e.dataTransfer.effectAllowed = "move";
+          try { e.dataTransfer.setData("text/plain", asgDrag.c); } catch (err) {}
+        });
+        document.addEventListener("dragover", function (e) {
+          if (!asgDrag) return;
+          var r = e.target.closest && e.target.closest("[data-asg-row]"); asgClear();
+          if (!r || r.dataset.asgRow === asgDrag.c || r.closest("[data-scope]").dataset.scope !== asgDrag.k) return;
+          e.preventDefault(); e.dataTransfer.dropEffect = "move";
+          var b = r.getBoundingClientRect();
+          r.classList.add(e.clientY < b.top + b.height / 2 ? "drop-before" : "drop-after");
+        });
+        document.addEventListener("drop", function (e) {
+          if (!asgDrag) return;
+          var r = e.target.closest && e.target.closest("[data-asg-row]");
+          if (r && r.dataset.asgRow !== asgDrag.c && r.closest("[data-scope]").dataset.scope === asgDrag.k) { e.preventDefault(); var b = r.getBoundingClientRect(); moveItem(asgDrag.k, asgDrag.c, r.dataset.asgRow, e.clientY >= b.top + b.height / 2); }
+          asgClear();
+        });
+        document.addEventListener("dragend", function () { asgClear(); $$("tr.is-dragging").forEach(function (r) { r.classList.remove("is-dragging"); }); asgDrag = null; asgGrabbed = false; });
+        document.addEventListener("keydown", function (e) {
+          var g = e.target.closest && e.target.closest("[data-asg-grip]");
+          if (!g || !e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+          e.preventDefault();
+          var k = g.closest("[data-scope]").dataset.scope, s = sc(k), it = s.nodes[s.sel].items, c = g.closest("[data-asg-row]").dataset.asgRow, j = it.indexOf(c) + (e.key === "ArrowUp" ? -1 : 1);
+          if (j >= 0 && j < it.length) moveItem(k, c, it[j], e.key === "ArrowDown");
+        });
+        document.addEventListener("keydown", function (e) {
+          var r = e.target.classList && e.target.classList.contains("cz-row") ? e.target : null;
+          if (!r || !e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+          e.preventDefault();
+          var k = r.closest("[data-scope]").dataset.scope, s = sc(k), n = s.nodes[r.dataset.node], arr = n.parent ? s.nodes[n.parent].kids : s.order, i = arr.indexOf(r.dataset.node), j = i + (e.key === "ArrowUp" ? -1 : 1);
+          if (j < 0 || j >= arr.length) return;
+          moveNode(k, r.dataset.node, arr[j], e.key === "ArrowDown");
+        });
+
+        /* 상품 배정 찾기 칸 — 그 범위(표준: 모든 단위 상품, 리스트: 그 상품 리스트의 상품)에서 고른다. 이 분류에 이미 있으면 흐리게 */
+        function acOpen(box) {
+          var k = box.closest("[data-scope]").dataset.scope, s = sc(k), n = s.nodes[s.sel], m = assigned(s);
+          var q = $("input", box).value.trim().toLowerCase(), list = $(".addr__list", box);
+          var base = onlyMiss[k] ? missOf(k, s) : s.pool;
+          box._its = base.filter(function (c) { return !q || P[c][0].toLowerCase().indexOf(q) > -1 || c.toLowerCase().indexOf(q) > -1; });
+          box._at = box._its.findIndex(function (c) { return n.items.indexOf(c) < 0; });
+          list.id = list.id || "asg-" + k;
+          list.innerHTML = box._its.length ? box._its.map(function (c, i) {
+            var here = n.items.indexOf(c) > -1;
+            return '<div class="spick__opt" role="option" id="' + list.id + "-" + i + '" data-i="' + i + '" aria-selected="' + (i === box._at) + '"' + (here ? ' aria-disabled="true" style="opacity: 0.45; cursor: default"' : "") + '><span style="flex: 1">' + esc(P[c][0]) + '</span><span class="mono subtle">' + c + '</span><span class="subtle">' + (here ? "이 분류에 있음" : m[c] ? "배정됨 · " + esc(m[c].join(" · ")) : "미배정") + "</span></div>";
+          }).join("") : '<div class="addr__count">' + (onlyMiss[k] ? "조건에 맞는 미배정 상품이 없습니다." : k === "std" ? "맞는 단위 상품이 없습니다." : s.plist + "에 맞는 상품이 없습니다.") + "</div>";
+          if (onlyMiss[k]) list.insertAdjacentHTML("afterbegin", '<div class="addr__count" style="display: flex; align-items: center; gap: 8px">미배정 상품 ' + base.length + '개' + (q ? " 중 " + box._its.length + "개" : "") + '<button class="tbtn" type="button" data-miss-off style="margin-left: auto">전체 상품 보기</button></div>');
+          list.hidden = false; $("input", box).setAttribute("aria-expanded", "true");
+        }
+        function acClose(box) {
+          $(".addr__list", box).hidden = true; $("input", box).setAttribute("aria-expanded", "false");
+          var k = box.closest("[data-scope]").dataset.scope; onlyMiss[k] = false; $("input", box).placeholder = "상품명 또는 상품 코드로 배정";
+        }
+        function acPick(box, c) {
+          if (c == null) return;
+          var k = box.closest("[data-scope]").dataset.scope, n = sc(k).nodes[sc(k).sel]; if (n.items.indexOf(c) > -1) return;
+          var keep = onlyMiss[k];
+          $("input", box).value = ""; acClose(box); assign(k, c);
+          /* 미배정만 보던 중이면 이어서 고를 수 있게 다시 연다 */
+          if (keep) { var nb = $('[data-scope="' + k + '"] [data-asg-ac]'); if (nb && !nb.hidden) { onlyMiss[k] = true; $("input", nb).placeholder = "미배정 상품 찾기"; $("input", nb).focus(); acOpen(nb); } }
+        }
+        document.addEventListener("input", function (e) { var b = e.target.closest("[data-asg-ac]"); if (b) acOpen(b); });
+
+        document.addEventListener("focusin", function (e) { var b = e.target.closest("[data-asg-ac]"); if (b && e.target.matches("input")) acOpen(b); });
+        document.addEventListener("mousedown", function (e) {
+          if (e.target.closest("[data-asg-ac] [data-miss-off]")) { e.preventDefault(); return; }
+          var o = e.target.closest("[data-asg-ac] .spick__opt"), b = o && o.closest("[data-asg-ac]");
+          if (b) { e.preventDefault(); if (o.getAttribute("aria-disabled") !== "true") acPick(b, b._its[+o.dataset.i]); return; }
+          $$("[data-asg-ac]").forEach(function (x) { if (!x.contains(e.target)) acClose(x); });
+        });
+        document.addEventListener("keydown", function (e) {
+          var b = e.target.closest && e.target.closest("[data-asg-ac]"); if (!b || !b._its) return;
+          var list = $(".addr__list", b);
+          if (e.key === "Escape") { acClose(b); return; }
+          if (list.hidden || !b._its.length) return;
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault(); b._at = (b._at + (e.key === "ArrowDown" ? 1 : b._its.length - 1)) % b._its.length;
+            $$(".spick__opt", list).forEach(function (o, i) { o.setAttribute("aria-selected", i === b._at); });
+            e.target.setAttribute("aria-activedescendant", list.id + "-" + b._at);
+          } else if (e.key === "Enter") { e.preventDefault(); acPick(b, b._its[b._at]); }
+        });
+
+        /* ---------- 카테고리 리스트 찾기 선택칸 ---------- */
+        var lp = { at: 0, keys: [] };
+        function mark(t, q) { if (!q) return esc(t); var i = t.toLowerCase().indexOf(q); return i < 0 ? esc(t) : esc(t.slice(0, i)) + "<mark>" + esc(t.slice(i, i + q.length)) + "</mark>" + esc(t.slice(i + q.length)); }
+        function lpDraw() {
+          var r = root("list"), q = $("[data-lpick-q]", r).value.trim().toLowerCase(), all = Object.keys(S.lists);
+          lp.keys = all.filter(function (key) { var l = S.lists[key]; return !q || (l.name + " " + l.plist + " " + l.code).toLowerCase().indexOf(q) > -1; });
+          lp.at = Math.max(0, lp.keys.indexOf(S.cur));
+          $("[data-lpick-count]", r).textContent = q ? "전체 " + all.length + "개 중 " + lp.keys.length + "개" : "전체 " + all.length + "개";
+          $("[data-lpick-list]", r).innerHTML = lp.keys.length ? lp.keys.map(function (key, i) {
+            var l = S.lists[key], m = assigned(l), miss = l.pool.filter(function (c) { return !m[c]; }).length;
+            return '<div class="cz-opt" role="option" id="lpo-' + i + '" data-lpick-key="' + key + '" aria-selected="' + (i === lp.at) + '" aria-current="' + (key === S.cur) + '">' +
+              "<span>" + mark(l.name, q) + '<span class="cz-opt__sub">' + mark(l.plist, q) + " · " + mark(l.code, q) + " · 분류 " + ids(l).length + "</span></span>" +
+              '<span class="cz-opt__end">' + (l.use ? "" : '<span class="badge badge--risk">미사용</span>') + (miss ? '<span class="badge badge--warn">미배정 ' + miss + "</span>" : "") + "</span></div>";
+          }).join("") : '<div class="cz-opt__none">조건에 맞는 카테고리 리스트가 없습니다.</div>';
+          $("[data-lpick-q]", r).setAttribute("aria-activedescendant", lp.keys.length ? "lpo-" + lp.at : "");
+        }
+        function lpOpen() { var r = root("list"); $("[data-lpick-pop]", r).hidden = false; $("[data-lpick-btn]", r).setAttribute("aria-expanded", "true"); $("[data-lpick-q]", r).value = ""; lpDraw(); $("[data-lpick-q]", r).focus(); var c = $('[data-lpick-list] [aria-current="true"]', r); if (c) c.scrollIntoView({ block: "nearest" }); }
+        function lpClose(back) { var r = root("list"), pop = $("[data-lpick-pop]", r); if (!pop || pop.hidden) return; pop.hidden = true; $("[data-lpick-btn]", r).setAttribute("aria-expanded", "false"); if (back) $("[data-lpick-btn]", r).focus(); }
+        function lpPick(key) { if (!key) return; lpClose(true); if (key === S.cur) return; S.cur = key; adding.list = null; draw("list"); }
+        document.addEventListener("click", function (e) {
+          if (e.target.closest("[data-lpick-btn]")) { $('[data-scope="list"] [data-lpick-pop]').hidden ? lpOpen() : lpClose(true); return; }
+          var o = e.target.closest("[data-lpick-key]"); if (o) { lpPick(o.dataset.lpickKey); return; }
+          if (!e.target.closest("[data-lpick]")) lpClose(false);
+        });
+        document.addEventListener("input", function (e) { if (e.target.closest("[data-lpick-q]")) lpDraw(); });
+        document.addEventListener("keydown", function (e) {
+          if (!e.target.closest || !e.target.closest("[data-lpick-q]")) return;
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); lpClose(true); return; }
+          if (!lp.keys.length) return;
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault(); lp.at = (lp.at + (e.key === "ArrowDown" ? 1 : lp.keys.length - 1)) % lp.keys.length;
+            $$('[data-scope="list"] [data-lpick-list] .cz-opt').forEach(function (x, i) { x.setAttribute("aria-selected", i === lp.at); });
+            var a = $("#lpo-" + lp.at); if (a) a.scrollIntoView({ block: "nearest" });
+            e.target.setAttribute("aria-activedescendant", "lpo-" + lp.at);
+          } else if (e.key === "Enter") { e.preventDefault(); lpPick(lp.keys[lp.at]); }
+        });
+
+        /* 카테고리 리스트 등록 */
+        /* 상품 리스트 고르기 — 카테고리 리스트가 없는 상품 리스트만(PL-25). 많을 수 있어 찾기 칸으로 거른다 */
+        var plSel = -1;
+        function drawPl() {
+          var q = $("#ln-plq").value.trim().toLowerCase();
+          var rows = S.freePl.map(function (p, i) { return [p, i]; }).filter(function (x) { return !q || x[0][0].toLowerCase().indexOf(q) > -1; });
+          $("#ln-pllist").innerHTML = rows.length ? rows.map(function (x) {
+            return '<div class="cz-opt" role="option" data-pl-i="' + x[1] + '" aria-selected="' + (x[1] === plSel) + '"><span>' + mark(x[0][0], q) + '<span class="cz-opt__sub">상품 ' + x[0][1].length + "개</span></span>" + (x[1] === plSel ? '<span class="cz-opt__end">' + ic("check", 14) + "</span>" : "") + "</div>";
+          }).join("") : '<div class="cz-opt__none">' + (S.freePl.length ? "조건에 맞는 상품 리스트가 없습니다." : "카테고리 리스트가 없는 상품 리스트가 없습니다.") + "</div>";
+        }
+        function fillListNew() {
+          $("#ln-name").value = ""; $("[data-ln-err]").hidden = true; $("[data-ln-plerr]").hidden = true;
+          $("#ln-plq").value = ""; plSel = S.freePl.length === 1 ? 0 : -1; drawPl();
+        }
+        document.addEventListener("input", function (e) { if (e.target.id === "ln-plq") drawPl(); });
+        document.addEventListener("click", function (e) { var o = e.target.closest("[data-pl-i]"); if (o) { plSel = +o.dataset.plI; $("[data-ln-plerr]").hidden = true; drawPl(); } });
+        function registerList() {
+          var nm = $("#ln-name").value.trim(), er = $("[data-ln-err]"), pe = $("[data-ln-plerr]");
+          if (!nm) { er.innerHTML = ic("alert") + "리스트명을 입력해 주세요."; er.hidden = false; $("#ln-name").focus(); return; }
+          if (plSel < 0) { pe.innerHTML = ic("alert") + (S.freePl.length ? "상품 리스트를 골라 주세요." : "카테고리 리스트가 없는 상품 리스트가 없습니다."); pe.hidden = false; return; }
+          var pl = S.freePl.splice(plSel, 1)[0], key = "L" + Date.now(); plSel = -1;
+          S.lists[key] = { name: nm, code: "CT" + String(Object.keys(S.lists).length + 1).padStart(6, "0"), plist: pl[0], use: true, prefix: "CL", seq: 90, pool: pl[1], order: [], sel: null, nodes: {} };
+          S.cur = key; adding.list = "root";
+          $("#pop-listnew").hidden = true;
+          draw("list"); toast("「" + nm + "」를 등록했습니다. 1단계 분류부터 추가하세요.");
+        }
+
+        /* 목업 상태 — 표준(std) · 카테고리 리스트(list) 따로 고른다. 고르면 그 탭 데이터만 처음으로 되돌린다 */
+        function demo(k, st) {
+          var fresh = JSON.parse(S0);
+          $$("#pop-del, #pop-listnew, #pop-ask").forEach(function (m) { m.hidden = true; });
+          $$("[data-demo-" + k + "] [data-st]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.st === st); });
+          adding[k] = null;
+          if (k === "std") {
+            S.std = fresh.std;
+            if (st === "sub" || st === "delcat") S.std.sel = "latte";
+            if (st === "empty") { S.std.order = []; S.std.nodes = {}; S.std.sel = null; }
+            if (st === "subblock") S.std.sel = "bakery";
+            /* 미배정 상품 많음 — 시즌 · 신상품 24개를 더해 띠가 3개만 보이고 「모두 보기」로 펼치는 모양을 본다 */
+            if (st === "many") ["딸기 요거트", "망고 스무디", "자몽 에이드", "레몬 에이드", "청포도 에이드", "유자차", "생강차", "얼그레이", "캐모마일", "녹차 라떼", "말차 라떼", "고구마 라떼", "초코 라떼", "민트 초코", "쿠키 쉐이크", "스콘", "마들렌", "휘낭시에", "브라우니", "티라미수", "당근 케이크", "베이글", "소금빵", "에그 타르트"].forEach(function (nm, i) {
+              var c = "PD0002" + String(i + 10).padStart(2, "0"); P[c] = [nm, i % 3 ? "활성" : "비활성"]; S.std.pool.push(c);
+            });
+            onlyMiss.std = false;
+            draw("std");
+            if (st === "delcat") askDel("node", "std");
+            if (st === "subblock") addSub("std", "bakery");
+          } else {
+            S.lists = fresh.lists; S.freePl = fresh.freePl; S.cur = "summer"; onlyMiss.list = false;
+            if (st === "sub" || st === "delcat") S.lists.summer.sel = "cafelatte";
+            if (st === "nolist") { S.lists = {}; S.cur = null; }
+            /* 리스트 많음 — 지역 · 매장형 · 시즌 리스트 28개와 카테고리 리스트가 없는 상품 리스트 12개를 더한다 */
+            if (st === "manylist") {
+              ["서울 강남", "서울 강북", "경기 남부", "경기 북부", "인천", "부산", "대구", "광주", "대전", "울산", "세종", "제주", "역사점", "공항점", "대학가", "오피스", "몰 입점", "드라이브스루", "테이크아웃", "배달 전용", "봄 시즌", "가을 시즌", "겨울 시즌", "크리스마스", "설날", "추석", "브런치", "야간"].forEach(function (nm, i) {
+                var key = "M" + i, code = "CT" + String(100 + i).padStart(6, "0");
+                S.lists[key] = { name: nm + " 카테고리", code: code, plist: nm + " 메뉴", use: i % 6 !== 5, prefix: "CL", seq: 900 + i * 10, pool: ["PD000001", "PD000002", "PD000003"].slice(0, 1 + (i % 3)), order: [], sel: null, nodes: {} };
+              });
+              ["봄 신메뉴", "여름 한정", "할로윈", "밸런타인", "어린이날", "개점 기념", "VIP", "직원 식당", "학교 매점", "병원점", "호텔 라운지", "팝업 스토어"].forEach(function (nm) { S.freePl.push([nm, ["PD000001", "PD000002"]]); });
+            }
+            draw("list");
+            if (st === "delcat") askDel("node", "list");
+            if (st === "dellist") askDel("list", "list");
+            if (st === "newlist") { fillListNew(); $("#pop-listnew").hidden = false; $("#ln-name").focus(); }
+          }
+        }
+        document.addEventListener("click", function (e) {
+          var b = e.target.closest("[data-demo-std] [data-st], [data-demo-list] [data-st]");
+          if (b) demo(b.closest("[data-demo-std]") ? "std" : "list", b.dataset.st);
+        });
+
+        frame("std"); frame("list");
+        draw("std"); draw("list");
       })();
     </script>
   </body>

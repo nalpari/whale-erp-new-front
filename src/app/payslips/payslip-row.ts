@@ -3,7 +3,8 @@
 // node --test 가 이 파일을 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
 import {
   formatAmount,
-  isItemShown,
+  isAmountMissing,
+  isBonusLine,
   type PayslipDetail,
   type PayslipItem,
   type PayslipListItem,
@@ -40,7 +41,7 @@ export const STATUS_STYLE: Record<PayslipStatus, CellStyle> = {
   SENT: "badge-on",
 };
 
-/** 목록 상태 칸의 분류 꼬리표 — 확인하지 않은 검토 사유가 남았거나 공제가 빈 명세서(WHALEERP-234 · 운영 정책 v221 PAY-06, 데모 「검토 대기」) */
+/** 목록 상태 칸의 분류 꼬리표 — 확인하지 않은 검토 사유가 남았거나 공제 · 종류 있는 상여 줄 금액이 빈 명세서(WHALEERP-234 · 796 · 운영 정책 PAY-06, 데모 「검토 대기」) */
 export const REVIEW_PENDING_TEXT = "검토 대기";
 
 /** 가린 줄(본사 제공 동의 없는 가맹 점포 직원)의 직원명 칸. 직원 목록과 같은 글자다(ATT-30). */
@@ -66,9 +67,9 @@ export const sentDateText = (item: Pick<PayslipListItem, "lastSentAt">) => sentT
  * 지급 칸 아래 도움말. 데모 payrolls-detail 의 help 글자와 같다.
  * api 가 만든 한 줄 계산식(calculationText — 「8.0시간 × 10,320원 × 1.5배」 · 고치면 「8.0시간 · 직접 입력」 · 야간 · 휴일은 「2.0시간」)이 있으면
  * 「계산값」 자리에 그 식을 보인다 — 직원 앱 · PDF 와 같은 글자다(WHALEERP-755). 없으면(계산하지 않음 · 2026-11-24 전 명세서) 지금처럼.
- * isPremiumApplied 는 화면의 지금 가산 스위치, savedPremium 은 저장된 값이다. 스위치를 바꾸고 아직 저장하지 않았으면 연장수당의 저장된 식
- * (「× 1.5배」)은 맞지 않아 보이지 않고 지금 스위치의 「가산수당 미적용 …」 · 「계산값」 글자를 쓴다 — 임시저장 때 api 가 새 식을 만든다(PR #336 리뷰).
- * hoursMinutes 는 야간 · 휴일근무수당 근무시간 칸의 지금 값(분, 비면 null, 잘못 쳤으면 NaN)이다 — 저장값과 다르면 저장된 「2.0시간」 대신 지금
+ * isPremiumApplied 는 화면의 지금 가산 스위치, savedPremium 은 저장된 값이다. 스위치를 바꾸고 아직 저장하지 않았으면 연장근로수당의 저장된 식
+ * (「× 1.5배」)은 맞지 않아 보이지 않고 「계산값」 글자를 쓴다 — 임시저장 때 api 가 새 식을 만든다(PR #336 리뷰).
+ * hoursMinutes 는 야간 · 휴일근로수당 근무시간 칸의 지금 값(분, 비면 null, 잘못 쳤으면 NaN)이다 — 저장값과 다르면 저장된 「2.0시간」 대신 지금
  * 입력을 따른다(맞으면 「3.5시간」, 비었거나 잘못되면 식 없음, PR #336 재검사).
  */
 export function earningHelp(
@@ -78,10 +79,10 @@ export function earningHelp(
   hoursMinutes?: number | null,
 ): string {
   const text = earningFormula(item, isPremiumApplied, savedPremium, hoursMinutes);
-  // 가산을 끄면 연장수당을 가산 없이 1배로 계산하고, 관리자가 넣는 야간 · 휴일근무수당은 가산 대상이 아니다(PAY-05, 2026-10-26 재영).
-  if (!isPremiumApplied && (item.itemCode === "NIGHT_WORK_PAY" || item.itemCode === "HOLIDAY_WORK_PAY"))
-    // 넣은 시간(api 식 「2.0시간」)은 앞에 둔다 — 직원 앱 · PDF 와 같은 글자가 빠지지 않게(WHALEERP-755)
-    return `${text ? `${text} · ` : ""}가산 대상 아님 · 넣어도 가산하지 않는다.`;
+  // 가산을 끄면 연장근로수당을 가산 없이 1배로 계산하고, 관리자가 넣는 야간 · 휴일근로수당은 가산 대상이 아니다(PAY-05, 2026-10-26 재영).
+  // 「가산 대상 아님 · 넣어도 가산하지 않는다.」 안내는 뺐다 — 스위치 이름 · 도움말이 같은 말을 한다(2026-12-07 사용자 지정).
+  // 관리자 화면은 시간 칸이 바로 옆에 있어 「3.0시간」 식도 두지 않는다(2026-12-07 사용자 지정) — 직원 앱 · PDF 는 api 식을 그대로 보인다
+  if (item.itemCode === "NIGHT_WORK_PAY" || item.itemCode === "HOLIDAY_WORK_PAY") return "직접 입력";
   if (item.isTaxFree) return "비과세";
   // 계산값을 고쳤으면 계산값을 함께 보인다(okf/staff.md 급여) — 식은 api 가 「직접 입력」으로 바꿔 준다
   const corrected =
@@ -92,7 +93,8 @@ export function earningHelp(
   if (text !== null) return corrected ? `${text} · ${corrected}` : text;
   if (item.calculatedAmount === null) return "직접 입력";
   const calculated = corrected ?? "계산값";
-  return !isPremiumApplied && item.itemCode === "OVERTIME_PAY" ? `가산수당 미적용 · 1배로 계산 · ${calculated}` : calculated;
+  // 가산을 꺼도 「가산수당 미적용 · 1배로 계산」은 붙이지 않는다 — 스위치 이름이 같은 말을 한다(2026-12-07 사용자 지정)
+  return calculated;
 }
 
 /**
@@ -144,7 +146,7 @@ export function attendanceHref(p: { storeId: number; staffMemberId: number; staf
 }
 
 // 공제(4대보험 · 세금) 보이는 순서 — 일반 급여명세서처럼 4대보험(국민연금 · 건강보험 · 장기요양보험 · 고용보험)을 먼저 모으고 세금(소득세 · 지방소득세), 3.3% 는 끝
-// (2026-11-19 사용자 지정, api 는 고용보험을 장기요양보험 앞에 준다). 공제 칸과 「공제 미입력」 사유 글자가 같이 쓴다
+// (2026-11-19 사용자 지정, api 는 고용보험을 장기요양보험 앞에 준다). 공제 칸과 「금액 미입력」 사유 글자가 같이 쓴다
 const DEDUCTION_ORDER = [
   "NATIONAL_PENSION",
   "HEALTH_INSURANCE",
@@ -169,24 +171,24 @@ export function sortDeductions<T extends Pick<PayslipItem, "itemCode">>(items: r
 }
 
 /**
- * 상세 「검토 사유」 줄 — api 가 준 사유 줄에, 저장된 공제 칸이 비었으면 「공제 미입력」 줄을 더한다(운영 정책 v221 PAY-06,
- * 재영 2026-10-28). 공제 미입력은 사유 줄로 저장되지 않고 공제 칸으로 판정한다 — 목록의 검토 대기 사유와 같은 기준(작성 중 ·
- * 검토 중, 보이는 지급 밖 칸 가운데 넣지 않은 것)이다. 저장한 값 기준이라 임시저장 전 고친 칸은 반영되지 않는다(금액 칸 아래
+ * 상세 「검토 사유」 줄 — api 가 준 사유 줄에, 저장된 공제 칸 · 종류 있는 상여 줄이 비었으면 「금액 미입력」 줄을 더한다(운영 정책 PAY-06,
+ * 재영 2026-10-28 · WHALEERP-796). 금액 미입력은 사유 줄로 저장되지 않고 칸으로 판정한다 — 목록의 검토 대기 사유와 같은 기준(작성 중 ·
+ * 검토 중, 보이는 지급 밖 칸과 종류 있는 상여 줄 가운데 넣지 않은 것 — 옛 「상여」 줄은 세지 않음, isAmountMissing)이다. 저장한 값 기준이라 임시저장 전 고친 칸은 반영되지 않는다(금액 칸 아래
  * 빨간 띠는 입력 중인 값을 따른다). 더한 줄의 id 는 0 이다(api 사유 id 는 1 부터).
  */
 export function detailReviewReasons(
   payslip: Pick<PayslipDetail, "status" | "isWithholdingApplied" | "isHealthPensionInsured" | "isEmploymentInjuryInsured" | "reviewReasons" | "items">,
 ): PayslipReviewReason[] {
-  // 공제 미입력은 저장된 사유 줄이 아니라 공제 칸으로만 판정한다 — 예전 데이터에 줄이 남아 있어도 두 번 보이지 않게 뺀다
+  // 금액 미입력은 저장된 사유 줄이 아니라 칸으로만 판정한다 — 예전 데이터에 줄이 남아 있어도 두 번 보이지 않게 뺀다
   const stored = payslip.reviewReasons.filter((r) => r.reviewReason !== "DEDUCTION_MISSING");
   if (payslip.status !== "DRAFTING" && payslip.status !== "REVIEWING") return stored;
-  const blank = payslip.items.filter(
-    (i) => i.itemCategory !== "EARNING" && !i.isEntered && isItemShown(i, payslip.isWithholdingApplied, payslip),
-  );
+  const blank = payslip.items.filter((i) => isAmountMissing(i, payslip.isWithholdingApplied, payslip));
   if (!blank.length) return stored;
+  // 공제 줄만 공제 순서로, 상여 줄은 받은 순서대로 그 뒤에(api 는 상여 줄을 추가 공제보다 앞에 준다)
+  const ordered = [...sortDeductions(blank.filter((i) => !isBonusLine(i))), ...blank.filter(isBonusLine)];
   return [
     ...stored,
-    { payslipReviewReasonId: 0, reviewReason: "DEDUCTION_MISSING", detail: sortDeductions(blank).map((i) => i.itemName).join(", "), acknowledgedAt: null },
+    { payslipReviewReasonId: 0, reviewReason: "DEDUCTION_MISSING", detail: ordered.map((i) => i.itemName).join(", "), acknowledgedAt: null },
   ];
 }
 
@@ -242,8 +244,8 @@ function dayLines(list: string, periodStartDate?: string): string | null {
 
 /**
  * 위쪽 경고 띠 — 한 줄로 「⚠ 검토가 필요한 사유가 N건 있습니다. 오른쪽 검토 사유를 확인하고, 문제가 없으면 [확정]해 주세요.」. 사유 내용은 오른쪽
- * 「검토 사유」 표에만 둔다 — 띠와 표에 같은 문장이 두 번 나왔다(2026-11-19 사용자 지정). 건수는 표와 같게 공제 미입력까지 센다. 이미 확인한
- * 사유(확정 때 확인됨)는 빼고, 남은 것이 공제 미입력뿐이면 띠를 두지 않는다 — 공제 칸 아래 빨간 띠가 따로 말한다. 띠가 없으면 null.
+ * 「검토 사유」 표에만 둔다 — 띠와 표에 같은 문장이 두 번 나왔다(2026-11-19 사용자 지정). 건수는 표와 같게 금액 미입력까지 센다. 이미 확인한
+ * 사유(확정 때 확인됨)는 빼고, 남은 것이 금액 미입력뿐이면 띠를 두지 않는다 — 합계 아래 빨간 띠가 따로 말한다. 띠가 없으면 null.
  */
 export function reviewBand(
   reasons: readonly PayslipReviewReason[],
@@ -259,12 +261,14 @@ export function reviewBand(
 }
 
 /**
- * 「공제 미입력」의 [공제 칸으로 이동]이 갈 상자 — 비어 있는 기본 공제(3.3% 포함)가 있으면 「공제 항목(4대보험 · 세금)」, 추가 공제만 비었으면
- * 「공제 항목(추가)」. 늘 기본 공제 상자로 가면 빈 칸이 추가 공제에만 있을 때 다 채운 상자로 갔다(ip-code-review)
+ * 「금액 미입력」의 [금액 칸으로 이동]이 갈 상자 — 비어 있는 기본 공제(3.3% 포함)가 있으면 「공제 항목(4대보험 · 세금)」, 추가 공제만 비었으면
+ * 「공제 항목(추가)」, 빈 칸이 종류 있는 상여 줄뿐이면 「지급 항목」(옛 「상여」 줄은 세지 않음, WHALEERP-796 D9). 늘 기본 공제 상자로 가면 빈 칸이 추가 공제에만 있을 때 다 채운 상자로 갔다(ip-code-review)
  */
 export function deductionAnchor(
   payslip: Pick<PayslipDetail, "isWithholdingApplied" | "isHealthPensionInsured" | "isEmploymentInjuryInsured" | "items">,
-): "#deduction-basic" | "#deduction-additional" {
-  const blank = payslip.items.filter((i) => i.itemCategory !== "EARNING" && !i.isEntered && isItemShown(i, payslip.isWithholdingApplied, payslip));
-  return blank.length > 0 && blank.every((i) => i.itemCategory === "ADDITIONAL") ? "#deduction-additional" : "#deduction-basic";
+): "#earnings" | "#deduction-basic" | "#deduction-additional" {
+  const blank = payslip.items.filter((i) => isAmountMissing(i, payslip.isWithholdingApplied, payslip));
+  const deductions = blank.filter((i) => !isBonusLine(i));
+  if (blank.length > 0 && deductions.length === 0) return "#earnings";
+  return deductions.length > 0 && deductions.every((i) => i.itemCategory === "ADDITIONAL") ? "#deduction-additional" : "#deduction-basic";
 }

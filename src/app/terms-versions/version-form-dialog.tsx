@@ -212,7 +212,8 @@ export function VersionFormDialog({
             </Button>
           </div>
         )}
-        <div className="grid grid-cols-[160px_minmax(0,1fr)_180px] items-start gap-[18px]">
+        {/* break-keep — 160px 버전 칸의 오류 문구(「버전은 v1.1 이상으로 입력해 주세요.」 · api 문구)가 낱말 중간(「주세 / 요.」)에서 꺾였다. 칸 아래 문구가 띄어쓰기에서만 줄을 바꾼다 */}
+        <div className="grid grid-cols-[160px_minmax(0,1fr)_180px] items-start gap-[18px] break-keep">
           <div className="flex flex-col gap-[8px]">
             <label htmlFor={fieldId("version")} className="text-[14px] font-medium text-erp-label">
               버전

@@ -29,11 +29,11 @@ test("지급 도움말 — 계산값, 고친 값, 직접 입력, 비과세", () 
   assert.equal(earningHelp({ ...item, itemCode: "MEAL_ALLOWANCE", isTaxFree: true, calculatedAmount: null }, true), "비과세");
 });
 
-test("가산을 끄면 연장수당은 1배로 계산하고 야간 · 휴일근무수당은 가산 대상 아님", () => {
-  assert.equal(earningHelp(item, false), "가산수당 미적용 · 1배로 계산 · 계산값");
-  assert.equal(earningHelp({ ...item, adjustedAmount: 128_000 }, false), "가산수당 미적용 · 1배로 계산 · 계산값 96,000 을 128,000 으로 고침");
-  assert.equal(earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null }, false), "가산 대상 아님 · 넣어도 가산하지 않는다.");
-  assert.equal(earningHelp({ ...item, itemCode: "HOLIDAY_WORK_PAY", calculatedAmount: null }, false), "가산 대상 아님 · 넣어도 가산하지 않는다.");
+test("가산을 끄면 연장근로수당은 1배로 계산하고 야간 · 휴일근로수당은 안내 없이 넣은 대로(2026-12-07 사용자 지정)", () => {
+  assert.equal(earningHelp(item, false), "계산값");
+  assert.equal(earningHelp({ ...item, adjustedAmount: 128_000 }, false), "계산값 96,000 을 128,000 으로 고침");
+  assert.equal(earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null }, false), "직접 입력");
+  assert.equal(earningHelp({ ...item, itemCode: "HOLIDAY_WORK_PAY", calculatedAmount: null }, false), "직접 입력");
 });
 
 test("지급 도움말 — api 의 한 줄 계산식이 있으면 「계산값」 자리에 그 식, 고쳤으면 고친 내용을 뒤에(WHALEERP-755)", () => {
@@ -45,29 +45,28 @@ test("지급 도움말 — api 의 한 줄 계산식이 있으면 「계산값�
     earningHelp({ ...formula, adjustedAmount: 130_000, calculationText: "8.0시간 · 직접 입력" }, true),
     "8.0시간 · 직접 입력 · 계산값 123,840 을 130,000 으로 고침",
   );
-  // 야간 · 휴일근무수당은 넣은 시간
-  assert.equal(earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null, calculationText: "2.0시간" }, true), "2.0시간");
-  // 가산을 꺼도 넣은 시간은 앞에 — 세 곳 글자가 같게
+  // 야간 · 휴일근로수당은 시간 칸이 옆에 있어 칸 아래 식을 두지 않는다(2026-12-07 사용자 지정)
+  assert.equal(earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null, calculationText: "2.0시간" }, true), "직접 입력");
   assert.equal(
     earningHelp({ ...item, itemCode: "HOLIDAY_WORK_PAY", calculatedAmount: null, calculationText: "2.0시간" }, false),
-    "2.0시간 · 가산 대상 아님 · 넣어도 가산하지 않는다.",
+    "직접 입력",
   );
-  // 가산 스위치를 바꾸고 아직 저장하지 않았으면 연장수당의 저장된 식은 맞지 않아 지금 스위치의 글자로(PR #336 리뷰)
-  assert.equal(earningHelp(formula, false, true), "가산수당 미적용 · 1배로 계산 · 계산값");
+  // 가산 스위치를 바꾸고 아직 저장하지 않았으면 연장근로수당의 저장된 식은 맞지 않아 지금 스위치의 글자로(PR #336 리뷰)
+  assert.equal(earningHelp(formula, false, true), "계산값");
   assert.equal(earningHelp({ ...formula, calculationText: "8.0시간 × 10,320원 × 1배" }, true, false), "계산값");
   assert.equal(earningHelp(formula, true, true), "8.0시간 × 10,320원 × 1.5배");
-  // 야간 · 휴일근무수당은 지금 스위치로 가산 대상 아님을 알리고, 넣은 시간은 그대로
   assert.equal(
     earningHelp({ ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null, calculationText: "2.0시간" }, false, true),
-    "2.0시간 · 가산 대상 아님 · 넣어도 가산하지 않는다.",
+    "직접 입력",
   );
   // 근무시간 칸을 바꿨으면 저장된 「2.0시간」 대신 지금 입력 — 맞으면 그 시간, 비었거나 잘못되면 식 없음(PR #336 재검사)
   const night = { ...item, itemCode: "NIGHT_WORK_PAY", calculatedAmount: null, adjustedAmount: 30_000, calculationText: "2.0시간", workMinutes: 120 };
-  assert.equal(earningHelp(night, true, true, 120), "2.0시간");
-  assert.equal(earningHelp(night, true, true, 210), "3.5시간");
+  // 칸 아래 글자(earningHelp)는 늘 「직접 입력」(보이지 않음), 시간 식(earningFormula)은 직원 앱 · PDF 와 견주려 남는다
+  assert.equal(earningHelp(night, true, true, 120), "직접 입력");
+  assert.equal(earningHelp(night, true, true, 210), "직접 입력");
   assert.equal(earningHelp(night, true, true, null), "직접 입력");
   assert.equal(earningHelp(night, true, true, Number.NaN), "직접 입력");
-  assert.equal(earningHelp(night, false, false, 210), "3.5시간 · 가산 대상 아님 · 넣어도 가산하지 않는다.");
+  assert.equal(earningHelp(night, false, false, 210), "직접 입력");
   assert.equal(earningFormula(night, true, true, 210), "3.5시간");
   // 시간 글자는 api 와 같은 규칙 — 6의 배수 분만 소수 한 자리
   assert.equal(earningFormula(night, true, true, 470), "7시간 50분");
@@ -100,7 +99,7 @@ test("경고 띠 — 한 줄로 건수와 할 일만, 사유 내용은 오른쪽
   });
   // 확정 가능일 전이면 [확정]하라고 하지 않고 그날을 알린다
   assert.equal(reviewBand([reason("MISSING_ATTENDANCE", "출퇴근 기록 없음")], "2026-12-01")?.desc, "오른쪽 검토 사유를 확인해 주세요. 2026-12-01부터 확정할 수 있습니다.");
-  // 공제 미입력뿐이면 공제 칸 아래 띠가 말하므로 위 띠는 없다
+  // 금액 미입력뿐이면 합계 아래 띠가 말하므로 위 띠는 없다
   assert.equal(reviewBand([reason("DEDUCTION_MISSING", null)]), null);
   assert.equal(reviewBand([]), null);
 });
@@ -118,8 +117,14 @@ test("출퇴근 기록 확인 · 기록 보기 — 출·퇴근 현황 조회를 
   );
 });
 
-test("상세 검토 사유 — 작성 중 · 검토 중이고 보이는 공제 칸이 비었으면 「공제 미입력」 줄을 더한다(v221 PAY-06)", () => {
-  const line = (itemCategory: "EARNING" | "BASIC" | "ADDITIONAL" | "WITHHOLDING", itemCode: string, itemName: string, isEntered: boolean) => ({
+test("상세 검토 사유 — 작성 중 · 검토 중이고 보이는 공제 칸 · 종류 있는 상여 줄이 비었으면 「금액 미입력」 줄을 더한다(PAY-06, WHALEERP-796)", () => {
+  const line = (
+    itemCategory: "EARNING" | "BASIC" | "ADDITIONAL" | "WITHHOLDING",
+    itemCode: string,
+    itemName: string,
+    isEntered: boolean,
+    bonusTypeCode: string | null = null,
+  ) => ({
     payslipItemId: itemName.length,
     itemCategory,
     payslipItemMasterId: 1,
@@ -131,6 +136,7 @@ test("상세 검토 사유 — 작성 중 · 검토 중이고 보이는 공제 �
     isEntered,
     workMinutes: null,
     calculationText: null,
+    bonusTypeCode,
   });
   const attendance: PayslipReviewReason = {
     payslipReviewReasonId: 7,
@@ -144,9 +150,9 @@ test("상세 검토 사유 — 작성 중 · 검토 중이고 보이는 공제 �
     isHealthPensionInsured: true,
     isEmploymentInjuryInsured: true,
     reviewReasons: [attendance],
-    items: [line("EARNING", "BONUS", "상여", false), line("BASIC", "NATIONAL_PENSION", "국민연금", false), line("ADDITIONAL", "ETC", "기타공제", false), line("BASIC", "INCOME_TAX", "소득세", true)],
+    items: [line("EARNING", "EXTRA_WORK_PAY", "추가근무수당", false), line("BASIC", "NATIONAL_PENSION", "국민연금", false), line("ADDITIONAL", "ETC", "기타공제", false), line("BASIC", "INCOME_TAX", "소득세", true)],
   };
-  // 지급 칸은 빈 것을 세지 않는다
+  // 상여가 아닌 지급 칸은 빈 것을 세지 않는다
   assert.deepEqual(detailReviewReasons(base), [
     attendance,
     { payslipReviewReasonId: 0, reviewReason: "DEDUCTION_MISSING", detail: "국민연금, 기타공제", acknowledgedAt: null },
@@ -163,7 +169,7 @@ test("상세 검토 사유 — 작성 중 · 검토 중이고 보이는 공제 �
   assert.deepEqual(detailReviewReasons({ ...base, items: [line("BASIC", "NATIONAL_PENSION", "국민연금", true)] }), [attendance]);
   assert.deepEqual(detailReviewReasons({ ...base, status: "CONFIRMED" }), [attendance]);
   assert.equal(detailReviewReasons({ ...base, status: "DRAFTING" }).length, 2);
-  // 예전에 저장된 공제 미입력 줄은 공제 칸 판정으로 바꾼다
+  // 예전에 저장된 금액 미입력 줄은 칸 판정으로 바꾼다
   const stale: PayslipReviewReason = { payslipReviewReasonId: 9, reviewReason: "DEDUCTION_MISSING", detail: null, acknowledgedAt: null };
   assert.deepEqual(detailReviewReasons({ ...base, reviewReasons: [attendance, stale], items: [] }), [attendance]);
   assert.deepEqual(detailReviewReasons({ ...base, reviewReasons: [attendance, stale] }), [
@@ -181,12 +187,37 @@ test("상세 검토 사유 — 작성 중 · 검토 중이고 보이는 공제 �
         line("BASIC", "LOCAL_INCOME_TAX", "지방소득세", false),
         line("ADDITIONAL", "ETC", "기타공제", false),
         line("WITHHOLDING", "BUSINESS_INCOME_TAX", "사업소득세", false),
-        line("EARNING", "BONUS", "상여", false),
+        line("EARNING", "EXTRA_WORK_PAY", "추가근무수당", false),
       ],
     }),
     [attendance, { payslipReviewReasonId: 0, reviewReason: "DEDUCTION_MISSING", detail: "국민연금, 사업소득세, 기타공제", acknowledgedAt: null }],
   );
-  // 4대보험에 가입하지 않았으면 그 줄은 비어 있어도 공제 미입력이 아니다(WHALEERP-756)
+  // 빈 종류 있는 상여 줄도 금액 미입력이다 — 이름은 공제 뒤에. 넣은 상여 줄(0 원 포함) · 종류 없는 옛 「상여」 줄은 세지 않는다(WHALEERP-796, D9)
+  assert.deepEqual(
+    detailReviewReasons({
+      ...base,
+      items: [
+        line("EARNING", "BONUS", "만근상여", false, "PERFECT_ATTENDANCE"),
+        line("EARNING", "BONUS", "상여", false),
+        line("EARNING", "BONUS", "인센티브", true, "INCENTIVE"),
+        line("BASIC", "NATIONAL_PENSION", "국민연금", false),
+      ],
+    }),
+    [attendance, { payslipReviewReasonId: 0, reviewReason: "DEDUCTION_MISSING", detail: "국민연금, 만근상여", acknowledgedAt: null }],
+  );
+  // 빈 옛 「상여」 줄만 있으면 금액 미입력 사유가 없다(D9)
+  assert.deepEqual(detailReviewReasons({ ...base, items: [line("EARNING", "BONUS", "상여", false)] }), [attendance]);
+  // api 는 상여 줄을 추가 공제보다 앞에 준다 — 그래도 상여 이름은 추가 공제(모르는 코드) 뒤에
+  assert.equal(
+    detailReviewReasons({
+      ...base,
+      items: [line("EARNING", "BONUS", "만근상여", false, "PERFECT_ATTENDANCE"), line("ADDITIONAL", "ETC", "기타공제", false)],
+    }).at(-1)?.detail,
+    "기타공제, 만근상여",
+  );
+  assert.equal(detailReviewReasons({ ...base, items: [line("EARNING", "BONUS", "만근상여", false, "PERFECT_ATTENDANCE")] }).at(-1)?.detail, "만근상여");
+  assert.deepEqual(detailReviewReasons({ ...base, status: "CONFIRMED", items: [line("EARNING", "BONUS", "만근상여", false, "PERFECT_ATTENDANCE")] }), [attendance]);
+  // 4대보험에 가입하지 않았으면 그 줄은 비어 있어도 금액 미입력이 아니다(WHALEERP-756)
   const insuranceLines = [
     line("BASIC", "NATIONAL_PENSION", "국민연금", false),
     line("BASIC", "HEALTH_INSURANCE", "건강보험", false),
@@ -221,7 +252,8 @@ test("sortDeductions — 국민연금 · 건강보험 · 장기요양보험 · �
 const BOTH = { isHealthPensionInsured: true, isEmploymentInjuryInsured: true };
 
 test("deductionAnchor — 추가 공제만 비었으면 추가 공제 상자, 기본 공제가 비었으면 기본 공제 상자", () => {
-  const line = (itemCategory: "EARNING" | "BASIC" | "ADDITIONAL" | "WITHHOLDING", itemCode: string, isEntered: boolean) => ({ itemCategory, itemCode, isEntered }) as never;
+  const line = (itemCategory: "EARNING" | "BASIC" | "ADDITIONAL" | "WITHHOLDING", itemCode: string, isEntered: boolean, bonusTypeCode: string | null = null) =>
+    ({ itemCategory, itemCode, isEntered, bonusTypeCode }) as never;
   assert.equal(deductionAnchor({ isWithholdingApplied: false, ...BOTH, items: [line("BASIC", "NATIONAL_PENSION", true), line("ADDITIONAL", "ETC", false)] }), "#deduction-additional");
   assert.equal(deductionAnchor({ isWithholdingApplied: false, ...BOTH, items: [line("BASIC", "NATIONAL_PENSION", false), line("ADDITIONAL", "ETC", false)] }), "#deduction-basic");
   // 3.3% 를 켜면 숨는 소득세가 비어도 세지 않는다
@@ -231,6 +263,12 @@ test("deductionAnchor — 추가 공제만 비었으면 추가 공제 상자, �
     deductionAnchor({ isWithholdingApplied: false, isHealthPensionInsured: false, isEmploymentInjuryInsured: false, items: [line("BASIC", "NATIONAL_PENSION", false), line("ADDITIONAL", "ETC", false)] }),
     "#deduction-additional",
   );
+  // 빈 칸이 상여 줄뿐이면 지급 항목 상자, 공제도 비었으면 공제 상자로(WHALEERP-796)
+  assert.equal(deductionAnchor({ isWithholdingApplied: false, ...BOTH, items: [line("BASIC", "NATIONAL_PENSION", true), line("EARNING", "BONUS", false, "PERFECT_ATTENDANCE")] }), "#earnings");
+  assert.equal(deductionAnchor({ isWithholdingApplied: false, ...BOTH, items: [line("ADDITIONAL", "ETC", false), line("EARNING", "BONUS", false, "PERFECT_ATTENDANCE")] }), "#deduction-additional");
+  assert.equal(deductionAnchor({ isWithholdingApplied: false, ...BOTH, items: [line("BASIC", "NATIONAL_PENSION", false), line("EARNING", "BONUS", false, "PERFECT_ATTENDANCE")] }), "#deduction-basic");
+  // 넣은 상여 줄 · 상여가 아닌 빈 지급 칸은 세지 않는다
+  assert.equal(deductionAnchor({ isWithholdingApplied: false, ...BOTH, items: [line("EARNING", "BONUS", true, "PERFECT_ATTENDANCE"), line("EARNING", "EXTRA_WORK_PAY", false)] }), "#deduction-basic");
 });
 
 test("검토 사유 상세 — 날짜 목록은 「있습니다.」 아래 유형마다 한 줄, 이어지는 문장은 줄바꿈", () => {
@@ -257,8 +295,8 @@ test("검토 사유 상세 — 날짜 목록은 「있습니다.」 아래 유�
   assert.equal(reviewDetailText("무언가가 있습니다(알 수 없음)."), "무언가가 있습니다.\n(알 수 없음)");
   assert.equal(reviewDetailText("이번 급여 기간에 등록된 출퇴근 기록이 없습니다."), "이번 급여 기간에 등록된 출퇴근 기록이 없습니다.");
   assert.equal(
-    reviewDetailText("급여 기간 중 정직원 계약과 파트타이머 계약이 함께 있어 기본급 · 주휴수당 · 연장수당은 자동 계산되지 않았습니다. 금액을 직접 입력해 주세요."),
-    "급여 기간 중 정직원 계약과 파트타이머 계약이 함께 있어 기본급 · 주휴수당 · 연장수당은 자동 계산되지 않았습니다.\n금액을 직접 입력해 주세요.",
+    reviewDetailText("급여 기간 중 정직원 계약과 파트타이머 계약이 함께 있어 기본급 · 주휴수당 · 연장근로수당은 자동 계산되지 않았습니다. 금액을 직접 입력해 주세요."),
+    "급여 기간 중 정직원 계약과 파트타이머 계약이 함께 있어 기본급 · 주휴수당 · 연장근로수당은 자동 계산되지 않았습니다.\n금액을 직접 입력해 주세요.",
   );
 });
 
