@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-10
+* **Update**: [직원 정보 관리 화면 (구현)](/screens/staff-members.md) · [급여명세서](/screens/payslips.md) — WHALEERP-794 리뷰 반영: origin/main 병합으로 생성 타입이 다시 바뀌어 직원 정보 관리 화면은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신, 본문 그대로. 급여명세서 일자별 근무 내역은 주휴 까닭 enum 조회를 상세의 다른 조회와 한 번에 받게 합치고, 「요일은 근로계약 팝업 때문에 늘 받고 주휴 까닭은 표가 있을 때만 받는다」로 설명을 고침.
 * **Update**: [직원 정보 관리 화면 (구현)](/screens/staff-members.md) — api #354 머지(api main a923f0c6) 뒤 생성 타입을 api main 기준으로 다시 만들어 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신, 본문 그대로. 796 부분은 브랜치 기준과 같고, main 에서 따라 들어온 직원 앱 명세서 `isPremiumApplied` 만 더해졌다. main 병합 — okf/log.md 충돌은 두 쪽 항목을 모두 남겼다.
 * **Update**: [기초정보관리](/master.md) — PR #375 리뷰 반영: 등록 「예시」 줄 설명을 화면 버튼 기준으로 고침(데모 · 목업은 단위 상품 프로모션 저장 감지 · 배정 순서 바꿀 때 입력 보존 · 연말 단위 상품 할인 · 일괄 적용 값 검사)
 * **Update**: [급여명세서](/screens/payslips.md) — 금액 미입력(확정 버튼 비활성 · 빨간 띠 · 확인창 · 「금액 미입력」 사유 · [금액 칸으로 이동])에 세는 상여 줄을 종류 있는 줄(`bonusTypeCode` 있음, `isTypedBonusLine`)만으로 좁혔다(WHALEERP-796 D9, PAY-06 · PAY-21 — api 판정과 같은 식). 종류 없는 옛 「상여」 줄은 비어도 확정을 막지 않고, 보임 · [빼기] · 지급 합계는 그대로. 관련 주석 · 테스트 이름도 「종류 있는 상여 줄」로 맞추고, 생성 타입을 api 브랜치(omastar) openapi 로 다시 만들었다(확정 summary · 422 설명 두 곳만 바뀜 — [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신, 본문 그대로).

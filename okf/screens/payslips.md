@@ -4,7 +4,7 @@ title: 급여명세서 관리 화면 (구현)
 description: /payslips 목록(급여명세서 작성 팝업 포함)과 /payslips/[payslipId] 검토 화면. 데이터는 급여명세서 api(GET /payslips · GET /payslips/:id · GET /payslips/candidates · POST /payslips · POST /payslips/bulk)이고, api 에 칸이 없어 뺀 것과 아직 동작이 없는 버튼.
 tags: [staff, payroll, screen]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-10T01:11:07Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-10T03:10:19Z }
 sources:
   - id: payslips-lib
     resource: ../../src/lib/payslips.ts
@@ -33,7 +33,7 @@ sources:
   - id: payslip-detail-page
     resource: ../../src/app/payslips/[payslipId]/page.tsx
     title: 검토 화면 — 오른쪽 단 확인 상자(검토 사유 · 급여 산정 기준 · 급여명세서 수정 및 처리내역 · 발송 이력) · 일자별 근무 내역 줄 만들기
-    last_modified: 2026-12-10T01:11:07Z
+    last_modified: 2026-12-10T03:10:19Z
   - id: payslip-edit
     resource: ../../src/app/payslips/[payslipId]/payslip-edit.ts
     title: 검토 화면 고칠 거리 — 임시저장 본문(야간 · 휴일근로수당 근무시간 · 상여 종류) · 추가 공제 · 상여 줄 붙이기 · 떼기 · 지난 명세서 불러오기 · 막힌 확정 판정 · 다시 보기 간격(server action actions.ts)
@@ -204,7 +204,7 @@ page 가 `updatedAt` 을 `PayslipReview` 의 key 로 줘 금액 칸 · 스위치
   주마다 날짜 줄(「12/1」 · 요일 한 글자 · 「6.5 h (연장 1 h)」) → 앞 달 근무 연장 가산(금액 > 0 일 때만) → 주간 소계 → 주휴 수당(앞 달 근무가 들어가면
   「(앞 달 근무 N h 포함)」, 주휴를 주지 않은 주는 시간 · 시급을 비우고 「0 원」 · 이름 옆 까닭) → 주간 소계(주휴 포함), 맨 아래 급여 소계. 합계 줄은 머리 바탕 · 굵은 이름이
   날짜 · 요일 두 칸을 합친다(근로계약 소정근로시간 표 모양). 시간 글자는 소정근로시간 표와 같은 「8 h」 · 「7.83 h」(`workHoursText`), 요일 · 까닭 한글은
-  GET /enums `Weekday` · `PayslipWeeklyHolidayStatus`(표가 있을 때만 받는다). `isDifferentFromItems` 면 표 아래 느낌표 안내 「계산값 기준 내역이며 고친 금액과 다를 수 있습니다」.
+  GET /enums `Weekday` · `PayslipWeeklyHolidayStatus`(`Weekday` 는 근로계약 팝업 때문에 늘 받고, `PayslipWeeklyHolidayStatus` 는 표가 있을 때만 받는다). `isDifferentFromItems` 면 표 아래 느낌표 안내 「계산값 기준 내역이며 고친 금액과 다를 수 있습니다」.
   소계 · 주휴 시간 · 급여 소계 · 안내 여부는 api 값 그대로이고 화면은 더하거나 곱하지 않는다(`workBreakdownRows`, work-breakdown.ts). 가산 스위치 저장 · 출퇴근 다시
   불러오기 · 손수정 저장 뒤에는 `router.refresh()` 로 다시 받은 상세의 표 · 안내를 그대로 그린다.
 
