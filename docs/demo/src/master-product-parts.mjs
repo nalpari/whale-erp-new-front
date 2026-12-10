@@ -1,4 +1,4 @@
-// 상품 상세 · 상품 리스트 상세 데모가 같이 쓰는 부품. 목업 docs/mockup/master/products-detail-easy.html · product-lists-easy.html(UI 보완안) 기준.
+// 상품 상세 · 상품 리스트 상세 데모가 같이 쓰는 부품. 목업 docs/mockup/master/products-detail.html · product-lists-detail.html(UI 보완안) 기준.
 // 틀은 DESIGN.md 「상세 화면 틀」 — 이름 줄(이름 + 버튼) → 요약 띠 → 두 단(왼쪽 회색 제목 줄 상자, 오른쪽 둥근 확인 상자).
 // 공용 값 · 부품은 master-parts.mjs 것을 쓰고, 여기에는 상세 두 화면에만 쓰는 것만 둔다.
 import * as ui from "./ui.mjs";

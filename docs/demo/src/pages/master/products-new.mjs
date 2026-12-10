@@ -1,15 +1,18 @@
-// 상품 등록 · 수정. 목업 docs/mockup/master/products-new-easy.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
-// 위에서 아래로 상품 종류 → 기본 정보 → 세트 구성(세트 상품만) → 옵션 → 판매 점포(접어 둔 선택 묶음)를 채우고,
+// 상품 등록 · 수정. 목업 docs/mockup/master/products-new.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
+// 위에서 아래로 상품 종류 → 기본 정보 → 세트 구성(세트 상품만) → 옵션 → 대상 점포(접어 둔 선택 묶음)를 채우고,
 // 오른쪽에 스크롤을 따라오는 입력 진행 · 주문 화면 미리보기를 둔다. 취소 · 저장은 다른 등록 화면처럼 묶음 제목 줄 오른쪽이다(시설물 등록과 같다).
 // render 의 mode: "create"(등록) · "edit"(수정 — ?edit=act|set), sample: "single"(바닐라 크림 콜드브루 입력 중) · "act"(아메리카노 PD000001) · "set"(세트 PD000012),
 // errors: [저장]을 눌러 필수 칸이 걸린 견본(products-new-error.mjs) — 걸린 칸 바로 아래 빨간 문구만, 알럿 · 띠 없음.
 // 근거: PL-10 ~ 15(상품 · 과세 · 새 상품 비활성), PL-20 ~ 22(표준 카테고리 배정), PL-44 ~ 47(옵션 SET · 세트 연결 상품).
-// 목업과 다른 점: 미사용 2단계 카테고리는 고를 수 없다(사용자 지정). 도움말 · 설명 문구와 단계 번호는 두지 않는다(사용자 지정).
+// 목업과 다른 점: 미사용 2단계 카테고리는 고를 수 없다(사용자 지정). 도움말 · 설명 문구와 단계 번호는 두지 않는다(사용자 지정) — 마케팅 표시 도움말 · 대상 점포 안내만 둔다.
+// 2026-12-09 기초정보 회의: 노출 순서 칸을 없앴다(카테고리 정보 관리의 배정 상품 순서로 정한다). 마케팅 표시 · 온도 값은 공통코드(플랫폼제공 —
+// 플랫폼 마스터가 등록하고 BP 마스터가 BP 공통코드에서 고쳐 쓴다)에서 받는다. 판매 점포는 「대상 점포」로 — 기본은 전체, 고르면 고른 점포에만 보인다.
 import * as ui from "../../ui.mjs";
 import * as f from "../../biz-form.mjs";
 import * as c from "../../config-parts.mjs";
-import { erpHeader, STORES } from "../../site.mjs";
-import { CATEGORIES, PRODUCTS, href, productOf, thumb, OPTION_PRODUCTS, PRODUCT_OPTIONS, SET_OPTIONS, optionOf } from "../../master-parts.mjs";
+import { erpHeader, STORES, link } from "../../site.mjs";
+import { infoTip } from "../../staff-parts.mjs";
+import { CATEGORIES, PRODUCTS, categoriesOf, href, productOf, thumb, OPTION_PRODUCTS, PRODUCT_OPTIONS, SET_OPTIONS, optionOf } from "../../master-parts.mjs";
 
 // 옵션 상품(옵션 상품 관리의 예시와 같다) [이름, 코드, 추가 가격]
 const OPTS = OPTION_PRODUCTS.map(([name, code, price]) => [name, code, price]);
@@ -24,7 +27,7 @@ const SETS_OF = Object.fromEntries(
 );
 const PRODS = PRODUCTS.filter((p) => p[2] === "SINGLE").map(([code, name]) => [name, code, SETS_OF[code] ?? []]);
 
-// 판매 점포 후보 — 단위 상품 방식 점포만 고를 수 있고, 상품 리스트를 쓰는 점포는 사유와 함께 흐리게 둔다(목업 data-pool 과 같다)
+// 대상 점포 후보 — 단위 상품 방식 점포만 고를 수 있고, 상품 리스트를 쓰는 점포는 사유와 함께 흐리게 둔다(목업 data-pool 과 같다)
 const STORE_LOCK = { ST000002: "기본 메뉴 사용 중", ST000005: "여름 메뉴 사용 중", ST000006: "여름 메뉴 사용 중", ST000007: "여름 메뉴 사용 중" };
 const SALE_STORES = ["ST000001", "ST000002", "ST000005", "ST000006", "ST000007"].map((code) => {
   const s = STORES.find((x) => x[0] === code);
@@ -58,15 +61,16 @@ const SAMPLES = {
 };
 // 수정 견본은 기초정보 공용 데이터(master-parts PRODUCTS)의 값을 쓴다 — 상세 · 목록과 이름 · 가격 · 카테고리가 맞게
 const fromProduct = (code, extra) => {
-  const [, name, type, price, , cat] = productOf(code);
+  const p = productOf(code);
+  const [, name, type, price, , cat] = p;
   const [c1 = "", c2 = ""] = cat ? cat.split(" › ") : [];
-  return { type: type === "SET" ? "set" : "single", code, name, price, cat: [c1, c2], ...extra };
+  // 카테고리는 여러 개 — 첫 번째는 cat, 모두는 cats(꼬리표로 둔다)
+  return { type: type === "SET" ? "set" : "single", code, name, price, cat: [c1, c2], cats: categoriesOf(p).map((c) => c.split(" › ")), ...extra };
 };
 SAMPLES.act = fromProduct("PD000001", {
   desc: "에스프레소에 물을 더한 깔끔한 기본 커피입니다.",
   marketing: ["BEST"],
   temp: ["HOT", "ICED"],
-  order: "1",
   en: "Americano",
   common: SETS_OF.PD000001,
   links: [],
@@ -88,7 +92,15 @@ const RB = ui.rowButton("x").match(/class="([^"]+)"/)[1];
 const RBP = ui.rowButton("x", { variant: "primary" }).match(/class="([^"]+)"/)[1];
 const DROPDOWN =
   "absolute top-[calc(100%+4px)] right-0 left-0 z-20 max-h-[288px] overflow-y-auto overscroll-contain rounded-[2px] border border-[#ebebeb] bg-white p-[6px] shadow-[0_2px_6px_rgba(40,47,55,0.08)]";
+// 넣은 카테고리 꼬리표 — 「커피 › 아메리카노 ×」(값은 「1단계|2단계」)
+const CHIP_CLS = "inline-flex h-[28px] items-center gap-[6px] rounded-[2px] border border-erp-thead-line bg-erp-thead-bg pr-[4px] pl-[8px] text-[14px] text-erp-ink";
+const CHIP_DEL_CLS = "grid size-[20px] place-items-center rounded-[2px] text-erp-label transition-colors duration-150 hover:bg-white hover:text-erp-ink";
+const catChip = (a, b) =>
+  `<li data-cat-chip="${a}|${b || ""}" class="${CHIP_CLS}">${b ? `${a} › ${b}` : a}<button type="button" data-cat-del aria-label="${b ? `${a} › ${b}` : a} 빼기" class="${CHIP_DEL_CLS}">×</button></li>`;
 const ERR = (t, on) => `<p data-err role="alert" class="text-[13px] leading-[1.5] text-erp-off"${on ? "" : " hidden"}>${t}</p>`;
+// 값의 출처 「공통코드 그룹 [코드]」(DESIGN GuideNote 의 출처 표기) — BP 공통코드 화면으로 간다
+const codeSrc = (R, code) =>
+  `<a href="${link(R, "config/codes.html")}" class="ml-auto flex items-center gap-[6px] text-[13px] font-normal text-erp-label hover:underline">공통코드 그룹 <span class="rounded-[2px] border border-erp-thead-line bg-erp-thead-bg px-[4px] text-[12px] font-medium text-erp-sub">${code}</span></a>`;
 const label = (t, right = "") => `<span class="flex items-center gap-[6px] text-[14px] font-medium text-erp-label"><span class="truncate">${t}</span>${right}</span>`;
 const counter = (id, value, max) => `<span class="ml-auto text-[13px] font-normal text-erp-muted" data-count="${id}">${String(value).length} / ${max}</span>`;
 const fieldBox = (html) => `<div data-field class="flex min-w-px flex-1 flex-col gap-[8px]">${html}</div>`;
@@ -133,10 +145,15 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
 
   // ② 기본 정보 — 필수 넷(상품명 · 카테고리 · 표준가격 · 설명)과 과세 구분, 나머지는 「더 입력하기」에 접는다
   const [c1, c2] = s.cat;
-  const c1Opts = `<option value="">1단계 선택</option>` + CATEGORIES.map(([n]) => `<option value="${n}"${n === c1 ? " selected" : ""}>${n}</option>`).join("");
-  const c2Kids = CATEGORIES.find((k) => k[0] === c1)?.[1] ?? [];
-  const priceText = s.price === "" ? "" : Number(s.price).toLocaleString("ko-KR");
   const catErr = errors ? (c1 ? "카테고리 2단계를 선택해 주세요." : "카테고리를 선택해 주세요.") : "";
+  // 표준 카테고리는 여러 개 넣는다 — 1 · 2단계를 고르고 [추가]하면 아래 꼬리표로 쌓이고 ×로 뺀다(2026-12-09 사용자 지정).
+  // 수정 견본은 저장된 카테고리를 꼬리표로 두고 선택칸은 비운다. 오류 견본(2단계를 안 고름)은 선택칸에 그대로 둔다
+  const kidsOf = (n) => CATEGORIES.find((k) => k[0] === n)?.[1] ?? [];
+  const saved = s.cats ?? (!errors && c1 && (c2 || !kidsOf(c1).length) ? [[c1, c2]] : []);
+  const [s1, s2] = saved.length ? ["", ""] : [c1, c2];
+  const c1Opts = `<option value="">1단계 선택</option>` + CATEGORIES.map(([n]) => `<option value="${n}"${n === s1 ? " selected" : ""}>${n}</option>`).join("");
+  const c2Kids = CATEGORIES.find((k) => k[0] === s1)?.[1] ?? [];
+  const priceText = s.price === "" ? "" : Number(s.price).toLocaleString("ko-KR");
   const basic = section(
     "pf-s2",
     "기본 정보",
@@ -147,8 +164,10 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
     ) +
       fieldBox(
         label(f.req("카테고리"), `<a class="ml-auto text-[13px] font-normal text-erp-link hover:underline" href="${href(R, "categories.html")}">카테고리 정보 관리 ›</a>`) +
-          `<div class="grid grid-cols-2 gap-[6px]"><select id="pf-c1" aria-label="카테고리 1단계" class="${SELECT_CLS}">${c1Opts}</select><select id="pf-c2" aria-label="카테고리 2단계" class="${SELECT_CLS}"${c2Kids.length ? "" : " disabled"}>${catOptions2(c1, c2)}</select></div>` +
-          ERR(catErr || "카테고리를 선택해 주세요.", !!catErr),
+          `<div class="grid grid-cols-[1fr_1fr_auto] gap-[6px]"><select id="pf-c1" aria-label="카테고리 1단계" class="${SELECT_CLS}">${c1Opts}</select><select id="pf-c2" aria-label="카테고리 2단계" class="${SELECT_CLS}"${c2Kids.length ? "" : " disabled"}>${catOptions2(s1, s2)}</select>${ui.button("추가", { variant: "soft", "data-cat-add": true })}</div>` +
+          ERR(catErr || "카테고리를 선택해 주세요.", !!catErr) +
+          `<ul data-cat-list data-chip-cls="${CHIP_CLS}" data-del-cls="${CHIP_DEL_CLS}" aria-label="넣은 카테고리" class="flex flex-wrap gap-[6px]"${saved.length ? "" : " hidden"}>${saved.map(([a, b]) => catChip(a, b)).join("")}</ul>` +
+          `<p class="text-[13px] text-erp-label">여러 개 넣을 수 있습니다. 넣은 카테고리마다 그 분류에 상품이 보입니다.</p>`,
       ) +
       `<div class="grid grid-cols-2 items-start gap-[24px]">` +
       fieldBox(
@@ -165,13 +184,15 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
       ) +
       fold(
         "더 입력하기",
-        "이미지 · 마케팅 · 온도 · 노출 순서 · 다국어 이름",
+        "이미지 · 마케팅 표시 · 온도 · 다국어 이름",
         fieldBox(label("목록 이미지") + `<div class="flex items-end gap-[12px]">${thumb(80)}${ui.button("이미지 올리기", { variant: "soft" })}</div>`) +
           `<div class="grid grid-cols-2 items-start gap-[24px]">` +
-          fieldBox(label("마케팅 표시") + `<div data-pick-many class="flex flex-wrap gap-[6px]">${["NEW", "BEST", "EVENT"].map((t) => pick(t, has("marketing", t))).join("")}</div>`) +
-          fieldBox(label("온도") + `<div data-pick-many class="flex flex-wrap gap-[6px]">${["HOT", "ICED"].map((t) => pick(t, has("temp", t))).join("")}</div>`) +
+          fieldBox(
+            label("마케팅 표시", infoTip("마케팅 표시", "고른 표시는 주문 화면의 상품 이미지 또는 상품명에 뱃지로 보입니다.\n값은 공통코드 PRODUCT_MARKETING(플랫폼제공)에서 받습니다.") + codeSrc(R, "PRODUCT_MARKETING")) +
+              `<div data-pick-many class="flex flex-wrap gap-[6px]">${["NEW", "BEST", "EVENT"].map((t) => pick(t, has("marketing", t))).join("")}</div>`,
+          ) +
+          fieldBox(label("온도", codeSrc(R, "PRODUCT_TEMPERATURE")) + `<div data-pick-many class="flex flex-wrap gap-[6px]">${["HOT", "ICED"].map((t) => pick(t, has("temp", t))).join("")}</div>`) +
           `</div>` +
-          fieldBox(label("노출 순서") + `<span class="w-[120px]"><input id="pf-order" class="${ui.FIELD}" inputmode="numeric" maxlength="4" placeholder="비우면 맨 뒤" aria-label="노출 순서" value="${s.order ?? ""}" data-digits></span>`) +
           fieldBox(
             label("다국어 이름") +
               `<div class="grid grid-cols-2 gap-[6px]">${[
@@ -206,11 +227,12 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
       `<div class="flex items-center gap-[12px]">${ui.button("옵션 묶음 만들기", { variant: "soft", "data-set-add": true })}${ui.link("옵션 상품 관리 ›", href(R, "option-products.html"))}</div>`,
   );
 
-  // ⑤ 판매 점포 — 선택. 단위 상품 방식 점포만 여기서 고르고, 상품 리스트 방식 점포는 리스트를 따라간다. 접어 둔다
+  // ⑤ 대상 점포 — 선택. 비우면 단위 상품 방식 점포 전체, 고르면 고른 점포에만 보인다. 상품 리스트 방식 점포는 리스트를 따라간다. 접어 둔다
   const stores = `<section id="pf-s5" class="scroll-mt-[24px]">${fold(
-    "판매 점포",
-    "단위 상품 방식 점포",
-    c.storePicker(A, { label: "판매할 점포 찾기", clearLabel: "전체 제거", bulk: SALE_STORES, picked: [] }),
+    "대상 점포",
+    "전체 점포",
+    `<p class="text-[13px] leading-[1.6] text-erp-label">대상 점포를 고르지 않으면 단위 상품 방식 점포 전체에 보입니다. 점포를 고르면 고른 점포에만 보입니다. 상품 리스트 방식 점포는 상품 리스트를 따릅니다.</p>` +
+    c.storePicker(A, { label: "대상 점포 찾기", clearLabel: "전체 제거", bulk: SALE_STORES, picked: [] }),
     { attr: "data-store-fold", inner: " data-store-hint" },
   )}</section>`;
 
@@ -259,7 +281,7 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
   };
 };
 
-// 화면 동작 — 목업 products-new-easy.html 의 스크립트를 데모 모양으로 옮겼다.
+// 화면 동작 — 목업 products-new.html 의 스크립트를 데모 모양으로 옮겼다.
 // 세트 구성 찾기 · 가져오기, 옵션 SET(필수 · 다중선택 · 사용 스위치, 기본 선택은 SET 마다 하나, 수량은 1~99 숫자 하나 · 비우면 수량 없음),
 // 즐겨찾기 옵션 칩, 옵션 이름 자동완성, 입력 진행, 주문 화면 미리보기(수량 [−] n [+] 은 최대 수량까지, 추가 가격은 수량과 상관없이 한 번), 저장 검사.
 // 저장 검사에 걸리면 erp.js 의 공통 「저장」 처리(토스트 · 이동)보다 먼저 막는다 — 이 스크립트가 erp.js(defer)보다 먼저 붙는다.
@@ -466,10 +488,25 @@ const SCRIPT = String.raw`<script>
     if (t.closest("[data-set]")) update();
   });
 
+  // ---------- 카테고리 여러 개 — [추가]로 꼬리표를 쌓고 ×로 뺀다 ----------
+  function addCat(quiet) {
+    const c1 = $("#pf-c1"), c2 = $("#pf-c2");
+    if (!c1.value) { const er = $("[data-err]", c1.closest("[data-field]")); er.textContent = "카테고리를 선택해 주세요."; er.hidden = false; c1.focus(); return; }
+    if (!c2.disabled && !c2.value) { const er = $("[data-err]", c2.closest("[data-field]")); er.textContent = "카테고리 2단계를 선택해 주세요."; er.hidden = false; c2.focus(); return; }
+    const key = c1.value + "|" + (c2.disabled ? "" : c2.value);
+    if (chips().some((li) => li.dataset.catChip === key)) { if (!quiet) toast("이미 넣은 카테고리입니다."); return; }
+    const [a, b] = key.split("|"), label = b ? a + " › " + b : a;
+    $("[data-cat-list]").insertAdjacentHTML("beforeend", '<li data-cat-chip="' + esc(key) + '" class="' + $("[data-cat-list]").dataset.chipCls + '">' + esc(label) + '<button type="button" data-cat-del aria-label="' + esc(label) + ' 빼기" class="' + $("[data-cat-list]").dataset.delCls + '">×</button></li>');
+    $("[data-cat-list]").hidden = false;
+    c1.value = ""; fillC2(); clearErr(c1); update();
+  }
+
   // ---------- 누르는 동작 ----------
   document.addEventListener("click", (e) => {
     const t = e.target;
     let x;
+    if (t.closest("[data-cat-add]")) { addCat(false); return; }
+    if ((x = t.closest("[data-cat-del]"))) { x.closest("[data-cat-chip]").remove(); $("[data-cat-list]").hidden = !chips().length; update(); $("#pf-c1").focus(); return; }
     if ((x = t.closest("[data-type]"))) {
       if (x.dataset.type === "single" && $$("[data-link]").length) { toast("세트에 넣은 상품 " + $$("[data-link]").length + "개를 모두 빼야 단일 상품으로 바꿀 수 있습니다."); return; }
       $$("[data-type]").forEach((cd) => cd.setAttribute("aria-checked", cd === x));
@@ -510,7 +547,10 @@ const SCRIPT = String.raw`<script>
   }
 
   // ---------- 입력 진행 · 미리보기 ----------
-  const catDone = () => { const c1 = $("#pf-c1").value; return !!c1 && ($("#pf-c2").disabled || !!$("#pf-c2").value); };
+  // 카테고리는 꼬리표가 하나 이상이면 채운 것 — 선택칸에 다 고르고 [추가]를 안 눌렀어도 저장할 때 넣는다
+  const picked = () => { const c1 = $("#pf-c1").value; return !!c1 && ($("#pf-c2").disabled || !!$("#pf-c2").value); };
+  const chips = () => $$("[data-cat-chip]");
+  const catDone = () => chips().length > 0 || picked();
   const reqDone = () => [!!$("#pf-name").value.trim(), catDone(), !!$("#pf-price").value.trim(), !!$("#pf-desc").value.trim()].filter(Boolean).length;
   function readSets(b) {
     return b ? $$("[data-set]", b).map((card) => ({
@@ -591,8 +631,8 @@ const SCRIPT = String.raw`<script>
     ];
     if (isSet()) rows.push(["#pf-s3", "세트 구성", links ? OK : BAD, links ? "상품 " + links + "개" : "1개 이상 필요"]);
     rows.push(["#pf-s4", "옵션", sets ? OK : MUTED, sets ? "묶음 " + sets + " · 옵션 " + opts : "없음 (선택)"]);
-    rows.push(["#pf-s5", "판매 점포", stores ? OK : MUTED, stores ? stores + "개점" : "선택"]);
-    $("[data-store-hint]").textContent = stores ? stores + "개점 선택" : "단위 상품 방식 점포";
+    rows.push(["#pf-s5", "대상 점포", stores ? OK : MUTED, stores ? stores + "개점" : "전체"]);
+    $("[data-store-hint]").textContent = stores ? stores + "개점에만 보임" : "전체 점포";
     $("[data-check]").innerHTML = rows.map((r) => '<li><a href="' + r[0] + '" class="flex h-[38px] items-center gap-[10px] text-[14px] text-erp-ink hover:underline">' + r[1] + '<span class="' + r[2] + '">' + r[3] + "</span></a></li>").join("");
     const need = isSet() ? 5 : 4, got = done + (isSet() && links ? 1 : 0);
     $("[data-progress]").textContent = "필수 " + got + " / " + need;
@@ -611,6 +651,7 @@ const SCRIPT = String.raw`<script>
     };
     if (!$("#pf-name").value.trim()) bad($("#pf-name"), "상품명을 입력해 주세요.");
     if (!catDone()) $("#pf-c1").value ? bad($("#pf-c2"), "카테고리 2단계를 선택해 주세요.") : bad($("#pf-c1"), "카테고리를 선택해 주세요.");
+    else if (picked()) addCat(true);
     if (!$("#pf-price").value.trim()) bad($("#pf-price"), "표준가격을 입력해 주세요.");
     if (!$("#pf-desc").value.trim()) bad($("#pf-desc"), "설명을 입력해 주세요.");
     if (isSet() && !$$("[data-link]").length) { $("[data-links-err]").hidden = false; if (!first) first = $("[data-ac=link] input"); }

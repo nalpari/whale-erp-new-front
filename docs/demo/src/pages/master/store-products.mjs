@@ -1,6 +1,8 @@
-// 점포 상품 관리. 목업 docs/mockup/master/store-products-easy.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음). 기능은 원래 화면 store-products.html 과 같다.
+// 점포 상품 관리. 목업 docs/mockup/master/store-products.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음). 기능은 원래 화면 store-products.html 과 같다.
 // 점포 하나를 찾기 선택칸으로 고르고 → 점포 적용(상품 방식 · 기본 · 기간 상품 리스트 · 리스트마다 일반 · 프로모션 가격 리스트)을 정하고 →
 // 그 점포의 상품(노출 · 적용 가격 · 품절 · 판매 채널 · 옵션)과 카테고리 분류 사용을 본다. 근거: PL-6 · PL-36 · PL-38 ~ PL-43.
+// 상품 탭은 카테고리 분류 탭처럼 선택칸으로 기본 · 기간 상품 리스트를 골라 그 리스트의 상품을 본다 — 기간 상품 리스트의 상품도 기간 전에 품절 · 판매 상태를
+// 정한다(2026-12-09 사용자 지정). 품절 · 판매 상태는 점포 상품마다 하나라 같은 상품이 다른 리스트에도 있으면 함께 바뀐다.
 // render 의 sample(목업 상태 · 점포를 화면으로 나눴다):
 //   base(을지로점, 상품 리스트 방식) · unit(서초점, 단위 상품 방식) · empty(청담점, 기본 상품 리스트를 고르지 않아 상품 없음)
 //   periods(기간 상품 리스트 7개 — 표 안 스크롤) · many(상품 30개 — 표 안 스크롤) · franchise(가맹 마스터 — 점포 적용은 보기만)
@@ -28,7 +30,8 @@ const PRICE = Object.fromEntries(
     name,
     {
       normal: PRICE_LISTS.filter((p) => p[3] === key && p[1] === "general").map((p) => p[2]),
-      promo: PRICE_LISTS.filter((p) => p[3] === key && p[1] === "promotion").map((p) => ({ name: p[2], label: `${p[2]} — ${p[5]}`, off: p[5] === "종료" })),
+      // 프로모션 선택지는 이름 — 상태만, 고르면 칸 아래에 적용 기간(「2026.12.01 ~ 2026.12.31」)을 보인다. 종료된 프로모션은 넣지 않는다(2026-12-09 사용자 지정)
+      promo: PRICE_LISTS.filter((p) => p[3] === key && p[1] === "promotion" && p[5] !== "종료").map((p) => ({ name: p[2], label: `${p[2]} — ${p[5]}`, period: p[4].replaceAll("-", "."), off: false })),
     },
   ]),
 );
@@ -93,6 +96,32 @@ const summerProducts = (R) => [
   prod("PD000005", 4500, "표준", "", { block: [["카테고리 미배정 — 여름 카테고리의 분류에 배정되지 않았습니다.", "카테고리에서 배정 ›", href(R, "categories.html")]] }),
   prod("PD000003", 4000, "표준", "", { block: [["카테고리 미배정 — 여름 메뉴에 넣은 뒤 분류를 정하지 않았습니다.", "여름 카테고리 ›", href(R, "categories-list.html")]], opts: [opt("추가", "샷 추가")] }),
 ];
+// 기본 메뉴의 상품(을지로점 기간 상품 리스트). 가격은 일반 가격 리스트 「기본가」 값, 카테고리는 기본 카테고리 분류
+const basicProducts = () => [
+  prod("PD000001", 3200, "일반", "커피 › 아메리카노", { opts: AMERICANO_OPTS() }),
+  prod("PD000004", 4500, "일반", "커피 › 콜드브루", { opts: [opt("얼음 양", "얼음 많이", "옵션 상품 비활성")] }),
+  prod("PD000002", 3600, "일반", "라떼 › 카페라떼", { opts: LATTE_OPTS() }),
+  prod("PD000003", 4100, "일반", "라떼 › 카페라떼", { opts: [opt("추가", "샷 추가")] }),
+  prod("PD000006", 3200, "표준", "베이커리", { opts: [opt("포장", "포장 봉투")] }),
+];
+// 그 밖의 기간 상품 리스트(기간 상품 리스트 많음) — 표준가격 그대로
+const simpleProducts = () => [
+  prod("PD000001", 3000, "표준", "커피 › 아메리카노", { opts: AMERICANO_OPTS() }),
+  prod("PD000002", 3500, "표준", "커피 › 카페라떼", { opts: LATTE_OPTS() }),
+  prod("PD000005", 4500, "표준", "시즌"),
+  prod("PD000006", 3200, "표준", "시즌", { opts: [opt("포장", "포장 봉투")] }),
+];
+// 품절 · 판매 채널은 점포 상품마다 하나다 — 같은 상품이 여러 상품 리스트에 있으면 처음 것의 값을 함께 쓴다(옵션도 같은 상품의 것)
+const linkLists = (plists) => {
+  const first = {};
+  plists.forEach((l) =>
+    l.products.forEach((p) => {
+      const f = (first[p.code] ??= p);
+      if (f !== p) Object.assign(p, { sold: f.sold, offs: f.offs, opts: f.opts });
+    }),
+  );
+  return plists;
+};
 // 상품 많음 — 여름 메뉴 5개에 25개를 더해 30개. 몇 개는 품절 · 판매 중지
 const EXTRA = [["아이스티", 3000], ["레몬에이드", 4500], ["자몽에이드", 4800], ["녹차라떼", 4300], ["초코라떼", 4300], ["딸기스무디", 5300], ["망고스무디", 5300], ["플레인요거트", 5000], ["카라멜마키아토", 4600], ["카푸치노", 3800], ["에스프레소", 2800], ["돌체라떼", 4800], ["토피넛라떼", 4800], ["밀크티", 4500], ["고구마라떼", 4500], ["유자차", 4000], ["캐모마일", 3800], ["페퍼민트", 3800], ["얼그레이", 3800], ["크루아상", 3200], ["치즈케익", 4800], ["티라미수", 5500], ["마카롱", 2500], ["스콘", 3000], ["베이글", 3300]];
 const extraProducts = () =>
@@ -146,12 +175,29 @@ const storeOf = (sample, R) => {
     mapped: [SUMMER, BASIC], products: summerProducts(R), cats: [SUMMER_CAT(), BASIC_CAT()],
   };
   if (sample === "many") st.products.push(...extraProducts());
+  st.plists = [{ key: SUMMER, products: st.products }, { key: BASIC, products: basicProducts() }];
   if (sample === "periods") {
     st.apply.periods = MANY.map(([list, from, to, normal]) => ({ list, from, to, normal, promo: "" }));
     st.mapped = [SUMMER, ...MANY.map((m) => m[0])];
     st.cats = [SUMMER_CAT(), BASIC_CAT(), ...MANY.slice(1).map((m) => simpleCat(m[0]))];
+    st.plists.push(...MANY.slice(1).map((m) => ({ key: m[0], products: simpleProducts() })));
   }
+  linkLists(st.plists);
+  // 「단위 상품」 카드를 고르면 상품 · 카테고리 분류 탭이 단위 상품(std)으로 바뀐다 — 상품 리스트 선택칸은 숨긴다(단위 상품은 표준 상품 리스트 하나뿐, 2026-12-09 사용자 지정)
+  const u = storeOf("unit", R);
+  st.plists.push({ key: "std", products: u.products, preview: true });
+  st.cats.push({ ...u.cats[0], preview: true });
   return st;
+};
+// 상품 탭의 상품 리스트 — 상품 리스트 방식은 점포에 걸린 기본 · 기간 상품 리스트마다, 단위 상품 방식은 하나(std)
+const plistsOf = (st) => st.plists ?? (st.products.length ? [{ key: "std", products: st.products }] : []);
+// 선택칸 글자(상품 탭 · 카테고리 분류 탭 공통) — 「여름 메뉴 — 기본」, 「기본 메뉴 — 기간 12.20 ~ 12.31 · 예정」
+const listLabel = (st, key) => {
+  const a = st.apply;
+  const short = (s) => s.slice(5).replace("-", ".");
+  if (a.base?.list === key) return `${key} — 기본`;
+  const p = a.periods.find((q) => q.list === key);
+  return p ? `${key} — 기간 ${short(p.from)} ~ ${short(p.to)} · ${periodState(p, TODAY)}` : key;
 };
 // 고치는 중(error) — 저장된 것은 을지로점 그대로, 화면에는 겹치는 기간 · 종료일이 앞선 기간을 더한 채로 연다
 const ERROR_DRAFT = [
@@ -163,11 +209,19 @@ const ERROR_DRAFT = [
 // ── 부품 ──
 const SELECT = `${ui.FIELD} appearance-none bg-[url(/icons/select-arrow.svg)] bg-[length:30px_30px] bg-[position:right_center] bg-no-repeat pr-[30px]`;
 const sel = (a, options, value) =>
-  `<select ${a} class="${SELECT}">${options.map((o) => `<option value="${o.v}"${o.v === value ? " selected" : ""}${o.off ? " disabled" : ""}>${o.t}</option>`).join("")}</select>`;
+  `<select ${a} class="${SELECT}">${options.map((o) => `<option value="${o.v}"${o.period ? ` data-period="${o.period}"` : ""}${o.v === value ? " selected" : ""}${o.off ? " disabled" : ""}>${o.t}</option>`).join("")}</select>`;
 const listOpts = (mapped) => [{ v: "", t: "선택" }, ...mapped.map((n) => ({ v: n, t: n }))];
 const normalOpts = (list) => [{ v: "", t: "선택 안 함 (표준가격)" }, ...(PRICE[list]?.normal ?? []).map((n) => ({ v: n, t: n }))];
-const promoOpts = (list) => [{ v: "", t: "선택 안 함" }, ...(PRICE[list]?.promo ?? []).map((p) => ({ v: p.name, t: p.label, off: p.off }))];
+const promoOpts = (list) => [{ v: "", t: "선택 안 함" }, ...(PRICE[list]?.promo ?? []).map((p) => ({ v: p.name, t: p.label, period: p.period, off: p.off }))];
 const promoLabel = (list, name) => PRICE[list]?.promo.find((p) => p.name === name)?.label ?? name;
+// 프로모션 기간 칸 — 기간 칸처럼 날짜칸 둘(읽기 전용). 프로모션을 고르면 그 적용 기간이 채워지고, 고르지 않으면 비운다(2026-12-09 사용자 지정)
+const promoPeriod = (list, name) => PRICE[list]?.promo.find((p) => p.name === name)?.period ?? "";
+const RO_FIELD = `${ui.FIELD} bg-erp-thead-bg`;
+const periodBox = (period, label = "프로모션") => {
+  const [from = "", to = ""] = period ? period.split(" ~ ") : [];
+  return `<div data-promo-period class="flex items-center gap-[6px]"><input readonly class="${RO_FIELD} w-[104px]" aria-label="${label} 시작일" value="${from}"><span class="text-erp-label">~</span><input readonly class="${RO_FIELD} w-[104px]" aria-label="${label} 종료일" value="${to}"></div>`;
+};
+const promoText = (list, name) => (name ? promoLabel(list, name) : "선택 안 함");
 
 // 표 — 공통 표(ui.dataTable)와 같은 선 · 바탕이고, 줄에 동작 단서를 달려고 직접 그린다
 const thead = (cols) =>
@@ -246,34 +300,41 @@ const applySection = (A, R, st, { ro, draft, copyId }) => {
     : `<div class="flex flex-col gap-[8px]">${label("상품 방식")}<div role="radiogroup" aria-label="상품 방식" class="flex gap-[6px]">${modeCard("unit", "단위 상품", d.mode === "unit")}${modeCard("list", "상품 리스트", d.mode === "list")}</div></div>`;
 
   const unit = `<div data-mode-unit${d.mode === "unit" ? "" : " hidden"} class="border-t border-erp-thead-line">${ui.detailTable(null, [
-    ["단위 상품", `${st.apply.mode === "unit" ? `${st.units}건 매핑` : nil}${ui.link("단위 상품에서 매핑 ›", href(R, "products.html"))}`],
+    // 2026-12-09 기초정보 회의: 단위 상품은 대상 점포가 전체(기본)이거나 이 점포를 고른 것이 보인다. 표준 상품 리스트 · 프로모션 가격 리스트도 만든다(회의 7번)
+    ["상품", `<span class="inline-flex items-center gap-[6px]">표준 상품 리스트</span>${st.apply.mode === "unit" ? `<span class="text-erp-label">대상 점포가 전체이거나 이 점포를 고른 단위 상품 ${st.units}개</span>` : ""}${ui.link("단위 상품 보기 ›", href(R, "products.html"))}`],
     ["카테고리", "표준 카테고리"],
     ["가격", "표준가격"],
+    // 이름은 「프로모션」 — 상세 표 이름 칸(110px, 여백 빼면 86px)에 「프로모션 가격 리스트」가 들어가지 않아 말줄임으로 잘렸다(2026-12-09 사용자 지정)
+    ["프로모션", ro ? "선택 안 함" : `<span data-promo-wrap class="flex items-center gap-[12px]"><label class="w-[300px]">${sel('data-unit-promo aria-label="표준 상품 리스트 프로모션 가격 리스트"', [{ v: "", t: "선택 안 함" }, { v: "연말 단위 상품 할인", t: "연말 단위 상품 할인 — 대기", period: "2026.12.20 ~ 2026.12.31" }], "")}</label>${periodBox("", "표준 상품 리스트 프로모션")}</span><span class="text-[13px] text-erp-label">기간 안에는 표준가격 대신 이 가격이 적용됩니다.</span>`, !ro],
+    // ↑ 선택칸 · 날짜칸(34px)이 든 줄은 multiline 으로 둔다 — 46px 고정 줄은 안쪽 여백(12px)을 빼면 22px 라 칸이 위아래로 잘렸다(2026-12-09 사용자 지정)
   ])}</div>`;
 
-  const baseCols = [{ h: "상품 리스트" }, { h: "일반 가격 리스트", w: "w-[260px]" }, { h: "프로모션 가격 리스트", w: "w-[260px]" }];
+  const baseCols = [{ h: "상품 리스트" }, { h: "일반 가격 리스트", w: "w-[260px]" }, { h: "프로모션 가격 리스트", w: "w-[260px]" }, { h: "프로모션 기간", w: "w-[260px]" }];
   const baseRow = ro
-    ? `<tr class="h-[46px] border-b border-erp-thead-line">${cell(text(b.list))}${cell(text(b.list && (b.normal || "선택 안 함 (표준가격)")))}${cell(text(b.list && (b.promo ? promoLabel(b.list, b.promo) : "선택 안 함")))}</tr>`
-    : `<tr data-brow class="h-[46px] border-b border-erp-thead-line">${cell(sel('data-f="list" aria-label="기본 상품 리스트"', listOpts(st.mapped), b.list))}${cell(sel('data-f="normal" aria-label="기본 상품 리스트 일반 가격 리스트"', normalOpts(b.list), b.normal))}${cell(sel('data-f="promo" aria-label="기본 상품 리스트 프로모션 가격 리스트"', promoOpts(b.list), b.promo))}</tr>`;
+    ? `<tr class="h-[46px] border-b border-erp-thead-line">${cell(text(b.list))}${cell(text(b.list && (b.normal || "선택 안 함 (표준가격)")))}${cell(b.list ? promoText(b.list, b.promo) : text(""))}${cell(promoPeriod(b.list, b.promo))}</tr>`
+    : `<tr data-brow class="h-[46px] border-b border-erp-thead-line">${cell(sel('data-f="list" aria-label="기본 상품 리스트"', listOpts(st.mapped), b.list))}${cell(sel('data-f="normal" aria-label="기본 상품 리스트 일반 가격 리스트"', normalOpts(b.list), b.normal))}${cell(sel('data-f="promo" aria-label="기본 상품 리스트 프로모션 가격 리스트"', promoOpts(b.list), b.promo))}${cell(periodBox(promoPeriod(b.list, b.promo), "기본 상품 리스트 프로모션"))}</tr>`;
 
   const { bad, msgs } = periodErrors(d.periods);
+  // 열이 많아 모든 열에 폭을 주고, 합이 표 상자보다 넓으면 표 상자 안에서 가로로 민다(DataTable minWidth 와 같은 방식) — 선택칸 글자가 잘리지 않게(2026-12-09 사용자 지정)
   const pCols = [
-    { h: "상품 리스트" },
+    { h: "상품 리스트", w: "w-[200px]" },
     { h: "기간", w: "w-[340px]" },
     { h: "상태", w: "w-[90px]" },
     { h: "일반 가격 리스트", w: "w-[210px]" },
-    { h: "프로모션 가격 리스트", w: "w-[210px]" },
+    { h: "프로모션 가격 리스트", w: "w-[240px]" },
+    { h: "프로모션 기간", w: "w-[260px]" },
     ...(ro ? [] : [{ h: sr("빼기"), w: "w-[80px]" }]),
   ];
   const periodRow = (p, i, spare = false) =>
     ro
-      ? `<tr class="h-[46px] border-b border-erp-thead-line">${cell(p.list)}${cell(`${p.from} ~ ${p.to}`, "px-[10px] text-center")}${cell(STATE_HTML[periodState(p, TODAY)], "text-center")}${cell(p.normal || "선택 안 함 (표준가격)")}${cell(p.promo ? promoLabel(p.list, p.promo) : "선택 안 함")}</tr>`
+      ? `<tr class="h-[46px] border-b border-erp-thead-line">${cell(p.list)}${cell(`${p.from} ~ ${p.to}`, "px-[10px] text-center")}${cell(STATE_HTML[periodState(p, TODAY)], "text-center")}${cell(p.normal || "선택 안 함 (표준가격)")}${cell(promoText(p.list, p.promo))}${cell(promoPeriod(p.list, p.promo))}</tr>`
       : `<tr data-prow${spare ? " data-spare hidden" : ""}${bad[i] ? " data-err" : ""} class="h-[46px] border-b border-erp-thead-line data-[err]:bg-erp-off-bg">` +
         cell(sel(`data-f="list" aria-label="기간 상품 리스트 ${spare ? "" : i + 1}"`, listOpts(st.mapped), p.list)) +
         cell(`<div class="flex items-center gap-[6px]"><div class="w-[140px]" data-f="from">${ui.dateField(A, { label: "시작일", value: p.from })}</div><span class="text-erp-label">~</span><div class="w-[140px]" data-f="to">${ui.dateField(A, { label: "종료일", value: p.to })}</div></div>`) +
         cell(STATE_HTML[periodState(p, TODAY)], "text-center") +
         cell(sel('data-f="normal" aria-label="기간 상품 리스트 일반 가격 리스트"', normalOpts(p.list), p.normal)) +
         cell(sel('data-f="promo" aria-label="기간 상품 리스트 프로모션 가격 리스트"', promoOpts(p.list), p.promo)) +
+        cell(periodBox(promoPeriod(p.list, p.promo))) +
         cell(ui.rowButton("빼기", { "data-pdel": true }), "text-center") +
         `</tr>`;
   const blank = { list: "", from: "", to: "", normal: "", promo: "" };
@@ -282,7 +343,7 @@ const applySection = (A, R, st, { ro, draft, copyId }) => {
   const none = `<tr data-pnone${d.periods.length ? " hidden" : ""}><td colspan="${pCols.length}" class="h-[92px] text-center text-erp-muted">등록된 기간 상품 리스트가 없습니다.</td></tr>`;
   const periodTable = scrollBox(
     "max-h-[276px]",
-    `<table class="${TABLE}">${thead(pCols)}<tbody class="text-erp-ink">${none}${d.periods.map((p, i) => periodRow(p, i)).join("")}${spares}</tbody></table>`,
+    `<table class="${TABLE} ${ro ? "min-w-[1340px]" : "min-w-[1420px]"}">${thead(pCols)}<tbody class="text-erp-ink">${none}${d.periods.map((p, i) => periodRow(p, i)).join("")}${spares}</tbody></table>`,
     "data-ptbl",
   );
 
@@ -313,11 +374,15 @@ const productsPanel = (A, R, st, role) => {
         ? st.mapped.length
           ? `매핑된 상품 리스트(${st.mapped.join(" · ")})는 있지만 기본 상품 리스트를 고르지 않았습니다.`
           : "이 점포에 매핑된 상품 리스트가 없습니다."
-        : "단위 상품을 매핑하기 전까지 이 점포에는 상품이 보이지 않습니다.";
+        : "대상 점포가 전체이거나 이 점포를 고른 단위 상품이 없습니다.";
     const go = role === "bp" && st.apply.mode === "list" ? `<div class="mt-[12px]">${ui.button("기본 상품 리스트 고르기", { "data-go-base": true })}</div>` : "";
     return `<div class="flex min-h-[220px] flex-col items-center justify-center gap-[6px] rounded-[2px] border border-erp-thead-line text-center text-[14px]"><p class="font-medium text-erp-ink">이 점포에 보이는 상품이 없습니다.</p><p class="text-erp-label">${why}</p>${go}</div>`;
   }
-  const rows = st.products.map((p) => ({ p, v: visOf(p.block.length > 0, p.offs, CH.length) }));
+  // 줄은 모든 상품 리스트의 것을 그려 두고, 선택칸에서 고른 리스트의 줄만 보인다(처음은 첫 리스트 — 기본 상품 리스트)
+  const lists = plistsOf(st);
+  const first = lists[0].key;
+  const allRows = lists.flatMap((l) => l.products.map((p) => ({ p, list: l.key, v: visOf(p.block.length > 0, p.offs, CH.length) })));
+  const rows = allRows.filter((r) => r.list === first);
   const c = { all: rows.length, show: rows.filter((r) => r.v.k === "ok").length, sold: rows.filter((r) => r.p.sold).length };
   c.hide = c.all - c.show;
   const seg = [["all", "전체"], ["show", "노출"], ["hide", "안 보임"], ["sold", "품절"]]
@@ -326,6 +391,13 @@ const productsPanel = (A, R, st, role) => {
         `<button type="button" data-pf="${k}" aria-pressed="${i === 0}" class="flex h-[32px] items-center gap-[6px] px-[12px] text-[14px] text-erp-label transition-colors duration-150 ease-out hover:text-erp-ink aria-pressed:bg-erp-subtle aria-pressed:font-semibold aria-pressed:text-erp-ink ${i ? "border-l border-erp-button-line" : ""}">${t}<span data-pc="${k}" class="${k === "hide" ? "text-erp-off" : ""}">${c[k]}</span></button>`,
     )
     .join("");
+  // 상품 리스트 선택칸 — 카테고리 분류 탭과 같은 자리 · 모양. 기간 상품 리스트의 상품도 기간 전에 품절 · 판매 상태를 미리 정한다(2026-12-09 사용자 지정)
+  // 기간 상품 리스트를 골라도 「…는 기간(…)에만 이 점포에 보입니다」 띠는 두지 않는다 — 선택칸 글자에 기간 · 상태가 이미 있다(2026-12-09 사용자 지정)
+  const periodBand = () => "";
+  const pickList =
+    first === "std"
+      ? ""
+      : `<div data-plist-wrap class="flex items-center gap-[10px]"><label class="flex items-center gap-[10px]"><span class="text-[14px] font-medium text-erp-label">상품 리스트</span><span class="w-[360px]">${sel("data-plist", lists.filter((l) => !l.preview).map((l) => ({ v: l.key, t: listLabel(st, l.key) })), first)}</span></label><p class="ml-auto text-[13px] text-erp-label">품절 · 판매 상태는 점포 상품마다 하나입니다 — 같은 상품이 다른 상품 리스트에도 있으면 함께 바뀝니다.</p></div>${lists.map((l) => periodBand(l.key)).join("")}`;
   const tools = `<div class="flex items-center gap-[10px]">
     <div class="w-[260px]">${ui.searchField(A, { placeholder: "상품명 · 상품 코드", label: "상품 찾기" }).replace('type="search"', 'type="text" data-pq autocomplete="off"')}</div>
     <div role="group" aria-label="노출 상태" class="flex shrink-0 overflow-hidden rounded-[2px] border border-erp-button-line">${seg}</div>
@@ -350,11 +422,11 @@ const productsPanel = (A, R, st, role) => {
     { h: "옵션", w: "w-[110px]" },
   ];
   const chev = `<svg viewBox="0 0 10 10" aria-hidden="true" class="ml-[4px] size-[10px] fill-none stroke-current transition-transform duration-150 ease-out" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5l3 3 3-3"/></svg>`;
-  const body = rows
-    .map(({ p, v }, i) => {
+  const body = allRows
+    .map(({ p, v, list }, i) => {
       const why = p.block.length ? p.block.map(([w, t, u]) => `<p>${w} ${ui.link(t, u)}</p>`).join("") : v.why;
       const main =
-        `<tr data-p="${i}" data-k="${v.k}" data-block="${p.block.length ? 1 : 0}" data-name="${p.name}" data-code="${p.code}"${v.k === "ok" ? "" : " data-hide"} class="border-b border-erp-thead-line [&[data-hide]>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]">` +
+        `<tr data-p="${i}" data-list="${list}" data-sync="${p.code}" data-k="${v.k}" data-block="${p.block.length ? 1 : 0}" data-name="${p.name}" data-code="${p.code}"${v.k === "ok" ? "" : " data-hide"}${list === first ? "" : " hidden"} class="border-b border-erp-thead-line [&[data-hide]>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]">` +
         `<td class="h-[46px] text-center">${ui.checkbox(A, sr(`${p.name} 선택`), false, { "data-sp-pick": true }).replace('class="flex', 'class="inline-flex')}</td>` +
         `<td class="px-[10px] py-[8px] text-left"><div class="flex min-w-0 flex-col gap-[2px] leading-[1.3]"><span class="flex items-center gap-[6px]">${ui.link(p.name, productHref(R, p.sample))}<span data-soldtag${p.sold ? "" : " hidden"}>${SOLD}</span></span><span class="truncate text-[12px] text-erp-label">${p.code}${p.cat ? ` · ${p.cat}` : ""}</span></div></td>` +
         `<td class="px-[10px] py-[8px] text-left"><div class="flex flex-col items-start gap-[4px]"><span data-visbadge>${VIS_HTML[v.k]}</span><div data-why class="text-[13px] leading-[1.5] text-erp-label"${why ? "" : " hidden"}>${why}</div></div></td>` +
@@ -366,7 +438,7 @@ const productsPanel = (A, R, st, role) => {
       const opts = p.opts
         .map(
           (o) =>
-            `<tr data-opt-of="${i}" data-name="${p.name} ${o.name}" hidden class="border-b border-erp-thead-line bg-erp-thead-bg"><td></td>` +
+            `<tr data-opt-of="${i}" data-sync="${p.code}|${o.grp}|${o.name}" data-name="${p.name} ${o.name}" hidden class="border-b border-erp-thead-line bg-erp-thead-bg"><td></td>` +
             `<td class="h-[46px] px-[10px] text-left"><span class="flex items-center gap-[6px]"><span class="text-erp-label">└ ${o.grp} ›</span>${o.name}${o.note ? tag(o.note) : ""}<span data-soldtag${o.sold ? "" : " hidden"}>${SOLD}</span></span></td><td></td><td></td>` +
             `<td class="text-center">${sw(sr(`${o.name} 품절`), o.sold, "data-sold")}</td><td class="px-[10px] py-[8px]">${chips(o)}</td><td></td></tr>`,
         )
@@ -375,24 +447,18 @@ const productsPanel = (A, R, st, role) => {
     })
     .join("");
   const empty = `<tr data-pnone-row hidden><td colspan="${cols.length}" class="h-[92px] text-center text-erp-muted">조건에 맞는 상품이 없습니다.</td></tr>`;
-  return `<div class="flex flex-col gap-[12px]">${tools}${bar}${scrollBox("max-h-[600px]", `<table class="${TABLE}">${thead(cols)}<tbody class="text-erp-ink">${empty}${body}</tbody></table>`, "data-ptable")}</div>`;
+  return `<div class="flex flex-col gap-[12px]">${pickList}${tools}${bar}${scrollBox("max-h-[600px]", `<table class="${TABLE}">${thead(cols)}<tbody class="text-erp-ink">${empty}${body}</tbody></table>`, "data-ptable")}</div>`;
 };
 
 // ── 카테고리 분류 탭 — 상품 리스트를 고르고 그 리스트의 분류 · 배정 상품 수 · 이 점포에서 사용(바로 저장) ──
 const catsPanel = (st) => {
   if (!st.cats.length)
     return `<div class="flex min-h-[220px] items-center justify-center rounded-[2px] border border-erp-thead-line text-[14px] text-erp-muted">이 점포에 적용된 카테고리가 없습니다.</div>`;
-  const a = st.apply;
-  const short = (s) => s.slice(5).replace("-", ".");
-  const optLabel = (c) => {
-    if (a.base?.list === c.key) return `${c.key} — 기본`;
-    const p = a.periods.find((q) => q.list === c.key);
-    return p ? `${c.key} — 기간 ${short(p.from)} ~ ${short(p.to)} · ${periodState(p, TODAY)}` : c.key;
-  };
+  const optLabel = (c) => listLabel(st, c.key);
   const pickRow =
     st.cats[0].key === "std"
       ? ""
-      : `<label class="flex items-center gap-[10px]"><span class="text-[14px] font-medium text-erp-label">상품 리스트</span><span class="w-[360px]">${sel("data-catlist", st.cats.map((c) => ({ v: c.key, t: optLabel(c) })), st.cats[0].key)}</span></label>`;
+      : `<label data-catlist-wrap class="flex items-center gap-[10px]"><span class="text-[14px] font-medium text-erp-label">상품 리스트</span><span class="w-[360px]">${sel("data-catlist", st.cats.filter((c) => !c.preview).map((c) => ({ v: c.key, t: optLabel(c) })), st.cats[0].key)}</span></label>`;
   const cols = [{ h: "분류" }, { h: "배정 상품", w: "w-[160px]" }, { h: "이 점포에서 사용", w: "w-[160px]" }];
   const panel = (c, i) => {
     const std = c.key === "std";
@@ -444,11 +510,11 @@ const copyDialog = (A, R, st, id) => {
 // 상품 방식 변경 확인(PL-6) — 저장된 방식과 다르면 연다
 const modeText = (st) =>
   st.apply.mode === "unit"
-    ? { title: "상품 리스트 방식으로 바꾸시겠습니까?", text: `이 점포의 단위 상품 매핑 ${st.units}건이 풀립니다.`, sub: "저장한 뒤 기본 상품 리스트를 골라야 이 점포에 상품이 보입니다." }
+    ? { title: "상품 리스트 방식으로 바꾸시겠습니까?", text: `이 점포에 보이던 단위 상품 ${st.units}개가 빠집니다.`, sub: "저장한 뒤 기본 상품 리스트를 골라야 이 점포에 상품이 보입니다." }
     : {
         title: "단위 상품 방식으로 바꾸시겠습니까?",
         text: `이 점포의 상품 리스트 매핑 ${st.mapped.length}건(${st.mapped.join(" · ")})이 풀립니다.`,
-        sub: "기본 · 기간 상품 리스트와 가격 리스트 선택도 함께 풀립니다. 단위 상품을 매핑하기 전까지 이 점포에는 상품이 보이지 않습니다.",
+        sub: "기본 · 기간 상품 리스트와 가격 리스트 선택도 함께 풀립니다. 대상 점포가 전체이거나 이 점포를 고른 단위 상품이 보입니다.",
       };
 
 export const render = ({ A, R }, { sample = "base" } = {}) => {
@@ -472,7 +538,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
   const top = `<div class="flex items-center gap-[10px]"><span class="text-[14px] font-medium text-erp-label">점포</span>${storePick(A, R, st, role)}${typeTag(st.type)}</div>`;
 
   const tabs = x.tabs([
-    { id: "sp-products", label: `상품<span class="ml-[6px] text-[13px] font-medium text-erp-label">${st.products.length}</span>`, html: productsPanel(A, R, st, role) },
+    { id: "sp-products", label: `상품<span data-ptab-n class="ml-[6px] text-[13px] font-medium text-erp-label">${st.products.length}</span>`, html: productsPanel(A, R, st, role) },
     { id: "sp-cats", label: "카테고리 분류", html: catsPanel(st) },
   ]);
 
@@ -570,6 +636,17 @@ function client() {
     document.addEventListener("click", (e) => !pick.contains(e.target) && !pop.hidden && open(false));
   }
 
+  // 프로모션을 고르면 같은 줄 「프로모션 기간」 날짜칸(읽기 전용)에 그 적용 기간을 채운다(2026-12-09 사용자 지정)
+  const showPeriod = (s) => {
+    const box = s && (s.closest("tr") || s.closest("[data-promo-wrap]"))?.querySelector("[data-promo-period]");
+    if (!box) return;
+    const [from = "", to = ""] = (s.selectedOptions[0]?.dataset.period || "").split(" ~ ");
+    const [a, b] = box.querySelectorAll("input");
+    a.value = from;
+    b.value = to;
+  };
+  document.addEventListener("change", (e) => e.target.matches('[data-f="promo"], [data-unit-promo]') && showPeriod(e.target));
+
   // ── 점포 적용 ──
   const ap = $("[data-apply][data-editable]");
   const baseRow = ap && $("[data-brow]", ap);
@@ -591,13 +668,14 @@ function client() {
       return a.mode === "unit" ? "unit" : JSON.stringify([b.list || "", b.normal || "", b.promo || "", a.periods.map((p) => [p.list, p.from, p.to, p.normal, p.promo])]);
     };
     const fill = (s, items, first) => {
-      s.innerHTML = '<option value="">' + first + "</option>" + items.map((o) => '<option value="' + o.v + '"' + (o.off ? " disabled" : "") + ">" + o.t + "</option>").join("");
+      s.innerHTML = '<option value="">' + first + "</option>" + items.map((o) => '<option value="' + o.v + '"' + (o.period ? ' data-period="' + o.period + '"' : "") + (o.off ? " disabled" : "") + ">" + o.t + "</option>").join("");
     };
     // 상품 리스트를 바꾸면 그 리스트에 붙은 가격 리스트로 다시 채운다
     const refill = (tr) => {
       const pr = D.price[$('[data-f="list"]', tr).value] || { normal: [], promo: [] };
       fill($('[data-f="normal"]', tr), pr.normal.map((n) => ({ v: n, t: n })), "선택 안 함 (표준가격)");
-      fill($('[data-f="promo"]', tr), pr.promo.map((p) => ({ v: p.name, t: p.label, off: p.off })), "선택 안 함");
+      fill($('[data-f="promo"]', tr), pr.promo.map((p) => ({ v: p.name, t: p.label, period: p.period, off: p.off })), "선택 안 함");
+      showPeriod($('[data-f="promo"]', tr));
     };
     const refresh = () => {
       const a = read();
@@ -626,6 +704,7 @@ function client() {
       });
       $("[data-mode-unit]", ap).hidden = m !== "unit";
       $("[data-mode-list]", ap).hidden = m !== "list";
+      document.dispatchEvent(new CustomEvent("sp-mode", { detail: m }));
       refresh();
     };
     const commit = () => {
@@ -694,6 +773,23 @@ function client() {
   if (pt) {
     const prows = $$("tr[data-p]", pt);
     let filter = "all";
+    // 상품 리스트 선택칸 — 고른 리스트의 줄만 다룬다(단위 상품 방식은 선택칸이 없어 모든 줄)
+    const plist = $("[data-plist]");
+    let cur = plist ? plist.value : null;
+    const listRows = () => prows.filter((tr) => !cur || tr.dataset.list === cur);
+    // 품절 · 판매 채널은 점포 상품마다 하나 — 다른 상품 리스트의 같은 상품(옵션) 줄도 같은 값으로 맞춘다
+    const syncFrom = (tr) => {
+      const k = tr.dataset.sync;
+      $$("[data-sync]", pt)
+        .filter((o) => o !== tr && o.dataset.sync === k)
+        .forEach((o) => {
+          $("[data-sold]", o).checked = $("[data-sold]", tr).checked;
+          $("[data-soldtag]", o).hidden = $("[data-soldtag]", tr).hidden;
+          const on = Object.fromEntries($$("[data-ch]", tr).map((b) => [b.dataset.ch, b.getAttribute("aria-pressed")]));
+          $$("[data-ch]", o).forEach((b) => b.setAttribute("aria-pressed", on[b.dataset.ch]));
+          if (o.hasAttribute("data-p")) vis(o);
+        });
+    };
     const soldOf = (tr) => $("[data-sold]", tr).checked;
     const pickOf = (tr) => $("[data-sp-pick]", tr);
     const vis = (tr) => {
@@ -709,20 +805,23 @@ function client() {
       }
     };
     const counts = () => {
-      const c = { all: prows.length, show: 0, hide: 0, sold: 0 };
-      prows.forEach((tr) => {
+      const rs = listRows();
+      const c = { all: rs.length, show: 0, hide: 0, sold: 0 };
+      rs.forEach((tr) => {
         if (tr.dataset.k === "ok") c.show++;
         else c.hide++;
         if (soldOf(tr)) c.sold++;
       });
       Object.keys(c).forEach((k) => ($('[data-pc="' + k + '"]').textContent = c[k]));
+      const tab = $("[data-ptab-n]");
+      if (tab) tab.textContent = c.all;
     };
     const bulk = () => {
       const picked = prows.filter((tr) => pickOf(tr).checked);
       $("[data-bulk]").hidden = !picked.length;
       $("[data-bulkn]").textContent = picked.length + "개 선택";
       prows.forEach((tr) => tr.classList.toggle("bg-erp-subtle", pickOf(tr).checked));
-      const shown = prows.filter((tr) => !tr.hidden);
+      const shown = listRows().filter((tr) => !tr.hidden);
       const on = shown.filter((tr) => pickOf(tr).checked).length;
       const all = $("[data-sp-pickall]");
       all.checked = shown.length > 0 && on === shown.length;
@@ -732,7 +831,7 @@ function client() {
       const q = ($("[data-pq]").value || "").trim().toLowerCase();
       let n = 0;
       prows.forEach((tr) => {
-        let ok = !q || tr.dataset.name.toLowerCase().includes(q) || tr.dataset.code.toLowerCase().includes(q);
+        let ok = (!cur || tr.dataset.list === cur) && (!q || tr.dataset.name.toLowerCase().includes(q) || tr.dataset.code.toLowerCase().includes(q));
         if (ok && filter === "show") ok = tr.dataset.k === "ok";
         if (ok && filter === "hide") ok = tr.dataset.k !== "ok";
         if (ok && filter === "sold") ok = soldOf(tr);
@@ -754,6 +853,7 @@ function client() {
         ch.setAttribute("aria-pressed", String(on));
         const tr = ch.closest("tr");
         if (tr.hasAttribute("data-p")) vis(tr);
+        syncFrom(tr);
         counts();
         apply();
         return toast(tr.dataset.name + " · " + ch.dataset.ch + " 판매를 " + (on ? "켰습니다." : "껐습니다."));
@@ -771,6 +871,7 @@ function client() {
       if (s) {
         const tr = s.closest("tr");
         $("[data-soldtag]", tr).hidden = !s.checked;
+        syncFrom(tr);
         counts();
         apply();
         return toast(tr.dataset.name + (s.checked ? " 품절로 바꿨습니다." : " 품절을 풀었습니다."));
@@ -786,6 +887,20 @@ function client() {
       }),
     );
     $("[data-pq]").addEventListener("input", apply);
+    const showList = (key) => {
+      cur = key;
+      prows.forEach((tr) => (pickOf(tr).checked = false));
+      counts();
+      apply();
+    };
+    plist?.addEventListener("change", () => showList(plist.value));
+    // 점포 적용에서 「단위 상품」을 고르면 상품 리스트 선택칸을 숨기고 단위 상품(std) 줄만, 「상품 리스트」로 돌아오면 고른 리스트 줄로
+    if (plist && prows.some((tr) => tr.dataset.list === "std"))
+      document.addEventListener("sp-mode", (e) => {
+        const unit = e.detail === "unit";
+        $("[data-plist-wrap]").hidden = unit;
+        showList(unit ? "std" : plist.value);
+      });
     $("[data-bulk]").addEventListener("click", (e) => {
       const b = e.target.closest("[data-bulk-act]");
       if (!b) return;
@@ -801,6 +916,7 @@ function client() {
             $$("[data-ch]", tr).forEach((c) => (chv === "*" || chv === c.dataset.ch) && c.setAttribute("aria-pressed", String(act === "on")));
             vis(tr);
           }
+          syncFrom(tr);
         });
         const chName = chv === "*" ? "모든 채널" : chv;
         toast(picked.length + "개 상품을 " + { sold: "품절로 바꿨습니다.", unsold: "품절을 풀었습니다.", on: chName + " 판매를 켰습니다.", off: chName + " 판매를 껐습니다." }[act]);
@@ -812,7 +928,15 @@ function client() {
   }
 
   // ── 카테고리 분류 ──
-  $("[data-catlist]")?.addEventListener("change", (e) => $$("[data-catpanel]").forEach((p) => (p.hidden = p.dataset.catpanel !== e.target.value)));
+  const catlist = $("[data-catlist]");
+  const showCat = (key) => $$("[data-catpanel]").forEach((p) => (p.hidden = p.dataset.catpanel !== key));
+  catlist?.addEventListener("change", (e) => showCat(e.target.value));
+  if (catlist && $('[data-catpanel="std"]'))
+    document.addEventListener("sp-mode", (e) => {
+      const unit = e.detail === "unit";
+      $("[data-catlist-wrap]").hidden = unit;
+      showCat(unit ? "std" : catlist.value);
+    });
   document.addEventListener("change", (e) => {
     const t = e.target;
     const panel = t.closest("[data-catpanel]");

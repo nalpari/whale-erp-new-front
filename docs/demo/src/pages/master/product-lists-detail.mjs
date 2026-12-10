@@ -1,4 +1,4 @@
-// 상품 정보 관리 · 상품 리스트 상세. 목업 docs/mockup/master/product-lists-easy.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
+// 상품 정보 관리 · 상품 리스트 상세. 목업 docs/mockup/master/product-lists-detail.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
 // 틀은 DESIGN.md 「상세 화면 틀」 — 이름 줄(이름 · 상태 스위치 · 최종수정 + [삭제] [목록]) → 요약 띠 → 두 단.
 // 왼쪽은 담은 상품(표 위 찾기 칸에서 바로 넣기 · 줄마다 [빼기] · 미배정만 보기)과 적용 점포, 오른쪽은 카테고리 리스트 · 가격 리스트 확인 상자.
 // render 의 sample: base(여름 메뉴 — 카테고리 리스트 있음) · nocat(가을 메뉴(준비) — 카테고리 리스트 · 가격 리스트 · 점포 없음, product-lists-detail-nocat.mjs)

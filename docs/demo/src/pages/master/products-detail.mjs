@@ -1,7 +1,8 @@
-// 상품 정보 관리 · 단위 상품 상세. 목업 docs/mockup/master/products-detail-easy.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
+// 상품 정보 관리 · 단위 상품 상세. 목업 docs/mockup/master/products-detail.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
 // 틀은 DESIGN.md 「상세 화면 틀」 — 이름 줄(이름 · 상태 스위치 · 코드 · 유형 + [삭제] [수정] [목록]) → 요약 띠 → 두 단.
 // 왼쪽은 기본 정보 · 연결 상품(세트) · 옵션 · 가격 리스트, 오른쪽은 카테고리 · 상품 리스트 · 적용 점포 확인 상자와 스크롤을 따라오는 주문 화면 미리보기.
 // render 의 sample: act(활성 · 아메리카노) · off(비활성으로 돌린 아메리카노) · never(한 번도 활성화하지 않은 딸기라떼) · was(활성화했다가 비활성인 시즌 밤라떼) · set(세트).
+// 대상 점포는 기본이 전체(단위 상품 방식 점포 모두)이고, 점포를 고르면 고른 점포에만 보인다. 노출 순서는 카테고리 정보 관리에서 정한다(2026-12-09 기초정보 회의).
 // 근거: PL-13 · 14(한 번도 활성화하지 않은 상품만 삭제, 쟁점 4) · PL-15(점포 매핑은 단위 상품 방식 점포만) · PL-22(미배정 상품은 부가서비스에 안 보임).
 // 옵션 수량입력은 최대 수량이다 — 값이 있으면 「3개」, 없으면 「-」(2026-11-27 사용자 지정). 추가 가격은 수량과 상관없이 한 번이다.
 import * as ui from "../../ui.mjs";
@@ -9,7 +10,7 @@ import * as x from "../../extra.mjs";
 import * as c from "../../config-parts.mjs";
 import { erpHeader } from "../../site.mjs";
 import { blocked, noticeBand } from "../../store-parts.mjs";
-import { PRICE_LISTS, href, nil, priceHref, productHref, productListHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won, PRODUCT_OPTIONS, SET_OPTIONS, optionOf } from "../../master-parts.mjs";
+import { PRICE_LISTS, categoriesOf, categoryOff, href, nil, productOf, priceHref, productHref, productListHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won, PRODUCT_OPTIONS, SET_OPTIONS, optionOf } from "../../master-parts.mjs";
 import * as m from "../../master-product-parts.mjs";
 
 // 옵션 줄: [옵션 상품명, 옵션 코드, 추가 가격, 최대 수량(0 = 수량 선택 없음), 기본 선택, 사용]
@@ -18,13 +19,13 @@ const toSet = (st) => [st.name, !!st.req, !!st.multi, st.opts.map(([c, max]) => 
 const setsOf = (code) => (PRODUCT_OPTIONS[code] ?? []).map(toSet);
 // 옵션 SET: [이름, 필수, 다중선택, 옵션 줄]. 묶음: [제목(단일 상품은 빈 값), 옵션 SET 목록]
 const AMERICANO = {
-  name: "아메리카노", code: "PD000001", on: true, type: "단일 상품", price: 3000, cat: "커피 › 에스프레소",
+  name: "아메리카노", code: "PD000001", on: true, type: "단일 상품", price: 3000, cat: "커피 › 에스프레소", cats: categoriesOf(productOf("PD000001")),
   lcat: [["기본 카테고리", "커피 › 아메리카노"], ["여름 카테고리", "아이스 커피 › 아메리카노"]],
   mkt: "BEST", temp: "HOT · ICED", tax: "과세 (부가세 포함)", order: 1, img: ["americano.jpg", "120KB"],
   desc: "에스프레소에 물을 더한 깔끔한 기본 커피입니다.", ml: "영어 Americano · 중국어 간체 美式咖啡 · 중국어 번체 美式咖啡 · 일본어 アメリカーノ",
   created: "2026-10-02 10:00 · 정하윤", updated: "2026-11-05 15:40 · 정하윤",
   // 가격 리스트 id → 이 상품의 가격(null 은 빈 칸 — 표준가격이 적용된다)
-  prices: [["gibon", 3000], ["yeok", 3300], ["sangkwon", 3000], ["nov", 2500], ["win", null], ["aug", 2800]],
+  prices: [["gibon", 3200], ["yeok", 3300], ["sangkwon", 3000], ["nov", 2500], ["win", null], ["aug", 2800]],
   bundles: [["", setsOf("PD000001")]],
   lists: ["basic", "summer", "fall"], stores: [["모리커피 서초점", "직영"]], picked: [["모리커피 서초점", "ST000001", "직영점포"]], del: false,
 };
@@ -58,6 +59,12 @@ const STORE_POOL = [
 
 export const render = ({ A, R }, { sample = "act" } = {}) => {
   const d = SAMPLES[sample];
+  // 표준 카테고리는 여러 개 — 꼬리표로 나란히 두고, 미사용 분류는 그 꼬리표에 「미사용」, 모두 미사용이면 뒤에 「미배정」(2026-12-09 사용자 지정)
+  const cats = d.cats ?? (d.cat ? [d.cat] : []);
+  const allOff = cats.length && cats.every(categoryOff);
+  // 꼬리표는 상품 등록의 카테고리 꼬리표와 같은 모양(28px · 표 머리 바탕 · 표 선) — × 만 없다(2026-12-09 사용자 지정)
+  const catTag = (c) => `<span class="inline-flex h-[28px] items-center gap-[6px] rounded-[2px] border border-erp-thead-line bg-erp-thead-bg px-[8px] text-[14px] text-erp-ink">${c}${categoryOff(c) ? ` ${ui.badge("closed", "미사용")}` : ""}</span>`;
+  const catChips = `<span class="inline-flex flex-wrap items-center gap-[6px]">${cats.map(catTag).join("")}${allOff ? unassignedBadge() : ""}</span>`;
   const isSet = !!d.links;
   const setCount = d.bundles.reduce((n, b) => n + b[1].length, 0);
   const deleteId = x.dialogId();
@@ -77,11 +84,11 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
   // ── 요약 띠 ──
   const strip = summaryStrip([
     ["표준가격", won(d.price)],
-    ["카테고리", d.cat || `<span class="text-erp-off">미배정</span>`],
+    ["카테고리", cats.length ? catChips : `<span class="text-erp-off">미배정</span>`], // 오른쪽 「카테고리」 상자와 같은 꼬리표(2026-12-09 사용자 지정)
     ...(isSet ? [["연결 상품", `${d.links.length}개`]] : []),
     ["옵션", setCount ? `묶음 ${setCount}` : "없음"],
     ["상품 리스트", `${d.lists.length}개`],
-    ["적용 점포", `${d.stores.length}개점`],
+    ["대상 점포", d.stores.length ? `${d.stores.length}개점` : "전체"],
     ["최종수정", (d.updated || d.created).split(" · ")[0]],
   ]);
 
@@ -89,9 +96,8 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
   const info = m.kvGrid("기본 정보", [
     ["상품 유형", d.type],
     ["과세", d.tax],
-    ["마케팅", d.mkt ? tag(d.mkt) : nil],
+    ["마케팅 표시", d.mkt ? tag(d.mkt) : nil],
     ["온도", d.temp || nil],
-    ["노출 순서", `<span class="tabular-nums">${d.order}</span>`],
     ["목록 이미지", d.img ? `${ui.link(d.img[0], "#")}${m.sub(d.img[1])}` : nil],
     ["설명", d.desc, true],
     ["다국어 이름", d.ml || nil, true],
@@ -175,11 +181,11 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
   const prices = m.box(`가격 리스트${m.count(d.prices.length)}`, "", priceTable, { id: "d-price", flush: true });
 
   // ── 오른쪽: 카테고리 · 상품 리스트 · 적용 점포 ──
-  const catOff = d.catOff ? ui.badge("closed", "미사용") : "";
+  // 표준 카테고리 분류가 미사용이거나 삭제되었으면 미배정이다(2026-12-09 기초정보 회의) — 부가서비스에 안 보인다
   const category = roundBox(
     "카테고리",
     m.roundRows([
-      ["표준 카테고리", d.cat ? `${d.cat}${catOff}` : unassignedBadge()],
+      ["표준 카테고리", cats.length ? catChips : `${unassignedBadge()} <span class="text-[13px] text-erp-label">분류 삭제</span>`],
       ...(d.lcat.length ? d.lcat : [["카테고리 리스트", nil]]),
     ]),
     m.rowLink("카테고리 정보 관리", href(R, "categories.html")),
@@ -189,9 +195,11 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
     d.lists.length ? m.chips(d.lists.map((k) => m.chip(ui.link(LIST_NAME[k], productListHref(R, k))))) : m.empty("담긴 상품 리스트가 없습니다."),
   );
   const stores = roundBox(
-    `적용 점포${m.count(`${d.stores.length}개점`)}`,
-    d.stores.length ? m.chips(d.stores.map(([name, type]) => m.chip(`${name}${tag(type)}${ui.badge("on", "운영")}`))) : m.empty("매핑한 점포가 없습니다."),
-    `<button type="button" data-dialog="${mapId}" class="inline-flex h-[26px] shrink-0 items-center justify-center rounded-[2px] border border-erp-brand bg-white px-[10px] text-[13px] font-medium whitespace-nowrap text-erp-ink transition-colors duration-150 ease-out hover:bg-erp-subtle">점포 매핑</button>`,
+    `대상 점포${m.count(d.stores.length ? `${d.stores.length}개점` : "전체")}`,
+    (d.stores.length
+      ? m.chips(d.stores.map(([name, type]) => m.chip(`${name}${tag(type)}${ui.badge("on", "운영")}`)))
+      : m.chips([m.chip("전체 점포")])) + `<div class="mt-[8px]"><p class="text-[13px] leading-[1.6] text-erp-label">대상 점포를 고르지 않으면 단위 상품 방식 점포 전체에 보입니다. 점포를 고르면 고른 점포에만 보입니다. 상품 리스트 방식 점포는 상품 리스트를 따릅니다.</p></div>`,
+    `<button type="button" data-dialog="${mapId}" class="inline-flex h-[26px] shrink-0 items-center justify-center rounded-[2px] border border-erp-brand bg-white px-[10px] text-[13px] font-medium whitespace-nowrap text-erp-ink transition-colors duration-150 ease-out hover:bg-erp-subtle">대상 점포 설정</button>`,
   );
 
   // ── 오른쪽: 주문 화면 미리보기 — 옵션을 고르면 손님 결제 금액이 바뀐다(PREVIEW_SCRIPT). 수량을 올려도 추가 가격은 한 번이다 ──
@@ -237,8 +245,9 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
     : "";
   const mapDialog = x.dialog(
     mapId,
-    "점포 매핑",
-    c.storePicker(A, { label: "적용할 점포 찾기", clearLabel: "전체 제거", bulk: STORE_POOL, picked: d.picked }),
+    "대상 점포 설정",
+    `<div class="mb-[12px]"><p class="text-[13px] leading-[1.6] text-erp-label">대상 점포를 고르지 않으면 단위 상품 방식 점포 전체에 보입니다. 점포를 고르면 고른 점포에만 보입니다. 상품 리스트 방식 점포는 상품 리스트를 따릅니다.</p></div>` +
+    c.storePicker(A, { label: "대상 점포 찾기", clearLabel: "전체 제거", bulk: STORE_POOL, picked: d.picked }),
     ui.button("취소", { variant: "off", "data-close": true }) + ui.button("저장", { "data-close": true }),
     "w-[640px]",
   );
