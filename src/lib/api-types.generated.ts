@@ -8285,6 +8285,71 @@ export interface components {
              */
             problem: string | null;
         };
+        /**
+         * @description 주휴 지급 여부와 안 준 까닭
+         * @enum {string}
+         */
+        PayslipWeeklyHolidayStatus: "PAID" | "UNDER_15_HOURS" | "ABSENT" | "OUTSIDE_CONTRACT" | "PAID_IN_PREVIOUS_MONTH" | "COUNTED_IN_NEXT_MONTH";
+        PayslipWorkDayDto: {
+            /** @description workDate 의 요일 — 저장하지 않고 workDate 로 만든다 */
+            weekday: components["schemas"]["Weekday"];
+            /** @description YYYY-MM-DD. 급여 기간 안의 날만 */
+            workDate: string;
+            /** @description 그날 근무 분(휴게 뺀). 퇴근 없는 출근은 0 */
+            workedMinutes: number;
+            /** @description 그중 연장 분(하루 연장 + 그날에 매긴 주 40시간 초과). 0 ≤ overtimeMinutes ≤ workedMinutes */
+            overtimeMinutes: number;
+            /** @description 그날 효력인 계약 시급(원) */
+            hourlyWage: number;
+            /** @description 기본분(원) = HALF_UP((workedMinutes − overtimeMinutes) × hourlyWage ÷ 60) */
+            baseAmount: number;
+            /** @description 연장분(원) = HALF_UP(overtimeMinutes × hourlyWage × 배율 ÷ 60), 배율 = 가산 적용 1.5 · 끔 1 */
+            overtimeAmount: number;
+            /** @description 줄 금액(원) = baseAmount + overtimeAmount */
+            amount: number;
+        };
+        PayslipWorkWeekDto: {
+            /** @description 주휴 지급 여부와 안 준 까닭 */
+            weeklyHolidayStatus: components["schemas"]["PayslipWeeklyHolidayStatus"];
+            /** @description 그 주 월요일 YYYY-MM-DD(급여 기간 앞일 수 있다) */
+            weekStartDate: string;
+            /** @description 그 주의 급여 기간 안 날 가운데 출근한 날(0분 포함), workDate 순. 빈 배열일 수 있다 */
+            days: components["schemas"]["PayslipWorkDayDto"][];
+            /** @description 주간 소계 근무 분 = Σ days.workedMinutes. 앞 달 날 근무는 넣지 않는다 */
+            workedMinutes: number;
+            /** @description 앞 달 날에 매긴 주 40시간 초과 연장 분. 이 달이 달 걸친 주 전체를 맡을 때만 > 0, 보통 0 */
+            priorMonthOvertimeMinutes: number;
+            /** @description 그 연장이 매겨진 앞 달 날 가운데 가장 늦은 날의 시급. priorMonthOvertimeMinutes 가 0 이면 null */
+            priorMonthOvertimeHourlyWage: number | null;
+            /** @description 앞 달 근무 연장 가산(원) = Σ 앞 달 날마다 HALF_UP(분 × 그날 시급 × (배율 − 1) ÷ 60). 가산 끔이면 0 */
+            priorMonthOvertimeAmount: number;
+            /** @description 주간 소계 금액 = Σ days.amount + priorMonthOvertimeAmount */
+            amount: number;
+            /** @description 주휴 계산에 넣은 앞 달 날 근무 분(하루 연장 뺀, 40시간 상한 전). PAID 이고 그 주에 앞 달 날이 들어갔을 때만 > 0 */
+            priorMonthWorkedMinutes: number;
+            /** @description 주휴 기준 분 = min(그 주 근무 − 하루 연장, 2400). PAID 아니면 0 */
+            weeklyHolidayBaseMinutes: number;
+            /** @description 주휴 시간(분) = weeklyHolidayBaseMinutes ÷ 5 — 소수일 수 있다 */
+            weeklyHolidayMinutes: number;
+            /** @description 그 주(맡은 몫) 마지막 날 계약 시급. PAID 아니면 null */
+            weeklyHolidayHourlyWage: number | null;
+            /** @description 주휴 수당(원) = HALF_UP(weeklyHolidayBaseMinutes × weeklyHolidayHourlyWage ÷ 300). PAID 아니면 0 */
+            weeklyHolidayAmount: number;
+            /** @description 주간 소계(주휴 포함) = amount + weeklyHolidayAmount */
+            totalAmount: number;
+        };
+        PayslipWorkBreakdownDto: {
+            /** @description 급여 기간에 걸친 모든 주(월~일), weekStartDate 순. 1개 이상 */
+            weeks: components["schemas"]["PayslipWorkWeekDto"][];
+            /** @description 급여 소계 = Σ weeks.totalAmount */
+            totalAmount: number;
+            /**
+             * @description 표 아래 「계산값 기준 내역이며 고친 금액과 다를 수 있습니다」를 보일지. 기본급 · 주휴수당 · 연장근로수당 줄 가운데 고친 값이 있거나,
+             *     Σ 기본분 ≠ 기본급 계산값 · Σ 연장분 + Σ 앞 달 연장 가산 ≠ 연장근로수당 계산값 · Σ 주휴 ≠ 주휴수당 계산값이면 true(세 줄 가운데 없는 줄 ·
+             *     계산값 null 도 true)
+             */
+            isDifferentFromItems: boolean;
+        };
         PayslipContractDto: {
             status: components["schemas"]["ContractStatus"] | null;
             contractId: number;
@@ -8360,6 +8425,11 @@ export interface components {
              *     payrollAccountUnavailable 이 true
              */
             payrollAccount: components["schemas"]["StaffMemberPayrollAccountDto"] | null;
+            /**
+             * @description 일자별 근무 내역(WHALEERP-794) — 파트타이머 명세서에 저장된 주 줄이 있을 때만. 정직원 · 세 금액 미계산(고용 형태 섞임 · 시급 없음) ·
+             *     이 기능 전에 만든 명세서는 null
+             */
+            workBreakdown: components["schemas"]["PayslipWorkBreakdownDto"] | null;
             payslipId: number;
             staffMemberId: number;
             staffName: string;
@@ -8573,6 +8643,27 @@ export interface components {
             employmentType: components["schemas"]["EmploymentType"];
             /** @description 보통 SENT. 발송 뒤 확정을 취소해 고치는 중이면 그때 상태(검토 중 · 확정) — correcting 이 true 다 */
             status: components["schemas"]["PayslipStatus"];
+            /**
+             * @description 일자별 근무 내역(WHALEERP-794, S-LISIJZ) — 관리자 상세와 같은 모양 · 같은 저장값. 검토 중(correcting)이면 null(items 가 빈 목록인 것과
+             *     같다). 정직원 · 세 금액 미계산 · 이 기능 전에 만든 명세서도 null
+             */
+            workBreakdown: components["schemas"]["PayslipWorkBreakdownDto"] | null;
+            /** @description 3.3% 원천징수 적용 — 원천징수 · 소득세 줄을 어떻게 보일지 화면이 정한다 */
+            isWithholdingApplied: boolean;
+            /**
+             * @description 연장 · 야간 · 휴일 가산 적용(PAY-05) — 이 명세서에 저장된 값. false 면 화면 · PDF 가 지급 항목 아래에
+             *     가산 미적용 안내 문장을 보인다. 검토 중(correcting)이면 null — 고치는 중인 값을 싣지 않는다(PAY-20)
+             */
+            isPremiumApplied: boolean | null;
+            /**
+             * @description 건강보험 · 국민연금 가입 — 급여 기간에 효력이 있던 근로계약 중 하나라도 체크했으면 true. false 면 국민연금 · 건강보험 ·
+             *     장기요양보험 줄 가운데 금액이 비었거나 0 원인 줄을 보이지 않는다 — 0 아닌 금액이 든 줄은 미가입이어도 보인다(WHALEERP-756)
+             */
+            isHealthPensionInsured: boolean;
+            /** @description 고용보험 · 산재보험 가입 — 같은 계약 기준. false 면 고용보험 줄이 비었거나 0 원일 때 보이지 않는다(0 아닌 금액이면 보임, WHALEERP-756) */
+            isEmploymentInjuryInsured: boolean;
+            /** @description 지급 · 공제 항목, 급여 항목 순서. 검토 중이면 빈 목록 */
+            items: components["schemas"]["MyPayslipItemDto"][];
             payslipId: number;
             /** @description YYYY-MM-DD */
             periodStartDate: string;
@@ -8602,22 +8693,6 @@ export interface components {
             sentAt: string | null;
             /** @description 발송 · 확정 취소 이력, 최근 것이 위 */
             logs: components["schemas"]["MyPayslipLogDto"][];
-            /** @description 3.3% 원천징수 적용 — 원천징수 · 소득세 줄을 어떻게 보일지 화면이 정한다 */
-            isWithholdingApplied: boolean;
-            /**
-             * @description 연장 · 야간 · 휴일 가산 적용(PAY-05) — 이 명세서에 저장된 값. false 면 화면 · PDF 가 지급 항목 아래에
-             *     가산 미적용 안내 문장을 보인다. 검토 중(correcting)이면 null — 고치는 중인 값을 싣지 않는다(PAY-20)
-             */
-            isPremiumApplied: boolean | null;
-            /**
-             * @description 건강보험 · 국민연금 가입 — 급여 기간에 효력이 있던 근로계약 중 하나라도 체크했으면 true. false 면 국민연금 · 건강보험 ·
-             *     장기요양보험 줄 가운데 금액이 비었거나 0 원인 줄을 보이지 않는다 — 0 아닌 금액이 든 줄은 미가입이어도 보인다(WHALEERP-756)
-             */
-            isHealthPensionInsured: boolean;
-            /** @description 고용보험 · 산재보험 가입 — 같은 계약 기준. false 면 고용보험 줄이 비었거나 0 원일 때 보이지 않는다(0 아닌 금액이면 보임, WHALEERP-756) */
-            isEmploymentInjuryInsured: boolean;
-            /** @description 지급 · 공제 항목, 급여 항목 순서. 검토 중이면 빈 목록 */
-            items: components["schemas"]["MyPayslipItemDto"][];
         };
         ContractTemplateSummaryDto: {
             storeId: number | null;

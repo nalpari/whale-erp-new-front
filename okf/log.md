@@ -1,6 +1,8 @@
 # Bundle history
 
 ## 2026-12-10
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-794 리뷰 ⑥(2026-12-10 사용자 결정): 일자별 근무 내역 표에 주마다 맨 앞 주 머리 줄 「11/30 – 12/6」(그 주 월요일 – 일요일, 해 넘김 「12/28 – 1/3」 — 직원 앱과 같은 글자)을 둔다. 날짜 칸이 다섯 칸을 합친 굵은 글자 · 흰 바탕, 시급은 적지 않고, 날짜 줄 없는 주에도 둔다. api 응답 변경 없음(클라이언트 표시만).
+* **Update**: [직원 정보 관리 화면 (구현)](/screens/staff-members.md) · [급여명세서](/screens/payslips.md) — WHALEERP-794 리뷰 반영: origin/main 병합으로 생성 타입이 다시 바뀌어 직원 정보 관리 화면은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신, 본문 그대로. 급여명세서 일자별 근무 내역은 주휴 까닭 enum 조회를 상세의 다른 조회와 한 번에 받게 합치고, 「요일은 근로계약 팝업 때문에 늘 받고 주휴 까닭은 표가 있을 때만 받는다」로 설명을 고침.
 * **Update**: [직원 정보 관리 화면 (구현)](/screens/staff-members.md) — api #354 머지(api main a923f0c6) 뒤 생성 타입을 api main 기준으로 다시 만들어 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신, 본문 그대로. 796 부분은 브랜치 기준과 같고, main 에서 따라 들어온 직원 앱 명세서 `isPremiumApplied` 만 더해졌다. main 병합 — okf/log.md 충돌은 두 쪽 항목을 모두 남겼다.
 * **Update**: [기초정보관리](/master.md) — PR #375 리뷰 반영: 등록 「예시」 줄 설명을 화면 버튼 기준으로 고침(데모 · 목업은 단위 상품 프로모션 저장 감지 · 배정 순서 바꿀 때 입력 보존 · 연말 단위 상품 할인 · 일괄 적용 값 검사)
 * **Update**: [급여명세서](/screens/payslips.md) — 금액 미입력(확정 버튼 비활성 · 빨간 띠 · 확인창 · 「금액 미입력」 사유 · [금액 칸으로 이동])에 세는 상여 줄을 종류 있는 줄(`bonusTypeCode` 있음, `isTypedBonusLine`)만으로 좁혔다(WHALEERP-796 D9, PAY-06 · PAY-21 — api 판정과 같은 식). 종류 없는 옛 「상여」 줄은 비어도 확정을 막지 않고, 보임 · [빼기] · 지급 합계는 그대로. 관련 주석 · 테스트 이름도 「종류 있는 상여 줄」로 맞추고, 생성 타입을 api 브랜치(omastar) openapi 로 다시 만들었다(확정 summary · 422 설명 두 곳만 바뀜 — [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신, 본문 그대로).
@@ -26,6 +28,7 @@
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 이용약관 관리 브라우저 검수 후속: 등록 · 수정 창 버전 칸(160px) 오류 문구가 낱말 중간(「주세 / 요.」)에서 꺾여 칸 줄에 `break-keep` 을 줬다. NUL 검사가 소스에 NUL 문자 그대로 들어가 git 이 `terms-version-view.ts` · 테스트를 바이너리로 보던 것을 `\u0000` 이스케이프로 바꿨다(동작 같음).
 
 ## 2026-12-07
+* **Update**: [급여명세서](/screens/payslips.md) — 파트타이머 명세서 검토 화면 지급 항목 위 「일자별 근무 내역」 표(WHALEERP-794, S-DOVWAR · PAY-23): 상세 `workBreakdown`(api 새 칸, null 이면 표 없음)을 날짜 줄 · 앞 달 근무 연장 가산 · 주간 소계 · 주휴 수당(까닭) · 주간 소계(주휴 포함) · 급여 소계로 그대로 옮기고, `isDifferentFromItems` 면 표 아래 안내. 생성 타입 갱신, 타입 별칭 `PayslipWorkBreakdown` · `PayslipWorkWeek` · `PayslipWorkDay`.
 * **Update**: [급여명세서](/screens/payslips.md) — [근로계약 보기]를 떠 있는 카드(끌어 옮기기 · 접기 · 닫기)로, 이 명세서를 계산한 계약 값만 보인다(2026-12-07 사용자 지정).
 * **Update**: [Whale ERP Front](/whale-erp-front.md) — 근로계약서 작성: 급여 지급 방식 → 임금지급일 순서, 월 기본시간(기본급), 대체 확인창 「기존 근로계약 정보」 제목(2026-12-07 사용자 지정).
 * **Update**: [급여명세서](/screens/payslips.md) — 가산 스위치 이름을 근로계약서 사업장 규모와 맞춰 「상시 근로자 5인 이상(연장 · 야간 · 휴일 가산수당 적용)」으로, 정직원 주휴수당 칸은 읽기 전용(기본급에 포함, 2026-12-07 사용자 지정).

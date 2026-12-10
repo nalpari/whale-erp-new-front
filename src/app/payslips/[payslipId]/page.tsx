@@ -15,6 +15,7 @@ import { payrollAccountDigits, payrollAccountRows } from "../../staff-members/[i
 import { PayrollAccountValue } from "../../staff-members/[id]/payroll-account-value";
 import { confirmBlockedUntil } from "./payslip-edit";
 import { PayslipReview } from "./payslip-review";
+import { workBreakdownNotice, workBreakdownRows } from "./work-breakdown";
 import { ContractPeekButton, ContractPeekProvider } from "./contract-peek";
 import { ContractPeekContent, ContractPeekTitle } from "./contract-peek-content";
 import type { ContractDetail, TaxFreeLimits } from "../../contracts/new/contract-form-model";
@@ -62,10 +63,24 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
     getEnum("PayslipStatus"),
     getEnum("EmploymentType"),
   ]);
-  const [contractDetail, weekdays, taxFreeLimits] = payslip
-    ? await Promise.all([loadContract(payslip.contract.contractId), getEnum("Weekday"), loadTaxFreeLimits()])
-    : [null, [], null];
+  // 주휴 까닭 한글(일자별 근무 내역, WHALEERP-794)은 표가 있을 때만 받는다 — 요일은 근로계약 팝업도 써서 늘 받는다
+  const [contractDetail, weekdays, taxFreeLimits, holidayStatuses] = payslip
+    ? await Promise.all([
+        loadContract(payslip.contract.contractId),
+        getEnum("Weekday"),
+        loadTaxFreeLimits(),
+        payslip.workBreakdown ? getEnum("PayslipWeeklyHolidayStatus") : [],
+      ])
+    : [null, [], null, []];
   if (!payslip) notFound();
+  // 일자별 근무 내역(WHALEERP-794) — 파트타이머 명세서에 저장된 내역이 있을 때만
+  const { workBreakdown } = payslip;
+  const work = workBreakdown
+    ? {
+        rows: workBreakdownRows(workBreakdown, { weekday: (v) => labelOf(weekdays, v), holidayStatus: (v) => labelOf(holidayStatuses, v) }),
+        notice: workBreakdownNotice(workBreakdown),
+      }
+    : null;
   // 링크는 옛 경로에 탭 BP 를 붙여 그린다(WHALEERP-637). 근로계약도 탭 BP 주소 화면이다
   const at = await screenPath();
   const today = kstToday();
@@ -215,6 +230,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
             today={today}
             statusLabel={payslip.status ? labelOf(payslipStatuses, payslip.status) : "-"}
             employmentTypeLabel={labelOf(employmentTypes, payslip.employmentType)}
+            workBreakdown={work}
             taxFreeLimits={taxFreeLimits}
             aside={aside}
           />
