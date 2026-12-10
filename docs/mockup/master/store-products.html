@@ -406,13 +406,26 @@
             apply: { mode: "list", base: null, periods: [] }, mapped: ["여름 메뉴"], products: [], cats: [] },
           { key: "hapjeong", name: "모리커피 합정점", code: "ST000008", type: "가맹", closed: true, nodata: true }
         ];
+        /* 단위 상품 미리보기의 원본 — 페이지를 열 때의 서초점(단위 상품 방식)을 떠 둔다. 서초점을 나중에 고쳐도 미리보기는 처음 값이다(데모 storeOf("unit") 와 같다) */
+        var UNIT_SEED = clone(STORES[0]);
 
         var S = { role: "bp", store: "euljiro", filter: "all", q: "", open: {}, picked: {}, catKey: null, listKey: null, draft: null };
         function store() { return STORES.find(function (s) { return s.key === S.store; }); }
         /* 상품 · 카테고리 분류 탭이 보이는 점포 — 상품 리스트 점포에서 「단위 상품」 카드를 고르면(저장 전) 단위 상품(서초점 std) 미리보기로 바뀐다. 데모와 같다(2026-12-09 사용자 지정) */
-        /* 미리보기는 서초점 사본이다 — 미리보기에서 바꾼 품절 · 판매 상태가 서초점 · 저장된 상품 리스트에 들어가지 않는다 */
+        /* 미리보기는 서초점 원본(UNIT_SEED)의 사본이다 — 미리보기에서 바꾼 품절 · 판매 상태가 서초점 · 저장된 상품 리스트에 들어가지 않는다.
+           점포를 바꾸거나 저장하면(renderAll) 버리고 다시 만든다. 상품이 없는 점포는 데모처럼 미리보기를 띄우지 않는다 */
         var PREVIEW = null;
-        function shown() { var st = store(); return S.draft && S.draft.mode === "unit" && st.apply.mode !== "unit" ? (PREVIEW = PREVIEW || clone(STORES[0])) : st; }
+        function previewing() { var st = store(); return !!S.draft && S.draft.mode === "unit" && st.apply.mode !== "unit" && st.products.length > 0; }
+        function shown() { return previewing() ? (PREVIEW = PREVIEW || clone(UNIT_SEED)) : store(); }
+        /* 미리보기를 오갈 때 — 줄 번호로 기억한 선택 · 펼친 옵션은 비우고, 상품 리스트 방식에서 고른 상품 · 카테고리 리스트는 돌아올 때 되살린다(데모 showList · showCat 와 같다) */
+        var KEPT = null;
+        function swapView(was) {
+          var now = previewing();
+          if (was === now) return;
+          S.picked = {}; S.open = {};
+          if (now) { KEPT = { list: S.listKey, cat: S.catKey }; S.listKey = null; S.catKey = null; }
+          else { if (KEPT) { S.listKey = KEPT.list; S.catKey = KEPT.cat; } KEPT = null; }
+        }
         /* 상품 탭의 상품 리스트 — 상품 리스트 방식은 점포에 걸린 기본 · 기간 상품 리스트마다, 단위 상품 방식은 하나(std) */
         function plists(st) {
           if (!st.plists) st.plists = st.products.length ? [{ key: st.apply.mode === "list" && st.apply.base ? st.apply.base.list : "std", products: st.products }] : [];
@@ -734,7 +747,7 @@
           $$("[data-fr-only]").forEach(function (e) { e.hidden = bp; });
           $("[data-fr-band]").hidden = bp;
         }
-        function renderAll() { S.draft = clone(store().apply); renderRole(); renderPick(); renderApply(); renderProducts(); renderCats(); renderCopy(); }
+        function renderAll() { PREVIEW = null; KEPT = null; S.draft = clone(store().apply); renderRole(); renderPick(); renderApply(); renderProducts(); renderCats(); renderCopy(); }
 
         /* ── 사건 ── */
         document.addEventListener("click", function (e) {
@@ -807,9 +820,9 @@
 
           if (t.closest("[data-go-base]")) { $("[data-apply]").scrollIntoView({ block: "center" }); var bs = $('[data-f="list"][data-at="base"]'); if (bs) bs.focus(); return; }
           var mc = t.closest("[data-apply] [data-sp-mode]");
-          if (mc && !mc.disabled) { S.draft.mode = mc.dataset.spMode; if (!S.draft.periods) S.draft.periods = []; renderApply(); renderProducts(); renderCats(); $('[data-sp-mode="' + S.draft.mode + '"]').focus(); return; }
+          if (mc && !mc.disabled) { var was = previewing(); S.draft.mode = mc.dataset.spMode; if (!S.draft.periods) S.draft.periods = []; swapView(was); renderApply(); renderProducts(); renderCats(); $('[data-sp-mode="' + S.draft.mode + '"]').focus(); return; }
           if (t.closest("[data-sp-save]")) { trySave(); return; }
-          if (t.closest("[data-sp-reset]")) { S.draft = clone(store().apply); renderApply(); renderProducts(); renderCats(); return; }
+          if (t.closest("[data-sp-reset]")) { var was2 = previewing(); S.draft = clone(store().apply); swapView(was2); renderApply(); renderProducts(); renderCats(); return; }
           if (t.closest("[data-pm-go]")) { commit(); return; }
           if (t.closest("[data-padd]")) {
             S.draft.periods.push({ list: "", from: "", to: "", normal: "", promo: "" }); renderApply();

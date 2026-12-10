@@ -83,8 +83,8 @@ export const categoriesText = (p) => {
   const cs = categoriesOf(p).sort((a, b) => categoryOff(a) - categoryOff(b));
   if (!cs.length) return categoryText("");
   const first = categoryOff(cs[0]) ? categoryText(cs[0]) : cs[0];
-  // 나머지 분류는 화면에 숨긴 글자로도 둔다 — 목록 「카테고리」 거르기가 둘째 분류로도 찾게(리뷰 반영)
-  return cs.length > 1 ? `${first} <span class="text-erp-label" title="${cs.join(", ")}">외 ${cs.length - 1}</span><span class="sr-only">, ${cs.slice(1).join(", ")}</span>` : first;
+  // 나머지 살아 있는 분류는 화면에 숨긴 글자로도 둔다 — 목록 「카테고리」 거르기가 둘째 분류로도 찾게. 미사용 분류는 그 분류에 보이지 않으니 넣지 않는다(리뷰 반영)
+  return cs.length > 1 ? `${first} <span class="text-erp-label" title="${cs.join(", ")}">외 ${cs.length - 1}</span>${cs.slice(1).some((c) => !categoryOff(c)) ? `<span class="sr-only">, ${cs.slice(1).filter((c) => !categoryOff(c)).join(", ")}</span>` : ""}` : first;
 };
 export const typeText = (t) => (t === "SET" ? tag("세트 상품") : "단일 상품");
 // 프로모션 상태 — 진행 중은 파랑, 대기는 회색 꼬리표, 종료는 흐린 글자(끝난 일)
