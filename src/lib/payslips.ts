@@ -25,6 +25,13 @@ export type PayslipDetail = Schemas["PayslipDetailResponseDto"];
 /** 명세서 금액 한 줄. 금액은 adjustedAmount ?? calculatedAmount, 아직 넣지 않았으면 isEntered = false. */
 export type PayslipItem = Schemas["PayslipItemDto"];
 export type PayslipReviewReason = Schemas["PayslipReviewReasonDto"];
+/**
+ * 일자별 근무 내역(WHALEERP-794, S-DOVWAR) — 파트타이머 명세서에 저장된 주 줄이 있을 때만 상세에 있다(정직원 · 미계산 · 옛 명세서는 null).
+ * 소계 · 주휴 시간 · 급여 소계 · 안내 여부는 api 가 셈해 준다 — 화면은 더하거나 곱하지 않는다.
+ */
+export type PayslipWorkBreakdown = Schemas["PayslipWorkBreakdownDto"];
+export type PayslipWorkWeek = Schemas["PayslipWorkWeekDto"];
+export type PayslipWorkDay = Schemas["PayslipWorkDayDto"];
 
 /** 작성 대상(GET /payslips/candidates). contractId 가 null 이면 유효한 근로계약이 없어, payslipId 가 있으면 이미 있어 만들 수 없다. */
 export type PayslipCandidates = Schemas["PayslipCandidatesResponseDto"];

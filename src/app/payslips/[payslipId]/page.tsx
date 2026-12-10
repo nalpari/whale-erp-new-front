@@ -15,6 +15,7 @@ import { payrollAccountDigits, payrollAccountRows } from "../../staff-members/[i
 import { PayrollAccountValue } from "../../staff-members/[id]/payroll-account-value";
 import { confirmBlockedUntil } from "./payslip-edit";
 import { PayslipReview } from "./payslip-review";
+import { workBreakdownNotice, workBreakdownRows } from "./work-breakdown";
 
 export const metadata: Metadata = {
   title: "급여명세서 관리 · Whale ERP",
@@ -35,6 +36,14 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
     getEnum("EmploymentType"),
   ]);
   if (!payslip) notFound();
+  // 일자별 근무 내역(WHALEERP-794) — 파트타이머 명세서에 저장된 내역이 있을 때만. 요일 · 주휴 까닭 한글은 GET /enums, 표가 없으면 받지 않는다
+  const { workBreakdown } = payslip;
+  const work = workBreakdown
+    ? await Promise.all([getEnum("Weekday"), getEnum("PayslipWeeklyHolidayStatus")]).then(([weekdays, holidayStatuses]) => ({
+        rows: workBreakdownRows(workBreakdown, { weekday: (v) => labelOf(weekdays, v), holidayStatus: (v) => labelOf(holidayStatuses, v) }),
+        notice: workBreakdownNotice(workBreakdown),
+      }))
+    : null;
   // 링크는 옛 경로에 탭 BP 를 붙여 그린다(WHALEERP-637). 근로계약도 탭 BP 주소 화면이다
   const at = await screenPath();
   const today = kstToday();
@@ -181,6 +190,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
             today={today}
             statusLabel={payslip.status ? labelOf(payslipStatuses, payslip.status) : "-"}
             employmentTypeLabel={labelOf(employmentTypes, payslip.employmentType)}
+            workBreakdown={work}
             aside={aside}
           />
         </div>

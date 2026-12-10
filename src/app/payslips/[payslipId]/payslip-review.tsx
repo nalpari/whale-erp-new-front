@@ -2,7 +2,7 @@
 
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
-import { Button, GuideNote, HelpTip, SummaryStrip, Checkbox, ConfirmDialog, DetailTable, Field, TextField, Toggle, useAction, useToast } from "@/components/common";
+import { Button, GuideNote, HelpTip, SummaryStrip, Checkbox, ConfirmDialog, DataTable, DetailTable, Field, TextField, Toggle, useAction, useToast } from "@/components/common";
 import { usePagePermission } from "@/components/site/session-gate";
 import {
   formatAmount,
@@ -47,6 +47,7 @@ import {
   removeLine,
   saveItems,
 } from "./payslip-edit";
+import type { WorkBreakdownRow } from "./work-breakdown";
 import { StoreNameWithType } from "@/components/site/store-type-tag";
 import { CellView } from "../../staff-members/staff-table";
 
@@ -303,6 +304,7 @@ export function PayslipReview({
   today,
   statusLabel,
   employmentTypeLabel,
+  workBreakdown,
   aside,
 }: {
   payslip: PayslipDetail;
@@ -315,6 +317,11 @@ export function PayslipReview({
   statusLabel: string;
   /** 고용형태 한글(GET /enums EmploymentType) — 제목 아래 줄 */
   employmentTypeLabel: string;
+  /**
+   * 일자별 근무 내역 표 줄과 아래 안내(WHALEERP-794) — page 가 상세의 workBreakdown 과 GET /enums 로 만든다. null 이면 표가 없다(정직원 · 미계산 · 옛 명세서).
+   * 가산 스위치 저장 · 다시 계산 뒤에는 router.refresh() 로 받은 새 상세의 값이 온다 — 화면에서 다시 셈하지 않는다
+   */
+  workBreakdown: { rows: WorkBreakdownRow[]; notice: string | null } | null;
   /** 오른쪽 단(검토 대상 항목 · 급여 산정 기준 · 처리 이력) */
   aside: ReactNode;
 }) {
@@ -645,6 +652,38 @@ export function PayslipReview({
       <div className="grid grid-cols-[7fr_5fr] items-start gap-[24px]">
         {/* 상자 사이는 오른쪽 칸과 같은 24px(2026-11-19 사용자 지정) */}
         <section className="flex min-w-0 flex-col gap-[24px]">
+          {/* 「일자별 근무 내역」 — 파트타이머 명세서의 기본급 · 연장수당 · 주휴수당 근거(S-DOVWAR). 지급 항목 위, 근로계약 소정근로시간 표 모양(시간 · 시급 · 금액
+              오른쪽 정렬, 합계 줄은 머리 바탕 · 굵은 이름이 날짜 · 요일 두 칸을 합친다) */}
+          {workBreakdown && (
+            <GroupBox title="일자별 근무 내역">
+              <DataTable
+                columns={[
+                  {
+                    header: "날짜",
+                    span: (r: WorkBreakdownRow) => (r.kind === "summary" ? 2 : undefined),
+                    cell: (r: WorkBreakdownRow) =>
+                      r.kind === "summary" ? (
+                        <span className="inline-flex items-baseline gap-[6px]">
+                          <span className="font-semibold">{r.label}</span>
+                          {r.note && <span className="text-[13px] text-erp-label">{r.note}</span>}
+                        </span>
+                      ) : (
+                        r.date
+                      ),
+                  },
+                  { header: "요일", width: "w-[60px]", cell: (r: WorkBreakdownRow) => r.weekday },
+                  // 「8 h (앞 달 근무 12.5 h 포함)」이 들어가는 폭
+                  { header: "근무시간", width: "w-[220px]", align: "right", divider: true, cell: (r: WorkBreakdownRow) => r.hours },
+                  { header: "시급", width: "w-[110px]", align: "right", cell: (r: WorkBreakdownRow) => r.wage },
+                  { header: "금액", width: "w-[120px]", align: "right", cell: (r: WorkBreakdownRow) => r.amount },
+                ]}
+                rows={workBreakdown.rows}
+                rowKey={(r) => r.key}
+                rowState={(r) => (r.kind === "summary" ? "group" : undefined)}
+              />
+              {workBreakdown.notice && <GuideNote>{workBreakdown.notice}</GuideNote>}
+            </GroupBox>
+          )}
           {/* 「지급」 상자 도구 줄에 가산수당 스위치와 오른쪽 끝 [출퇴근 다시 불러오기]를 모은다 — 위에 따로 도구 줄을 두니
               왼쪽 첫 상자가 오른쪽 「검토 대상 항목」보다 아래에서 시작했다(2026-11-19 사용자 지정, 두 칸 첫 상자 시작선을 맞춤) */}
           <GroupBox
