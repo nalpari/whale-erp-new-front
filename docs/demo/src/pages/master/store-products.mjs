@@ -197,9 +197,9 @@ const storeOf = (sample, R) => {
   }
   // 「단위 상품」 카드를 고르면 상품 · 카테고리 분류 탭이 단위 상품(std)으로 바뀐다 — 상품 리스트 선택칸은 숨긴다(단위 상품은 표준 상품 리스트 하나뿐, 2026-12-09 사용자 지정)
   const u = storeOf("unit", R);
-  st.plists.push({ key: "std", products: u.products, preview: true });
-  // 미리보기 줄(std)까지 넣은 뒤 묶는다 — 같은 상품은 처음부터 같은 품절 · 판매 상태(리뷰 반영)
+  // 상품 리스트끼리만 묶는다 — 단위 상품 미리보기(std)는 서초점 단위 상품 그대로이고 저장된 리스트 줄과 상태를 나누지 않는다(리뷰 반영)
   linkLists(st.plists);
+  st.plists.push({ key: "std", products: u.products, preview: true });
   st.cats.push({ ...u.cats[0], preview: true });
   return st;
 };
@@ -440,7 +440,7 @@ const productsPanel = (A, R, st, role) => {
     .map(({ p, v, list }, i) => {
       const why = p.block.length ? p.block.map(([w, t, u]) => `<p>${w} ${ui.link(t, u)}</p>`).join("") : v.why;
       const main =
-        `<tr data-p="${i}" data-list="${list}" data-sync="${p.code}" data-k="${v.k}" data-block="${p.block.length ? 1 : 0}" data-name="${p.name}" data-code="${p.code}"${v.k === "ok" ? "" : " data-hide"}${list === first ? "" : " hidden"} class="border-b border-erp-thead-line [&[data-hide]>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]">` +
+        `<tr data-p="${i}" data-list="${list}" data-sync="${list === "std" ? "std|" : ""}${p.code}" data-k="${v.k}" data-block="${p.block.length ? 1 : 0}" data-name="${p.name}" data-code="${p.code}"${v.k === "ok" ? "" : " data-hide"}${list === first ? "" : " hidden"} class="border-b border-erp-thead-line [&[data-hide]>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]">` +
         `<td class="h-[46px] text-center">${ui.checkbox(A, sr(`${p.name} 선택`), false, { "data-sp-pick": true }).replace('class="flex', 'class="inline-flex')}</td>` +
         `<td class="px-[10px] py-[8px] text-left"><div class="flex min-w-0 flex-col gap-[2px] leading-[1.3]"><span class="flex items-center gap-[6px]">${ui.link(p.name, productHref(R, p.sample))}<span data-soldtag${p.sold ? "" : " hidden"}>${SOLD}</span></span><span class="truncate text-[12px] text-erp-label">${p.code}${p.cat ? ` · ${p.cat}` : ""}</span></div></td>` +
         `<td class="px-[10px] py-[8px] text-left"><div class="flex flex-col items-start gap-[4px]"><span data-visbadge>${VIS_HTML[v.k]}</span><div data-why class="text-[13px] leading-[1.5] text-erp-label"${why ? "" : " hidden"}>${why}</div></div></td>` +
@@ -452,7 +452,7 @@ const productsPanel = (A, R, st, role) => {
       const opts = p.opts
         .map(
           (o) =>
-            `<tr data-opt-of="${i}" data-sync="${p.code}|${o.grp}|${o.name}" data-name="${p.name} ${o.name}" hidden class="border-b border-erp-thead-line bg-erp-thead-bg"><td></td>` +
+            `<tr data-opt-of="${i}" data-sync="${list === "std" ? "std|" : ""}${p.code}|${o.grp}|${o.name}" data-name="${p.name} ${o.name}" hidden class="border-b border-erp-thead-line bg-erp-thead-bg"><td></td>` +
             `<td class="h-[46px] px-[10px] text-left"><span class="flex items-center gap-[6px]"><span class="text-erp-label">└ ${o.grp} ›</span>${o.name}${o.note ? tag(o.note) : ""}<span data-soldtag${o.sold ? "" : " hidden"}>${SOLD}</span></span></td><td></td><td></td>` +
             `<td class="text-center">${sw(sr(`${o.name} 품절`), o.sold, "data-sold")}</td><td class="px-[10px] py-[8px]">${chips(o)}</td><td></td></tr>`,
         )

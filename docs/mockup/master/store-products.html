@@ -409,6 +409,10 @@
 
         var S = { role: "bp", store: "euljiro", filter: "all", q: "", open: {}, picked: {}, catKey: null, listKey: null, draft: null };
         function store() { return STORES.find(function (s) { return s.key === S.store; }); }
+        /* 상품 · 카테고리 분류 탭이 보이는 점포 — 상품 리스트 점포에서 「단위 상품」 카드를 고르면(저장 전) 단위 상품(서초점 std) 미리보기로 바뀐다. 데모와 같다(2026-12-09 사용자 지정) */
+        /* 미리보기는 서초점 사본이다 — 미리보기에서 바꾼 품절 · 판매 상태가 서초점 · 저장된 상품 리스트에 들어가지 않는다 */
+        var PREVIEW = null;
+        function shown() { var st = store(); return S.draft && S.draft.mode === "unit" && st.apply.mode !== "unit" ? (PREVIEW = PREVIEW || clone(STORES[0])) : st; }
         /* 상품 탭의 상품 리스트 — 상품 리스트 방식은 점포에 걸린 기본 · 기간 상품 리스트마다, 단위 상품 방식은 하나(std) */
         function plists(st) {
           if (!st.plists) st.plists = st.products.length ? [{ key: st.apply.mode === "list" && st.apply.base ? st.apply.base.list : "std", products: st.products }] : [];
@@ -570,7 +574,7 @@
           }).join("") + "</div>";
         }
         function renderProducts() {
-          var st = store(), c = counts(st), box = $("[data-products]"), ls = plists(st), cl = curList(st), ps = prods(st);
+          var st = shown(), c = counts(st), box = $("[data-products]"), ls = plists(st), cl = curList(st), ps = prods(st);
           $("[data-n-products]").textContent = c.all;
           if (!ps.length) {
             var why = st.apply.mode === "list" && !st.apply.base
@@ -651,7 +655,7 @@
 
         /* ── 카테고리 분류 탭 ── */
         function renderCats() {
-          var st = store(), box = $("[data-cats]");
+          var st = shown(), box = $("[data-cats]");
           if (!st.cats.length) {
             box.innerHTML = '<div class="panel__head"><h2 class="t-h2">카테고리 분류</h2></div><div class="spz-empty"><b>이 점포에 적용된 카테고리가 없습니다.</b><span style="font-size:13px">상품 리스트를 적용하면 그 리스트의 카테고리 분류가 여기에 나옵니다.</span></div>';
             return;
@@ -755,7 +759,7 @@
           var fg = t.closest("[data-filter-go]");
           if (fg) { S.filter = fg.dataset.filterGo; renderProducts(); return; }
 
-          var st = store();
+          var st = shown();
           var ch = t.closest("[data-ch]");
           if (ch) {
             var row = ch.closest("[data-row]"), p = prods(st)[+row.dataset.row], o = row.dataset.opt != null ? p.opts[+row.dataset.opt] : p;
@@ -803,9 +807,9 @@
 
           if (t.closest("[data-go-base]")) { $("[data-apply]").scrollIntoView({ block: "center" }); var bs = $('[data-f="list"][data-at="base"]'); if (bs) bs.focus(); return; }
           var mc = t.closest("[data-apply] [data-sp-mode]");
-          if (mc && !mc.disabled) { S.draft.mode = mc.dataset.spMode; if (!S.draft.periods) S.draft.periods = []; renderApply(); $('[data-sp-mode="' + S.draft.mode + '"]').focus(); return; }
+          if (mc && !mc.disabled) { S.draft.mode = mc.dataset.spMode; if (!S.draft.periods) S.draft.periods = []; renderApply(); renderProducts(); renderCats(); $('[data-sp-mode="' + S.draft.mode + '"]').focus(); return; }
           if (t.closest("[data-sp-save]")) { trySave(); return; }
-          if (t.closest("[data-sp-reset]")) { S.draft = clone(store().apply); renderApply(); return; }
+          if (t.closest("[data-sp-reset]")) { S.draft = clone(store().apply); renderApply(); renderProducts(); renderCats(); return; }
           if (t.closest("[data-pm-go]")) { commit(); return; }
           if (t.closest("[data-padd]")) {
             S.draft.periods.push({ list: "", from: "", to: "", normal: "", promo: "" }); renderApply();
