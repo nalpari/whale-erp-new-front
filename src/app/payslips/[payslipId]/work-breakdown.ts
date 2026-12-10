@@ -88,7 +88,7 @@ export function workBreakdownRows(
             w.weeklyHolidayHourlyWage === null ? "" : won(w.weeklyHolidayHourlyWage),
             won(w.weeklyHolidayAmount),
           )
-        : summary(at("holiday"), "주휴 수당", "", "", won(0), labels.holidayStatus(w.weeklyHolidayStatus)),
+        : summary(at("holiday"), "주휴 수당", "", "", won(w.weeklyHolidayAmount), labels.holidayStatus(w.weeklyHolidayStatus)),
     );
     rows.push(summary(at("total"), "주간 소계(주휴 포함)", "", "", won(w.totalAmount)));
   }
@@ -96,5 +96,5 @@ export function workBreakdownRows(
   return rows;
 }
 
-/** 표 아래 안내 — api 의 isDifferentFromItems 그대로(손으로 고쳤거나 표 합이 지금 계산값과 다름). 없으면 null */
+/** 표 아래 안내 — api 의 isDifferentFromItems 그대로(손으로 고쳤거나 표 합이 저장된 계산값과 다름). 없으면 null */
 export const workBreakdownNotice = (b: PayslipWorkBreakdown | null) => (b?.isDifferentFromItems ? WORK_BREAKDOWN_NOTICE : null);

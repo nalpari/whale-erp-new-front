@@ -749,7 +749,7 @@ export function PayslipReview({
       <div className="grid grid-cols-[7fr_5fr] items-start gap-[24px]">
         {/* 상자 사이는 오른쪽 칸과 같은 24px(2026-11-19 사용자 지정) */}
         <section className="flex min-w-0 flex-col gap-[24px]">
-          {/* 「일자별 근무 내역」 — 파트타이머 명세서의 기본급 · 연장수당 · 주휴수당 근거(S-DOVWAR). 지급 항목 위, 근로계약 소정근로시간 표 모양(시간 · 시급 · 금액
+          {/* 「일자별 근무 내역」 — 파트타이머 명세서의 기본급 · 연장근로수당 · 주휴수당 근거(S-DOVWAR). 지급 항목 위, 근로계약 소정근로시간 표 모양(시간 · 시급 · 금액
               오른쪽 정렬, 합계 줄은 머리 바탕 · 굵은 이름이 날짜 · 요일 두 칸을 합친다) */}
           {workBreakdown && (
             <GroupBox title="일자별 근무 내역">

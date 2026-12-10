@@ -57,7 +57,7 @@ test("시간 글자 — 근로계약 소정근로시간 표와 같은 「8 h」 
   assert.equal(workHoursText(390), "6.5 h");
   assert.equal(workHoursText(470), "7.83 h");
   assert.equal(workHoursText(0), "0 h");
-  // 주휴 시간은 ÷ 5 라 소수 분일 수 있다 — 2350 ÷ 5 = 470분
+  // 주휴 시간은 ÷ 5 라 소수 분일 수 있다 — 2352 ÷ 5 = 470.4분
   assert.equal(workHoursText(470.4), "7.84 h");
 });
 
@@ -132,6 +132,36 @@ test("앞 달 근무 연장 가산 줄은 금액 > 0 일 때만 날짜 줄 뒤�
   // 가산 끔 — 분이 있어도 금액이 0 이라 줄이 없다
   const off = workBreakdownRows(breakdown([{ ...withPremium, priorMonthOvertimeAmount: 0 }]), labels);
   assert.ok(!off.some((r) => r.key.endsWith("/prior-overtime")));
+});
+
+test("같은 주에 시급이 다른 날 — 날짜 줄마다 그 날 시급을 api 그대로 보인다", () => {
+  const rows = workBreakdownRows(
+    breakdown([
+      week({
+        days: [
+          day({ workDate: "2026-12-01", weekday: "TUE", hourlyWage: 10_030, amount: 80_240 }),
+          day({ workDate: "2026-12-02", weekday: "WED", hourlyWage: 11_000, amount: 88_000 }),
+        ],
+      }),
+    ]),
+    labels,
+  );
+  assert.deepEqual(
+    rows.filter((r) => r.kind === "day").map((r) => ({ date: r.date, wage: r.wage, amount: r.amount })),
+    [
+      { date: "12/1", wage: "10,030 원", amount: "80,240 원" },
+      { date: "12/2", wage: "11,000 원", amount: "88,000 원" },
+    ],
+  );
+});
+
+test("앞 달 근무 연장 가산 — 금액 > 0 인데 시급이 null 이면 시급 칸만 비운다", () => {
+  const rows = workBreakdownRows(
+    breakdown([week({ priorMonthOvertimeMinutes: 120, priorMonthOvertimeHourlyWage: null, priorMonthOvertimeAmount: 10_030 })]),
+    labels,
+  );
+  const prior = rows.find((r) => r.key.endsWith("/prior-overtime"))!;
+  assert.deepEqual({ hours: prior.hours, wage: prior.wage, amount: prior.amount }, { hours: "2 h", wage: "", amount: "10,030 원" });
 });
 
 test("주휴 수당 줄 — 앞 달 근무가 들어가면 「(앞 달 근무 N h 포함)」", () => {
