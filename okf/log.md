@@ -1,5 +1,8 @@
 # Bundle history
 
+## 2026-12-10
+* **Update**: [급여명세서](/screens/payslips.md) — 금액 미입력(확정 버튼 비활성 · 빨간 띠 · 확인창 · 「금액 미입력」 사유 · [금액 칸으로 이동])에 세는 상여 줄을 종류 있는 줄(`bonusTypeCode` 있음, `isTypedBonusLine`)만으로 좁혔다(WHALEERP-796 D9, PAY-06 · PAY-21 — api 판정과 같은 식). 종류 없는 옛 「상여」 줄은 비어도 확정을 막지 않고, 보임 · [빼기] · 지급 합계는 그대로. 관련 주석 · 테스트 이름도 「종류 있는 상여 줄」로 맞추고, 생성 타입을 api 브랜치(omastar) openapi 로 다시 만들었다(확정 summary · 422 설명 두 곳만 바뀜 — [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신, 본문 그대로).
+
 ## 2026-12-09
 * **Update**: [직원 정보 관리](/screens/staff-members.md) — api 타입 재생성(WHALEERP-817 브랜치)으로 원본 시각만 맞춤 — 퇴직 처리 설명(WHALEERP-820) · 내 정보 재동의 약관 코드(WHALEERP-818)가 따라 들어왔고 퇴직 확정이 서명 완료 계약도 계약 종료로 닫는다는 것을 퇴직 처리 설명에 더했다. 눌러 여는 도움말은 연 채 사라지면 「하나만 열기」 자리도 비운다.
 * **Update**: [Whale ERP Front](/whale-erp-front.md) · [급여명세서](/screens/payslips.md) — 식대 · 자가운전보조금 월 비과세 상한(WHALEERP-817, 2026-12-09 사용자 결정): 근로계약서 작성 · 이어 쓰기 · 재계약과 급여명세서 검토 화면의 두 칸이 api 공통코드 상한(`GET /contracts/tax-free-limits` · `GET /payslips/tax-free-limits`, 200,000원)을 넘는 값을 받지 않는다 — 안내 문구 없음. 템플릿 불러오기 · 지난 명세서 불러오기도 넘는 값은 채우지 않는다. 육아수당은 상한 없이 도움말 i 로 안내하고, 눌러 여는 도움말은 하나만 열린다. 생성 타입을 api 브랜치로 다시 만들었다.
