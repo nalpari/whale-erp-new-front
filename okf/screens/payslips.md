@@ -4,7 +4,7 @@ title: 급여명세서 관리 화면 (구현)
 description: /payslips 목록(급여명세서 작성 팝업 포함)과 /payslips/[payslipId] 검토 화면. 데이터는 급여명세서 api(GET /payslips · GET /payslips/:id · GET /payslips/candidates · POST /payslips · POST /payslips/bulk)이고, api 에 칸이 없어 뺀 것과 아직 동작이 없는 버튼.
 tags: [staff, payroll, screen]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-10T03:10:19Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-10T05:16:53Z }
 sources:
   - id: payslips-lib
     resource: ../../src/lib/payslips.ts
@@ -41,11 +41,11 @@ sources:
   - id: payslip-review
     resource: ../../src/app/payslips/[payslipId]/payslip-review.tsx
     title: 검토 화면 — 머리 버튼 · 요약 띠 · 일자별 근무 내역 표 · 지급 · 공제 묶음(합계 · 도구 줄 · 근무시간 칸) · 합계 띠 · 확인창(공제 항목 추가 · 상여 추가 체크 목록)
-    last_modified: 2026-12-10T01:11:07Z
+    last_modified: 2026-12-10T05:16:53Z
   - id: payslip-work-breakdown
     resource: ../../src/app/payslips/[payslipId]/work-breakdown.ts
     title: 일자별 근무 내역 표 줄(WHALEERP-794) — 상세 workBreakdown → 줄 차례 · 시간 · 원 글자 · 주휴 까닭 · 안내
-    last_modified: 2026-12-07T09:09:10Z
+    last_modified: 2026-12-10T05:16:53Z
 ---
 
 # api 로 그린다
@@ -201,7 +201,7 @@ page 가 `updatedAt` 을 `PayslipReview` 의 key 로 줘 금액 칸 · 스위치
   새 계산값을 따른다. 앱 푸시는 api 에 없어 보내지 않는다.
 * **일자별 근무 내역(WHALEERP-794, S-DOVWAR · PAY-23):** 상세의 `workBreakdown` 이 있을 때만(파트타이머 명세서에 저장된 주 줄이 있을 때 — 정직원 · 세 금액 미계산 · 이 기능 전
   명세서는 null) 왼쪽 「지급 항목」 위에 「일자별 근무 내역」 묶음 상자 · DataTable(날짜 · 요일 · 근무시간 · 시급 · 금액, 시간 · 시급 · 금액 오른쪽 정렬)을 둔다.
-  주마다 날짜 줄(「12/1」 · 요일 한 글자 · 「6.5 h (연장 1 h)」) → 앞 달 근무 연장 가산(금액 > 0 일 때만) → 주간 소계 → 주휴 수당(앞 달 근무가 들어가면
+  주마다 주 머리 줄(「11/30 – 12/6」, 다섯 칸 합침 · 굵게 · 흰 바탕, 날짜 줄 없는 주에도) → 날짜 줄(「12/1」 · 요일 한 글자 · 「6.5 h (연장 1 h)」) → 앞 달 근무 연장 가산(금액 > 0 일 때만) → 주간 소계 → 주휴 수당(앞 달 근무가 들어가면
   「(앞 달 근무 N h 포함)」, 주휴를 주지 않은 주는 시간 · 시급을 비우고 「0 원」 · 이름 옆 까닭) → 주간 소계(주휴 포함), 맨 아래 급여 소계. 합계 줄은 머리 바탕 · 굵은 이름이
   날짜 · 요일 두 칸을 합친다(근로계약 소정근로시간 표 모양). 시간 글자는 소정근로시간 표와 같은 「8 h」 · 「7.83 h」(`workHoursText`), 요일 · 까닭 한글은
   GET /enums `Weekday` · `PayslipWeeklyHolidayStatus`(`Weekday` 는 근로계약 팝업 때문에 늘 받고, `PayslipWeeklyHolidayStatus` 는 표가 있을 때만 받는다). `isDifferentFromItems` 면 표 아래 느낌표 안내 「계산값 기준 내역이며 고친 금액과 다를 수 있습니다」.

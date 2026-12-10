@@ -66,7 +66,7 @@ test("null 이면 줄이 없고 안내도 없다", () => {
   assert.equal(workBreakdownNotice(null), null);
 });
 
-test("주마다 날짜 줄 → 주간 소계 → 주휴 수당 → 주간 소계(주휴 포함), 맨 아래 급여 소계 — 값은 api 그대로", () => {
+test("주마다 주 머리 줄 → 날짜 줄 → 주간 소계 → 주휴 수당 → 주간 소계(주휴 포함), 맨 아래 급여 소계 — 날짜 줄 없는 주에도 머리 줄, 값은 api 그대로", () => {
   const b = breakdown(
     [
       week({
@@ -89,11 +89,13 @@ test("주마다 날짜 줄 → 주간 소계 → 주휴 수당 → 주간 소계
     { totalAmount: 173_519 },
   );
   assert.deepEqual(workBreakdownRows(b, labels), [
+    { key: "2026-11-30/week", kind: "week", date: "", weekday: "", label: "11/30 – 12/6", note: null, hours: "", wage: "", amount: "" },
     { key: "2026-11-30/2026-12-01", kind: "day", date: "12/1", weekday: "화", label: "", note: null, hours: "6.5 h (연장 1 h)", wage: "10,030 원", amount: "66,198 원" },
     { key: "2026-11-30/2026-12-02", kind: "day", date: "12/2", weekday: "수", label: "", note: null, hours: "8 h", wage: "10,030 원", amount: "80,240 원" },
     { key: "2026-11-30/subtotal", kind: "summary", date: "", weekday: "", label: "주간 소계", note: null, hours: "14.5 h", wage: "", amount: "146,438 원" },
     { key: "2026-11-30/holiday", kind: "summary", date: "", weekday: "", label: "주휴 수당", note: null, hours: "2.7 h", wage: "10,030 원", amount: "27,081 원" },
     { key: "2026-11-30/total", kind: "summary", date: "", weekday: "", label: "주간 소계(주휴 포함)", note: null, hours: "", wage: "", amount: "173,519 원" },
+    { key: "2026-12-07/week", kind: "week", date: "", weekday: "", label: "12/7 – 12/13", note: null, hours: "", wage: "", amount: "" },
     { key: "2026-12-07/subtotal", kind: "summary", date: "", weekday: "", label: "주간 소계", note: null, hours: "0 h", wage: "", amount: "0 원" },
     { key: "2026-12-07/holiday", kind: "summary", date: "", weekday: "", label: "주휴 수당", note: "다음 달 명세서에서 셈", hours: "", wage: "", amount: "0 원" },
     { key: "2026-12-07/total", kind: "summary", date: "", weekday: "", label: "주간 소계(주휴 포함)", note: null, hours: "", wage: "", amount: "0 원" },
@@ -114,9 +116,9 @@ test("앞 달 근무 연장 가산 줄은 금액 > 0 일 때만 날짜 줄 뒤�
   const rows = workBreakdownRows(breakdown([withPremium]), labels);
   assert.deepEqual(
     rows.map((r) => r.label || r.date),
-    ["12/1", "앞 달 근무 연장 가산", "주간 소계", "주휴 수당", "주간 소계(주휴 포함)", "급여 소계"],
+    ["11/30 – 12/6", "12/1", "앞 달 근무 연장 가산", "주간 소계", "주휴 수당", "주간 소계(주휴 포함)", "급여 소계"],
   );
-  assert.deepEqual(rows[1], {
+  assert.deepEqual(rows[2], {
     key: "2026-11-30/prior-overtime",
     kind: "summary",
     date: "",
@@ -127,7 +129,7 @@ test("앞 달 근무 연장 가산 줄은 금액 > 0 일 때만 날짜 줄 뒤�
     wage: "10,030 원",
     amount: "10,030 원",
   });
-  assert.equal(rows[2].hours, "8 h");
+  assert.equal(rows[3].hours, "8 h");
 
   // 가산 끔 — 분이 있어도 금액이 0 이라 줄이 없다
   const off = workBreakdownRows(breakdown([{ ...withPremium, priorMonthOvertimeAmount: 0 }]), labels);
@@ -196,7 +198,13 @@ test("0분 출근 날은 0 h · 0 원 줄로 남는다", () => {
     breakdown([week({ days: [day({ workDate: "2026-12-03", weekday: "THU", workedMinutes: 0, baseAmount: 0, amount: 0 })] })]),
     labels,
   );
-  assert.deepEqual({ date: rows[0].date, weekday: rows[0].weekday, hours: rows[0].hours, amount: rows[0].amount }, { date: "12/3", weekday: "목", hours: "0 h", amount: "0 원" });
+  const zero = rows.find((r) => r.kind === "day")!;
+  assert.deepEqual({ date: zero.date, weekday: zero.weekday, hours: zero.hours, amount: zero.amount }, { date: "12/3", weekday: "목", hours: "0 h", amount: "0 원" });
+});
+
+test("해를 넘는 주의 머리 줄 — 「12/28 – 1/3」", () => {
+  const head = workBreakdownRows(breakdown([week({ weekStartDate: "2026-12-28" })]), labels)[0];
+  assert.deepEqual({ key: head.key, kind: head.kind, label: head.label }, { key: "2026-12-28/week", kind: "week", label: "12/28 – 1/3" });
 });
 
 test("안내 문구 — isDifferentFromItems 일 때만", () => {
