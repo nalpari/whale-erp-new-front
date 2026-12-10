@@ -2230,7 +2230,7 @@ export interface paths {
         };
         /** 없는 명세서 · 관리 범위 밖 · 가려지는 명세서(본사 제공 동의 없는 가맹 점포 직원)는 모두 같은 404 다. */
         get: operations["PayslipsController_findOne"];
-        /** 임시저장 — 금액 · 가산 · 3.3% · 추가 공제 붙이기 · 떼기. 상태는 그대로이고 상세를 돌려준다. */
+        /** 임시저장 — 금액 · 가산 · 3.3% · 추가 공제 · 상여 줄 붙이기 · 떼기. 상태는 그대로이고 상세를 돌려준다. */
         put: operations["PayslipsController_save"];
         post?: never;
         delete?: never;
@@ -2248,6 +2248,26 @@ export interface paths {
         };
         /** 같은 직원의 지난 명세서 값(공제 · 관리자가 넣는 지급). 화면이 칸을 채울 뿐 저장하지 않는다. */
         get: operations["PayslipsController_previousValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/payslips/{id}/bonus-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 「상여 추가」로 붙일 수 있는 상여 종류(WHALEERP-796) — 명세서 점포 BP(탭 BP 가 아니다)의 사용 중인 BP 공통코드 BONUS_TYPE, 표시
+         *     순서. 붙일 때 쓸 상여 급여 항목 id 를 함께 준다. 명세서 상태와 관계없이 준다. 사용 중인 종류가 없으면 빈 목록.
+         */
+        get: operations["PayslipsController_bonusTypes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2282,7 +2302,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 확정 — 급여 기간이 끝나야 하고(그 전에 퇴직 · 계약 종료면 그 다음 날부터), 보이는 공제가 모두 있어야 한다. 검토 사유는 확인한 것으로 남는다. */
+        /** 확정 — 급여 기간이 끝나야 하고(그 전에 퇴직 · 계약 종료면 그 다음 날부터), 보이는 공제와 종류 있는 상여 줄 금액(옛 「상여」 줄 제외)이 모두 있어야 한다. 검토 사유는 확인한 것으로 남는다. */
         post: operations["PayslipsController_confirm"];
         delete?: never;
         options?: never;
@@ -8068,7 +8088,7 @@ export interface components {
             isReagreementRequired: boolean;
         };
         /**
-         * @description 급여명세서 검토 사유 — 출퇴근 누락 · 계약 만료 후 기록 · 기간 중 계약 변경 · 공제 미입력 · 확인 필요 기록 포함
+         * @description 급여명세서 검토 사유 — 출퇴근 누락 · 계약 만료 후 기록 · 기간 중 계약 변경 · 금액 미입력 · 확인 필요 기록 포함
          * @enum {string}
          */
         PayslipReviewReason: "MISSING_ATTENDANCE" | "AFTER_CONTRACT_END" | "CONTRACT_CHANGED" | "DEDUCTION_MISSING" | "ATTENDANCE_NEEDS_REVIEW";
@@ -8076,8 +8096,8 @@ export interface components {
             employmentType: components["schemas"]["EmploymentType"] | null;
             status: components["schemas"]["PayslipStatus"] | null;
             /**
-             * @description 검토 대기 사유(WHALEERP-234) — 확인하지 않은 검토 사유와 공제 미입력(공제 칸으로 판정, 운영 정책 v221 PAY-06). 하나라도
-             *     있으면 검토 대기다. 사유 다섯 — 출퇴근 누락 · 계약 만료 후 기록 · 기간 중 계약 변경 · 공제 미입력 · 확인 필요 기록 포함 — 의
+             * @description 검토 대기 사유(WHALEERP-234) — 확인하지 않은 검토 사유와 금액 미입력(공제 칸 · 붙인 상여 줄로 판정, 운영 정책 PAY-06 · WHALEERP-796). 하나라도
+             *     있으면 검토 대기다. 사유 다섯 — 출퇴근 누락 · 계약 만료 후 기록 · 기간 중 계약 변경 · 금액 미입력 · 확인 필요 기록 포함 — 의
              *     순서. 작성 중 · 검토 중이 아니면 빈 배열, 가린 줄은 null
              */
             pendingReviewReasons: components["schemas"]["PayslipReviewReason"][] | null;
@@ -8115,7 +8135,7 @@ export interface components {
             total: number;
             /** @description 그 달 · 관리 범위의 상태 건수. 상태 필터와 상관없고 점포 · 직원명 필터는 따른다 — 직원명으로 거르면 가린 줄은 빼고, 아니면 가린 줄도 센다 */
             statusCounts: components["schemas"]["PayslipStatusCountsDto"];
-            /** @description 그 달 · 고른 점포(직원명으로 거르면 그 이름)의 검토 대기 명세서 수 — 본사 역할에게 가린 줄은 세지 않는다(ATT-30, 운영 정책 v218 — 검토 대기(근태 이상 · 공제 미입력) 여부가 드러나지 않게). 관리자 웹 건수 줄의 「검토 대기 N」 꼬리표 */
+            /** @description 그 달 · 고른 점포(직원명으로 거르면 그 이름)의 검토 대기 명세서 수 — 본사 역할에게 가린 줄은 세지 않는다(ATT-30, 운영 정책 v218 — 검토 대기(근태 이상 · 금액 미입력) 여부가 드러나지 않게). 관리자 웹 건수 줄의 「검토 대기 N」 꼬리표 */
             reviewPendingCount: number;
         };
         PayslipSummaryGroupDto: {
@@ -8285,7 +8305,7 @@ export interface components {
             calculatedAmount: number | null;
             /** @description 관리자 수정값 */
             adjustedAmount: number | null;
-            /** @description 입력 여부 — 공제 미입력과 0 을 가른다 */
+            /** @description 입력 여부 — 미입력과 0 을 가른다 */
             isEntered: boolean;
             /** @description 계산 · 입력에 쓴 시간(분) — 기본급(파트타이머) · 주휴 · 연장은 계산 때, 야간 · 휴일근로수당은 관리자가 넣은 값. 없으면 null(WHALEERP-755) */
             workMinutes: number | null;
@@ -8294,6 +8314,8 @@ export interface components {
              *     「8.0시간 · 직접 입력」), 야간 · 휴일근로수당은 「2.0시간」. 계산하지 않은 줄 · 2026-11-24 전에 만든 줄은 null
              */
             calculationText: string | null;
+            /** @description 상여 종류 코드(BONUS_TYPE 상세 코드) — 종류를 골라 붙인 상여 줄만. 다른 줄 · 종류 없는 옛 「상여」 줄은 null(WHALEERP-796). 상여 줄은 itemCode 가 BONUS, 종류 이름은 itemName */
+            bonusTypeCode: string | null;
         };
         PayslipReviewReasonDto: {
             reviewReason: components["schemas"]["PayslipReviewReason"];
@@ -8410,6 +8432,8 @@ export interface components {
             itemCode: string;
             itemName: string;
             amount: number;
+            /** @description 상여 줄의 종류 코드. 상여가 아닌 줄 · 종류 없는 옛 상여 줄은 null(WHALEERP-796) */
+            bonusTypeCode: string | null;
         };
         PayslipPreviousDto: {
             payslipId: number;
@@ -8424,6 +8448,18 @@ export interface components {
             /** @description 같은 직원의 지난 명세서(급여 기간이 앞선 것 중 가장 늦은 것). 없으면 null */
             previous: components["schemas"]["PayslipPreviousDto"] | null;
         };
+        PayslipBonusTypeDto: {
+            /** @description 상세 코드, 예: PERFECT_ATTENDANCE */
+            bonusTypeCode: string;
+            /** @description 지금 코드명, 예: 만근상여 */
+            name: string;
+        };
+        PayslipBonusTypesResponseDto: {
+            /** @description 상여(BONUS) 급여 항목 id — 새 초안엔 상여 줄이 없어 상세 items 로는 알 수 없다. 붙일 때 items[].payslipItemMasterId 에 넣는다 */
+            payslipItemMasterId: number;
+            /** @description 사용 중(status ACTIVE · 미삭제)인 BONUS_TYPE 상세 코드, 표시 순서(sortOrder → itemCode). 없으면 빈 배열 */
+            items: components["schemas"]["PayslipBonusTypeDto"][];
+        };
         PayslipItemAmountDto: {
             /** @description 원, 0 이상. null 이면 미입력 — 시스템 계산 항목은 계산값으로 돌아간다 */
             amount: number | null;
@@ -8434,6 +8470,12 @@ export interface components {
              *     남으면 확정이 422 WORK_HOURS_MISSING 으로 막는다
              */
             workMinutes?: number | null;
+            /**
+             * @description 상여(BONUS) 줄만. BONUS_TYPE 상세 코드 — /^[A-Z][A-Z0-9_]{0,19}$/. 생략 · null 이면 종류 없는 옛 「상여」 줄 — 이미 있는 옛 줄의
+             *     금액만 고칠 수 있고 새로 붙이지는 못한다(400). 상여가 아닌 항목에 값이 오면 400(서비스가 본다, WHALEERP-796). 줄은
+             *     (payslipItemMasterId, bonusTypeCode) 로 가른다
+             */
+            bonusTypeCode?: string | null;
             payslipItemMasterId: number;
         };
         SavePayslipDto: {
@@ -8562,6 +8604,11 @@ export interface components {
             logs: components["schemas"]["MyPayslipLogDto"][];
             /** @description 3.3% 원천징수 적용 — 원천징수 · 소득세 줄을 어떻게 보일지 화면이 정한다 */
             isWithholdingApplied: boolean;
+            /**
+             * @description 연장 · 야간 · 휴일 가산 적용(PAY-05) — 이 명세서에 저장된 값. false 면 화면 · PDF 가 지급 항목 아래에
+             *     가산 미적용 안내 문장을 보인다. 검토 중(correcting)이면 null — 고치는 중인 값을 싣지 않는다(PAY-20)
+             */
+            isPremiumApplied: boolean | null;
             /**
              * @description 건강보험 · 국민연금 가입 — 급여 기간에 효력이 있던 근로계약 중 하나라도 체크했으면 true. false 면 국민연금 · 건강보험 ·
              *     장기요양보험 줄 가운데 금액이 비었거나 0 원인 줄을 보이지 않는다 — 0 아닌 금액이 든 줄은 미가입이어도 보인다(WHALEERP-756)
@@ -19023,7 +19070,7 @@ export interface operations {
                 storeTypes?: components["schemas"]["StoreScopeType"][];
                 /**
                  * @description true 면 검토 대기(확인하지 않은 검토 사유 — 출퇴근 누락 · 계약 만료 후 기록 · 기간 중 계약 변경 · 확인 필요 기록 포함 —
-                 *     가 남았거나 공제 미입력인 작성 중 · 검토 중 명세서 — 공제 미입력은 공제 칸으로 판정, 운영 정책 v221 PAY-06)만(WHALEERP-234). 검토 대기는 상태가 아니라 분류다(2026-10-26). 주면 본사 역할에게 가린 줄은 빠진다 —
+                 *     가 남았거나 금액 미입력인 작성 중 · 검토 중 명세서 — 금액 미입력은 공제 칸 · 붙인 상여 줄로 판정, 운영 정책 PAY-06 · WHALEERP-796)만(WHALEERP-234). 검토 대기는 상태가 아니라 분류다(2026-10-26). 주면 본사 역할에게 가린 줄은 빠진다 —
                  *     상태 필터와 같다. false · 없음은 거르지 않는다. 'true' · 'false' 밖의 값은 400.
                  */
                 reviewPending?: boolean;
@@ -19468,7 +19515,7 @@ export interface operations {
                     "application/json": components["schemas"]["PayslipDetailResponseDto"];
                 };
             };
-            /** @description 본문 형식 오류 · 정직원 3.3% · 같은 항목 두 번 · 붙일 수 없는 항목 · 합계 초과 · 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            /** @description 본문 형식 오류 · 정직원 3.3% · 같은 항목 두 번 · 붙일 수 없는 항목 · 상여가 아닌 항목에 상여 종류 · 붙일 수 없는 상여 종류 · 합계 초과 · 플랫폼 계정의 X-Bp-Code-Id 누락 */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -19518,6 +19565,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PayslipPreviousResponseDto"];
+                };
+            };
+            /** @description 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 급여명세서 관리의 해당 권한(조회 · 등록 · 수정) 없음 · 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 명세서 · 관리 범위 밖 · 가려지는 명세서 · ID 형식 오류 · 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PayslipsController_bonusTypes: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayslipBonusTypesResponseDto"];
                 };
             };
             /** @description 플랫폼 계정의 X-Bp-Code-Id 누락 */
@@ -19653,7 +19745,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description PERIOD_NOT_ENDED — 확정할 수 있는 날(퇴직일 · 마지막 계약 종료일 · 급여 기간 마지막 날 가운데 가장 빠른 날의 다음 날, 그 계약의 보낸 갱신(작성 중 제외)이 기간 안에 시작하면 계약 종료일은 보지 않는다) 전 · DEDUCTION_MISSING — 비어 있는 공제(본문 items) · WORK_HOURS_MISSING — 금액이 있는데 근무시간이 빈 야간 · 휴일근로수당(본문 items) */
+            /** @description PERIOD_NOT_ENDED — 확정할 수 있는 날(퇴직일 · 마지막 계약 종료일 · 급여 기간 마지막 날 가운데 가장 빠른 날의 다음 날, 그 계약의 보낸 갱신(작성 중 제외)이 기간 안에 시작하면 계약 종료일은 보지 않는다) 전 · DEDUCTION_MISSING — 금액 미입력: 비어 있는 공제 · 종류 있는 상여 줄(본문 items) · WORK_HOURS_MISSING — 금액이 있는데 근무시간이 빈 야간 · 휴일근로수당(본문 items) */
             422: {
                 headers: {
                     [name: string]: unknown;
