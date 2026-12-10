@@ -33,6 +33,9 @@ import {
   paperFileTypesOf,
   partTimePay,
   type MinimumWage,
+  keepWithinTaxFreeLimits,
+  overTaxFreeLimit,
+  type TaxFreeLimits,
   probationWage,
   problemsByField,
   shownProblems,
@@ -472,6 +475,7 @@ export function ContractForm({
   previousContractId,
   previousStartDate,
   minimumWage,
+  taxFreeLimits,
   back: initialBack = "/contracts",
   cancelHref,
   listStoreId,
@@ -498,6 +502,8 @@ export function ContractForm({
   previousStartDate?: string;
   /** 지금 최저임금(공통코드, WHALEERP-595) — 시급 도움말 · 수습 중 시급을 본다. 받지 못했으면 null */
   minimumWage: MinimumWage | null;
+  /** 지금 식대 · 자가운전보조금 비과세 상한(공통코드, WHALEERP-817) — 두 칸이 넘는 값을 받지 않는다. 받지 못했으면 null(막지 않는다) */
+  taxFreeLimits: TaxFreeLimits | null;
   /** 돌아갈 목록 주소(?back=) — 저장 뒤(그리고 cancelHref 가 없을 때 취소) 같은 조건의 목록으로 간다 */
   back?: string;
   /** [취소]가 돌아갈 옛 경로(들어온 화면, cancelHrefOf — WHALEERP-683). 없으면 돌아갈 목록(back)이다 */
@@ -821,18 +827,34 @@ export function ContractForm({
     ) : (
       r.label
     );
+  // 육아수당은 자녀 1명당 한도라 상한이 없다
+  const taxFreeLimitOf = { mealAllowance: taxFreeLimits?.mealAllowanceAmount, carAllowance: taxFreeLimits?.carAllowanceAmount, childcareAllowance: null };
   const money = (key: "mealAllowance" | "carAllowance" | "childcareAllowance", label: string, placeholder: string) => (
     // 금액은 오른쪽 정렬 — 아래 합계 칸(Calc, 오른쪽 여백 10px)과 숫자 끝을 맞춘다(2026-12-04 사용자 지정). 공통 입력칸은 손대지 않고 감싸는 쪽이 정한다
     <span className="block [&_input]:pr-[10px] [&_input]:text-right">
-      <TextField aria-label={label} value={form[key]} inputMode="numeric" placeholder={placeholder} onChange={(e) => set(key, formatWage(e.target.value))} />
+      <TextField
+        aria-label={label}
+        value={form[key]}
+        inputMode="numeric"
+        placeholder={placeholder}
+        onChange={(e) => {
+          const value = formatWage(e.target.value);
+          // 식대 · 자가운전보조금은 비과세 상한을 넘는 값을 받지 않는다 — 안내 없이 칸이 그대로다(WHALEERP-817, 2026-12-09 사용자 지정)
+          if (overTaxFreeLimit(value, taxFreeLimitOf[key])) return;
+          set(key, value);
+        }}
+      />
     </span>
   );
+  // 식대 · 자가운전보조금 예시는 지금 상한(공통코드) — 운영자가 바꾸면 예시도 따라간다(PR-Agent). 모르면 200,000
+  const limitExample = (limit: number | null | undefined) => `예: ${(limit ?? 200000).toLocaleString("ko-KR")}`;
   const taxFreeRows: PayRow[] = [
     // 세 수당의 비과세 한도(월 20만 원)를 「예: 200,000」 플레이스홀더로 보인다(입력한 값처럼 보이지 않게 「예:」 — 직무 칸과 같다) — 값은 채우지 않는다(2026-12-04 사용자 지정). 식대는 소득세법 제12조 제3호 러목,
     // 자가운전보조금은 시행령 제12조 제3호, 육아수당(6세 이하 자녀 보육수당)은 소득세법 제12조 제3호 머목 — 2024년부터 월 10만 → 20만 원, 2026년부터 자녀 1명당 20만 원
-    { key: "meal", label: "식대", amount: money("mealAllowance", "식대", "예: 200,000") },
-    { key: "car", label: "자가운전보조금", amount: money("carAllowance", "자가운전보조금", "예: 200,000") },
-    { key: "child", label: "육아수당", amount: money("childcareAllowance", "육아수당", "예: 200,000") },
+    { key: "meal", label: "식대", amount: money("mealAllowance", "식대", limitExample(taxFreeLimitOf.mealAllowance)) },
+    { key: "car", label: "자가운전보조금", amount: money("carAllowance", "자가운전보조금", limitExample(taxFreeLimitOf.carAllowance)) },
+    // 육아수당은 자녀 1명당 한도라 상한을 두지 않고, 월 고정 연장근로처럼 i 를 눌러 한도를 안내한다(WHALEERP-817, 2026-12-09 사용자 지정)
+    { key: "child", label: "육아수당", tip: "육아수당은 6세 이하 자녀 1명당 월 200,000원까지 비과세입니다.", amount: money("childcareAllowance", "육아수당", "예: 200,000") },
     { key: "sum", label: "비과세 합계", amount: <Calc strong>{won(fullPay.taxFree)}</Calc> },
   ];
   const payRows: PayRow[] = [
@@ -864,7 +886,7 @@ export function ContractForm({
     canLoad: !correction && (previousContractId === undefined || contractId !== undefined),
     // 템플릿은 직원 정보를 담지 않아 만 19세 미만(minor)이어도 막지 않는다(리뷰)
     disabled: saving || !signedIn || locked,
-    apply: (next) => setForm(next),
+    apply: (next) => setForm((f) => keepWithinTaxFreeLimits(f, next(f), taxFreeLimits)),
     showProblems: (found) => {
       setLastTemporary(true);
       setServerError("");

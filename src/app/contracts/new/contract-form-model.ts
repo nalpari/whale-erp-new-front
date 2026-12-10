@@ -629,6 +629,30 @@ export function weeklyHolidayOf(f: Schedule & Partial<Pick<ContractForm, "weekly
  */
 export type MinimumWage = components["schemas"]["MinimumWageResponseDto"];
 
+/**
+ * 지금 식대 · 자가운전보조금 월 비과세 상한 — api 공통코드 TAX_FREE_LIMIT(`GET /contracts/tax-free-limits`, WHALEERP-817).
+ * 육아수당은 자녀 1명당 한도라 상한이 없다. 공통코드를 쓸 수 없으면 두 값이 null 이다
+ */
+export type TaxFreeLimits = components["schemas"]["TaxFreeLimitsResponseDto"];
+
+/**
+ * 비과세 칸에 넣으려는 값이 상한을 넘는가 — 넘으면 칸이 그 입력을 받지 않는다(안내 문구 없이, 2026-12-09 사용자 지정).
+ * 상한을 모르면 막지 않는다(저장하면 api 가 같은 값으로 다시 본다)
+ */
+export const overTaxFreeLimit = (value: string, limit: number | null | undefined) =>
+  limit != null && Number(digits(value)) > limit;
+
+/**
+ * 불러온 값(템플릿)이 상한을 넘는 식대 · 자가운전보조금 칸은 채우지 않고 불러오기 전 값을 둔다 — 칸이 받지 않는 값이다(WHALEERP-817).
+ * 지난 명세서 불러오기와 같다
+ */
+export function keepWithinTaxFreeLimits(before: ContractForm, next: ContractForm, limits: TaxFreeLimits | null): ContractForm {
+  const meal = overTaxFreeLimit(next.mealAllowance, limits?.mealAllowanceAmount);
+  const car = overTaxFreeLimit(next.carAllowance, limits?.carAllowanceAmount);
+  if (!meal && !car) return next;
+  return { ...next, ...(meal && { mealAllowance: before.mealAllowance }), ...(car && { carAllowance: before.carAllowance }) };
+}
+
 /** 수습 중 시급의 하한 — 최저임금의 90%, 원 미만 올림(노무사 확인 2026-10-14, 질문 19). api 와 같다 */
 export const probationWageFloor = (minimumWage: number) => Math.ceil((minimumWage * 90) / 100);
 

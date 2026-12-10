@@ -3,7 +3,7 @@ import { formatAmount } from "@/lib/payslips";
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { Badge, PageBar, RoundBox, RoundEmpty, RoundLink, RoundRows } from "@/components/common";
-import { authHeaders, getEnum, request, screenPath } from "@/lib/api";
+import { authHeaders, deniedMessageOf, getEnum, request, screenPath } from "@/lib/api";
 import { labelOf } from "@/lib/enums";
 import { formatDateTime } from "@/lib/format";
 import { getPayslip } from "@/lib/payslips-api";
@@ -17,7 +17,7 @@ import { confirmBlockedUntil } from "./payslip-edit";
 import { PayslipReview } from "./payslip-review";
 import { ContractPeekButton, ContractPeekProvider } from "./contract-peek";
 import { ContractPeekContent, ContractPeekTitle } from "./contract-peek-content";
-import type { ContractDetail } from "../../contracts/new/contract-form-model";
+import type { ContractDetail, TaxFreeLimits } from "../../contracts/new/contract-form-model";
 
 /** [근로계약 보기] 팝업에 쓸 근로계약 상세 — 받지 못하면(권한 · 오류) null 이고 지금처럼 근로계약 상세로 옮기는 링크를 둔다 */
 async function loadContract(contractId: number): Promise<ContractDetail | null> {
@@ -25,6 +25,21 @@ async function loadContract(contractId: number): Promise<ContractDetail | null> 
     return await request<ContractDetail>(`/contracts/${contractId}`, { headers: await authHeaders() });
   } catch (error) {
     unstable_rethrow(error);
+    return null;
+  }
+}
+
+/**
+ * 식대 · 자가운전보조금 월 비과세 상한(공통코드 TAX_FREE_LIMIT, WHALEERP-817) — 두 칸의 입력 상한. 수정 권한이 없거나(403) 받지 못하면
+ * null 로 막지 않는다(저장하면 api 가 같은 값으로 다시 본다)
+ */
+async function loadTaxFreeLimits(): Promise<TaxFreeLimits | null> {
+  try {
+    return await request<TaxFreeLimits>("/payslips/tax-free-limits", { headers: await authHeaders() });
+  } catch (error) {
+    unstable_rethrow(error);
+    // 권한 거절(수정 권한 없음 403 등)은 고칠 수 없는 화면이라 조용히 둔다. 그 밖의 실패는 상한이 조용히 빠지므로 남긴다
+    if (deniedMessageOf(error) === null) console.error("[payslips] 비과세 상한 조회 실패", error);
     return null;
   }
 }
@@ -47,7 +62,9 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
     getEnum("PayslipStatus"),
     getEnum("EmploymentType"),
   ]);
-  const [contractDetail, weekdays] = payslip ? await Promise.all([loadContract(payslip.contract.contractId), getEnum("Weekday")]) : [null, []];
+  const [contractDetail, weekdays, taxFreeLimits] = payslip
+    ? await Promise.all([loadContract(payslip.contract.contractId), getEnum("Weekday"), loadTaxFreeLimits()])
+    : [null, [], null];
   if (!payslip) notFound();
   // 링크는 옛 경로에 탭 BP 를 붙여 그린다(WHALEERP-637). 근로계약도 탭 BP 주소 화면이다
   const at = await screenPath();
@@ -198,6 +215,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
             today={today}
             statusLabel={payslip.status ? labelOf(payslipStatuses, payslip.status) : "-"}
             employmentTypeLabel={labelOf(employmentTypes, payslip.employmentType)}
+            taxFreeLimits={taxFreeLimits}
             aside={aside}
           />
         </div>
