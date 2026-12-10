@@ -359,6 +359,11 @@
           var parentOnly = n.lvl === 1 && n.kids.length > 0;
           $("[data-asg-panel]", r).hidden = parentOnly;
           if (parentOnly) return;
+          drawAsg(k);
+        }
+        /* 배정 표만 다시 그린다 — 순서 바꾸기 · 등록순으로는 분류 설정 칸(저장 안 한 분류명 · 상태)을 건드리지 않는다 */
+        function drawAsg(k) {
+          var r = root(k), s = sc(k), n = s.nodes[s.sel];
           var rows = n.items.map(function (c) { return [c, null]; });
           $("[data-asg-n]", r).textContent = rows.length;
           $("[data-asg]", r).innerHTML = rows.map(function (x, i) {
@@ -490,7 +495,7 @@
           if ((x = t.closest("[data-go-node]"))) { s.sel = x.dataset.goNode; drawTree(k); drawSide(k); return; }
           if ((x = t.closest("[data-unassign]"))) { var nn = s.nodes[s.sel], c = x.dataset.unassign; nn.items.splice(nn.items.indexOf(c), 1); draw(k); toast("「" + P[c][0] + "」을(를) 뺐습니다. 상품은 그대로 남습니다."); return; }
           if ((x = t.closest("[data-quick-assign]"))) { assign(k, x.dataset.quickAssign); return; }
-          if ((x = t.closest("[data-order-reset]"))) { var on2 = s.nodes[s.sel]; on2.items.sort(); drawSide(k); toast("「" + on2.name + "」의 상품 순서를 등록순으로 되돌렸습니다."); return; }
+          if ((x = t.closest("[data-order-reset]"))) { var on2 = s.nodes[s.sel]; on2.items.sort(); drawAsg(k); toast("「" + on2.name + "」의 상품 순서를 등록순으로 되돌렸습니다."); return; }
           if ((x = t.closest("[data-miss-off]"))) { onlyMiss[k] = false; var bx = $("[data-asg-ac]", sr); acOpen(bx); $("input", bx).focus(); return; }
           if ((x = t.closest("[data-node-save]"))) {
             var nd = s.nodes[s.sel], nmI = $("[data-node-name]", sr), er = $("[data-node-err]", sr);
@@ -564,7 +569,7 @@
           var s = sc(k), it = s.nodes[s.sel].items;
           it.splice(it.indexOf(c), 1);
           it.splice(it.indexOf(target) + (after ? 1 : 0), 0, c);
-          drawSide(k);
+          drawAsg(k);
           var g = $('[data-scope="' + k + '"] [data-asg-row="' + c + '"] [data-asg-grip]'); if (g) g.focus();
         }
         document.addEventListener("mousedown", function (e) { asgGrabbed = !!(e.target.closest && e.target.closest("[data-asg-grip]")); });

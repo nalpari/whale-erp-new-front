@@ -25,7 +25,7 @@ const AMERICANO = {
   desc: "에스프레소에 물을 더한 깔끔한 기본 커피입니다.", ml: "영어 Americano · 중국어 간체 美式咖啡 · 중국어 번체 美式咖啡 · 일본어 アメリカーノ",
   created: "2026-10-02 10:00 · 정하윤", updated: "2026-11-05 15:40 · 정하윤",
   // 가격 리스트 id → 이 상품의 가격(null 은 빈 칸 — 표준가격이 적용된다)
-  prices: [["gibon", 3200], ["yeok", 3300], ["sangkwon", 3000], ["nov", 2500], ["win", null], ["yearend", 2900], ["aug", 2800]],
+  prices: [["gibon", 3200], ["yeok", 3300], ["sangkwon", 3000], ["nov", 2500], ["win", null], ["yearend", 2900], ["unitend", 2700], ["aug", 2800]],
   bundles: [["", setsOf("PD000001")]],
   lists: ["basic", "summer", "fall"], stores: [["모리커피 서초점", "직영"]], picked: [["모리커피 서초점", "ST000001", "직영점포"]], del: false,
 };

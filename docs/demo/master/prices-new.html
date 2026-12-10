@@ -70,7 +70,8 @@ window.PriceGrid = (() => {
     };
     // 적용 가격 — 실제로 점포에 나가는 값과 표준가 대비 비율
     const eff = (r) => {
-      if (r.base == null) return promo ? '<span class="text-erp-label">일반가 적용</span>' : '<b class="font-semibold">' + won(r.std) + '원</b><span class="block text-[12px] text-erp-label">표준가 적용</span>';
+      // 빈 칸은 일반 가격으로 넘어가고, 일반 가격 리스트가 없는 상품 리스트(표준 상품 리스트)면 표준가로 넘어간다(리뷰 반영)
+      if (r.base == null) return promo && refNames.length ? '<span class="text-erp-label">일반가 적용</span>' : '<b class="font-semibold">' + won(r.std) + '원</b><span class="block text-[12px] text-erp-label">표준가 적용</span>';
       if (r.base === 0) return '<span class="flex items-center gap-[6px]"><b class="font-semibold">0원</b>' + TAG.replace("@", "무료") + "</span>";
       const ref = refOf(r), d = ref ? Math.round(((r.base - ref) / ref) * 100) : 0;
       return '<b class="font-semibold">' + won(r.base) + '원</b><span class="block text-[12px] text-erp-label">' + refWord + " 대비 " + (d > 0 ? "+" : "") + d + "%</span>";
@@ -79,7 +80,7 @@ window.PriceGrid = (() => {
     const was = () => "";
     const input = (r, key) => {
       const v = key === "base" ? r.base : r.svc[key], o = key === "base" ? r.o.base : r.o.svc[key], chg = !isNew && v !== o;
-      const ph = key === "base" ? (promo ? "일반가 적용" : "표준가 적용") : "적용 가격";
+      const ph = key === "base" ? (promo && refNames.length ? "일반가 적용" : "표준가 적용") : "적용 가격";
       return '<div class="flex flex-col items-end gap-[2px] py-[6px]"><input data-k="' + key + '" inputmode="numeric" autocomplete="off" placeholder="' + ph + '" aria-label="' + esc(r.name) + " " + (key === "base" ? "적용 가격" : key) + '" value="' + (v == null ? "" : won(v)) + '"' + (ro ? " readonly" : "") +
         ' class="' + FIELD + " pr-[10px] text-right " + (chg ? "border-erp-on! bg-erp-on-bg! " : "") + '">' + (chg ? was(o) : "") + "</div>";
     };
@@ -187,6 +188,9 @@ window.PriceGrid = (() => {
       if (t.closest("[data-bk-clear]")) { rows.forEach((r) => (r.on = false)); body(); sel(); return; }
       if (t.closest("[data-bk-go]")) {
         const v = num(bk.val), picked = rows.filter((r) => r.on), cols = bk.col === "allsvc" ? SVC : [bk.col];
+        // 잘못 친 값이 0원(무료)으로 바뀌지 않게 막는다 — 할인율 100% 초과 · 기준 가격보다 큰 할인 금액(리뷰 반영)
+        if (bk.how === "pct" && v > 100) return toast("할인율은 100% 이하로 입력해 주세요.");
+        if (bk.how === "amt") { const over = picked.filter((r) => refOf(r) < v).length; if (over) return toast("할인 금액이 기준 가격보다 큰 상품이 " + over + "개 있습니다. 금액을 줄이거나 그 상품의 체크를 풀어 주세요."); }
         let n = 0;
         picked.forEach((r) => { const p = calc(refOf(r), bk.how, v); cols.forEach((c) => { if (c === "base") r.base = p; else r.svc[c] = p; n++; }); });
         if (bk.col !== "base") st.open = true;

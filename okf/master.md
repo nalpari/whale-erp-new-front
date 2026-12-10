@@ -7,7 +7,7 @@ sources:
   - { id: master-policy, resource: ../docs/raw/2026-11-26-기초정보-정책서.md, title: 기초정보(상품 · 카테고리 · 가격) 정책서 — Notion 원본을 옮긴 것 }
   - { id: master-mockup, resource: ../docs/mockup/master, title: 기초정보관리 목업(정책서 기준) }
   - { id: master-meeting-1209, resource: ../docs/raw/2026-12-09-기초정보-회의.md, title: 기초정보관리 데모 리뷰 회의 수정안(2026-12-09) }
-generated: { by: claude-code/opus-5.5, at: 2026-12-09T09:00:00Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-10T09:00:00Z }
 ---
 
 근거: 정책서 `docs/raw/2026-11-26-기초정보-정책서.md`(원본은 Notion 「기초정보(상품 · 카테고리 · 가격) 정책서」, 문의는 「기초정보 정책서 문의」) · 목업 `docs/mockup/master/`(2차, 정책서 기준으로 그림). 구현 전이고, 상태는 초안(쟁점 미확정)이다.
@@ -36,7 +36,7 @@ generated: { by: claude-code/opus-5.5, at: 2026-12-09T09:00:00Z }
 | `master/overview.html` | 영역 개요 | 기초정보관리 화면 안내 |
 | `master/products.html` | 상품 정보 관리 | 탭 [단위 상품 \| 상품 리스트]. 단위 상품 목록은 「상품 유형」 열(단일 · 세트) · 유형 필터 |
 | `master/products-detail.html` | 단위 상품 상세 | 상품 유형 · 대상 점포 · 연결 상품 · 옵션 구성 |
-| `master/products-new.html`(수정은 `?edit=`) | 단위 상품 등록 · 수정 | 상품 유형, 대상 점포(기본 전체, 찾기 · 일괄 검색 · 선택한 점포), 연결 상품(세트만), 옵션 구성(옵션 상품 자동완성), 주문 화면 미리보기. 등록의 「예시」 줄로 세트 예시(`?sample=set`) |
+| `master/products-new.html`(수정은 `?edit=`) | 단위 상품 등록 · 수정 | 상품 유형, 대상 점포(기본 전체, 찾기 · 일괄 검색 · 선택한 점포), 연결 상품(세트만), 옵션 구성(옵션 상품 자동완성), 주문 화면 미리보기. 등록의 「예시」 줄 버튼으로 단일 · 세트 예시를 채운다 |
 | `master/product-lists-detail.html` | 상품 리스트 상세 | 담은 상품, 적용 점포(쓸 수 있는 점포만), 카테고리 리스트 · 가격 리스트 묶음 |
 | `master/categories.html` | 카테고리 정보 관리 | 탭 [표준 카테고리 \| 카테고리 리스트] — 2단계 트리와 고른 분류의 배정 상품 |
 | `master/prices.html` · `prices-new.html` · `prices-detail.html`(일반 · 프로모션 한 화면) | 가격 정보 관리 | 탭 [일반 \| 프로모션 \| 가격 변경 이력], 한 화면 등록, 표 안에서 고치기 · 일괄 적용 |

@@ -131,6 +131,11 @@
     const parentOnly = n.lvl === 1 && n.kids.length > 0;
     $("[data-asg-panel]").hidden = parentOnly;
     if (parentOnly) return;
+    drawAsg();
+  }
+  // 배정 표만 다시 그린다 — 순서 바꾸기 · 등록순으로는 분류 설정 칸(저장 안 한 분류명 · 상태)을 건드리지 않는다(리뷰 반영)
+  function drawAsg() {
+    const s = sc(), n = s.nodes[s.sel];
     $("[data-asg-n]").innerHTML = fill(T.tag, { T: n.items.length + "개" });
     $("[data-unassign-all]").disabled = !n.items.length;
     $("[data-order-reset]").disabled = n.items.length < 2;
@@ -235,7 +240,7 @@
     if ((x = t.closest("[data-go-node]"))) { s.sel = x.dataset.goNode; drawTree(); return drawSide(); }
     if ((x = t.closest("[data-unassign]"))) { const n = s.nodes[s.sel], c = x.dataset.unassign; n.items.splice(n.items.indexOf(c), 1); draw(); return toast("「" + P[c][0] + "」을(를) 뺐습니다. 상품은 그대로 남습니다."); }
     if ((x = t.closest("[data-quick-assign]"))) return assign(x.dataset.quickAssign);
-    if (t.closest("[data-order-reset]")) { const n = s.nodes[s.sel]; n.items.sort(); drawSide(); return toast("「" + n.name + "」의 상품 순서를 등록순으로 되돌렸습니다."); }
+    if (t.closest("[data-order-reset]")) { const n = s.nodes[s.sel]; n.items.sort(); drawAsg(); return toast("「" + n.name + "」의 상품 순서를 등록순으로 되돌렸습니다."); }
     if (t.closest("[data-node-save]")) {
       const n = s.nodes[s.sel], inp = $("[data-node-name]"), er = $("[data-node-err]");
       if (!inp.value.trim()) { er.innerHTML = fill(T.err, { T: "분류명을 입력해 주세요." }); return inp.focus(); }
@@ -325,7 +330,7 @@
     const s = sc(), it = s.nodes[s.sel].items;
     it.splice(it.indexOf(c), 1);
     it.splice(it.indexOf(target) + (after ? 1 : 0), 0, c);
-    drawSide();
+    drawAsg();
     $('[data-asg-row="' + c + '"] [data-asg-grip]')?.focus();
   }
   document.addEventListener("mousedown", (e) => (asgGrabbed = !!(e.target.closest && e.target.closest("[data-asg-grip]"))));

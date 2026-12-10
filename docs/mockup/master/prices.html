@@ -64,7 +64,7 @@
 
             <div class="tabs" data-tabs="prc-tabs">
               <button type="button" data-tab="general" aria-selected="true">일반 가격 리스트 <span class="count">3</span></button>
-              <button type="button" data-tab="promotion" aria-selected="false">프로모션 가격 리스트 <span class="count">4</span></button>
+              <button type="button" data-tab="promotion" aria-selected="false">프로모션 가격 리스트 <span class="count">5</span></button>
               <button type="button" data-tab="history" aria-selected="false">가격 변경 이력</button>
             </div>
 
@@ -165,6 +165,14 @@
                         </tr>
                       </thead>
                       <tbody id="promo-rows">
+                        <!-- 연말 단위 상품 할인 — 표준 상품 리스트(단위 상품 방식 점포)의 프로모션. 점포 상품 관리 단위 상품 「프로모션」이 고른다 -->
+                        <tr data-status="wait">
+                          <td class="n">5</td><td><span class="badge badge--quiet">대기</span></td>
+                          <td class="k"><a class="tlink" href="prices-detail.html?id=unitend">연말 단위 상품 할인</a></td>
+                          <td>표준 상품 리스트</td>
+                          <td class="mono">2026-12-20 ~ 2026-12-31</td><td class="n">0</td>
+                          <td class="mono">2026-11-28 10:30 · 정하윤</td>
+                        </tr>
                         <!-- 연말 감사 할인 — 점포 상품 관리에서 여름 메뉴 프로모션을 고를 수 있게 둔 견본(2026-12-09 사용자 지정) -->
                         <tr data-status="wait">
                           <td class="n">4</td><td><span class="badge badge--quiet">대기</span></td>
@@ -184,7 +192,7 @@
                           <td class="n">2</td><td><span class="badge badge--info">진행 중</span></td>
                           <td class="k"><a class="tlink" href="prices-detail.html?id=nov">11월 감사제</a></td>
                           <td><a class="tlink" href="product-lists-detail.html">기본 메뉴</a></td>
-                          <td class="mono">2026-11-10 ~ 2026-11-30</td><td class="n">1</td>
+                          <td class="mono">2026-11-01 ~ 2026-11-30</td><td class="n">1</td>
                           <td class="mono">2026-11-10 09:00 · 정하윤</td>
                         </tr>
                         <tr data-status="end">
@@ -257,6 +265,7 @@
                           <option>11월 감사제</option>
                           <option>겨울 시즌 할인</option>
                           <option>연말 감사 할인</option>
+                          <option>연말 단위 상품 할인</option>
                           <option>8월 할인</option>
                         </select>
                       </div>

@@ -150,7 +150,7 @@ const storeOf = (sample, R) => {
     const s = storeRow("ST000001");
     return {
       code: s[0], name: s[1], type: "직영",
-      apply: { mode: "unit", base: null, periods: [] }, mapped: [], units: 3,
+      apply: { mode: "unit", base: null, periods: [] }, mapped: [], units: 5,
       products: [
         prod("PD000001", 3000, "표준", "커피 › 에스프레소", { opts: AMERICANO_OPTS() }),
         prod("PD000002", 3500, "표준", "논커피 › 라떼", { opts: LATTE_OPTS() }),
@@ -158,6 +158,19 @@ const storeOf = (sample, R) => {
           block: [
             ["비활성 — 상품을 활성으로 바꿔야 보입니다.", "상품 상세 ›", productHref(R, "never")],
             ["분류 미사용(시즌) — 본사가 시즌 분류를 미사용으로 두었습니다.", "카테고리 ›", href(R, "categories.html")],
+          ],
+        }),
+        // 대상 점포가 전체인 단위 상품은 모두 보인다 — 시즌 밤라떼 · 세트도(리뷰 반영). 비활성 · 분류 삭제라 부가서비스에는 안 보인다
+        prod("PD000010", 5000, "표준", "", {
+          block: [
+            ["비활성 — 상품을 활성으로 바꿔야 보입니다.", "상품 상세 ›", productHref(R, "was")],
+            ["카테고리 미배정 — 표준 카테고리 분류가 삭제되었습니다.", "카테고리 ›", href(R, "categories.html")],
+          ],
+        }),
+        prod("PD000012", 9500, "표준", "", {
+          block: [
+            ["비활성 — 상품을 활성으로 바꿔야 보입니다.", "상품 상세 ›", productHref(R, "set")],
+            ["카테고리 미배정 — 표준 카테고리 분류가 삭제되었습니다.", "카테고리 ›", href(R, "categories.html")],
           ],
         }),
       ],
@@ -182,10 +195,11 @@ const storeOf = (sample, R) => {
     st.cats = [SUMMER_CAT(), BASIC_CAT(), ...MANY.slice(1).map((m) => simpleCat(m[0]))];
     st.plists.push(...MANY.slice(1).map((m) => ({ key: m[0], products: simpleProducts() })));
   }
-  linkLists(st.plists);
   // 「단위 상품」 카드를 고르면 상품 · 카테고리 분류 탭이 단위 상품(std)으로 바뀐다 — 상품 리스트 선택칸은 숨긴다(단위 상품은 표준 상품 리스트 하나뿐, 2026-12-09 사용자 지정)
   const u = storeOf("unit", R);
   st.plists.push({ key: "std", products: u.products, preview: true });
+  // 미리보기 줄(std)까지 넣은 뒤 묶는다 — 같은 상품은 처음부터 같은 품절 · 판매 상태(리뷰 반영)
+  linkLists(st.plists);
   st.cats.push({ ...u.cats[0], preview: true });
   return st;
 };
@@ -305,7 +319,7 @@ const applySection = (A, R, st, { ro, draft, copyId }) => {
     ["카테고리", "표준 카테고리"],
     ["가격", "표준가격"],
     // 이름은 「프로모션」 — 상세 표 이름 칸(110px, 여백 빼면 86px)에 「프로모션 가격 리스트」가 들어가지 않아 말줄임으로 잘렸다(2026-12-09 사용자 지정)
-    ["프로모션", ro ? "선택 안 함" : `<span data-promo-wrap class="flex items-center gap-[12px]"><label class="w-[300px]">${sel('data-unit-promo aria-label="표준 상품 리스트 프로모션 가격 리스트"', [{ v: "", t: "선택 안 함" }, { v: "연말 단위 상품 할인", t: "연말 단위 상품 할인 — 대기", period: "2026.12.20 ~ 2026.12.31" }], "")}</label>${periodBox("", "표준 상품 리스트 프로모션")}</span><span class="text-[13px] text-erp-label">기간 안에는 표준가격 대신 이 가격이 적용됩니다.</span>`, !ro],
+    ["프로모션", ro ? "선택 안 함" : `<span data-promo-wrap class="flex items-center gap-[12px]"><label class="w-[300px]">${sel('data-unit-promo aria-label="표준 상품 리스트 프로모션 가격 리스트"', [{ v: "", t: "선택 안 함" }, ...PRICE_LISTS.filter((p) => p[3] === "std" && p[1] === "promotion" && p[5] !== "종료").map((p) => ({ v: p[2], t: `${p[2]} — ${p[5]}`, period: p[4].replaceAll("-", ".") }))], "")}</label>${periodBox("", "표준 상품 리스트 프로모션")}</span><span class="text-[13px] text-erp-label">기간 안에는 표준가격 대신 이 가격이 적용됩니다.</span>`, !ro],
     // ↑ 선택칸 · 날짜칸(34px)이 든 줄은 multiline 으로 둔다 — 46px 고정 줄은 안쪽 여백(12px)을 빼면 22px 라 칸이 위아래로 잘렸다(2026-12-09 사용자 지정)
   ])}</div>`;
 

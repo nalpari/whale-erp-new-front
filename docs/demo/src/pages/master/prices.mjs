@@ -83,7 +83,7 @@ export const render = ({ A, R }, { tab = "general" } = {}) => {
       promos.length - i,
       promoBadge(status),
       ui.link(name, priceHref(R, id)),
-      ui.link(listName(list), productListHref(R, list)),
+      list === "std" ? listName(list) : ui.link(listName(list), productListHref(R, list)), // 표준 상품 리스트는 상품 리스트 목록에 없어 링크를 달지 않는다
       period,
       stores(id),
       mod,

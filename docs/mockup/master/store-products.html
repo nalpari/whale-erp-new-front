@@ -389,11 +389,14 @@
 
         var STORES = [
           { key: "seocho", name: "모리커피 서초점", code: "ST000001", type: "직영",
-            apply: { mode: "unit", base: null, periods: [] }, mapped: [], units: 3,
+            apply: { mode: "unit", base: null, periods: [] }, mapped: [], units: 5,
             products: [
               { name: "아메리카노", code: "PD000001", cat: "커피 › 에스프레소", price: 3000, src: "표준", soldout: false, sale: sale(), block: [], opts: AMERICANO_OPTS() },
               { name: "카페라떼", code: "PD000002", cat: "논커피 › 라떼", price: 3500, src: "표준", soldout: false, sale: sale(), block: [], opts: LATTE_OPTS() },
-              { name: "딸기라떼", code: "PD000009", cat: "논커피 › 시즌", price: 5500, src: "표준", soldout: false, sale: sale(), block: [{ why: "비활성 — 상품을 활성으로 바꿔야 보입니다.", label: "상품 상세 ›", href: "products-detail.html?state=never" }, { why: "분류 미사용(시즌) — 본사가 시즌 분류를 미사용으로 두었습니다.", label: "카테고리 ›", href: "categories.html" }], opts: [] }
+              { name: "딸기라떼", code: "PD000009", cat: "논커피 › 시즌", price: 5500, src: "표준", soldout: false, sale: sale(), block: [{ why: "비활성 — 상품을 활성으로 바꿔야 보입니다.", label: "상품 상세 ›", href: "products-detail.html?state=never" }, { why: "분류 미사용(시즌) — 본사가 시즌 분류를 미사용으로 두었습니다.", label: "카테고리 ›", href: "categories.html" }], opts: [] },
+              /* 대상 점포가 전체인 단위 상품은 모두 보인다 — 시즌 밤라떼 · 세트도. 비활성 · 분류 삭제라 부가서비스에는 안 보인다 */
+              { name: "시즌 밤라떼", code: "PD000010", cat: "", price: 5000, src: "표준", soldout: false, sale: sale(), block: [{ why: "비활성 — 상품을 활성으로 바꿔야 보입니다.", label: "상품 상세 ›", href: "products-detail.html?state=was" }, { why: "카테고리 미배정 — 표준 카테고리 분류가 삭제되었습니다.", label: "카테고리 ›", href: "categories.html" }], opts: [] },
+              { name: "아메리카노 2잔 + 치즈케익 세트", code: "PD000012", cat: "", price: 9500, src: "표준", soldout: false, sale: sale(), block: [{ why: "비활성 — 상품을 활성으로 바꿔야 보입니다.", label: "상품 상세 ›", href: "products-detail.html?state=set" }, { why: "카테고리 미배정 — 표준 카테고리 분류가 삭제되었습니다.", label: "카테고리 ›", href: "categories.html" }], opts: [] },
             ],
             cats: [{ key: "std", catName: "표준 카테고리", use: true, tree: tree([["커피", 0, [["에스프레소", 1], ["콜드브루", 1]]], ["논커피", 0, [["라떼", 3], ["시즌", 1, true]]], ["베이커리", 1]]) }] },
           { key: "seongsu", name: "모리커피 성수점", code: "ST000002", type: "직영", nodata: true },
@@ -524,7 +527,7 @@
           if (d.mode === "unit") {
             /* 2026-12-09 기초정보 회의: 단위 상품은 대상 점포가 전체(기본)이거나 이 점포를 고른 것이 보인다. 표준 상품 리스트 · 프로모션 가격 리스트도 만든다(회의 7번) */
             html += '<dl class="kv" style="margin:0"><dt>상품</dt><dd>표준 상품 리스트 ' + (st.apply.mode === "unit" ? '<span class="subtle">대상 점포가 전체이거나 이 점포를 고른 단위 상품 ' + st.units + "개</span>" : "") + ' <a class="tlink" href="products.html" style="margin-left:8px">단위 상품 보기 ›</a></dd><dt>카테고리</dt><dd>표준 카테고리</dd><dt>가격</dt><dd>표준가격</dd>' +
-              '<dt>프로모션</dt><dd><span style="display:inline-block;width:300px">' + sel('data-unit-promo aria-label="표준 상품 리스트 프로모션 가격 리스트"' + dis, UNIT_PROMO, S.unitPromo || "", "선택 안 함") + '</span> ' + '<span style="display:inline-block;vertical-align:middle">' + periodBox(promoPeriod(UNIT_PROMO, S.unitPromo), "표준 상품 리스트") + '</span> <span class="subtle">기간 안에는 표준가격 대신 이 가격이 적용됩니다.</span></dd></dl>';
+              '<dt>프로모션</dt><dd><span style="display:inline-block;width:300px">' + sel('data-unit-promo aria-label="표준 상품 리스트 프로모션 가격 리스트"' + dis, UNIT_PROMO, d.unitPromo || "", "선택 안 함") + '</span> ' + '<span style="display:inline-block;vertical-align:middle">' + periodBox(promoPeriod(UNIT_PROMO, d.unitPromo), "표준 상품 리스트") + '</span> <span class="subtle">기간 안에는 표준가격 대신 이 가격이 적용됩니다.</span></dd></dl>';
           } else {
             var b = d.base || { list: "", normal: "", promo: "" };
             if (!b.list) msgs.push("기본 상품 리스트를 고르지 않으면 기간 상품 리스트의 기간 밖에는 이 점포에 상품이 보이지 않습니다.");
@@ -822,7 +825,8 @@
           if (pls) { S.listKey = pls.value; S.picked = {}; S.open = {}; renderProducts(); return; }
           var cs = e.target.closest("[data-catlist-select]");
           if (cs) { S.catKey = cs.value; renderCats(); return; }
-          if (e.target.matches("[data-unit-promo]")) { S.unitPromo = e.target.value; renderApply(); return; }
+          /* 단위 상품 프로모션도 점포 적용 초안(S.draft) 안에 둔다 — 변경 표시 · 되돌리기 · 저장 · 점포 전환이 함께 다룬다(리뷰 반영) */
+          if (e.target.matches("[data-unit-promo]")) { if (e.target.value) S.draft.unitPromo = e.target.value; else delete S.draft.unitPromo; renderApply(); return; }
           var f = e.target.closest("[data-apply] [data-f]");
           if (!f) return;
           var d = S.draft, at = f.dataset.at, obj;

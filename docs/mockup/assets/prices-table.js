@@ -67,14 +67,14 @@
     function changed(r) { var c = []; if (r.base !== r.o.base) c.push("base"); SVC.forEach(function (s) { if (r.svc[s] !== r.o.svc[s]) c.push(s); }); return c; }
     function count() { return rows.reduce(function (n, r) { return n + changed(r).length; }, 0); }
     function eff(r) {
-      if (r.base == null) return promo ? '<span class="subtle">일반 가격 적용</span>' : '<b>' + won(r.std) + '원</b><small>표준가 적용</small>';
+      if (r.base == null) return promo && refNames.length ? '<span class="subtle">일반 가격 적용</span>' : '<b>' + won(r.std) + '원</b><small>표준가 적용</small>';
       if (r.base === 0) return '<b>0원</b> <span class="tag">무료</span>';
       var ref = refOf(r), d = ref ? Math.round((r.base - ref) / ref * 100) : 0;
       return "<b>" + won(r.base) + "원</b><small" + (d < 0 ? ' class="down"' : d > 0 ? ' class="up"' : "") + ">" + refWord + " 대비 " + (d > 0 ? "+" : "") + d + "%</small>";
     }
     function input(r, key) {
       var v = key === "base" ? r.base : r.svc[key], o = key === "base" ? r.o.base : r.o.svc[key], chg = !opt.isNew && v !== o;
-      var ph = key === "base" ? (promo ? "일반가 적용" : "표준가 적용") : "적용 가격";
+      /* 일반 가격 리스트가 없는 상품 리스트(표준)의 프로모션은 빈 칸이 표준가로 넘어간다 */ var ph = key === "base" ? (promo && refNames.length ? "일반가 적용" : "표준가 적용") : "적용 가격";
       return '<input class="input mono pg-in' + (key === "base" ? "" : " pg-svc") + (chg ? " chg" : "") + '" data-k="' + key + '" inputmode="numeric" placeholder="' + ph + '" aria-label="' + esc(r.name) + " " + (key === "base" ? "적용 가격" : key) + '" value="' + (v == null ? "" : won(v)) + '"' + (ro ? " disabled" : "") + " />" +
         "";
     }
@@ -181,6 +181,10 @@
       if ((x = t.closest("[data-bk-clear]"))) { rows.forEach(function (r) { r.on = false; }); body(); sel(); return; }
       if ((x = t.closest("[data-bk-go]"))) {
         var v = num(bk.val), picked = rows.filter(function (r) { return r.on; }), cols = bk.col === "allsvc" ? SVC : [bk.col], n = 0;
+        /* 잘못 친 값이 0원(무료)으로 바뀌지 않게 막는다 — 할인율 100% 초과 · 기준 가격보다 큰 할인 금액 */
+        if (bk.how === "pct" && v > 100) { if (opt.toast) opt.toast("할인율은 100% 이하로 입력해 주세요."); return; }
+        var over = bk.how === "amt" ? picked.filter(function (r) { return refOf(r) < v; }).length : 0;
+        if (over) { if (opt.toast) opt.toast("할인 금액이 기준 가격보다 큰 상품이 " + over + "개 있습니다. 금액을 줄이거나 그 상품의 체크를 풀어 주세요."); return; }
         picked.forEach(function (r) { var p = calc(refOf(r), bk.how, v); cols.forEach(function (c) { if (c === "base") r.base = p; else r.svc[c] = p; n++; }); });
         if (bk.col !== "base" && !ui.open) ui.open = true;
         all();
