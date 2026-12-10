@@ -34,7 +34,7 @@ export const CATEGORIES = [
 // 상품 리스트. 줄: 키 · 이름 · 활성 · 상품 수 · 카테고리 리스트 · 가격 리스트 요약 · 적용 점포 수 · 최종수정
 export const PRODUCT_LISTS = [
   ["fall", "가을 메뉴(준비)", false, 3, "", "", 0, "2026-11-17 16:20 · 정하윤"],
-  ["summer", "여름 메뉴", true, 5, "여름 카테고리", "일반 2 · 프로모션 1", 4, "2026-11-12 16:08 · 정하윤"],
+  ["summer", "여름 메뉴", true, 5, "여름 카테고리", "일반 2 · 프로모션 2", 4, "2026-11-12 16:08 · 정하윤"],
   ["basic", "기본 메뉴", true, 5, "기본 카테고리", "일반 1 · 프로모션 2", 2, "2026-11-10 14:02 · 정하윤"],
 ];
 
@@ -43,6 +43,10 @@ export const PRICE_LISTS = [
   ["yeok", "general", "역세권가", "summer", "", "", "2026-11-17 14:20 · 정하윤"],
   ["gibon", "general", "기본가", "basic", "", "", "2026-11-10 09:00 · 정하윤"],
   ["sangkwon", "general", "상권 일반가", "summer", "", "", "2026-11-03 11:05 · 이도윤"],
+  // 연말 감사 할인 — 점포 상품 관리에서 여름 메뉴(기본 상품 리스트)의 프로모션을 고를 수 있게 둔 견본(종료된 8월 할인만 있으면 고를 것이 없다, 2026-12-09 사용자 지정)
+  ["yearend", "promotion", "연말 감사 할인", "summer", "2026-12-15 ~ 2026-12-31", "대기", "2026-11-28 10:00 · 정하윤"],
+  // 연말 단위 상품 할인 — 표준 상품 리스트(단위 상품 방식 점포)의 프로모션. 점포 상품 관리 단위 상품 「프로모션」이 고른다(리뷰 반영)
+  ["unitend", "promotion", "연말 단위 상품 할인", "std", "2026-12-20 ~ 2026-12-31", "대기", "2026-11-28 10:30 · 정하윤"],
   ["win", "promotion", "겨울 시즌 할인", "basic", "2026-12-01 ~ 2026-12-31", "대기", "2026-11-20 10:30 · 정하윤"],
   ["nov", "promotion", "11월 감사제", "basic", "2026-11-01 ~ 2026-11-30", "진행 중", "2026-10-28 15:12 · 정하윤"],
   ["aug", "promotion", "8월 할인", "summer", "2026-08-01 ~ 2026-08-31", "종료", "2026-07-25 09:40 · 정하윤"],
@@ -61,7 +65,27 @@ export const won = (n) => `${n.toLocaleString("ko-KR")}원`;
 export const activeBadge = (on) => ui.badge(on ? "on" : "closed", on ? "활성" : "비활성");
 // 카테고리에 배정되지 않은 상품은 부가서비스에 보이지 않아(PL-22) 손볼 일이라 빨강
 export const unassignedBadge = () => ui.badge("off", "미배정");
-export const categoryText = (c) => (c ? c : unassignedBadge());
+// 표준 카테고리 미배정 — 상품에 표준 카테고리를 등록했지만 그 분류가 삭제되었거나(카테고리 글자가 빈 상품) 미사용인 것(2026-12-09 기초정보 회의).
+// 등록 화면은 카테고리를 꼭 고르게 해서, 고르지 않은 상품은 없다. 미사용 분류에 든 상품은 분류 이름 뒤에 「미사용」을 붙인다
+export const categoryOff = (c) => {
+  const [c1, c2] = (c || "").split(" › ");
+  return !!c2 && CATEGORIES.some(([n, subs]) => n === c1 && subs.some(([s, use]) => s === c2 && !use));
+};
+// 표준 카테고리는 상품마다 여러 개(2026-12-09 사용자 지정) — PRODUCTS 의 카테고리 칸은 첫 번째, 나머지는 여기에 둔다.
+// 아메리카노는 미사용 분류(논커피 › 시즌)도 넣어 꼬리표마다 미사용이 붙는 것을 보인다 — 다른 분류가 살아 있어 미배정은 아니다
+export const MORE_CATEGORIES = { PD000001: ["논커피 › 시즌"], PD000002: ["커피 › 에스프레소"] };
+export const categoriesOf = (p) => [p[5], ...(MORE_CATEGORIES[p[0]] ?? [])].filter(Boolean);
+// 미배정 — 넣은 카테고리가 모두 삭제 · 미사용이라 어느 분류에도 보이지 않는 상품
+export const isUnassigned = (p) => !categoriesOf(p).some((c) => !categoryOff(c));
+export const categoryText = (c) => (!c ? `${unassignedBadge()} <span class="text-[13px] text-erp-label">분류 삭제</span>` : categoryOff(c) ? `${c} ${ui.badge("off", "미배정")} <span class="text-[13px] text-erp-label">미사용</span>` : c);
+// 단위 상품 목록의 카테고리 칸 — 살아 있는 분류를 앞에 두고 첫 번째 + 「외 N」(마우스를 올리면 모두, 2026-12-09 사용자 지정)
+export const categoriesText = (p) => {
+  const cs = categoriesOf(p).sort((a, b) => categoryOff(a) - categoryOff(b));
+  if (!cs.length) return categoryText("");
+  const first = categoryOff(cs[0]) ? categoryText(cs[0]) : cs[0];
+  // 나머지 살아 있는 분류는 화면에 숨긴 글자로도 둔다 — 목록 「카테고리」 거르기가 둘째 분류로도 찾게. 미사용 분류는 그 분류에 보이지 않으니 넣지 않는다(리뷰 반영)
+  return cs.length > 1 ? `${first} <span class="text-erp-label" title="${cs.join(", ")}">외 ${cs.length - 1}</span>${cs.slice(1).some((c) => !categoryOff(c)) ? `<span class="sr-only">, ${cs.slice(1).filter((c) => !categoryOff(c)).join(", ")}</span>` : ""}` : first;
+};
 export const typeText = (t) => (t === "SET" ? tag("세트 상품") : "단일 상품");
 // 프로모션 상태 — 진행 중은 파랑, 대기는 회색 꼬리표, 종료는 흐린 글자(끝난 일)
 export const promoBadge = (s) => (s === "진행 중" ? ui.badge("on", s) : s === "종료" ? `<span class="text-erp-muted">${s}</span>` : tag(s));

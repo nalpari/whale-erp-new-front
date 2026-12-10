@@ -1,13 +1,14 @@
 // 카테고리 정보 관리 데모 — 표준 카테고리 · 카테고리 리스트 두 탭이 같이 쓰는 틀과 동작.
-// 목업 docs/mockup/master/categories-easy.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음). 근거 정책 PL-20 ~ 27.
+// 목업 docs/mockup/master/categories.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음). 근거 정책 PL-20 ~ 27.
 // 화면은 두 단이다 — 왼쪽 분류 트리(380px), 오른쪽 분류 설정 · 배정 상품. 목록 틀(listBody)이 아니라 카드 하나 안에 두 단을 둔다.
 // 트리 · 설정 · 배정은 값이 바뀔 때마다 다시 그려야 해서 처음 값(JSON)을 화면 끝 스크립트가 그린다. 생김새는 ui.mjs 부품의 마크업을 틀(__자리__)로 받아 쓴다.
+// 2026-12-09 기초정보 회의 반영: 배정 상품 표 「순서」 열 · [등록순으로] · 순서 안내, 표준 카테고리 미배정은 분류가 삭제되었거나 미사용인 상품도 센다.
 // render 의 state: 고른 분류(sel) · 처음 열린 확인창(open: del-node · subblock · del-list · new-list) · 비우기(empty: 분류 없음 · 리스트 없음).
 import * as ui from "./ui.mjs";
 import * as x from "./extra.mjs";
 import { req } from "./biz-form.mjs";
 import { erpHeader } from "./site.mjs";
-import { CATEGORIES, PRODUCTS, PRODUCT_LISTS, err, href, linkTabs, nameWithCode, productHref, tag } from "./master-parts.mjs";
+import { CATEGORIES, PRODUCTS, PRODUCT_LISTS, categoriesOf, err, href, linkTabs, nameWithCode, productHref, tag } from "./master-parts.mjs";
 
 // 카테고리 리스트 — 상품 리스트와 1:1(PL-25). 이름 · 코드 · 분류는 목업과 같다. 상품 범위(pool)는 그 상품 리스트의 상품
 const LISTS = {
@@ -38,13 +39,14 @@ const LISTS = {
 // 카테고리 리스트가 아직 없는 상품 리스트의 상품(등록 때 고른다)
 const FREE_POOL = { fall: ["PD000001", "PD000002", "PD000010"] };
 
-const node = ([name, code, lvl, parent, items = [], kids = [], use = true]) => ({ name, code, lvl, parent, items, kids, use });
+// 분류 안 상품 순서는 처음엔 상품 등록순(상품 코드 오름차순)이고, 배정 상품 표의 ▲ ▼ 로 바꾼다 — 상품 정보의 노출 순서 칸은 없앴다(2026-12-09 기초정보 회의)
+const node = ([name, code, lvl, parent, items = [], kids = [], use = true]) => ({ name, code, lvl, parent, items: [...items].sort(), kids, use });
 
 // 표준 카테고리 — master-parts 의 CATEGORIES 와 상품의 카테고리 글자(1단계 › 2단계)로 만든다
 function standard() {
   const nodes = {};
   const order = [];
-  const itemsOf = (path) => PRODUCTS.filter((p) => p[5] === path).map((p) => p[0]);
+  const itemsOf = (path) => PRODUCTS.filter((p) => categoriesOf(p).includes(path)).map((p) => p[0]);
   CATEGORIES.forEach(([name, subs], i) => {
     const id = `c${i}`;
     order.push(id);
@@ -101,12 +103,14 @@ const SMALL_BUTTON =
 // 회색 머리 줄 안 버튼(26px outline) — DESIGN.md Buttons 「회색 머리 줄 안 버튼」
 const HEAD_BUTTON =
   "inline-flex h-[26px] shrink-0 items-center rounded-[2px] border border-erp-brand bg-white px-[10px] text-[13px] font-medium whitespace-nowrap text-erp-ink transition-colors duration-150 ease-out hover:bg-erp-subtle disabled:pointer-events-none disabled:opacity-40";
+// 순서 옮기기 버튼(22px) — 배정 상품 표 순서 칸
 // 회색 제목 줄(42px) — DetailTable 머리와 같은 모양
 const headBar = (title, right = "", attrs = "") =>
   `<div${attrs} class="flex h-[42px] shrink-0 items-center gap-[8px] rounded-t-[2px] border border-erp-thead-line bg-erp-thead-bg px-[10px]"><h3 class="flex min-w-0 flex-1 items-center gap-[8px] text-[15px] font-semibold text-erp-ink">${title}</h3>${right}</div>`;
 const ICON_PLUS = '<svg viewBox="0 0 16 16" class="size-[12px] fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
 const ICON_DOWN = '<svg viewBox="0 0 16 16" class="size-[14px] shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
 const ICON_SEARCH = '<svg viewBox="0 0 16 16" class="size-[14px] fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>';
+// 느낌표 동그라미(GuideIcon — 회청) — 배정 상품 순서 안내 앞
 // 느낌표 동그라미(GuideIcon risk 와 같은 모양) — 미배정 띠 앞
 const ICON_WARN = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" class="shrink-0"><circle cx="10" cy="10" r="10" fill="var(--color-erp-off)"/><rect x="9.1" y="4.8" width="1.8" height="6.6" rx="0.9" fill="#fff"/><circle cx="10" cy="14.4" r="1.1" fill="#fff"/></svg>';
 
@@ -139,8 +143,10 @@ export function render({ A, R }, { tab = "std", sel, open = "", empty = false } 
     inactive: ui.badge("closed", "비활성"),
     product: nameWithCode("__N__", "__C__", "__U__"),
     chip: ui.rowButton("__L__", { "data-go-node": "__ID__" }),
-    row: ui.tableRow([{ align: "left" }, {}, {}, {}], ["__0__", "__1__", "__2__", "__3__"]).replace(/ title="__\d__"/g, ""),
-    empty: ui.tableEmptyRow([1, 2, 3, 4], "배정된 상품이 없습니다."),
+    row: ui.tableRow([{}, { align: "left" }, {}, {}, {}], ["__O__", "__0__", "__1__", "__2__", "__3__"]).replace(/ title="__(\d|O)__"/g, ""),
+    empty: ui.tableEmptyRow([1, 2, 3, 4, 5], "배정된 상품이 없습니다."),
+    // 순서 칸 — 손잡이(⋮⋮) + 순번. 손잡이를 잡아 줄을 끌어 옮긴다(카테고리 순서와 같은 방식, 2026-12-09 사용자 지정)
+    order: `<span class="inline-flex items-center gap-[6px]"><span data-asg-grip tabindex="0" role="button" aria-label="__N__ 순서 옮기기(Alt+↑ · ↓)" title="끌어서 순서를 바꿉니다" class="grid w-[14px] cursor-grab place-items-center text-[13px] tracking-[-2px] text-erp-muted outline-none select-none hover:text-erp-brand focus-visible:text-erp-brand">⋮⋮</span><b class="w-[18px] text-right font-semibold">__I__</b></span>`,
     unassign: ui.rowButton("빼기", { "data-unassign": "__C__" }),
     input: ui.textField({ "data-node-name": true, maxlength: 30, "aria-label": "분류명", value: "__VAL__" }),
     toggleOn: x.toggle("", true).replace('type="checkbox"', 'type="checkbox" data-node-use aria-label="분류 상태"'),
@@ -221,6 +227,7 @@ export function render({ A, R }, { tab = "std", sel, open = "", empty = false } 
     )}<div data-setting></div></section>`;
 
   const assignCols = [
+    { header: "순서", width: "w-[96px]" },
     { header: "상품", align: "left" },
     { header: "분류", width: "w-[160px]" },
     { header: "상태", width: "w-[90px]" },
@@ -229,7 +236,7 @@ export function render({ A, R }, { tab = "std", sel, open = "", empty = false } 
   const assign =
     `<section data-asg-panel class="flex flex-col">${headBar(
       `배정 상품<span data-asg-n></span>`,
-      `<button type="button" data-unassign-all class="${HEAD_BUTTON}">모두 빼기</button>`,
+      `<button type="button" data-order-reset class="${HEAD_BUTTON}">등록순으로</button><button type="button" data-unassign-all class="${HEAD_BUTTON}">모두 빼기</button>`,
     )}<div class="flex flex-col gap-[12px] rounded-b-[2px] border-x border-b border-erp-thead-line p-[16px]">` +
     `<div data-asg-ac class="relative w-[460px]">${findInput(' role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cat-asg-list" aria-label="상품 배정" placeholder="상품명 또는 상품 코드로 배정"')}<div id="cat-asg-list" role="listbox" aria-label="배정할 수 있는 상품" hidden class="${POP} max-h-[280px] overflow-y-auto"></div></div>` +
     ui.dataTable(assignCols, []).replace(/<tbody class="text-erp-ink">.*<\/tbody>/, '<tbody data-asg class="text-erp-ink"></tbody>') +
@@ -310,7 +317,14 @@ const SCRIPT = `<script>
   const ids = (s) => s.order.flatMap((id) => [id, ...s.nodes[id].kids]);
   const assigned = (s) => { const m = {}; ids(s).forEach((id) => s.nodes[id].items.forEach((c) => (m[c] = m[c] || []).push(s.nodes[id].name))); return m; };
   const countOf = (s, id) => { const n = s.nodes[id]; return n.items.length + n.kids.reduce((t, k) => t + s.nodes[k].items.length, 0); };
-  const missOf = (s) => { const m = assigned(s); return s.pool.filter((c) => !m[c]); };
+  // 미배정 상품 — 카테고리 리스트는 어느 분류에도 배정되지 않은 상품. 표준 카테고리는 상품 등록 때 분류를 꼭 고르므로
+  // 그 분류가 삭제되었거나(배정이 풀림) 미사용인 상품이다 — 배정된 분류가 모두 미사용이거나 상위 1단계가 미사용이면 센다(2026-12-09 기초정보 회의)
+  const missOf = (s) => {
+    if (K !== "std") { const m = assigned(s); return s.pool.filter((c) => !m[c]); }
+    const live = {};
+    ids(s).forEach((id) => { const n = s.nodes[id], par = n.parent ? s.nodes[n.parent] : null; if (n.use && (!par || par.use)) n.items.forEach((c) => (live[c] = true)); });
+    return s.pool.filter((c) => !live[c]);
+  };
   const offBadge = (u) => (u ? "" : T.badgeOff);
   const stBadge = (code) => (P[code][1] ? T.active : T.inactive);
   let adding = null; // 입력 줄: "root" 또는 1단계 id
@@ -397,18 +411,25 @@ const SCRIPT = `<script>
     const parentOnly = n.lvl === 1 && n.kids.length > 0;
     $("[data-asg-panel]").hidden = parentOnly;
     if (parentOnly) return;
+    drawAsg();
+  }
+  // 배정 표만 다시 그린다 — 순서 바꾸기 · 등록순으로는 분류 설정 칸(저장 안 한 분류명 · 상태)을 건드리지 않는다(리뷰 반영)
+  function drawAsg() {
+    const s = sc(), n = s.nodes[s.sel];
     $("[data-asg-n]").innerHTML = fill(T.tag, { T: n.items.length + "개" });
     $("[data-unassign-all]").disabled = !n.items.length;
+    $("[data-order-reset]").disabled = n.items.length < 2;
     $("[data-asg]").innerHTML = n.items.length
-      ? n.items.map((c) => fill(T.row, { 0: fill(T.product, { N: esc(P[c][0]), C: c, U: D.productUrl[c] }), 1: esc(n.name), 2: stBadge(c), 3: fill(T.unassign, { C: c }) })).join("")
+      ? n.items.map((c, i) => fill(T.row, { O: fill(T.order, { I: i + 1, N: esc(P[c][0]) }), 0: fill(T.product, { N: esc(P[c][0]), C: c, U: D.productUrl[c] }), 1: esc(n.name), 2: stBadge(c), 3: fill(T.unassign, { C: c }) })).join("")
       : T.empty;
+    $$("[data-asg] tr").forEach((tr, k) => { if (n.items[k]) { tr.draggable = true; tr.dataset.asgRow = n.items[k]; } });
   }
   function drawMiss() {
     const s = sc(), miss = missOf(s), el = $("[data-miss]");
     el.hidden = !miss.length;
     if (!miss.length) return (el.innerHTML = "");
     const LIMIT = 3;
-    el.innerHTML = '${ICON_WARN.replace(/'/g, "\\'")}' + '<span class="' + C.missText + '">카테고리에 배정되지 않은 상품 <b class="' + C.missNum + '">' + miss.length + "개</b>" + (K === "std" ? "는 단위 상품 방식 점포에" : "는 이 리스트를 쓰는 점포에") + " 보이지 않습니다.</span>" +
+    el.innerHTML = '${ICON_WARN.replace(/'/g, "\\'")}' + '<span class="' + C.missText + '">' + (K === "std" ? "분류가 삭제되었거나 미사용인 상품 " : "카테고리에 배정되지 않은 상품 ") + '<b class="' + C.missNum + '">' + miss.length + "개</b>" + (K === "std" ? "는 단위 상품 방식 점포에" : "는 이 리스트를 쓰는 점포에") + " 보이지 않습니다.</span>" +
       miss.slice(0, LIMIT).map((c) => '<span class="' + C.missChip + '">' + esc(P[c][0]) + fill(T.quick, { C: c }) + "</span>").join("") +
       fill(T.missLink, { T: (miss.length > LIMIT ? "외 " + (miss.length - LIMIT) + "개 · " : "") + "모두 보기 ›", U: D.miss });
   }
@@ -499,6 +520,7 @@ const SCRIPT = `<script>
     if ((x = t.closest("[data-go-node]"))) { s.sel = x.dataset.goNode; drawTree(); return drawSide(); }
     if ((x = t.closest("[data-unassign]"))) { const n = s.nodes[s.sel], c = x.dataset.unassign; n.items.splice(n.items.indexOf(c), 1); draw(); return toast("「" + P[c][0] + "」을(를) 뺐습니다. 상품은 그대로 남습니다."); }
     if ((x = t.closest("[data-quick-assign]"))) return assign(x.dataset.quickAssign);
+    if (t.closest("[data-order-reset]")) { const n = s.nodes[s.sel]; n.items.sort(); drawAsg(); return toast("「" + n.name + "」의 상품 순서를 등록순으로 되돌렸습니다."); }
     if (t.closest("[data-node-save]")) {
       const n = s.nodes[s.sel], inp = $("[data-node-name]"), er = $("[data-node-err]");
       if (!inp.value.trim()) { er.innerHTML = fill(T.err, { T: "분류명을 입력해 주세요." }); return inp.focus(); }
@@ -578,6 +600,49 @@ const SCRIPT = `<script>
     clearMarks();
   });
   document.addEventListener("dragend", () => { clearMarks(); $$("[data-node]").forEach((r) => r.classList.remove(...C.dragging.split(" "))); drag = null; grabbed = false; });
+
+  /* 배정 상품 순서 — 손잡이(⋮⋮)를 잡아 줄을 끌어 놓는다(카테고리 순서와 같은 방식, 2026-12-09 사용자 지정).
+     놓을 자리는 줄 위쪽 반이면 그 줄 앞, 아래쪽 반이면 뒤 — 줄 위 · 아래 2px 선. 키보드는 손잡이에서 Alt+↑ · ↓ */
+  let asgDrag = null, asgGrabbed = false;
+  const ASG_MARKS = ["[&>td]:shadow-[inset_0_2px_0_var(--color-erp-brand)]", "[&>td]:shadow-[inset_0_-2px_0_var(--color-erp-brand)]"];
+  const asgClear = () => $$("[data-asg-row]").forEach((r) => r.classList.remove(...ASG_MARKS));
+  function moveItem(c, target, after) {
+    const s = sc(), it = s.nodes[s.sel].items;
+    it.splice(it.indexOf(c), 1);
+    it.splice(it.indexOf(target) + (after ? 1 : 0), 0, c);
+    drawAsg();
+    $('[data-asg-row="' + c + '"] [data-asg-grip]')?.focus();
+  }
+  document.addEventListener("mousedown", (e) => (asgGrabbed = !!(e.target.closest && e.target.closest("[data-asg-grip]"))));
+  document.addEventListener("dragstart", (e) => {
+    const r = e.target.closest && e.target.closest("[data-asg-row]"); if (!r) return;
+    if (!asgGrabbed) return e.preventDefault();
+    asgDrag = r.dataset.asgRow; r.classList.add("opacity-40");
+    e.dataTransfer.effectAllowed = "move";
+    try { e.dataTransfer.setData("text/plain", asgDrag); } catch (err) {}
+  });
+  document.addEventListener("dragover", (e) => {
+    if (!asgDrag) return;
+    const r = e.target.closest && e.target.closest("[data-asg-row]"); asgClear();
+    if (!r || r.dataset.asgRow === asgDrag) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "move";
+    const b = r.getBoundingClientRect();
+    r.classList.add(ASG_MARKS[e.clientY < b.top + b.height / 2 ? 0 : 1]);
+  });
+  document.addEventListener("drop", (e) => {
+    if (!asgDrag) return;
+    const r = e.target.closest && e.target.closest("[data-asg-row]");
+    if (r && r.dataset.asgRow !== asgDrag) { e.preventDefault(); const b = r.getBoundingClientRect(); moveItem(asgDrag, r.dataset.asgRow, e.clientY >= b.top + b.height / 2); }
+    asgClear();
+  });
+  document.addEventListener("dragend", () => { asgClear(); $$("[data-asg-row]").forEach((r) => r.classList.remove("opacity-40")); asgDrag = null; asgGrabbed = false; });
+  document.addEventListener("keydown", (e) => {
+    const g = e.target.closest && e.target.closest("[data-asg-grip]");
+    if (!g || !e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    const s = sc(), it = s.nodes[s.sel].items, c = g.closest("[data-asg-row]").dataset.asgRow, j = it.indexOf(c) + (e.key === "ArrowUp" ? -1 : 1);
+    if (j >= 0 && j < it.length) moveItem(c, it[j], e.key === "ArrowDown");
+  });
 
   /* ---------- 상품 배정 찾기 칸 — 표준은 모든 단위 상품, 리스트는 그 상품 리스트의 상품. 이 분류에 이미 있으면 흐리게 ---------- */
   const ac = $("[data-asg-ac]"), acInput = $("input", ac), acList = $("[role=listbox]", ac);

@@ -1,7 +1,7 @@
-// 가격 리스트 상세. 목업 docs/mockup/master/prices-detail-easy.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
+// 가격 리스트 상세. 목업 docs/mockup/master/prices-detail.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
 // 일반 · 프로모션 상세를 한 화면으로 합쳤다. 생김새는 상세 화면 틀(DESIGN.md) — 이름 줄 + 버튼, 요약 띠, (프로모션) 기간, 가격 표.
 // render 의 id: yeok(이 화면) · gibon · sangkwon(일반) · win(대기) · nov(진행 중) · aug(종료) — prices-detail-<id>.mjs.
-// state: base · edited(앞 두 상품 기본 가격 +100, prices-detail-edited.mjs) · bulk(앞 세 상품 표준가 10% 할인을 적용한 채 일괄 적용 줄을 열어 둠, prices-detail-bulk.mjs)
+// state: base · edited(앞 두 상품 적용 가격 +100, prices-detail-edited.mjs) · bulk(앞 세 상품 기준가(표준가) 10% 할인을 적용한 채 일괄 적용 줄을 열어 둠, prices-detail-bulk.mjs)
 //        · delete(삭제 확인창, prices-detail-delete.mjs).
 // 근거: PL-30 ~ 37. 저장하면 이 리스트를 고른 점포에 바로 적용되고 바뀐 가격은 가격 변경 이력에 남는다. 종료된 프로모션은 가격 · 기간을 고칠 수 없다(PL-35).
 // 삭제하면 고른 점포의 선택이 풀리고 다음 순위 가격(프로모션 → 일반 → 표준가격)이 적용된다(PL-37).
@@ -31,7 +31,8 @@ export const render = ({ A, R }, { id = "yeok", state = "base" } = {}) => {
   const meta = [
     tag(promo ? "프로모션" : "일반"),
     ...(promo ? [`<span data-status class="inline-flex">${promoBadge(status)}</span><span data-period-text>${period}</span>`] : []),
-    `<span class="text-erp-label">상품 리스트</span>${ui.link(listName(listKey), productListHref(R, listKey))}`,
+    // 표준 상품 리스트는 상품 리스트 상세가 없어 링크를 달지 않는다 — 가격 목록과 같다(리뷰 반영)
+    `<span class="text-erp-label">상품 리스트</span>${listKey === "std" ? listName(listKey) : ui.link(listName(listKey), productListHref(R, listKey))}`,
     `<span class="text-erp-label">고른 점포</span>${storeText}`,
   ];
   const head = `<div class="flex items-center gap-[18px] py-[6px]">

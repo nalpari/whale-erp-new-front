@@ -1,11 +1,13 @@
-// 상품 정보 관리 · 상품 리스트 목록. 목업 docs/mockup/master/products-easy.html(UI 보완안)의 「상품 리스트」 탭을 BP 마스터로 본 것(2차, 앱 화면 없음).
+// 상품 정보 관리 · 상품 리스트 목록. 목업 docs/mockup/master/products.html(UI 보완안)의 「상품 리스트」 탭을 BP 마스터로 본 것(2차, 앱 화면 없음).
 // 상품 리스트는 점포가 쓰는 상품의 묶음이다. 카테고리 리스트 · 가격 리스트 · 적용 점포는 리스트 상세에서 잇는다.
+// 「표준 상품 리스트」(2026-12-09 기초정보 회의 7번)는 이 목록에 두지 않는다 — 단위 상품을 등록하면 자동으로 담기고 사람이 고칠 것이 없어서다(2026-12-09 사용자 지정).
+// 프로모션 가격 등록의 상품 리스트 선택지와 점포 상품 관리(단위 상품 방식)에서만 보인다.
 // [상품 리스트 등록]은 이름만 받는 확인창 — 비활성으로 만들고 상세로 보낸다(상품을 넣은 뒤 상세에서 활성으로 바꾼다).
 import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import { req } from "../../biz-form.mjs";
 import { erpHeader } from "../../site.mjs";
-import { PRODUCT_LISTS, activeBadge, hint, href, nil, productListHref, productTabs } from "../../master-parts.mjs";
+import { PRODUCTS, PRODUCT_LISTS, activeBadge, hint, href, nil, productListHref, productTabs, tag } from "../../master-parts.mjs";
 
 export default ({ A, R }) => {
   const filter = ui.filterPanel(A, [
@@ -23,7 +25,7 @@ export default ({ A, R }) => {
     { header: "적용 점포 수", width: "w-[110px]" },
     { header: "최종수정", width: "w-[200px]" },
   ];
-  const rows = PRODUCT_LISTS.map(([key, name, on, count, catList, priceList, stores, mod], i) => [
+  const rows = [...PRODUCT_LISTS.map(([key, name, on, count, catList, priceList, stores, mod], i) => [
     PRODUCT_LISTS.length - i,
     ui.link(name, productListHref(R, key)),
     activeBadge(on),
@@ -32,7 +34,7 @@ export default ({ A, R }) => {
     priceList || nil,
     stores,
     mod,
-  ]);
+  ])];
   const table = ui.fillTable(cols, rows, "조건에 맞는 상품 리스트가 없습니다.");
 
   const newId = x.dialogId();
