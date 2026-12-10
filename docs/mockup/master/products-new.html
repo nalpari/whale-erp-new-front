@@ -554,7 +554,8 @@
         /* ---------- 입력 진행 · 미리보기 ---------- */
         function filled(sel) {
           var el = $(sel);
-          if (el.id === "ez-c1") return cats().length > 0 || catPicked();
+          /* 1단계만 고르고 2단계를 비운 채면 꼬리표가 있어도 막는다 — 넣으려던 카테고리가 말없이 빠지지 않게 */
+          if (el.id === "ez-c1") return !($("#ez-c1").value && !catPicked()) && (cats().length > 0 || catPicked());
           return !!el.value.trim();
         }
         function readSets(b) {

@@ -146,7 +146,7 @@
       var L = {
         base: { name: "여름 메뉴", on: true, updated: "2026-11-12 16:08 · 정하윤", catList: "여름 카테고리", listKey: "summer",
           items: [["PD000001", "아메리카노", 3000, "on", "아이스 커피 › 아메리카노"], ["PD000002", "카페라떼", 3500, "on", "라떼 › 카페라떼"], ["PD000004", "콜드브루", 4200, "on", "아이스 커피 › 콜드브루"], ["PD000005", "흑당라떼", 4500, "on", ""], ["PD000003", "바닐라라떼", 4000, "on", ""]],
-          prices: [["일반", "역세권가", "", "사용", 5, "을지로점 · 연남점 · 합정점"], ["일반", "상권 일반가", "", "사용", 5, ""], ["프로모션", "8월 할인", "2026-08-01 ~ 08-31", "종료", 5, ""]],
+          prices: [["일반", "역세권가", "", "사용", 5, "을지로점 · 연남점 · 합정점"], ["일반", "상권 일반가", "", "사용", 5, ""], ["프로모션", "연말 감사 할인", "2026-12-15 ~ 12-31", "대기", 2, ""], ["프로모션", "8월 할인", "2026-08-01 ~ 08-31", "종료", 5, ""]],
           picked: "ST000005 ST000006 ST000007 ST000012", stores: 4, closed: true, del: false },
         nocat: { name: "가을 메뉴(준비)", on: false, updated: "2026-11-17 16:20 · 정하윤", catList: "", listKey: "fall",
           items: [["PD000001", "아메리카노", 3000, "on", ""], ["PD000002", "카페라떼", 3500, "on", ""], ["PD000010", "시즌 밤라떼", 5000, "off", ""]],
@@ -221,7 +221,7 @@
         $("[data-price]").innerHTML = LS.prices.length
           ? '<div class="tblwrap"><table class="tbl"><thead><tr><th scope="col">가격 리스트</th><th scope="col">기간 · 상태</th><th scope="col">고른 점포</th></tr></thead><tbody>' +
             LS.prices.map(function (p) {
-              return "<tr" + (p[3] === "종료" ? ' style="opacity: 0.5"' : "") + '><td><span class="tag">' + p[0] + '</span> <a class="tlink" href="' + "prices-detail.html?id=" + ({ "역세권가": "yeok", "상권 일반가": "sangkwon", "8월 할인": "aug" }[p[1]] || "yeok") + '">' + p[1] + "</a></td>" +
+              return "<tr" + (p[3] === "종료" ? ' style="opacity: 0.5"' : "") + '><td><span class="tag">' + p[0] + '</span> <a class="tlink" href="' + "prices-detail.html?id=" + ({ "역세권가": "yeok", "상권 일반가": "sangkwon", "연말 감사 할인": "yearend", "8월 할인": "aug" }[p[1]] || "yeok") + '">' + p[1] + "</a></td>" +
                 "<td>" + (p[2] ? '<span class="mono">' + p[2] + "</span> " : "") + (p[3] === "사용" ? '<span class="badge badge--ok">사용</span>' : '<span class="tag">' + p[3] + "</span>") + "</td><td>" + (p[5] ? esc(p[5]) : '<span class="subtle">없음</span>') + "</td></tr>";
             }).join("") + "</tbody></table></div>"
           : '<div class="panel__body"><p class="subtle" style="margin: 0">묶인 가격 리스트가 없습니다. 점포에는 표준가격이 적용됩니다.</p></div>';

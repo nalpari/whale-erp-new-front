@@ -289,7 +289,9 @@
   // 카테고리는 꼬리표가 하나 이상이면 채운 것 — 선택칸에 다 고르고 [추가]를 안 눌렀어도 저장할 때 넣는다
   const picked = () => { const c1 = $("#pf-c1").value; return !!c1 && ($("#pf-c2").disabled || !!$("#pf-c2").value); };
   const chips = () => $$("[data-cat-chip]");
-  const catDone = () => chips().length > 0 || picked();
+  // 1단계만 고르고 2단계를 비운 채면 꼬리표가 있어도 막는다 — 넣으려던 카테고리가 말없이 빠지지 않게(리뷰 반영)
+  const half = () => !!$("#pf-c1").value && !picked();
+  const catDone = () => !half() && (chips().length > 0 || picked());
   const reqDone = () => [!!$("#pf-name").value.trim(), catDone(), !!$("#pf-price").value.trim(), !!$("#pf-desc").value.trim()].filter(Boolean).length;
   function readSets(b) {
     return b ? $$("[data-set]", b).map((card) => ({

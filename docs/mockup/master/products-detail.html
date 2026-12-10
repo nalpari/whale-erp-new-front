@@ -172,7 +172,7 @@
         mkt: "BEST", temp: "HOT · ICED", tax: "과세 (부가세 포함)", img: "americano.jpg · 120KB",
         desc: "에스프레소에 물을 더한 깔끔한 기본 커피입니다.", ml: "영어 Americano · 중국어 간체 美式咖啡 · 중국어 번체 美式咖啡 · 일본어 アメリカーノ",
         created: "2026-10-02 10:00 · 정하윤", updated: "2026-11-05 15:40 · 정하윤",
-        prices: [["기본가", "일반", "3,200원", ""], ["역세권가", "일반", "3,300원", ""], ["상권 일반가", "일반", "3,000원", ""], ["11월 감사제", "프로모션", "2,500원", "전 부가서비스"], ["겨울 시즌 할인", "프로모션", "-", "빈 칸"], ["8월 할인", "프로모션", "2,800원", "종료"]],
+        prices: [["기본가", "일반", "3,200원", ""], ["역세권가", "일반", "3,300원", ""], ["상권 일반가", "일반", "3,000원", ""], ["11월 감사제", "프로모션", "2,500원", "전 부가서비스"], ["겨울 시즌 할인", "프로모션", "-", "빈 칸"], ["연말 감사 할인", "프로모션", "2,900원", ""], ["8월 할인", "프로모션", "2,800원", "종료"]],
         bundles: [["", [["원두 선택", true, false, [["디카페인 원두", 500, 0, false, true]]], ["추가", false, true, [["샷 추가", 500, 3, false, true], ["바닐라 시럽", 500, 0, false, true]]]]]],
         lists: ["기본 메뉴", "여름 메뉴", "가을 메뉴(준비)"], stores: [["모리커피 서초점", "직영"]], picked: "ST000001", del: false
       };
@@ -268,7 +268,7 @@
         $("[data-price-n]").textContent = P.prices.length;
         $("[data-price]").innerHTML = P.prices.length
           ? '<div class="tblwrap"><table class="tbl"><thead><tr><th scope="col">가격 리스트</th><th scope="col">유형</th><th scope="col" class="num">가격</th></tr></thead><tbody>' +
-            P.prices.map(function (r) { return "<tr" + (r[3] === "종료" ? ' style="opacity: 0.5"' : "") + '><td class="k"><a class="tlink" href="' + "prices-detail.html?id=" + ({ "기본가": "gibon", "역세권가": "yeok", "상권 일반가": "sangkwon", "11월 감사제": "nov", "겨울 시즌 할인": "win", "8월 할인": "aug" }[r[0]] || "yeok") + '">' + r[0] + '</a></td><td><span class="tag">' + r[1] + '</span></td><td class="num mono">' + r[2] + (r[3] ? ' <span class="subtle">' + r[3] + "</span>" : "") + "</td></tr>"; }).join("") + "</tbody></table></div>"
+            P.prices.map(function (r) { return "<tr" + (r[3] === "종료" ? ' style="opacity: 0.5"' : "") + '><td class="k"><a class="tlink" href="' + "prices-detail.html?id=" + ({ "기본가": "gibon", "역세권가": "yeok", "상권 일반가": "sangkwon", "11월 감사제": "nov", "겨울 시즌 할인": "win", "연말 감사 할인": "yearend", "8월 할인": "aug" }[r[0]] || "yeok") + '">' + r[0] + '</a></td><td><span class="tag">' + r[1] + '</span></td><td class="num mono">' + r[2] + (r[3] ? ' <span class="subtle">' + r[3] + "</span>" : "") + "</td></tr>"; }).join("") + "</tbody></table></div>"
           : '<div class="panel__body"><p class="subtle" style="margin: 0">들어간 가격 리스트가 없습니다. 점포에는 표준가격 ' + won(P.price) + "이 적용됩니다.</p></div>";
 
         /* 카테고리 — 표준 카테고리 분류가 미사용이거나 삭제되었으면 미배정이다(2026-12-09 기초정보 회의) */

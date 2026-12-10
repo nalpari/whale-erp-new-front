@@ -172,14 +172,16 @@ function visOf(blocked, offs, total) {
       return el.tagName === "SELECT" ? el.value : isDate($("input", el).value.trim());
     };
     const rows = () => $$("[data-prow]", ap).filter((tr) => !tr.hidden);
+    // 단위 상품 방식의 「프로모션」 선택도 저장 상태 · 변경 비교에 넣는다(리뷰 반영)
     const read = () => ({
       mode,
+      unitPromo: $("[data-unit-promo]", ap)?.value || "",
       base: { list: val(baseRow, "list"), normal: val(baseRow, "normal"), promo: val(baseRow, "promo") },
       periods: rows().map((tr) => ({ list: val(tr, "list"), from: val(tr, "from"), to: val(tr, "to"), normal: val(tr, "normal"), promo: val(tr, "promo") })),
     });
     const key = (a) => {
       const b = a.base || {};
-      return a.mode === "unit" ? "unit" : JSON.stringify([b.list || "", b.normal || "", b.promo || "", a.periods.map((p) => [p.list, p.from, p.to, p.normal, p.promo])]);
+      return a.mode === "unit" ? "unit|" + (a.unitPromo || "") : JSON.stringify([b.list || "", b.normal || "", b.promo || "", a.periods.map((p) => [p.list, p.from, p.to, p.normal, p.promo])]);
     };
     const fill = (s, items, first) => {
       s.innerHTML = '<option value="">' + first + "</option>" + items.map((o) => '<option value="' + o.v + '"' + (o.period ? ' data-period="' + o.period + '"' : "") + (o.off ? " disabled" : "") + ">" + o.t + "</option>").join("");
