@@ -1,9 +1,11 @@
-// 가격 리스트 등록. 목업 docs/mockup/master/prices-new-easy.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
+// 가격 리스트 등록. 목업 docs/mockup/master/prices-new.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
 // 이름 · 유형(일반 · 프로모션) · 상품 리스트(등록 뒤 바꿀 수 없음) · 프로모션 기간 · 상품 가격을 한 화면에서 넣는다(PL-31 ~ 35).
 // 배치(2026-11-30 사용자 지정): 맨 위 줄 왼쪽 「유형」 카드, 오른쪽 「기간」(프로모션일 때만 — 일반이면 사라지고 유형 자리는 그대로),
 // 둘째 줄 「가격 리스트 이름 | 상품 리스트」. 상품 리스트를 고르면 그 상품이 아래 가격 표에 펼쳐진다. [취소] · [등록]은 제목 줄 오른쪽.
 // render 의 state: in(일반 입력 중, 이 화면) · promo(프로모션 입력 중, prices-new-promotion.mjs) · miss(모두 비우고 [등록]을 누른 모양, prices-new-error.mjs).
 // [등록]을 누르면 걸린 칸 바로 아래 빨간 문구를 보이고 첫 오류 칸으로 옮긴다. 통과하면 상세로 간다.
+// 2026-12-09 기초정보 회의(만들기로 함): 프로모션이면 상품 리스트에 「표준 상품 리스트」(단위 상품 방식 점포용, 단위 상품이 자동으로 담긴다)도 고를 수 있다.
+// 프로모션 가격 표의 기준가격은 표준가격 · 일반 가격 리스트 중에서 고른다(master-price-parts gridShell).
 import * as ui from "../../ui.mjs";
 import { group, req } from "../../biz-form.mjs";
 import { erpHeader } from "../../site.mjs";
@@ -16,8 +18,8 @@ const SAMPLES = {
   miss: { type: "general", name: "", list: "", from: "", to: "", prices: {}, submit: true },
 };
 // 상품 리스트 선택지 — 이름 · 상품 수
-const LIST_KEYS = ["basic", "summer", "fall"];
-const listOption = (k) => `${listName(k)} · 상품 ${LIST_ITEMS[k].length}개`;
+const LIST_KEYS = ["basic", "summer", "fall", "std"];
+const listOption = (k) => `${listName(k)} · 상품 ${LIST_ITEMS[k].length}개${k === "std" ? " (단위 상품 · 프로모션만)" : ""}`;
 
 export const render = ({ A, R }, { state = "in" } = {}) => {
   const s = SAMPLES[state];
@@ -75,12 +77,19 @@ document.addEventListener("DOMContentLoaded", () => {
     grid = k ? PriceGrid.mount($("[data-pg]"), { promo: promo(), isNew: true, productHref: cfg.productHref, items: cfg.lists[k].map((it) => ({ ...it, base: prices && prices[it.code] != null ? prices[it.code] : null })), onChange: info }) : null;
     info();
   };
+  // 표준 상품 리스트는 프로모션만 — 일반을 고르면 선택지를 숨기고, 골라 둔 것은 풀린다
+  const stdOpt = () => {
+    const o = list.options[cfg.keys.indexOf("std") + 1];
+    o.hidden = o.disabled = !promo();
+    if (!promo() && key() === "std") list.selectedIndex = 0;
+  };
+  stdOpt();
   const days = () => {
     const n = Math.round((new Date(toIn.value) - new Date(fromIn.value)) / 864e5) + 1;
     $("[data-days]").textContent = isNaN(n) || n < 1 ? "" : n + "일 동안";
   };
   document.addEventListener("change", (e) => {
-    if (e.target.name === "price-type") { $("[data-period]").hidden = !promo(); err("period"); paint(); }
+    if (e.target.name === "price-type") { $("[data-period]").hidden = !promo(); err("period"); stdOpt(); paint(); }
     if (e.target === list) { err("list"); paint(); }
   });
   ["input", "change"].forEach((t) => document.addEventListener(t, (e) => {

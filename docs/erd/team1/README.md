@@ -28,7 +28,7 @@
 - `docs/mockup/config/` 11개 HTML (admins, admins-detail, admins-new, admins-edit, roles, codes, holidays, holidays-detail, holidays-new, holidays-edit, overview)
 - `docs/mockup/system/` 9개 HTML (admins, admins-detail, admins-new, admins-edit, roles, menus, codes, holidays, overview)
 - `docs/mockup/stores/` 시설물·장비 8개 HTML (facilities, facilities-detail, facilities-new, facilities-edit, repairs, repairs-detail, repairs-new, repairs-edit) · claude.ai 문서 「시설물·장비 관리 정책서」(2026-11-11)
-- `docs/mockup/master/` 기초정보관리 HTML(products · categories · prices · option-products · store-products 와 UI 보완안 `*-easy.html`) · 데모 `docs/demo/master/` · 정책서 `docs/raw/2026-11-26-기초정보-정책서.md` · `okf/master.md` (2026-12-01, 2차 · 논리 모델만)
+- `docs/mockup/master/` 기초정보관리 HTML(products · categories · prices · option-products · store-products) · 데모 `docs/demo/master/` · 정책서 `docs/raw/2026-11-26-기초정보-정책서.md` · `okf/master.md` (2026-12-01, 2차 · 논리 모델만)
 - `docs/mockup/system/terms.html` 이용약관 관리(1팀 새 화면 제안) 머리 주석 「정한 것」 Q1~Q6 — 약관 개정 간주 동의 · 재동의 여부 (2026-12-01, 같은 날 불리한 개정 안내 메일은 뺐다)
 - Manyfast 기능·명세 참조 코드: R-LYZWGG, R-QTPRUQ, R-DJGLEO, R-NMDCYH, R-KJGJXP
 
@@ -851,7 +851,7 @@ PK 는 그룹 코드 + 상세코드 + BP 코드이며 셋 다 필수다. 플랫�
 
 ## 기초정보관리 · 상품
 
-BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리하는 영역이다(2차). 근거는 정책서 `docs/raw/2026-11-26-기초정보-정책서.md`(PL-1 ~ 47 · 10장 영문 식별자 초안) · `okf/master.md` · 목업 `docs/mockup/master/`(UI 보완안 `*-easy.html` 포함) · 데모 `docs/demo/master/`(2026-11-30) 다. 아직 api DDL 이 없어 논리 모델로만 둔다(물리 ERD 에 넣지 않는다). 테이블 이름은 정책서 10장 초안을 복수형으로 쓰고, 초안에 없는 것(이미지 · 연결 · 즐겨찾기 등)은 이 문서가 제안한다.
+BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리하는 영역이다(2차). 근거는 정책서 `docs/raw/2026-11-26-기초정보-정책서.md`(PL-1 ~ 47 · 10장 영문 식별자 초안) · `okf/master.md` · 목업 `docs/mockup/master/` · 데모 `docs/demo/master/`(2026-11-30) 다. 아직 api DDL 이 없어 논리 모델로만 둔다(물리 ERD 에 넣지 않는다). 테이블 이름은 정책서 10장 초안을 복수형으로 쓰고, 초안에 없는 것(이미지 · 연결 · 즐겨찾기 등)은 이 문서가 제안한다.
 
 - 기초 정보는 BP 하나에 한 벌이다(PL-1). 상품 · 옵션 상품 · 상품 리스트 · 카테고리 리스트 · 가격 리스트는 모두 `bp_code_id` 를 갖고, 화면에 BP 선택칸이 없다.
 - 단위 상품은 단일 상품 · 세트 상품이다(PL-46). 세트만 연결 상품(단일 상품)을 두고, 같은 상품이 두 개면 두 번 연결한다(수량 칸 없음).

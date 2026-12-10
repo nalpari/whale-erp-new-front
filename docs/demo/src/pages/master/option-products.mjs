@@ -1,4 +1,4 @@
-// 옵션 상품 관리. 목업 docs/mockup/master/option-products-easy.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
+// 옵션 상품 관리. 목업 docs/mockup/master/option-products.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
 // 목록은 다른 목록과 같은 공통 틀(왼쪽 필터 · 총 N 건 · 표 · 쪽 이동)이고, 목업의 보완점을 살렸다:
 //   ① 숫자 카드(전체 · 활성 · 비활성 · 안 쓰는 옵션) — 누르면 그 조건으로 거른다. 활성 · 비활성 카드는 왼쪽 필터 「상태」 체크와 같이 움직인다.
 //   ② 검색칸은 치는 대로 걸러진다(공통 목록 거르기).
@@ -22,6 +22,8 @@ export const DEFAULT_FAV = ["OP000001", "OP000002", "OP000005", "OP000006", "OP0
 const FAV_MAX = 10;
 // 「쓰는 상품 많음」 견본(option-products-edit-many.mjs) — 샷 추가를 24개 상품이 쓰는 경우. 더한 이름은 이 견본에만 있는 예시다(목업 MANY 와 같다)
 const MANY = ["아이스 아메리카노", "아이스 카페라떼", "카푸치노", "카라멜 마키아또", "돌체라떼", "플랫화이트", "코르타도", "에스프레소", "아이스 바닐라라떼", "헤이즐넛 라떼", "연유라떼", "아인슈페너", "모카", "화이트 모카", "아이스 모카", "티라미수 라떼", "시나몬 라떼", "오트 라떼", "아이스 흑당라떼", "더블샷 라떼"];
+// 「5줄 넘으면 표 안 스크롤」 예시 — 포장 봉투를 8개 상품이 쓰는 경우(찾기 칸은 10개 초과부터라 없다). 더한 이름은 이 화면에만 있는 예시다(목업 PACK 와 같다, 2026-12-09 사용자 지정)
+const PACK = ["소금빵", "에그타르트", "마들렌", "스콘", "베이글", "휘낭시에"];
 // 쓰는 단위 상품이 이보다 많으면 표 위에 찾기 칸을 둔다
 const USES_SEARCH_FROM = 10;
 const TODAY = "2026-11-30";
@@ -137,7 +139,8 @@ const USES_SCRIPT = `<script>
 </script>`;
 
 export const render = ({ A, R }, { sample = "base", open, addName = "" } = {}) => {
-  const options = sample === "many" ? OPTIONS.map((o) => (o[1] === "OP000001" ? [...o.slice(0, 5), [...o[5], ...MANY.map((n) => [n, "추가"])]] : o)) : OPTIONS;
+  const packed = OPTIONS.map((o) => (o[1] === "OP000008" ? [...o.slice(0, 5), [...o[5], ...PACK.map((n) => [n, "포장"])]] : o));
+  const options = sample === "many" ? packed.map((o) => (o[1] === "OP000001" ? [...o.slice(0, 5), [...o[5], ...MANY.map((n) => [n, "추가"])]] : o)) : packed;
   const list = sample === "empty" ? [] : [...options].sort((a, b) => (a[1] < b[1] ? 1 : -1)); // 코드 내림차순(최근 등록이 위)
   const fav = sample === "empty" ? [] : DEFAULT_FAV;
 
