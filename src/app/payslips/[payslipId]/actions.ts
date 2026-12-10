@@ -10,7 +10,7 @@ import type { PayslipAdditionalItem, PayslipBonusTypes, PayslipPrevious, SavePay
 export type EditFailure = {
   ok: false;
   message: string;
-  /** 확정 422 DEDUCTION_MISSING 의 비어 있는 공제 · 상여 줄 이름 */
+  /** 확정 422 DEDUCTION_MISSING 의 비어 있는 공제 · 종류 있는 상여 줄 이름 */
   missing?: string[];
   /** 결과 모름(code 없는 5xx · 연결 실패 · action 호출 끊김) — 화면이 상세를 다시 받는다 */
   unknown?: true;
@@ -65,7 +65,7 @@ export async function recalculatePayslip(payslipId: number, updatedAt: string): 
   }
 }
 
-/** 확정 — 비어 있는 공제 · 상여 줄이 있으면 422(missing 에 이름). */
+/** 확정 — 비어 있는 공제 · 종류 있는 상여 줄이 있으면 422(missing 에 이름). */
 export async function confirmPayslip(payslipId: number, updatedAt: string): Promise<Result> {
   if (!validId(payslipId)) return NOT_FOUND;
   try {

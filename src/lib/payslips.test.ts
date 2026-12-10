@@ -7,7 +7,7 @@ import { PAYSLIP_STATUSES, isItemShown, monthLabel, parseAmount, payslipListApiS
 const BOTH = { isHealthPensionInsured: true, isEmploymentInjuryInsured: true };
 const NONE = { isHealthPensionInsured: false, isEmploymentInjuryInsured: false };
 /** 저장된 금액이 없는 줄(미입력) — 숨는지는 저장된 값으로 본다 */
-const BLANK = { isEntered: false, adjustedAmount: null, calculatedAmount: null };
+const BLANK = { isEntered: false, adjustedAmount: null, calculatedAmount: null, bonusTypeCode: null };
 
 test("지난달 · 달 이동은 해를 넘긴다", () => {
   assert.equal(previousMonth("2026-10-19"), "2026-09");
@@ -68,12 +68,12 @@ test("합계 — 지급은 비과세 포함, 공제는 보이는 줄만, 비어 
   assert.equal(payslipTotals(items, new Map([...amounts, [4, 0]]), false, BOTH).blankAmounts, 0);
 });
 
-test("합계 — 상여 줄은 모두 지급에 더하고, 빈 상여 줄은 빈 공제처럼 센다(WHALEERP-796)", () => {
+test("합계 — 상여 줄은 모두 지급에 더하고, 빈 종류 있는 상여 줄은 빈 공제처럼 센다(WHALEERP-796, D9)", () => {
   const items = [
     { payslipItemId: 1, itemCategory: "EARNING" as const, itemCode: "BASE_PAY", ...BLANK },
-    { payslipItemId: -2_147_483_649, itemCategory: "EARNING" as const, itemCode: "BONUS", ...BLANK },
-    { payslipItemId: -2_147_483_650, itemCategory: "EARNING" as const, itemCode: "BONUS", ...BLANK },
-    { payslipItemId: 8, itemCategory: "EARNING" as const, itemCode: "BONUS", ...BLANK },
+    { payslipItemId: -2_147_483_649, itemCategory: "EARNING" as const, itemCode: "BONUS", ...BLANK, bonusTypeCode: "PERFECT_ATTENDANCE" },
+    { payslipItemId: -2_147_483_650, itemCategory: "EARNING" as const, itemCode: "BONUS", ...BLANK, bonusTypeCode: "INCENTIVE" },
+    { payslipItemId: 8, itemCategory: "EARNING" as const, itemCode: "BONUS", ...BLANK, bonusTypeCode: null }, // 종류 없는 옛 「상여」 줄
     { payslipItemId: 9, itemCategory: "EARNING" as const, itemCode: "EXTRA_WORK_PAY", ...BLANK },
     { payslipItemId: 3, itemCategory: "BASIC" as const, itemCode: "NATIONAL_PENSION", ...BLANK },
   ];
@@ -85,10 +85,10 @@ test("합계 — 상여 줄은 모두 지급에 더하고, 빈 상여 줄은 빈
     [9, null],
     [3, 45_000],
   ]);
-  // 빈 상여 줄 하나 — 0 원 상여 · 상여가 아닌 빈 지급 칸은 세지 않는다
+  // 빈 종류 있는 상여 줄 하나 — 0 원 상여 · 상여가 아닌 빈 지급 칸은 세지 않는다
   assert.deepEqual(payslipTotals(items, amounts, false, BOTH), { gross: 1_030_000, deduction: 45_000, net: 985_000, blankAmounts: 1 });
   // 잘못 친 상여 칸도 빈 칸으로 센다
-  assert.equal(payslipTotals(items, new Map([...amounts, [-2_147_483_650, 10_000], [8, Number.NaN]]), false, BOTH).blankAmounts, 1);
+  assert.equal(payslipTotals(items, new Map([...amounts, [-2_147_483_650, Number.NaN]]), false, BOTH).blankAmounts, 1);
   // 잘못 친 금액(아주 긴 숫자 · 글자)은 합계에 넣지 않는다 — 나머지 유효 금액만 더하고, 그 줄은 미입력으로 센다(PR #373 재검사)
   for (const text of ["9".repeat(400), "1만"]) {
     assert.deepEqual(payslipTotals(items, new Map([...amounts, [-2_147_483_650, parseAmount(text)]]), false, BOTH), {
@@ -100,6 +100,11 @@ test("합계 — 상여 줄은 모두 지급에 더하고, 빈 상여 줄은 빈
   }
   // 빈 공제 칸과 함께 센다
   assert.equal(payslipTotals(items, new Map([...amounts, [3, null]]), false, BOTH).blankAmounts, 2);
+  // 종류 없는 옛 「상여」 줄은 비어도 세지 않는다 — 빈 종류 줄은 센다(D9)
+  assert.equal(payslipTotals(items, new Map([...amounts, [-2_147_483_650, 10_000], [8, null]]), false, BOTH).blankAmounts, 0);
+  assert.equal(payslipTotals(items, new Map([...amounts, [8, null]]), false, BOTH).blankAmounts, 1);
+  // 옛 줄의 금액은 지급 합계에 든다
+  assert.equal(payslipTotals(items, new Map([...amounts, [-2_147_483_650, 0], [8, 50_000]]), false, BOTH).gross, 1_080_000);
 });
 
 test("4대보험 줄은 근로계약의 가입 체크대로 — 미가입 · 건강보험 · 국민연금만 · 고용보험 · 산재보험만(WHALEERP-756)", () => {

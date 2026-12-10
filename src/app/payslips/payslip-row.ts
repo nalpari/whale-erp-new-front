@@ -41,7 +41,7 @@ export const STATUS_STYLE: Record<PayslipStatus, CellStyle> = {
   SENT: "badge-on",
 };
 
-/** 목록 상태 칸의 분류 꼬리표 — 확인하지 않은 검토 사유가 남았거나 공제 · 상여 줄 금액이 빈 명세서(WHALEERP-234 · 796 · 운영 정책 PAY-06, 데모 「검토 대기」) */
+/** 목록 상태 칸의 분류 꼬리표 — 확인하지 않은 검토 사유가 남았거나 공제 · 종류 있는 상여 줄 금액이 빈 명세서(WHALEERP-234 · 796 · 운영 정책 PAY-06, 데모 「검토 대기」) */
 export const REVIEW_PENDING_TEXT = "검토 대기";
 
 /** 가린 줄(본사 제공 동의 없는 가맹 점포 직원)의 직원명 칸. 직원 목록과 같은 글자다(ATT-30). */
@@ -171,9 +171,9 @@ export function sortDeductions<T extends Pick<PayslipItem, "itemCode">>(items: r
 }
 
 /**
- * 상세 「검토 사유」 줄 — api 가 준 사유 줄에, 저장된 공제 칸 · 상여 줄이 비었으면 「금액 미입력」 줄을 더한다(운영 정책 PAY-06,
+ * 상세 「검토 사유」 줄 — api 가 준 사유 줄에, 저장된 공제 칸 · 종류 있는 상여 줄이 비었으면 「금액 미입력」 줄을 더한다(운영 정책 PAY-06,
  * 재영 2026-10-28 · WHALEERP-796). 금액 미입력은 사유 줄로 저장되지 않고 칸으로 판정한다 — 목록의 검토 대기 사유와 같은 기준(작성 중 ·
- * 검토 중, 보이는 지급 밖 칸과 상여 줄 가운데 넣지 않은 것, isAmountMissing)이다. 저장한 값 기준이라 임시저장 전 고친 칸은 반영되지 않는다(금액 칸 아래
+ * 검토 중, 보이는 지급 밖 칸과 종류 있는 상여 줄 가운데 넣지 않은 것 — 옛 「상여」 줄은 세지 않음, isAmountMissing)이다. 저장한 값 기준이라 임시저장 전 고친 칸은 반영되지 않는다(금액 칸 아래
  * 빨간 띠는 입력 중인 값을 따른다). 더한 줄의 id 는 0 이다(api 사유 id 는 1 부터).
  */
 export function detailReviewReasons(
@@ -262,7 +262,7 @@ export function reviewBand(
 
 /**
  * 「금액 미입력」의 [금액 칸으로 이동]이 갈 상자 — 비어 있는 기본 공제(3.3% 포함)가 있으면 「공제 항목(4대보험 · 세금)」, 추가 공제만 비었으면
- * 「공제 항목(추가)」, 빈 칸이 상여 줄뿐이면 「지급 항목」(WHALEERP-796). 늘 기본 공제 상자로 가면 빈 칸이 추가 공제에만 있을 때 다 채운 상자로 갔다(ip-code-review)
+ * 「공제 항목(추가)」, 빈 칸이 종류 있는 상여 줄뿐이면 「지급 항목」(옛 「상여」 줄은 세지 않음, WHALEERP-796 D9). 늘 기본 공제 상자로 가면 빈 칸이 추가 공제에만 있을 때 다 채운 상자로 갔다(ip-code-review)
  */
 export function deductionAnchor(
   payslip: Pick<PayslipDetail, "isWithholdingApplied" | "isHealthPensionInsured" | "isEmploymentInjuryInsured" | "items">,
