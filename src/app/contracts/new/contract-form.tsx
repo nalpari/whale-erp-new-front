@@ -987,7 +987,7 @@ export function ContractForm({
             header: "요일",
             width: "w-[80px]", // 요일 칸은 「주휴수당」(굵게)이 들어가는 만큼만(2026-11-19 사용자 지정)
             // 합계 줄은 요일 ~ 휴게 종료 다섯 칸을 합쳐 제목을 가운데에 — 좁은 요일 칸에 갇히고 옆 네 칸이 비어 휑했다(2026-12-02 사용자 지정)
-            // 파트타이머는 휴게 없음 열이 더해져 여섯 칸(합계 줄은 파트타이머에만 있다)
+            // 파트타이머는 휴게 종료 뒤 휴게 없음 열까지 여섯 칸(합계 줄은 파트타이머에만 있다)
             span: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? 6 : undefined),
             // 합계 줄 이름 뒤에 작은 계산식(주휴수당 · 예상 주급 · 월급, 2026-12-07 사용자 지정)
             cell: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? <SumLabel label={r.label} formula={partTimeRowFormula(r.key, partPay.workHours)} /> : r.label),
