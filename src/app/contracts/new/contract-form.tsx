@@ -42,6 +42,7 @@ import {
   type ProblemField,
   timesOf,
   toBody,
+  withNoRest,
   weeklyHolidayOf,
   weeklyHours,
   hasDayDifference,
@@ -352,6 +353,7 @@ function Group({
   required,
   hint,
   hintIcon,
+  aside,
   children,
   errors,
 }: {
@@ -360,6 +362,8 @@ function Group({
   hint?: string;
   /** 칸 이름 옆 안내 앞에 느낌표 — 칸 아래 안내(helpIcon)와 같은 회청 글자(2026-11-16 사용자 지정, 수습 여부) */
   hintIcon?: boolean;
+  /** 칸 이름 줄 오른쪽 끝에 두는 것 — 휴게시간의 「휴게 없음」 체크(WHALEERP-824) */
+  aside?: ReactNode;
   children: ReactNode;
   errors?: string[];
 }) {
@@ -399,6 +403,8 @@ function Group({
           ) : (
             <Hint>{hint}</Hint>
           ))}
+        {/* 체크 상자(20px)가 칸 이름 줄(18px)을 늘려 옆 칸보다 내려앉지 않게 줄 높이에 맞춘다(리뷰 반영) */}
+        {aside && <span className="ml-auto flex h-[18px] shrink-0 items-center">{aside}</span>}
       </span>
       {children}
       <FieldErrors id={errorId} errors={errors} />
@@ -410,11 +416,24 @@ function Group({
 // 근무시간 · 휴게시간 묶음이 근무요일 단추 줄(34px × 7)과 같은 폭이 되게 했다 — 네 칸이 넓게 늘어나 묶음이 갈려 보이지 않았다(2026-11-19 사용자 지정)
 const TIME_OPTIONS = HOURS.flatMap((h) => [`${h}:00`, `${h}:30`]);
 // compact — 소정근로시간 표 칸 안에서는 칸을 채우지 않고 96px 로 가운데에 둔다(넓은 칸에서 드롭다운이 너무 길었다, 2026-11-19 사용자 지정)
-function TimePick({ value, onChange, label, compact = false }: { value: HourMinute; onChange: (v: HourMinute) => void; label: string; compact?: boolean }) {
+function TimePick({
+  value,
+  onChange,
+  label,
+  compact = false,
+  disabled = false,
+}: {
+  value: HourMinute;
+  onChange: (v: HourMinute) => void;
+  label: string;
+  compact?: boolean;
+  disabled?: boolean;
+}) {
   return (
     <span className={compact ? "inline-block w-[96px] text-left align-middle" : "min-w-px flex-1"}>
       <Select
         aria-label={label}
+        disabled={disabled}
         value={`${value.hour}:${value.minute}`}
         onChange={(e) => {
           const [hour, minute] = e.target.value.split(":");
@@ -436,17 +455,18 @@ function spanHours(v: TimeSpan): number {
 }
 
 // 고른 값의 길이를 끝에 「9 h」로 보인다 — 근무 · 휴게가 몇 시간인지 바로 보이게. 셈한 값이라 주급 · 월급처럼 읽기 전용 바탕 상자에 두고,
-// 그만큼 드롭다운이 줄어든다(2026-11-19 사용자 지정)
-function SpanPick({ value, onChange, label }: { value: TimeSpan; onChange: (v: TimeSpan) => void; label: string }) {
+// 그만큼 드롭다운이 줄어든다(2026-11-19 사용자 지정). none 이면 「휴게 없음」 — 고른 시각을 흐리게 막고 길이는 0 h(WHALEERP-824)
+function SpanPick({ value, onChange, label, none = false }: { value: TimeSpan; onChange: (v: TimeSpan) => void; label: string; none?: boolean }) {
+  const hours = none ? 0 : spanHours(value);
   return (
     // 시작 · 끝 드롭다운과 시간 상자는 비슷한 폭(1 : 1 : 0.7) — 시간 상자만 작으면 눈에 덜 띄었다. 셋을 똑같이 나누면 1260 창에서 드롭다운의 「09:00」이 잘려 상자를 조금 줄였다(2026-11-19 사용자 지정)
     <span className="flex w-full items-center gap-[8px] text-[14px] text-erp-ink">
-      <TimePick label={`${label} 시작`} value={value.start} onChange={(start) => onChange({ ...value, start })} />~
-      <TimePick label={`${label} 끝`} value={value.end} onChange={(end) => onChange({ ...value, end })} />
+      <TimePick label={`${label} 시작`} value={value.start} onChange={(start) => onChange({ ...value, start })} disabled={none} />~
+      <TimePick label={`${label} 끝`} value={value.end} onChange={(end) => onChange({ ...value, end })} disabled={none} />
       <span className="relative flex h-[34px] min-w-px flex-[0.7] items-center rounded-[2px] border border-erp-field-line bg-erp-thead-bg pl-[10px] text-erp-ink tabular-nums">
         {/* 화면은 「9 h」, 화면 읽기는 「근무시간 9시간」 — 역할 없는 span 의 aria-label 은 읽히지 않는다(리뷰 반영) */}
-        <span aria-hidden>{hoursLabel(spanHours(value))} h</span>
-        <span className="sr-only">{`${label} ${hoursLabel(spanHours(value))}시간`}</span>
+        <span aria-hidden>{hoursLabel(hours)} h</span>
+        <span className="sr-only">{`${label} ${hoursLabel(hours)}시간`}</span>
       </span>
     </span>
   );
@@ -522,6 +542,10 @@ export function ContractForm({
     // 재계약은 renewalFromDetail 이 이미 계산값으로 채워 여기서 그대로 지난다
     initial ? withStore(editableForm(initial), initial.storeId, stores) : withStore(initialForm(), initialStoreIdOf(branches, stores, listStoreId), stores),
   );
+  // 「휴게 없음」을 풀면 되돌릴 휴게 시각 — 휴게 없음이 되기 직전 값, 없으면 처음 값 12~13(WHALEERP-824).
+  // 체크뿐 아니라 템플릿 불러오기로 휴게 없음이 되어도 직전 값을 잃지 않게, 휴게 값이 바뀔 때마다 남긴다(리뷰 반영)
+  const [lastRest, setLastRest] = useState<TimeSpan>(() => form.rest ?? (initialForm().rest as TimeSpan));
+  if (form.rest && form.rest !== lastRest) setLastRest(form.rest);
   // 고칠 때마다 주 15시간 미만 · 이상이 바뀌면 연차 · 퇴직금 기본 문구를 맞춘다 — 직전 조건의 자동 문구일 때만(withAutoFields, 2026-12-07 사용자 지정 · ip-code-review)
   const setForm = (update: Form | ((f: Form) => Form)) =>
     setFormRaw((prev) => withAutoFields(typeof update === "function" ? update(prev) : update));
@@ -766,9 +790,14 @@ export function ContractForm({
   // 주 15시간 미만 문구가 들어 있으면 칸 아래 안내도 「실제 시간이 기준」으로 — 본문과 안내가 따로 놀지 않게 문구를 본다(2026-12-07 사용자 지정, 리뷰)
   const underFifteenAnnual = form.annualLeaveTerms === UNDER_15_ANNUAL_LEAVE_TERMS;
   const underFifteenSeverance = form.severancePayTerms === UNDER_15_SEVERANCE_PAY_TERMS;
-  const setTop = (key: "work" | "rest", value: TimeSpan) => setForm((f) => withSchedule(f, { [key]: value, dayTimes: {} }));
+  const setTop = <K extends "work" | "rest">(key: K, value: Form[K]) => setForm((f) => withSchedule(f, { [key]: value, dayTimes: {} }));
+  // 「휴게 없음」 체크 — 켜면 휴게를 비우고(null, 휴게 시각을 보내지 않는다), 끄면 직전에 고른 시각으로 되돌린다(WHALEERP-824)
+  // 요일별로 고친 근무시간은 그대로 두고 휴게만 모든 요일에 맞춘다 — 휴게만 바꿨는데 근무시간 · 급여가 바뀌지 않게(PR-Agent 지적)
+  const setNoRest = (none: boolean) => setForm((f) => withNoRest(f, none ? null : lastRest));
+  // 표 요일의 「휴게 없음」 — 풀면 위 휴게시간(위도 없음이면 직전 시각)으로 채운다. 근무시간 밖이면 저장 때 막혀 고친다(2026-12-11 사용자 결정)
+  const setDayNoRest = (d: Weekday, none: boolean) => setDay(d, "rest", none ? null : (form.rest ?? lastRest));
   // 파트타이머 표에서 한 요일의 시간을 고친다
-  const setDay = (d: Weekday, key: keyof DayTimes, value: TimeSpan) =>
+  const setDay = <K extends keyof DayTimes>(d: Weekday, key: K, value: DayTimes[K]) =>
     setForm((f) => withSchedule(f, { dayTimes: { ...f.dayTimes, [d]: { ...timesOf(f, d), [key]: value } } }));
 
   // 월급은 저장하지 않고 고용 형태별 급여 표로 셈해 보인다(현업 엑셀 견본, 2026-10-13).
@@ -785,20 +814,31 @@ export function ContractForm({
   const hourRows: PayRow[] = WEEKDAYS.map((d, i) => {
     const on = form.days.includes(d);
     const t = timesOf(form, d);
-    const text = (v: HourMinute) => (on ? `${v.hour}:${v.minute}` : "-");
-    const pick = (key: keyof DayTimes, end: "start" | "end", what: string) =>
-      on ? (
-        <TimePick compact label={`${dayLabel(d)}요일 ${what}`} value={t[key][end]} onChange={(v) => setDay(d, key, { ...t[key], [end]: v })} />
+    // 휴게 없음(null)인 요일은 휴게 시작 · 종료 모두 「-」. 파트타이머는 요일마다 [휴게 없음]을 켜고 끈다 — 끄면 위 휴게시간(휴게 없음이면 직전 시각)으로
+    // 채운다. 「월 3 h 휴게 없음 · 토 9 h 휴게 1 h」처럼 요일마다 다른 계약을 만들고 고칠 수 있게(WHALEERP-824 code-review, 2026-12-11 사용자 결정)
+    const noRest = on ? (
+      <span className="inline-flex justify-center">
+        <Checkbox label={<span className="sr-only">{`${dayLabel(d)}요일 휴게 없음`}</span>} checked={t.rest === null} onChange={(e) => setDayNoRest(d, e.target.checked)} />
+      </span>
+    ) : (
+      "-"
+    );
+    const text = (v: HourMinute | undefined) => (on && v ? `${v.hour}:${v.minute}` : "-");
+    const pick = (key: keyof DayTimes, end: "start" | "end", what: string) => {
+      const span = t[key];
+      return on && span ? (
+        <TimePick compact label={`${dayLabel(d)}요일 ${what}`} value={span[end]} onChange={(v) => setDay(d, key, { ...span, [end]: v })} />
       ) : (
         "-"
       );
+    };
     const day = partPay.days[i];
     return {
       key: d,
       label: dayLabel(d),
       cells: partTime
-        ? [pick("work", "start", "근무 시작"), pick("work", "end", "근무 종료"), pick("rest", "start", "휴게 시작"), pick("rest", "end", "휴게 종료")]
-        : [text(t.work.start), text(t.work.end), text(t.rest.start), text(t.rest.end)],
+        ? [pick("work", "start", "근무 시작"), pick("work", "end", "근무 종료"), pick("rest", "start", "휴게 시작"), pick("rest", "end", "휴게 종료"), noRest]
+        : [text(t.work.start), text(t.work.end), text(t.rest?.start), text(t.rest?.end)],
       hours: hoursUnit(day.hours),
       wage: on ? wonUnit(wageNumber) : "-",
       amount: wonUnit(day.amount),
@@ -947,14 +987,17 @@ export function ContractForm({
             header: "요일",
             width: "w-[80px]", // 요일 칸은 「주휴수당」(굵게)이 들어가는 만큼만(2026-11-19 사용자 지정)
             // 합계 줄은 요일 ~ 휴게 종료 다섯 칸을 합쳐 제목을 가운데에 — 좁은 요일 칸에 갇히고 옆 네 칸이 비어 휑했다(2026-12-02 사용자 지정)
-            span: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? 5 : undefined),
+            // 파트타이머는 휴게 없음 열이 더해져 여섯 칸(합계 줄은 파트타이머에만 있다)
+            span: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? 6 : undefined),
             // 합계 줄 이름 뒤에 작은 계산식(주휴수당 · 예상 주급 · 월급, 2026-12-07 사용자 지정)
             cell: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? <SumLabel label={r.label} formula={partTimeRowFormula(r.key, partPay.workHours)} /> : r.label),
           },
           { header: "근무 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: true, cell: cell(0) },
           { header: "근무 종료", width: partTime ? ("w-[130px]" as const) : undefined, cell: cell(1) },
           // 묶음(요일 / 근무 / 휴게 / 근로시간 · 금액) 사이에만 세로줄을 긋는다 — 정직원 표(요일 / 근무 / 휴게)도 같다(2026-11-19 사용자 지정)
-          { header: "휴게 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: true, cell: cell(2) },
+          // 파트타이머는 휴게 묶음 앞에 요일별 「휴게 없음」 체크 열(WHALEERP-824)
+          ...(partTime ? [{ header: "휴게 없음", width: "w-[90px]" as const, align: "center" as const, divider: true, cell: cell(4) }] : []),
+          { header: "휴게 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: !partTime, cell: cell(2) },
           { header: "휴게 종료", width: partTime ? ("w-[130px]" as const) : undefined, cell: cell(3) },
           ...(partTime
             ? [
@@ -1229,8 +1272,8 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
                 </span>
               )}
             </Group>
-            <Group label="휴게시간" errors={errs.rest}>
-              <SpanPick label="휴게시간" value={form.rest} onChange={(v) => setTop("rest", v)} />
+            <Group label="휴게시간" errors={errs.rest} aside={<Checkbox label="휴게 없음" checked={form.rest === null} onChange={(e) => setNoRest(e.target.checked)} />}>
+              <SpanPick label="휴게시간" value={form.rest ?? lastRest} none={form.rest === null} onChange={(v) => setTop("rest", v)} />
               {/* 법정 휴게시간(근로기준법 제54조)은 작성할 때 참고만 — 검사 · 막기는 하지 않는다(2026-11-19 사용자 지정).
                   빠뜨리면 법 위반이라 다른 칸 아래 안내처럼 느낌표를 붙인다(2026-12-02 사용자 지정) */}
               <span className={`flex items-start gap-[6px] break-keep ${HELP}`}>

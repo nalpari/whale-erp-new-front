@@ -8,6 +8,7 @@ import {
   hoursText,
   initialForm,
   moneyText,
+  restOf,
   toBody,
   toHourMinute,
   underFifteenOf,
@@ -83,7 +84,7 @@ export function withTemplate(f: ContractForm, t: ContractTemplateDetail, stores:
   const first = t.workDays[0];
   const timesFrom = (w: ContractTemplateDetail["workDays"][number]): DayTimes => ({
     work: { start: toHourMinute(w.startTime), end: toHourMinute(w.endTime) },
-    rest: w.breakStartTime && w.breakEndTime ? { start: toHourMinute(w.breakStartTime), end: toHourMinute(w.breakEndTime) } : base.rest,
+    rest: restOf(w),
   });
   const storeKept = t.storeId !== null && !stores.some((s) => s.storeId === t.storeId);
   const applied: ContractForm = {
