@@ -20,10 +20,11 @@ const OPTS = OPTION_PRODUCTS.map(([name, code, price]) => [name, code, price]);
 const FAV = ["OP000001", "OP000002", "OP000005", "OP000006", "OP000004"].map((code) => OPTS.find((o) => o[1] === code));
 
 // 단일 상품이 가진 옵션 SET — 세트에 넣을 때 「가져오기」로 복사한다. 세트 상품은 세트 구성 후보에서 빠진다(PL-46)
-const opt = (name, max = 0) => ({ name, price: OPTS.find((o) => o[0] === name)[2], max });
+// dq = 기본 수량(수량 옵션을 처음부터 골라 둘 수량, 0 = 기본 선택 아님)
+const opt = (name, max = 0, dq = 0) => ({ name, price: OPTS.find((o) => o[0] === name)[2], max, dq, dflt: dq > 0 });
 // 단일 상품의 옵션 SET — 공용 데이터(master-parts PRODUCT_OPTIONS)를 이 화면 모양으로 바꾼다
 const SETS_OF = Object.fromEntries(
-  Object.entries(PRODUCT_OPTIONS).map(([code, sets]) => [code, sets.map((st) => ({ name: st.name, req: st.req, multi: st.multi, opts: st.opts.map(([c, max]) => opt(optionOf(c)[0], max)) }))]),
+  Object.entries(PRODUCT_OPTIONS).map(([code, sets]) => [code, sets.map((st) => ({ name: st.name, req: st.req, multi: st.multi, opts: st.opts.map(([c, max, dq]) => opt(optionOf(c)[0], max, dq)) }))]),
 );
 const PRODS = PRODUCTS.filter((p) => p[2] === "SINGLE").map(([code, name]) => [name, code, SETS_OF[code] ?? []]);
 
@@ -282,7 +283,8 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
 };
 
 // 화면 동작 — 목업 products-new.html 의 스크립트를 데모 모양으로 옮겼다.
-// 세트 구성 찾기 · 가져오기, 옵션 SET(필수 · 다중선택 · 사용 스위치, 기본 선택은 SET 마다 하나, 수량은 1~99 숫자 하나 · 비우면 수량 없음),
+// 세트 구성 찾기 · 가져오기, 옵션 SET(필수 · 다중선택 · 사용 스위치, 기본 선택은 SET 마다 하나, 수량은 1~99 숫자 하나 · 비우면 수량 없음,
+// 최대 수량을 넣으면 옆에 기본 수량 칸이 뜬다 — 넣으면 기본 선택이 켜지고 미리보기에 그 수량으로 골라진다, 최대 수량까지(2026-12-10 사용자 지정)),
 // 즐겨찾기 옵션 칩, 옵션 이름 자동완성, 입력 진행, 주문 화면 미리보기(수량 [−] n [+] 은 최대 수량까지, 추가 가격은 수량과 상관없이 한 번), 저장 검사.
 // 저장 검사에 걸리면 erp.js 의 공통 「저장」 처리(토스트 · 이동)보다 먼저 막는다 — 이 스크립트가 erp.js(defer)보다 먼저 붙는다.
 const SCRIPT = String.raw`<script>
@@ -299,7 +301,7 @@ const SCRIPT = String.raw`<script>
   let uid = 0;
 
   // ---------- 옵션 SET 카드 · 옵션 줄 ----------
-  const COLS = "grid grid-cols-[minmax(200px,1fr)_150px_120px_64px_48px_26px] items-center gap-[10px]";
+  const COLS = "grid grid-cols-[minmax(200px,1fr)_150px_220px_64px_48px_26px] items-center gap-[10px]";
   const sw = (text, on, attr) =>
     '<label class="flex shrink-0 items-center gap-[8px] text-[14px] text-erp-ink">' + text +
     '<span class="relative inline-flex h-[20px] w-[36px] shrink-0"><input type="checkbox" role="switch" ' + attr + ' class="peer absolute inset-0 appearance-none rounded-full bg-erp-field-line transition-colors duration-150 ease-out checked:bg-erp-brand"' + (on ? " checked" : "") + '><span class="pointer-events-none absolute top-[2px] left-[2px] size-[16px] rounded-full bg-white transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] peer-checked:translate-x-[16px] motion-reduce:transition-none"></span></span></label>';
@@ -312,7 +314,9 @@ const SCRIPT = String.raw`<script>
       '<div class="flex min-w-0 items-center gap-[6px]"><div class="relative min-w-0 flex-1" data-ac="opt"><input class="' + D.field + '" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="옵션 이름" placeholder="옵션 이름" autocomplete="off" data-opt-name value="' + esc(o.name || "") + '"><div role="listbox" aria-label="옵션 상품" hidden class="' + D.dropdown + '"></div></div>' +
       '<span data-opt-new class="shrink-0 rounded-[2px] border border-erp-thead-line bg-erp-thead-bg px-[4px] py-px text-[13px] font-medium text-erp-sub"' + (o.name && !known(o.name) ? "" : " hidden") + ">새 옵션</span></div>" +
       '<span class="flex items-center gap-[6px] text-[14px] text-erp-ink">+<span class="w-[96px]"><input class="' + D.field + ' pr-[10px] text-right" data-opt-price inputmode="numeric" maxlength="7" placeholder="0" aria-label="추가 가격" value="' + price + '"></span>원</span>' +
-      '<span class="flex items-center gap-[6px] text-[14px] text-erp-ink">최대<span class="w-[52px]"><input class="' + D.field + ' pr-[10px] text-right" data-opt-max inputmode="numeric" maxlength="2" placeholder="-" aria-label="최대 수량(비우면 수량 없음)" value="' + (o.max || "") + '"></span>개</span>' +
+      // 수량 — 최대 수량을 넣으면 옆에 기본 수량 칸이 뜬다(2026-12-10 사용자 지정)
+      '<span class="flex items-center gap-[12px] text-[14px] text-erp-ink"><span class="flex items-center gap-[6px]">최대<span class="w-[52px]"><input class="' + D.field + ' pr-[10px] text-right" data-opt-max inputmode="numeric" maxlength="2" placeholder="-" aria-label="최대 수량(비우면 수량 없음)" value="' + (o.max || "") + '"></span>개</span>' +
+      '<span data-dq-wrap class="flex items-center gap-[6px]"' + (o.max > 0 ? "" : " hidden") + '>기본<span class="w-[52px]"><input class="' + D.field + ' pr-[10px] text-right" data-opt-dq inputmode="numeric" maxlength="2" placeholder="1" aria-label="기본 수량" value="' + (o.dq || "") + '"></span>개</span></span>' +
       '<div class="flex justify-center">' + (o.dflt ? D.check.replace('type="checkbox"', 'type="checkbox" checked') : D.check) + "</div>" +
       '<div class="flex justify-center">' + sw("", o.use !== false, 'aria-label="옵션 사용" data-opt-use') + "</div>" +
       '<button type="button" aria-label="옵션 빼기" data-opt-del class="grid size-[26px] place-items-center rounded-[2px] text-erp-label transition-colors duration-150 ease-out hover:bg-erp-subtle hover:text-erp-ink"><svg viewBox="0 0 8 8" class="size-[9px] stroke-current" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke-width="1.5" stroke-linecap="round" fill="none"></path></svg></button></div>';
@@ -458,13 +462,28 @@ const SCRIPT = String.raw`<script>
     const fld = el.closest("[data-field]"); if (fld) { const er = $("[data-err]", fld); if (er) er.hidden = true; }
     const s = el.closest("[data-set]"); if (s && el.matches("[data-set-name]")) $("[data-set-err]", s).hidden = true;
   }
+  const clearDefaults = (card, keep) => $$("[data-opt-dflt]", card).forEach((x) => { if (x !== keep) x.checked = false; });
   document.addEventListener("input", (e) => {
     const t = e.target;
     const ac = t.closest("[data-ac]"); if (ac) acOpen(ac);
     if (t.id === "pf-price" || t.matches("[data-opt-price]")) { const d = t.value.replace(/\D/g, "").replace(/^0+(?=\d)/, ""); t.value = d ? (+d).toLocaleString("ko-KR") : ""; }
     if (t.matches("[data-digits]")) t.value = t.value.replace(/\D/g, "");
     // 수량은 1~99 숫자 하나 — 0 으로 시작하지 않고, 비우면 수량 없음
-    if (t.matches("[data-opt-max]")) t.value = t.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 2);
+    if (t.matches("[data-opt-max]")) {
+      t.value = t.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 2);
+      // 최대 수량이 있으면 기본 수량 칸을 띄우고, 지우면 기본 수량도 비운다. 기본 수량은 최대 수량까지
+      const r = t.closest("[data-opt]"), max = num(t.value), dq = $("[data-opt-dq]", r);
+      $("[data-dq-wrap]", r).hidden = !max;
+      if (!max) dq.value = "";
+      else if (num(dq.value) > max) dq.value = max;
+    }
+    // 기본 수량 — 숫자만, 0 으로 시작하지 않고 최대 수량까지. 넣으면 그 옵션의 기본 선택을 켠다(같은 SET 의 다른 기본 선택은 풀린다 — SET 마다 하나)
+    if (t.matches("[data-opt-dq]")) {
+      const r = t.closest("[data-opt]"), max = num($("[data-opt-max]", r).value), ck = $("[data-opt-dflt]", r);
+      t.value = t.value.replace(/\D/g, "").replace(/^0+/, "");
+      if (num(t.value) > max) t.value = max;
+      if (num(t.value) > 0 && !ck.checked) { ck.checked = true; clearDefaults(t.closest("[data-set]"), ck); }
+    }
     const cnt = $('[data-count="' + t.id + '"]'); if (cnt) cnt.textContent = t.value.length + " / " + t.maxLength;
     if (t.matches("[data-opt-name]")) { const r = t.closest("[data-opt]"); $("[data-opt-new]", r).hidden = !t.value.trim() || known(t.value); refreshFav(t.closest("[data-set]")); }
     clearErr(t);
@@ -483,7 +502,7 @@ const SCRIPT = String.raw`<script>
     if (t.id === "pf-c1") fillC2();
     if (t.id === "pf-c1" || t.id === "pf-c2") { clearErr(t); update(); }
     // 기본 선택은 SET 마다 하나 — 다중선택 SET 도 같다(2026-11-27 사용자 지정). 다시 누르면 풀린다
-    if (t.matches("[data-opt-dflt]") && t.checked) $$("[data-opt-dflt]", t.closest("[data-set]")).forEach((x) => { if (x !== t) x.checked = false; });
+    if (t.matches("[data-opt-dflt]") && t.checked) clearDefaults(t.closest("[data-set]"), t);
     if (t.matches("[data-set-use]")) t.closest("[data-set]").toggleAttribute("data-off", !t.checked);
     if (t.closest("[data-set]")) update();
   });
@@ -560,7 +579,7 @@ const SCRIPT = String.raw`<script>
       req: $("[data-rule-req]", card).checked,
       multi: $("[data-rule-multi]", card).checked,
       use: $("[data-set-use]", card).checked,
-      opts: $$("[data-opt]", card).map((r) => ({ name: $("[data-opt-name]", r).value.trim(), price: num($("[data-opt-price]", r).value), max: num($("[data-opt-max]", r).value), dflt: $("[data-opt-dflt]", r).checked, use: $("[data-opt-use]", r).checked })).filter((o) => o.name),
+      opts: $$("[data-opt]", card).map((r) => ({ name: $("[data-opt-name]", r).value.trim(), price: num($("[data-opt-price]", r).value), max: num($("[data-opt-max]", r).value), dq: num($("[data-opt-dq]", r).value), dflt: $("[data-opt-dflt]", r).checked, use: $("[data-opt-use]", r).checked })).filter((o) => o.name),
     })) : [];
   }
   const TAG = "rounded-[2px] border border-erp-thead-line bg-erp-thead-bg px-[4px] text-[12px] font-medium text-erp-sub";
@@ -572,9 +591,10 @@ const SCRIPT = String.raw`<script>
       '<div class="flex flex-wrap gap-[6px]">' + (opts.length ? opts.map((o) => {
         const pr = o.price ? '<span class="text-erp-label">+' + o.price.toLocaleString("ko-KR") + "</span>" : "";
         if (o.max > 0) {
-          const n0 = o.dflt ? 1 : 0;
-          return '<span data-pvq data-max="' + o.max + '" data-price="' + o.price + '" data-grp="' + grp + '" data-single="' + !s.multi + '"' + (n0 ? " data-on" : "") + ' class="inline-flex h-[30px] items-center gap-[6px] rounded-[2px] border border-erp-field-line px-[8px] text-[13px] text-erp-ink data-[on]:border-erp-brand">' + esc(o.name) + pr +
-            '<button type="button" data-step-d="-1" aria-label="' + esc(o.name) + ' 빼기" class="' + STEP + '"' + (n0 ? "" : " disabled") + ">−</button><b data-n class=\"w-[14px] text-center font-semibold\">" + n0 + '</b><button type="button" data-step-d="1" aria-label="' + esc(o.name) + ' 더하기" class="' + STEP + '"' + (n0 >= o.max ? " disabled" : "") + '>+</button><span data-maxt class="text-[12px] text-erp-label data-[max]:text-erp-off">최대 ' + o.max + "개</span></span>";
+          // 기본 수량이 있으면 그 수로 시작하고 1 밑으로 내릴 수 없다. 기본 수량만큼은 금액에 들어 있어 넘겨 더한 개수만큼만 추가 가격을 더하고, 기본 수량 밑으로 내려도 금액은 줄지 않는다. 없으면 0 에서 시작하고 최대 수량까지 올려도 추가 가격은 한 번이다(2026-12-10 사용자 지정)
+          const n0 = o.dq ? Math.min(o.max, o.dq) : 0;
+          return '<span data-pvq data-max="' + o.max + '" data-min="' + (o.dq ? 1 : 0) + '" data-per="' + n0 + '" data-price="' + o.price + '" data-grp="' + grp + '" data-single="' + !s.multi + '"' + (n0 ? " data-on" : "") + ' class="inline-flex h-[30px] items-center gap-[6px] rounded-[2px] border border-erp-field-line px-[8px] text-[13px] text-erp-ink data-[on]:border-erp-brand">' + esc(o.name) + pr +
+            '<button type="button" data-step-d="-1" aria-label="' + esc(o.name) + ' 빼기" class="' + STEP + '"' + (n0 > (o.dq ? 1 : 0) ? "" : " disabled") + ">−</button><b data-n class=\"w-[14px] text-center font-semibold\">" + n0 + '</b><button type="button" data-step-d="1" aria-label="' + esc(o.name) + ' 더하기" class="' + STEP + '"' + (n0 >= o.max ? " disabled" : "") + '>+</button><span data-maxt class="text-[12px] text-erp-label data-[max]:text-erp-off">최대 ' + o.max + "개</span></span>";
         }
         return '<label class="inline-flex h-[30px] items-center gap-[6px] rounded-[2px] border border-erp-field-line px-[8px] text-[13px] text-erp-ink has-checked:border-erp-brand"><input type="' + type + '" name="' + grp + '" class="accent-erp-brand" data-price="' + o.price + '" data-grp="' + grp + '" data-single="' + !s.multi + '"' + (o.dflt ? " checked" : "") + ">" + esc(o.name) + pr + "</label>";
       }).join("") : '<span class="text-[13px] text-erp-muted">옵션 없음</span>') + "</div></div>";
@@ -593,23 +613,24 @@ const SCRIPT = String.raw`<script>
     $("[data-pv]").innerHTML = out.join("");
     total();
   }
-  // 결제 금액 = 표준가격 + 고른 옵션의 추가 가격. 수량을 올려도 추가 가격은 한 번이다(2026-11-27 사용자 지정)
+  // 결제 금액 = 표준가격 + 고른 옵션의 추가 가격. 기본 수량이 없는 수량 옵션은 수량을 올려도 한 번(2026-11-27), 기본 수량이 있으면 넘겨 더한 개수만큼(2026-12-10 사용자 지정)
   function total() {
     let sum = num($("#pf-price").value);
     $$("[data-pv] input:checked").forEach((i) => (sum += +i.dataset.price));
-    $$("[data-pv] [data-pvq]").forEach((q) => { if (+$("[data-n]", q).textContent > 0) sum += +q.dataset.price; });
+    $$("[data-pv] [data-pvq]").forEach((q) => { const n = +$("[data-n]", q).textContent; if (n > 0) sum += +q.dataset.price * (+q.dataset.per ? Math.max(0, n - q.dataset.per) : 1); });
     $("[data-total]").textContent = won(sum);
   }
-  function setQty(q, n) {
-    const max = +q.dataset.max; n = Math.max(0, Math.min(max, n));
+  // force — 단일선택 SET 에서 다른 옵션을 골라 비울 때는 기본 수량이 있어도 0 으로 내린다
+  function setQty(q, n, force) {
+    const max = +q.dataset.max, min = force ? 0 : +q.dataset.min; n = Math.max(min, Math.min(max, n));
     $("[data-n]", q).textContent = n;
-    $('[data-step-d="-1"]', q).disabled = n === 0;
+    $('[data-step-d="-1"]', q).disabled = n <= +q.dataset.min;
     $('[data-step-d="1"]', q).disabled = n >= max;
     $("[data-maxt]", q).toggleAttribute("data-max", n >= max);
     q.toggleAttribute("data-on", n > 0);
   }
   function clearGrp(grp, keep) {
-    $$('[data-pv] [data-grp="' + grp + '"]').forEach((el) => { if (el === keep) return; if (el.matches("[data-pvq]")) setQty(el, 0); else el.checked = false; });
+    $$('[data-pv] [data-grp="' + grp + '"]').forEach((el) => { if (el === keep) return; if (el.matches("[data-pvq]")) setQty(el, 0, true); else el.checked = false; });
   }
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-pv] [data-step-d]"); if (!b) return;

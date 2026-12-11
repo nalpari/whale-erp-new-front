@@ -13,9 +13,9 @@ import { blocked, noticeBand } from "../../store-parts.mjs";
 import { PRICE_LISTS, categoriesOf, categoryOff, href, nil, productOf, priceHref, productHref, productListHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won, PRODUCT_OPTIONS, SET_OPTIONS, optionOf } from "../../master-parts.mjs";
 import * as m from "../../master-product-parts.mjs";
 
-// 옵션 줄: [옵션 상품명, 옵션 코드, 추가 가격, 최대 수량(0 = 수량 선택 없음), 기본 선택, 사용]
+// 옵션 줄: [옵션 상품명, 옵션 코드, 추가 가격, 최대 수량(0 = 수량 선택 없음), 기본 선택(수량 옵션은 기본 수량, 0 = 아님), 사용]
 // 공용 옵션 SET(master-parts PRODUCT_OPTIONS)을 이 화면의 SET 모양으로 바꾼다
-const toSet = (st) => [st.name, !!st.req, !!st.multi, st.opts.map(([c, max]) => { const [n, , price, on] = optionOf(c); return [n, c, price, max, false, on]; })];
+const toSet = (st) => [st.name, !!st.req, !!st.multi, st.opts.map(([c, max, dq = 0]) => { const [n, , price, on] = optionOf(c); return [n, c, price, max, dq, on]; })];
 const setsOf = (code) => (PRODUCT_OPTIONS[code] ?? []).map(toSet);
 // 옵션 SET: [이름, 필수, 다중선택, 옵션 줄]. 묶음: [제목(단일 상품은 빈 값), 옵션 SET 목록]
 const AMERICANO = {
@@ -135,7 +135,7 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
   const optSet = ([name, required, multiple, opts]) =>
     `<div class="flex flex-col gap-[8px]"><div class="flex items-center gap-[6px]"><span class="text-[14px] font-semibold text-erp-ink">${name}</span>${tag(required ? "필수" : "선택")}${tag(multiple ? "다중선택" : "단일선택")}</div>${ui.dataTable(
       optCols,
-      opts.map(([oname, code, price, max, dflt, use]) => [oname, code, `+${price.toLocaleString("ko-KR")}원`, max ? `${max}개` : nil, dflt ? "기본" : nil, use ? ui.badge("on", "사용") : ui.badge("closed", "미사용")]),
+      opts.map(([oname, code, price, max, dflt, use]) => [oname, code, `+${price.toLocaleString("ko-KR")}원`, max ? `${max}개` : nil, dflt ? (max ? `기본 ${dflt}개` : "기본") : nil, use ? ui.badge("on", "사용") : ui.badge("closed", "미사용")]),
       "옵션이 없습니다.",
     )}</div>`;
   const noOption = m.empty("옵션이 없습니다.");
@@ -213,11 +213,13 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
     const a = (price) => ({ "data-price": price, "data-grp": g, "data-single": String(!multiple) });
     const items = opts
       .filter((o) => o[5])
-      .map(([oname, , price, max, dflt]) =>
-        max
-          ? `<span data-pvq data-max="${max}" data-price="${price}" data-grp="${g}" data-single="${!multiple}" class="flex h-[34px] items-center gap-[8px] rounded-[2px] border border-erp-field-line bg-white pr-[6px] pl-[10px] text-[14px] text-erp-ink transition-[border-color] duration-150 ease-out">${oname}${plus(price)}<button type="button" data-step="-1" aria-label="${oname} 빼기" class="${STEP}" disabled>−</button><b data-n class="w-[14px] text-center font-semibold tabular-nums">0</b><button type="button" data-step="1" aria-label="${oname} 더하기" class="${STEP}">+</button><span data-maxt class="text-[12px] text-erp-label">최대 ${max}개</span></span>`
-          : pill(multiple ? ui.checkbox(A, `${oname}${plus(price)}`, dflt, a(price)) : ui.radio(`${oname}${plus(price)}`, g, dflt, a(price))),
-      )
+      .map(([oname, , price, max, dflt]) => {
+        // 기본 수량이 있으면 그 수로 시작하고 1 밑으로 내릴 수 없다. 기본 수량만큼은 금액에 들어 있어 넘겨 더한 개수만큼만 추가 가격을 더하고, 기본 수량 밑으로 내려도 금액은 줄지 않는다. 없으면 0 에서 시작하고 최대 수량까지 올려도 추가 가격은 한 번이다(2026-12-10 사용자 지정)
+        const n0 = max && dflt ? Math.min(max, dflt) : 0, min = n0 ? 1 : 0;
+        return max
+          ? `<span data-pvq data-max="${max}" data-min="${min}" data-per="${n0}" data-price="${price}" data-grp="${g}" data-single="${!multiple}" class="flex h-[34px] items-center gap-[8px] rounded-[2px] border border-erp-field-line bg-white pr-[6px] pl-[10px] text-[14px] text-erp-ink transition-[border-color] duration-150 ease-out${n0 ? " border-erp-brand" : ""}">${oname}${plus(price)}<button type="button" data-step="-1" aria-label="${oname} 빼기" class="${STEP}"${n0 > min ? "" : " disabled"}>−</button><b data-n class="w-[14px] text-center font-semibold tabular-nums">${n0}</b><button type="button" data-step="1" aria-label="${oname} 더하기" class="${STEP}"${n0 >= max ? " disabled" : ""}>+</button><span data-maxt class="text-[12px] ${n0 >= max ? "text-erp-off" : "text-erp-label"}">최대 ${max}개</span></span>`
+          : pill(multiple ? ui.checkbox(A, `${oname}${plus(price)}`, !!dflt, a(price)) : ui.radio(`${oname}${plus(price)}`, g, !!dflt, a(price)));
+      })
       .join("");
     return `<div class="flex flex-col gap-[8px]"><div class="flex items-center gap-[6px]"><span class="text-[14px] font-semibold">${name}</span>${tag(required ? "필수" : "선택")}</div><div class="flex flex-wrap gap-[6px]">${items}</div></div>`;
   };
@@ -269,7 +271,8 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
   };
 };
 
-// 주문 화면 미리보기 — 단일선택 SET 은 하나만 고른다(수량 옵션을 올리면 같은 SET 의 다른 옵션이 풀린다). 수량은 0 ~ 최대, 최대에 닿으면 [+]가 막히고 「최대 N개」가 빨갛게
+// 주문 화면 미리보기 — 단일선택 SET 은 하나만 고른다(수량 옵션을 올리면 같은 SET 의 다른 옵션이 풀린다). 수량은 0 ~ 최대, 최대에 닿으면 [+]가 막히고 「최대 N개」가 빨갛게.
+// 기본 수량이 있는 옵션은 1 ~ 최대이고 기본 수량을 넘겨 더한 개수만큼 추가 가격을 더한다(2026-12-10 사용자 지정)
 const PREVIEW_SCRIPT = `<script>
 (() => {
   const pv = document.querySelector("[data-pv]");
@@ -278,14 +281,16 @@ const PREVIEW_SCRIPT = `<script>
   const total = () => {
     let sum = +pv.dataset.base;
     pv.querySelectorAll("input:checked").forEach((i) => (sum += +i.dataset.price));
-    pv.querySelectorAll("[data-pvq]").forEach((q) => { if (+q.querySelector("[data-n]").textContent > 0) sum += +q.dataset.price; });
+    // 기본 수량이 있으면 넘겨 더한 개수만큼 추가 가격을 더하고(기본 수량 밑으로 내려도 줄지 않는다), 없으면 한 번
+    pv.querySelectorAll("[data-pvq]").forEach((q) => { const n = +q.querySelector("[data-n]").textContent; if (n > 0) sum += +q.dataset.price * (+q.dataset.per ? Math.max(0, n - q.dataset.per) : 1); });
     pv.querySelector("[data-total]").textContent = won(sum);
   };
-  const setQty = (q, n) => {
+  // force — 단일선택 SET 에서 다른 옵션을 골라 비울 때는 기본 수량이 있어도 0 으로
+  const setQty = (q, n, force) => {
     const max = +q.dataset.max;
-    n = Math.max(0, Math.min(max, n));
+    n = Math.max(force ? 0 : +q.dataset.min, Math.min(max, n));
     q.querySelector("[data-n]").textContent = n;
-    q.querySelector('[data-step="-1"]').disabled = n === 0;
+    q.querySelector('[data-step="-1"]').disabled = n <= +q.dataset.min;
     q.querySelector('[data-step="1"]').disabled = n >= max;
     q.querySelector("[data-maxt]").classList.toggle("text-erp-off", n >= max);
     q.classList.toggle("border-erp-brand", n > 0);
@@ -293,7 +298,7 @@ const PREVIEW_SCRIPT = `<script>
   const clearGroup = (g, keep) =>
     pv.querySelectorAll('[data-grp="' + g + '"]').forEach((el) => {
       if (el === keep) return;
-      if (el.matches("[data-pvq]")) setQty(el, 0);
+      if (el.matches("[data-pvq]")) setQty(el, 0, true);
       else el.checked = false;
     });
   pv.addEventListener("click", (e) => {

@@ -145,13 +145,15 @@ export const OPTION_PRODUCTS = [
   ["포장 봉투", "OP000008", 100, true, "2026-11-25"],
 ];
 export const optionOf = (code) => OPTION_PRODUCTS.find((o) => o[1] === code);
-// 단일 상품의 옵션 SET. { name, req(필수), multi(다중선택), opts: [[옵션 코드, 최대 수량(0 = 수량 선택 없음)]] }
+// 단일 상품의 옵션 SET. { name, req(필수), multi(다중선택), opts: [[옵션 코드, 최대 수량(0 = 수량 선택 없음), 기본 수량]] }
+// 기본 수량(2026-12-10 사용자 지정) — 기본 선택한 수량 옵션을 주문 화면에서 골라 둘 수량이다(0 · 생략 = 기본 선택 아님, 최대 수량까지). 상품 등록 · 수정의 옵션 줄에서 정하고,
+// 점포마다 다르면 점포 상품 관리에서 그 점포만 바꾼다. 아메리카노 · 카페라떼의 샷 추가가 예시(기본 1개)
 export const PRODUCT_OPTIONS = {
   PD000001: [
     { name: "원두 선택", req: true, opts: [["OP000005", 0]] },
-    { name: "추가", multi: true, opts: [["OP000001", 3], ["OP000002", 0]] },
+    { name: "추가", multi: true, opts: [["OP000001", 3, 1], ["OP000002", 0]] },
   ],
-  PD000002: [{ name: "추가", multi: true, opts: [["OP000001", 3], ["OP000002", 0]] }],
+  PD000002: [{ name: "추가", multi: true, opts: [["OP000001", 3, 1], ["OP000002", 0]] }],
   PD000003: [{ name: "추가", multi: true, opts: [["OP000001", 0]] }],
   PD000004: [{ name: "얼음 양", opts: [["OP000007", 0]] }],
   PD000006: [{ name: "포장", opts: [["OP000008", 0]] }],

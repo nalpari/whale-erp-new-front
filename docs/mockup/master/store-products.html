@@ -303,13 +303,16 @@
           "여름 메뉴": { normal: ["역세권가", "상권 일반가"], promo: [{ name: "연말 감사 할인 — 대기", period: "2026.12.15 ~ 2026.12.31" }] }, /* 프로모션 선택지는 이름 — 상태만, 고르면 칸 아래에 적용 기간. 종료된 프로모션(8월 할인)은 넣지 않는다(2026-12-09 사용자 지정) */
           "기본 메뉴": { normal: ["기본가"], promo: [{ name: "11월 감사제 — 진행 중", period: "2026.11.01 ~ 2026.11.30" }, { name: "겨울 시즌 할인 — 대기", period: "2026.12.01 ~ 2026.12.31" }] }
         };
-        function opt(g, n, o) { return { grp: g, name: n, soldout: false, sale: sale(), note: o || "" }; }
-        var LATTE_OPTS = function () { return [opt("추가", "샷 추가"), opt("추가", "바닐라 시럽")]; };
-        var AMERICANO_OPTS = function () { return [opt("원두 선택", "디카페인 원두"), opt("추가", "샷 추가"), opt("추가", "바닐라 시럽")]; };
+        /* q = 수량 옵션 { max(최대 수량), dq(상품 등록에서 정한 기본 수량), sdq(이 점포에서 바꾼 기본 수량 — 없으면 상품 값) }(2026-12-10 사용자 지정) */
+        function opt(g, n, o, q) { q = q || {}; return { grp: g, name: n, soldout: false, sale: sale(), note: o || "", max: q.max || 0, dq: q.dq || 0, sdq: q.sdq == null ? null : q.sdq }; }
+        var SHOT = { max: 3, dq: 1 };
+        var LATTE_OPTS = function () { return [opt("추가", "샷 추가", "", SHOT), opt("추가", "바닐라 시럽")]; };
+        var AMERICANO_OPTS = function () { return [opt("원두 선택", "디카페인 원두"), opt("추가", "샷 추가", "", SHOT), opt("추가", "바닐라 시럽")]; };
         /* 여름 메뉴의 상품 — 기본 상품 리스트를 처음 고른 점포(청담점)에도 이 상품이 들어온다 */
         function summerProducts() {
           return [
-            { name: "아메리카노", code: "PD000001", cat: "아이스 커피 › 아메리카노", price: 3300, src: "일반", soldout: false, sale: sale(), block: [], opts: AMERICANO_OPTS() },
+            /* 아메리카노 샷 추가는 이 점포에서 기본 2개로 바꿨다(상품 기본 1개) — 점포마다 기본 수량을 바꾸는 예시(데모와 같다) */
+            { name: "아메리카노", code: "PD000001", cat: "아이스 커피 › 아메리카노", price: 3300, src: "일반", soldout: false, sale: sale(), block: [], opts: [opt("원두 선택", "디카페인 원두"), opt("추가", "샷 추가", "", { max: 3, dq: 1, sdq: 2 }), opt("추가", "바닐라 시럽")] },
             { name: "카페라떼", code: "PD000002", cat: "라떼 › 카페라떼", price: 3800, src: "일반", soldout: false, sale: sale(["KIOSK"]), block: [], opts: LATTE_OPTS() },
             { name: "콜드브루", code: "PD000004", cat: "아이스 커피 › 콜드브루", price: 4500, src: "일반", soldout: true, sale: sale(), block: [], opts: [opt("얼음 양", "얼음 많이", "옵션 상품 비활성")] },
             { name: "흑당라떼", code: "PD000005", cat: "", price: 4500, src: "표준", soldout: false, sale: sale(), block: [{ why: "카테고리 미배정 — 여름 카테고리의 분류에 배정되지 않았습니다.", label: "카테고리에서 배정 ›", href: "categories.html" }], opts: [] },
@@ -652,7 +655,7 @@
               "<td>" + chips(p, p.name) + "</td>" +
               '<td class="c">' + (p.opts.length ? '<button type="button" class="spz-optbtn" aria-expanded="' + !!open + '" data-optrow="' + r.i + '"><span>›</span>옵션 ' + p.opts.length + "</button>" : '<span class="nil">-</span>') + "</td></tr>";
             if (open) p.opts.forEach(function (o, j) {
-              html += '<tr class="is-opt" data-row="' + r.i + '" data-opt="' + j + '"><td></td><td><span class="subtle">' + esc(o.grp) + " ›</span> " + esc(o.name) + (o.note ? ' <span class="badge badge--quiet">' + esc(o.note) + "</span>" : "") + (o.soldout ? ' <span class="badge badge--risk">품절</span>' : "") + "</td><td></td><td></td>" +
+              html += '<tr class="is-opt" data-row="' + r.i + '" data-opt="' + j + '"><td></td><td><span class="subtle">' + esc(o.grp) + " ›</span> " + esc(o.name) + (o.note ? ' <span class="badge badge--quiet">' + esc(o.note) + "</span>" : "") + (o.soldout ? ' <span class="badge badge--risk">품절</span>' : "") + "</td><td>" + dqCell(o, r.i, j) + "</td><td></td>" +
                 '<td class="c"><button class="toggle" type="button" aria-pressed="' + o.soldout + '" aria-label="' + esc(o.name) + ' 품절" data-sold="' + r.i + '" data-sold-opt="' + j + '"></button></td><td>' + chips(o, o.name) + "</td><td></td></tr>";
             });
             html += "</tbody>";
@@ -664,6 +667,12 @@
           S.pkey = pk;
           box.innerHTML = html;
           if ($("[data-pscroll]")) $("[data-pscroll]").scrollTop = keepTop;
+        }
+
+        /* 옵션 줄 기본 수량 — 수량 옵션만. 비우면 상품 값(placeholder), 0 이면 이 점포에서는 기본 선택 아님, 최대 수량까지. 바꾸면 바로 저장 */
+        function dqCell(o, i, j) {
+          if (!o.max) return "";
+          return '<span class="ez-unit" style="font-size: 13px"><span class="subtle">기본 수량</span><input class="input mono" data-dq="' + i + '" data-dq-opt="' + j + '" inputmode="numeric" maxlength="2" placeholder="' + o.dq + '" style="width: 44px; height: 30px; text-align: right" aria-label="' + esc(o.name) + ' 기본 수량(비우면 상품 값)" value="' + (o.sdq == null ? "" : o.sdq) + '" />개 <span class="subtle">' + (o.sdq == null ? "" : "이 점포만 바꿈 · ") + "상품 기본 " + o.dq + "개</span></span>";
         }
 
         /* ── 카테고리 분류 탭 ── */
@@ -839,7 +848,22 @@
             else { $("[data-copy-result]").hidden = true; toast(picked.length + "개 점포에 복사했습니다."); }
           }
         });
+        document.addEventListener("input", function (e) {
+          var q = e.target.closest("[data-dq]"); if (!q) return;
+          var o = prods(shown())[+q.dataset.dq].opts[+q.dataset.dqOpt];
+          q.value = q.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+          if (q.value && +q.value > o.max) q.value = o.max;
+        });
         document.addEventListener("change", function (e) {
+          var dq = e.target.closest("[data-dq]");
+          if (dq) {
+            var so2 = prods(shown())[+dq.dataset.dq].opts[+dq.dataset.dqOpt];
+            so2.sdq = dq.value === "" ? null : +dq.value;
+            var n2 = so2.sdq == null ? so2.dq : so2.sdq;
+            renderProducts();
+            toast(so2.name + (so2.sdq == null ? " 기본 수량을 상품 값(" + n2 + "개)으로 되돌렸습니다." : n2 ? " 기본 수량을 이 점포에서 " + n2 + "개로 바꿨습니다." : " 이 점포에서는 기본으로 고르지 않습니다."));
+            return;
+          }
           var pls = e.target.closest("[data-plist-select]");
           if (pls) { S.listKey = pls.value; S.picked = {}; S.open = {}; renderProducts(); return; }
           var cs = e.target.closest("[data-catlist-select]");
