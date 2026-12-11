@@ -793,7 +793,7 @@ export function ContractForm({
   // 「휴게 없음」 체크 — 켜면 휴게를 비우고(null, 휴게 시각을 보내지 않는다), 끄면 직전에 고른 시각으로 되돌린다(WHALEERP-824)
   const setNoRest = (none: boolean) => setTop("rest", none ? null : lastRest);
   // 파트타이머 표에서 한 요일의 시간을 고친다
-  const setDay = (d: Weekday, key: keyof DayTimes, value: TimeSpan) =>
+  const setDay = <K extends keyof DayTimes>(d: Weekday, key: K, value: DayTimes[K]) =>
     setForm((f) => withSchedule(f, { dayTimes: { ...f.dayTimes, [d]: { ...timesOf(f, d), [key]: value } } }));
 
   // 월급은 저장하지 않고 고용 형태별 급여 표로 셈해 보인다(현업 엑셀 견본, 2026-10-13).
@@ -810,7 +810,15 @@ export function ContractForm({
   const hourRows: PayRow[] = WEEKDAYS.map((d, i) => {
     const on = form.days.includes(d);
     const t = timesOf(form, d);
-    // 휴게 없음(null)인 요일은 휴게 시작 · 종료 모두 「-」(WHALEERP-824)
+    // 휴게 없음(null)인 요일은 휴게 시작 · 종료 모두 「-」. 파트타이머는 요일마다 [휴게 없음]을 켜고 끈다 — 끄면 위 휴게시간(휴게 없음이면 직전 시각)으로
+    // 채운다. 「월 3 h 휴게 없음 · 토 9 h 휴게 1 h」처럼 요일마다 다른 계약을 만들고 고칠 수 있게(WHALEERP-824 code-review, 2026-12-11 사용자 결정)
+    const noRest = on ? (
+      <span className="inline-flex justify-center">
+        <Checkbox label={<span className="sr-only">{`${dayLabel(d)}요일 휴게 없음`}</span>} checked={t.rest === null} onChange={(e) => setDay(d, "rest", e.target.checked ? null : (form.rest ?? lastRest))} />
+      </span>
+    ) : (
+      "-"
+    );
     const text = (v: HourMinute | undefined) => (on && v ? `${v.hour}:${v.minute}` : "-");
     const pick = (key: keyof DayTimes, end: "start" | "end", what: string) => {
       const span = t[key];
@@ -825,7 +833,7 @@ export function ContractForm({
       key: d,
       label: dayLabel(d),
       cells: partTime
-        ? [pick("work", "start", "근무 시작"), pick("work", "end", "근무 종료"), pick("rest", "start", "휴게 시작"), pick("rest", "end", "휴게 종료")]
+        ? [pick("work", "start", "근무 시작"), pick("work", "end", "근무 종료"), pick("rest", "start", "휴게 시작"), pick("rest", "end", "휴게 종료"), noRest]
         : [text(t.work.start), text(t.work.end), text(t.rest?.start), text(t.rest?.end)],
       hours: hoursUnit(day.hours),
       wage: on ? wonUnit(wageNumber) : "-",
@@ -975,14 +983,17 @@ export function ContractForm({
             header: "요일",
             width: "w-[80px]", // 요일 칸은 「주휴수당」(굵게)이 들어가는 만큼만(2026-11-19 사용자 지정)
             // 합계 줄은 요일 ~ 휴게 종료 다섯 칸을 합쳐 제목을 가운데에 — 좁은 요일 칸에 갇히고 옆 네 칸이 비어 휑했다(2026-12-02 사용자 지정)
-            span: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? 5 : undefined),
+            // 파트타이머는 휴게 없음 열이 더해져 여섯 칸(합계 줄은 파트타이머에만 있다)
+            span: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? 6 : undefined),
             // 합계 줄 이름 뒤에 작은 계산식(주휴수당 · 예상 주급 · 월급, 2026-12-07 사용자 지정)
             cell: (r: PayRow) => (PAY_SUMMARY_KEYS.has(r.key) ? <SumLabel label={r.label} formula={partTimeRowFormula(r.key, partPay.workHours)} /> : r.label),
           },
           { header: "근무 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: true, cell: cell(0) },
           { header: "근무 종료", width: partTime ? ("w-[130px]" as const) : undefined, cell: cell(1) },
           // 묶음(요일 / 근무 / 휴게 / 근로시간 · 금액) 사이에만 세로줄을 긋는다 — 정직원 표(요일 / 근무 / 휴게)도 같다(2026-11-19 사용자 지정)
-          { header: "휴게 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: true, cell: cell(2) },
+          // 파트타이머는 휴게 묶음 앞에 요일별 「휴게 없음」 체크 열(WHALEERP-824)
+          ...(partTime ? [{ header: "휴게 없음", width: "w-[90px]" as const, align: "center" as const, divider: true, cell: cell(4) }] : []),
+          { header: "휴게 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: !partTime, cell: cell(2) },
           { header: "휴게 종료", width: partTime ? ("w-[130px]" as const) : undefined, cell: cell(3) },
           ...(partTime
             ? [

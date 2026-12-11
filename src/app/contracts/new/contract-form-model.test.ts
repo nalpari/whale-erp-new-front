@@ -262,9 +262,12 @@ test("휴게 0 h(시작 = 끝)는 [휴게 없음]을 체크하라고 막는다(W
   assert.ok(p.includes("휴게가 없으면 [휴게 없음]을 체크하세요."));
   assert.equal(p.includes("휴게시간은 근무시간 안이어야 합니다."), false);
   assert.deepEqual(problems(filled({ rest: null })), []);
-  // 파트타이머 표의 한 요일만 0 h 면 막되, 표에는 체크가 없어 체크하라고 하지 않는다
+  // 파트타이머 표의 한 요일만 0 h 여도 같다 — 표에도 요일별 [휴게 없음] 체크가 있다
   const part = filled({ employmentType: "PART_TIME" });
-  assert.ok(problems({ ...part, dayTimes: { MON: { work: part.work, rest: zero } } }).includes("월요일 휴게시간은 시작과 끝이 같을 수 없습니다."));
+  assert.ok(problems({ ...part, dayTimes: { MON: { work: part.work, rest: zero } } }).includes("월요일 휴게가 없으면 [휴게 없음]을 체크하세요."));
+  // 한 요일만 휴게 없음이면 그 요일만 휴게 0 으로 센다 — 월~금 09~18(휴게 1 h) 중 월요일만 휴게 없음 → 8 × 4 + 9 = 41
+  assert.equal(weeklyHours({ ...part, dayTimes: { MON: { work: part.work, rest: null } } }), 41);
+  assert.deepEqual(problems({ ...part, dayTimes: { MON: { work: part.work, rest: null } } }).filter((m) => m.includes("휴게")), []);
 });
 
 test("주휴일은 주 15시간 이상이면 근무하지 않는 가장 뒤 요일, 미만이면 없음", () => {
