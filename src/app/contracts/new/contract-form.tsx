@@ -995,10 +995,10 @@ export function ContractForm({
           { header: "근무 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: true, cell: cell(0) },
           { header: "근무 종료", width: partTime ? ("w-[130px]" as const) : undefined, cell: cell(1) },
           // 묶음(요일 / 근무 / 휴게 / 근로시간 · 금액) 사이에만 세로줄을 긋는다 — 정직원 표(요일 / 근무 / 휴게)도 같다(2026-11-19 사용자 지정)
-          // 파트타이머는 휴게 묶음 앞에 요일별 「휴게 없음」 체크 열(WHALEERP-824)
-          ...(partTime ? [{ header: "휴게 없음", width: "w-[90px]" as const, align: "center" as const, divider: true, cell: cell(4) }] : []),
-          { header: "휴게 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: !partTime, cell: cell(2) },
+          { header: "휴게 시작", width: partTime ? ("w-[130px]" as const) : undefined, divider: true, cell: cell(2) },
           { header: "휴게 종료", width: partTime ? ("w-[130px]" as const) : undefined, cell: cell(3) },
+          // 파트타이머는 휴게 묶음 끝(휴게 시작 · 종료 뒤)에 요일별 「휴게 없음」 체크 열(WHALEERP-824, 2026-12-11 사용자 지정)
+          ...(partTime ? [{ header: "휴게 없음", width: "w-[90px]" as const, align: "center" as const, cell: cell(4) }] : []),
           ...(partTime
             ? [
                 // 근로시간 · 시급 · 소계는 오른쪽 정렬, 폭은 근로시간 < 시급 < 소계 — 시각 네 열은 드롭다운(96px)이 들어가는 130px 로 고정(2026-11-19 사용자 지정)
