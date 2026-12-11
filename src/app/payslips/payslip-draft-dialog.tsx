@@ -273,7 +273,9 @@ export function PayslipDraftButton({ month, employmentTypeLabels }: { month: str
         onConfirm={createAll}
         onCancel={() => setConfirming(false)}
       >
-        근로계약이 유효하고 아직 명세서가 없는 직원의 초안을 만듭니다. 이미 작성된 직원과 계약이 없는 직원은 건너뜁니다.
+        근로계약이 유효한 직원 중 이 달 급여명세서가 없는 직원의 명세서를 「작성 중」으로 만듭니다.
+        <br />
+        이미 작성한 직원과 근로계약이 없는 직원은 제외됩니다.
       </ConfirmDialog>
     </>
   );

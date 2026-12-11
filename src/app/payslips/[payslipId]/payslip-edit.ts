@@ -24,6 +24,44 @@ export function overTaxFreeLimitAmount(itemCode: string, amount: number | null, 
   return limit != null && amount !== null && amount > limit;
 }
 
+/**
+ * 3.3% 원천징수 금액 — 사업소득세 = 지급액계(비과세 포함) × 3%, 지방소득세 = 사업소득세 × 10%, 둘 다 10원 미만 버림(원천징수 세액 끝수 처리).
+ * 화면이 칸을 채우는 처음 값이다 — api 는 아직 계산하지 않는다(2026-12-11 통합테스트 사용자 지정). 0 보다 작은 지급액계는 0
+ */
+export function withholdingTaxes(gross: number): { income: number; local: number } {
+  const income = Math.max(0, Math.floor((gross * 3) / 1000) * 10);
+  return { income, local: localTaxOf(income) };
+}
+export const localTaxOf = (income: number) => Math.max(0, Math.floor(income / 100) * 10);
+
+export const BUSINESS_INCOME_TAX = "BUSINESS_INCOME_TAX";
+export const BUSINESS_LOCAL_INCOME_TAX = "BUSINESS_LOCAL_INCOME_TAX";
+
+/**
+ * 3.3% 두 칸을 셈한 값으로 채운 금액 글자. 사장님이 직접 고친 칸(manual)은 두고, 지방소득세는 사업소득세 칸이 고쳐졌으면 그 값의 10% 로 셈한다.
+ * 읽을 수 없는 사업소득세 글자면 지방소득세도 두지 않는다
+ */
+export function applyWithholdingTaxes(
+  lines: readonly Pick<PayslipItem, "payslipItemId" | "itemCode">[],
+  texts: ReadonlyMap<number, string>,
+  manual: ReadonlySet<number>,
+  gross: number,
+): Map<number, string> {
+  const next = new Map(texts);
+  const { income } = withholdingTaxes(gross);
+  const incomeLine = lines.find((l) => l.itemCode === BUSINESS_INCOME_TAX);
+  let incomeAmount: number | null = income;
+  if (incomeLine) {
+    if (manual.has(incomeLine.payslipItemId)) {
+      const typed = parseAmount(texts.get(incomeLine.payslipItemId) ?? "");
+      incomeAmount = typed === null || Number.isNaN(typed) ? null : typed;
+    } else next.set(incomeLine.payslipItemId, formatAmount(income));
+  }
+  const localLine = lines.find((l) => l.itemCode === BUSINESS_LOCAL_INCOME_TAX);
+  if (localLine && !manual.has(localLine.payslipItemId) && incomeAmount !== null) next.set(localLine.payslipItemId, formatAmount(localTaxOf(incomeAmount)));
+  return next;
+}
+
 /** 금액 옆에 근무시간 칸을 두는 지급 항목 — 야간 · 휴일근로수당(WHALEERP-755, 근로기준법 시행령 제27조의2 5호의 연장 · 야간 · 휴일근로 시간 수) */
 export const HOURS_ITEM_CODES: readonly string[] = ["NIGHT_WORK_PAY", "HOLIDAY_WORK_PAY"];
 export const hasHours = (item: Pick<PayslipItem, "itemCode">) => HOURS_ITEM_CODES.includes(item.itemCode);
