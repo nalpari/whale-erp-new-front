@@ -214,7 +214,7 @@ export const operationGroup = (A, v = { closed: [], hours: {}, breaks: { weekday
   const breaks =
     `<div role="group" aria-label="브레이크 타임" class="flex flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">브레이크 타임</span>` +
     `<div class="rounded-[2px] border border-erp-thead-line">${breakRow("weekday", "평일", "월~금")}${breakRow("weekend", "주말", "토 · 일")}</div>` +
-    note("선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다.") +
+    note("선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다. 자정을 넘으면 끝을 시작보다 이른 시각으로 입력합니다(예: 23:30 ~ 00:30, 그 묶음 영업 요일이 모두 익일 마감 · 24시간일 때만).") +
     `</div>`;
   // [모든 요일에 같게] — 맨 위 요일(월)의 영업 시작 · 끝을 아래 모든 요일에 복사한다(2026-11-30 사용자 지정). 24시간 · 익일 마감도 시각이라 함께 간다.
   // 맨 위 요일의 영업 시작 · 끝이 비어 있으면 복사하지 않고 안내한다.
@@ -227,7 +227,7 @@ export const operationGroup = (A, v = { closed: [], hours: {}, breaks: { weekday
     `<div class="rounded-[2px] border border-erp-thead-line">${rows}</div>` +
     `<p data-copy-msg hidden class="text-[13px] text-erp-off"></p>` +
     `<p data-hours-msg hidden class="text-[13px] text-erp-off"></p>` +
-    note("일곱 요일 모두 영업 시작 · 끝을 입력합니다. 24시간 영업은 00:00 ~ 00:00, 다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다(예: 18:00 ~ 02:00).<br>정기 휴무는 픽업오더 앱에 보여 주는 표시라 영업시간과 따로 둡니다. 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.") +
+    note("영업 시작 · 끝은 10분 단위로 입력합니다(선택). 24시간 영업은 00:00 ~ 00:00, 다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다(예: 18:00 ~ 02:00).<br>정기 휴무는 픽업오더 앱에 보여 주는 표시라 영업시간과 따로 둡니다. 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.") +
     HOURS_SCRIPT +
     `</div>`;
   return ui.formGroup("점포 운영정보", closed, hours, breaks, amenityPicker(A, v.amenities));
@@ -296,7 +296,7 @@ export const operationTable = (v = SAMPLE_OPERATION) => {
   const hourLine = DAYS.map((d) => `<span class="flex items-center gap-[12px]"><b class="w-[20px] font-medium">${d}</b>${hoursText(v.hours[d]) ?? dash}</span>`).join("");
   // 브레이크 타임은 평일 · 주말 두 값으로 따로 한 줄(2026-12-01 사용자 결정). 없으면 「없음」
   const b = v.breaks ?? { weekday: ["", ""], weekend: ["", ""] };
-  const breakVal = ([s, e]) => (s ? `${s} ~ ${e}` : '<span class="text-erp-label">없음</span>');
+  const breakVal = ([s, e]) => (s ? `${s} ~ ${e < s ? "익일 " : ""}${e}` : '<span class="text-erp-label">없음</span>');
   const breakLine = ui.detailValues([
     `<span><span class="mr-[10px] text-erp-label">평일</span>${breakVal(b.weekday)}</span>`,
     `<span><span class="mr-[10px] text-erp-label">주말</span>${breakVal(b.weekend)}</span>`,

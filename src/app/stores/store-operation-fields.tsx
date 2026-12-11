@@ -72,7 +72,7 @@ const Row = ({ children }: { children: ReactNode }) => (
 
 /**
  * 영업시간 한 요일 줄 — 「월 [07:30] ~ [21:00]」. 24시간 · 익일 마감은 따로 고르지 않고 시각으로 가른다(2026-12-10 사용자 결정, 데모 operationGroup 과 같다):
- * 00:00 ~ 00:00 이면 줄 끝에 「24시간 영업」, 끝이 시작보다 이르면 「익일 마감」을 회색으로 붙여 어떻게 읽히는지 보인다
+ * 검사를 통과한 줄만 줄 끝에 「24시간 영업」(00:00 ~ 00:00) · 「익일 마감」(끝 < 시작)을 회색으로 붙여 어떻게 읽히는지 보인다(`hoursHint`)
  */
 function HoursRow({ day, value, invalid, describedBy, disabled, onChange }: {
   day: Weekday;
@@ -157,7 +157,7 @@ export function StoreOperationGroup({
         {copyMessage && <p className="text-[13px] leading-[1.5] text-erp-off">{copyMessage}</p>}
         <FieldMessage id={messageId("hours")} message={errors.hours} />
         <Note>
-          일곱 요일 모두 영업 시작 · 끝을 10분 단위로 입력합니다. 24시간 영업은 00:00 ~ 00:00 으로 입력합니다.
+          영업 시작 · 끝은 10분 단위로 입력합니다(선택). 24시간 영업은 00:00 ~ 00:00 으로 입력합니다.
           <br />
           다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다(예: 18:00 ~ 02:00). 정기 휴무는 앱에 보여 주는 표시라 영업시간과 따로 둡니다.
         </Note>
@@ -187,7 +187,7 @@ export function StoreOperationGroup({
         </div>
         <FieldMessage id={messageId("breakWeekday")} message={errors.breakWeekday} />
         <FieldMessage id={messageId("breakWeekend")} message={errors.breakWeekend} />
-        <Note>선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다.</Note>
+        <Note>선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다. 자정을 넘으면 끝을 시작보다 이른 시각으로 입력합니다(예: 23:30 ~ 00:30, 그 묶음 영업 요일이 모두 익일 마감 · 24시간일 때만).</Note>
       </div>
 
       <AmenityPicker value={value.amenities} labels={amenityLabels} disabled={disabled} onChange={(amenities) => onChange({ ...value, amenities })} />

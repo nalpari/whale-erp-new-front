@@ -56,7 +56,7 @@ type OperationDetail = Pick<StoreDetail, "introduction" | "businessHours" | "bre
 export function operationFormOf(d: OperationDetail): OperationForm {
   const rows = (d.businessHours ?? []).filter((r) => isDay(r.dayOfWeek));
   const hours = emptyHours();
-  // 24시간이면 시각은 null 로 온다 — 칸에는 00:00 ~ 00:00 으로 둔다. 익일 마감은 끝 < 시작이라 시각만으로 드러난다
+  // 24시간이면 시각은 null 로 온다 — 칸에는 00:00 ~ 00:00 으로 둔다(표시가 시각보다 앞선다). closesNextDay 는 읽지 않고 시각(끝 < 시작)으로 다시 가른다 — api 가 둘을 맞춰 준다
   for (const r of rows) hours[r.dayOfWeek] = r.isOpen24Hours ? { ...ALL_DAY } : { start: hhmm(r.openTime), end: hhmm(r.closeTime) };
   const breakOf = (group: BreakGroup): TimeRange => {
     const given = d.breakTimes?.[group];
@@ -113,7 +113,7 @@ const hasHours = (h: TimeRange) => !hoursProblem(h) && Boolean(h.start && h.end)
 /** 줄 끝 회색 표시 — 검사를 통과한 줄만 「24시간 영업」 · 「익일 마감」(형식이 틀린 18:00 ~ 02:05 에 오류와 함께 붙지 않게) */
 export const hoursHint = (h: TimeRange) => (!hasHours(h) ? null : isAllDay(h) ? "24시간 영업" : isNextDay(h) ? "익일 마감" : null);
 /**
- * 전날 익일 마감이 오늘 영업 시작보다 늦은 첫 요일 — 일요일 다음은 월요일이다(한 주가 되풀이된다).
+ * 전날 익일 마감이 오늘 영업 시작보다 늦은 첫 요일의 오류 문구, 없으면 null — 일요일 다음은 월요일이다(한 주가 되풀이된다).
  * 오늘이 24시간이면 전날 영업에 이어 여는 것이라 보지 않는다. 마감 = 시작은 겹치지 않는다
  */
 function overnightOverlap(hours: Record<Weekday, TimeRange>): string | null {
@@ -126,22 +126,35 @@ function overnightOverlap(hours: Record<Weekday, TimeRange>): string | null {
   }
   return null;
 }
+/** 자정을 넘는 브레이크 — 끝이 시작보다 이르다(23:30 ~ 00:30). 23:00 ~ 00:00 처럼 자정에 끝나는 것도 여기 든다 */
+const crossesMidnight = (b: TimeRange) => minutesOf(b.end) < minutesOf(b.start);
 /**
- * 브레이크가 그 요일 영업시간 안인지. 24시간이면 아무 시각이나 되고, 익일 마감이면 자정 앞 구간(시작 ~ 23:50)이나
- * 자정 뒤 구간(00:00 ~ 끝)에 있으면 된다 — 브레이크 자체는 끝 > 시작이라 자정을 넘지 않는다(2026-12-10)
+ * 브레이크가 그 요일 영업시간 안인지(api breakFits 와 같다). 24시간이면 아무 시각이나 된다. 익일 마감은 저녁 구간(시작 ~ 자정)과
+ * 자정 뒤 구간(자정 ~ 끝) 두 토막이다 — 같은 날 브레이크는 둘 중 한 토막 안에, 자정을 넘는 브레이크는 시작이 저녁 구간 · 끝이
+ * 자정 뒤 구간에 들면 된다. 같은 날 마감 요일의 자정을 넘는 브레이크는 부르기 전에 막는다(2026-12-11 사용자 결정 — api 와 맞춰 받는다)
  */
 function breakInside(b: TimeRange, h: TimeRange): boolean {
   if (isAllDay(h)) return true;
   const [bs, be, hs, he] = [b.start, b.end, h.start, h.end].map(minutesOf);
-  return isNextDay(h) ? bs >= hs || be <= he : bs >= hs && be <= he;
+  if (!isNextDay(h)) return bs >= hs && be <= he;
+  return crossesMidnight(b) ? bs >= hs && be <= he : bs >= hs || be <= he;
 }
-/** 브레이크 한 묶음 — 함께 적고 끝이 시작보다 뒤 */
+/** 브레이크 한 묶음 — 함께 적고 시작과 끝이 다르다. 끝이 시작보다 이르면 자정을 넘는 브레이크라 영업시간과 견줘 본다 */
 function breakProblem(r: TimeRange, name: string): string | null {
   const format = timeProblem(r.start) ?? timeProblem(r.end);
   if (format) return format;
   if (Boolean(r.start) !== Boolean(r.end)) return `${name} 브레이크 타임은 시작 · 끝을 함께 입력해 주세요.`;
-  if (r.start && minutesOf(r.end) <= minutesOf(r.start)) return `${name} 브레이크 타임의 끝은 시작보다 뒤여야 합니다.`;
+  if (r.start && r.start === r.end) return `${name} 브레이크 타임의 시작과 끝이 같습니다.`;
   return null;
+}
+/**
+ * 24시간 요일의 자정을 넘는 브레이크는 끝부분이 다음 날 새벽이다 — 다음 날이 24시간이거나 00:00 에 열어 그 끝까지 영업해야 한다
+ * (익일 마감 요일은 자기 자정 뒤 구간이라 breakInside 가 봤다). 일요일 다음은 월요일. 끝이 00:00 이면 다음 날에 걸치지 않는다(api 와 같다)
+ */
+function nextDayCovers(b: TimeRange, day: Weekday, hours: Record<Weekday, TimeRange>): boolean {
+  if (!isAllDay(hours[day]) || b.end === "00:00") return true;
+  const next = hours[DAYS[(DAYS.indexOf(day) + 1) % DAYS.length]];
+  return isAllDay(next) || (hasHours(next) && next.start === "00:00" && minutesOf(next.end) >= minutesOf(b.end));
 }
 
 /** 칸별 오류. 모두 선택 칸이라 비어 있는 것은 오류가 아니다 — api 도 같은 규칙으로 다시 본다 */
@@ -174,8 +187,17 @@ export function validateOperation(f: OperationForm): OperationErrors {
       errors[key] = `${name} 브레이크 타임을 넣으려면 그 요일들의 영업시간이 필요합니다.`;
       continue;
     }
+    // 자정을 넘는 브레이크는 묶음의 영업 요일이 모두 익일 마감 · 24시간일 때만 받는다(문구는 api 와 같다)
+    if (crossesMidnight(b) && open.some((day) => !isAllDay(f.hours[day]) && !isNextDay(f.hours[day]))) {
+      errors[key] = `${name} 브레이크 타임의 끝은 시작보다 뒤여야 합니다. 자정을 넘는 브레이크 타임은 익일 마감 · 24시간 영업 요일에만 넣습니다.`;
+      continue;
+    }
     const outside = open.find((day) => !breakInside(b, f.hours[day]));
-    if (outside) errors[key] = `${name} 브레이크 타임은 그 요일 영업시간 안이어야 합니다(${DAY_LABEL[outside]}요일 ${hoursText(f.hours[outside])}).`;
+    if (outside) {
+      errors[key] = `${name} 브레이크 타임은 그 요일 영업시간 안이어야 합니다(${DAY_LABEL[outside]}요일 ${hoursText(f.hours[outside])}).`;
+      continue;
+    }
+    if (crossesMidnight(b) && open.some((day) => !nextDayCovers(b, day, f.hours))) errors[key] = `${name} 브레이크 타임의 끝(익일 ${b.end})이 다음 날 영업시간 밖입니다.`;
   }
   if (f.introduction.trim().length > INTRODUCTION_MAX) errors.introduction = `점포 소개는 ${INTRODUCTION_MAX}자까지입니다.`;
   return errors;
@@ -218,8 +240,8 @@ export function toOperationInput(f: OperationForm): StoreOperationInput {
 /** 상세 「정기 휴무」 — 고른 요일을 월 → 일 순서로, 없으면 「연중무휴」 */
 export const holidayText = (holidays: readonly Weekday[]) =>
   holidays.length ? DAYS.filter((d) => holidays.includes(d)).map((d) => DAY_LABEL[d]).join(", ") : "연중무휴";
-/** 시작 ~ 끝, 비었으면 null */
-export const rangeText = (r: TimeRange) => (r.start && r.end ? `${r.start} ~ ${r.end}` : null);
+/** 브레이크 「15:00 ~ 16:00」 · 자정을 넘으면 「23:30 ~ 익일 00:30」, 비었으면 null */
+export const rangeText = (r: TimeRange) => (r.start && r.end ? `${r.start} ~ ${crossesMidnight(r) ? "익일 " : ""}${r.end}` : null);
 /** 영업시간 한 요일 — 「07:30 ~ 21:00」 · 「18:00 ~ 익일 02:00」 · 「24시간 영업」, 비었으면 null(2026-12-10) */
 export const hoursText = (h: TimeRange) => (isAllDay(h) ? "24시간 영업" : h.start && h.end ? `${h.start} ~ ${isNextDay(h) ? "익일 " : ""}${h.end}` : null);
 

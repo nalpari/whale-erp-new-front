@@ -113,10 +113,10 @@
       '<div style="border: 1px solid var(--hairline); border-radius: 2px">' + rows + "</div>" +
       '<span class="err" data-copy-msg hidden></span>' +
       '<span class="err" data-hours-msg hidden></span>' +
-      '<span class="help">일곱 요일 모두 영업 시작 · 끝을 입력합니다. 24시간 영업은 00:00 ~ 00:00, 다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다(예: 18:00 ~ 02:00).<br />정기 휴무는 픽업오더 앱에 보여 주는 표시라 영업시간과 따로 둡니다. 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.</span></div>' +
+      '<span class="help">영업 시작 · 끝은 10분 단위로 입력합니다(선택). 24시간 영업은 00:00 ~ 00:00, 다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다(예: 18:00 ~ 02:00).<br />정기 휴무는 픽업오더 앱에 보여 주는 표시라 영업시간과 따로 둡니다. 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.</span></div>' +
       '<div class="field"><label>브레이크 타임</label>' +
       '<div style="border: 1px solid var(--hairline); border-radius: 2px">' + breakRow("weekday", "평일", "월~금") + breakRow("weekend", "주말", "토 · 일") + "</div>" +
-      '<span class="help">선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다.</span></div>' +
+      '<span class="help">선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다. 자정을 넘으면 끝을 시작보다 이른 시각으로 입력합니다(예: 23:30 ~ 00:30, 그 묶음 영업 요일이 모두 익일 마감 · 24시간일 때만).</span></div>' +
       '<div class="field"><label class="inline" style="justify-content: space-between">편의시설<button class="btn btn--secondary btn--sm" type="button" data-open="' + id + '" data-amenity-open>편의시설 추가</button></label>' +
       '<div class="inline" style="gap: 6px; flex-wrap: wrap" data-amenity-chips></div>' +
       '<span class="help" data-amenity-none>고른 편의시설이 없습니다. [편의시설 추가]로 고르세요.</span></div>' +
