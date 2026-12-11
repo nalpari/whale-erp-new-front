@@ -12,6 +12,7 @@ import {
   payslipListApiSearch,
   payslipTotals,
   previousMonth,
+  recalcToastText,
   segmentsText,
   sendTogetherCount,
   shiftMonth,
@@ -331,4 +332,13 @@ test("api 쿼리 — 상단 범위: 점포 하나는 storeIds, 직영 · 가맹�
   assert.equal(payslipListApiSearch({ ...base, scope: { type: "FRANCHISE" } }), "month=2026-09&storeTypes=FRANCHISE&page=1&pageSize=20");
   assert.equal(payslipListApiSearch({ ...base, scope: { type: "ALL" } }), "month=2026-09&page=1&pageSize=20");
   assert.equal(payslipListApiSearch({ ...base, storesCleared: true, scope: { type: "DIRECT" } }), "month=2026-09&page=1&pageSize=20");
+});
+
+test("다시 계산 토스트 — 장 수가 늘면 나눔, 늘지 않은 needsSplit 장은 계약에 맞춤, 그 밖은 지금 문구(WHALEERP-821)", () => {
+  assert.equal(recalcToastText(true, 0, 2), "고용 형태별로 명세서를 나눴습니다.");
+  assert.equal(recalcToastText(true, 2, 3), "고용 형태별로 명세서를 나눴습니다.");
+  assert.equal(recalcToastText(true, 0, 0), "근로계약에 맞게 다시 계산했습니다.");
+  assert.equal(recalcToastText(true, 2, 2), "근로계약에 맞게 다시 계산했습니다.");
+  assert.equal(recalcToastText(false, 0, 0), "출퇴근으로 다시 계산했습니다.");
+  assert.equal(recalcToastText(false, 2, 2), "출퇴근으로 다시 계산했습니다.");
 });

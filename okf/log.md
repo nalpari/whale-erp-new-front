@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-11
+* **Update**: [급여명세서](/screens/payslips.md) — `needsSplit` 문구를 경우별로(2026-12-11 사용자 결정, api 결정 14): 위쪽 띠 · 상태 칸 「근로계약과 고용 형태가 맞지 않아 …」, 다시 계산 확인창 「계약에 맞춰 다시 계산합니다. …」, 성공 토스트는 응답의 같은 달 장 수로 「나눴습니다」 · 「근로계약에 맞게 다시 계산했습니다」 · 기존 문구를 가름(`recalcToastText`, 다시 계산 action 이 응답 장 수를 돌려줌)
 * **Update**: [급여명세서](/screens/payslips.md) — api staryu `needsSplit` 설명 변경(결정 14 — 유일 구간의 형태가 장 형태와 달라도 true)으로 생성 타입을 다시 만듦, 타입 · 화면 변경 없음. [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
 * **Update**: [급여명세서](/screens/payslips.md) — api staryu 설명 수정 뒤 생성 타입을 다시 만듦(목록 `isSplit` 설명 두 줄만 바뀜 — 가린 줄은 기간을 그 달 1일 ~ 말일로 싣고 늘 false. 목록 묶음 판정 `continuesPrevious` 는 이미 가린 줄을 묶지 않아 화면 변경 없음). [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
 * **Update**: [급여명세서](/screens/payslips.md) — PR #380 리뷰 반영: [합계로 나눠 넣기] 미리 보기도 실패하면 미리 보기를 지우고 상세를 다시 받음, 미리 보기 열쇠에 같은 달 장의 payslipId · updatedAt 을 넣어 다른 장이 저장되거나 장이 바뀌면 [넣기]가 꺼짐

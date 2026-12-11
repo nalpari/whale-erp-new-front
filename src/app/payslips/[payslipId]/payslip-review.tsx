@@ -16,9 +16,11 @@ import {
   monthLabel,
   itemAmount,
   NEEDS_SPLIT_CONFIRM_TEXT,
+  NEEDS_SPLIT_RECALC_TEXT,
   NEEDS_SPLIT_TEXT,
   parseAmount,
   payslipTotals,
+  recalcToastText,
   sendTogetherCount,
   splitLabel,
   splitShareText,
@@ -529,7 +531,8 @@ export function PayslipReview({
       : null;
 
   /** api 를 부르고, 성공하면 확인창을 닫고 알린 뒤 상세를 다시 받는다. 실패하면 확인창에 남기고(onFail 이 있으면 부르고), 결과를 모르면 상세도 다시 받는다. */
-  const run = (call: () => Promise<{ ok: true } | EditFailure>, done: string, onFail?: () => void) =>
+  // done 은 토스트 글자 — 성공 결과로 정하는 경우(다시 계산)는 함수로 받는다
+  const run = <R extends { ok: true }>(call: () => Promise<R | EditFailure>, done: string | ((result: R) => string), onFail?: () => void) =>
     startBusy(async () => {
       const result = await callAction(call);
       if (!result.ok) {
@@ -540,7 +543,7 @@ export function PayslipReview({
       }
       setDialog(null);
       setNotice(null);
-      toast(done);
+      toast(typeof done === "string" ? done : done(result));
       router.refresh();
     });
   const save = () => {
@@ -773,7 +776,7 @@ export function PayslipReview({
             // [출퇴근 기록 확인]은 뺐다 — 오른쪽 「검토 사유」 줄마다 할 일 링크(출퇴근 기록 보기 등)가 있다(2026-11-19 사용자 지정)
           />
         )}
-        {/* 고용 형태가 섞였는데 아직 나누지 않은 명세서(옛 명세서 · 작성 뒤 계약 변경) — 다시 계산이 나눈다(WHALEERP-821) */}
+        {/* 근로계약과 고용 형태가 맞지 않는 명세서(섞였는데 아직 나누지 않음 · 유일 구간의 형태가 다름) — 다시 계산이 나누거나 맞춘다(WHALEERP-821) */}
         {payslip.needsSplit && <Band risk title={NEEDS_SPLIT_TEXT} />}
         {notice && <Band title={notice} />}
         {siblingsCard}
@@ -1005,9 +1008,12 @@ export function PayslipReview({
         title="출퇴근으로 다시 계산하시겠습니까?"
         confirmLabel="다시 계산"
         busy={busy}
-        // 나누지 않은 섞인 명세서는 다시 계산이 고용 형태별로 나눈다(WHALEERP-821)
+        // needsSplit 장은 다시 계산이 나누거나 형태를 계약에 맞춘다 — 응답의 같은 달 장 수가 늘었는지로 토스트를 가른다(WHALEERP-821)
         onConfirm={() =>
-          run(() => recalculate(payslip.payslipId, payslip.updatedAt), payslip.needsSplit ? "고용 형태별로 명세서를 나눴습니다." : "출퇴근으로 다시 계산했습니다.")
+          run(
+            () => recalculate(payslip.payslipId, payslip.updatedAt),
+            (result) => recalcToastText(payslip.needsSplit, payslip.siblings?.length ?? 0, result.siblingCount),
+          )
         }
         onCancel={close}
       >
@@ -1016,7 +1022,7 @@ export function PayslipReview({
           {payslip.periodStartDate} ~ {payslip.periodEndDate.slice(5)} 출퇴근 기록을 기준으로 기본급·주휴수당·연장근로수당을 다시 계산합니다.
         </p>
         <p className="mt-[6px]">직접 수정한 금액과 임시저장하지 않은 내용은 초기화됩니다.</p>
-        {payslip.needsSplit && <p className="mt-[6px]">급여 기간 중 고용 형태가 바뀌어 고용 형태별로 명세서를 나눕니다.</p>}
+        {payslip.needsSplit && <p className="mt-[6px]">{NEEDS_SPLIT_RECALC_TEXT}</p>}
         {failureText}
       </ConfirmDialog>
       <ConfirmDialog

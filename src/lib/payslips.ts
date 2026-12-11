@@ -214,10 +214,24 @@ export const isWithholdingLocked = (payslip: Pick<PayslipDetail, "employmentType
 
 /** 3.3% 를 켤 수 없는 장의 안내(WHALEERP-821) — 잠긴 스위치 아래, 켜진 채 남은 옛 명세서도 같은 문장 */
 export const WITHHOLDING_LOCKED_TEXT = "4대보험 가입 근로계약이라 근로소득으로 공제합니다(3.3% 원천징수를 적용할 수 없습니다).";
-/** 아직 나누지 않은 섞인 명세서(needsSplit)의 위쪽 안내 */
-export const NEEDS_SPLIT_TEXT = "출퇴근으로 다시 계산을 누르면 고용 형태별로 명세서를 나눕니다.";
-/** needsSplit 일 때 요약 띠 「상태」 칸의 [확정] 막힘 안내 — api 422 PAYSLIP_NEEDS_SPLIT 문장과 같다(2026-12-11 사용자 결정) */
-export const NEEDS_SPLIT_CONFIRM_TEXT = "고용 형태가 바뀐 달입니다. 「출퇴근으로 다시 계산」으로 명세서를 나눈 뒤 확정해 주세요.";
+/**
+ * needsSplit 의 위쪽 띠 — 장 기간에 고용 형태가 섞였거나(나눈다) 유일한 구간의 형태가 장 형태와 달라(형태를 맞춘다, api 결정 14) 확정할 수 없다.
+ * 다시 계산이 어느 쪽인지 정하므로 두 경우를 한 문장으로 말한다(2026-12-11 사용자 결정)
+ */
+export const NEEDS_SPLIT_TEXT = "근로계약과 고용 형태가 맞지 않아 확정할 수 없습니다. [출퇴근으로 다시 계산]으로 계약에 맞춰 주세요(고용 형태가 바뀐 달이면 명세서를 나눕니다).";
+/** needsSplit 일 때 요약 띠 「상태」 칸의 [확정] 막힘 안내 — 위 띠와 같은 뜻의 짧은 글자. 확정을 누르면 api 422 PAYSLIP_NEEDS_SPLIT 문장이 따로 온다 */
+export const NEEDS_SPLIT_CONFIRM_TEXT = "근로계약과 고용 형태가 맞지 않습니다. [출퇴근으로 다시 계산]으로 맞춘 뒤 확정해 주세요.";
+/** needsSplit 장의 다시 계산 확인 창 문장 */
+export const NEEDS_SPLIT_RECALC_TEXT = "계약에 맞춰 다시 계산합니다. 고용 형태가 바뀐 달이면 명세서를 나눕니다.";
+
+/**
+ * 다시 계산 성공 토스트 — 같은 달 장 수(siblings 길이, 나누지 않은 장은 0)가 전보다 늘었으면 나눈 것, 늘지 않았는데 needsSplit 이었으면 형태만
+ * 계약에 맞춘 것(api 결정 14), needsSplit 이 아니던 장은 지금처럼(2026-12-11 사용자 결정)
+ */
+export function recalcToastText(wasNeedsSplit: boolean, siblingsBefore: number, siblingsAfter: number): string {
+  if (siblingsAfter > siblingsBefore) return "고용 형태별로 명세서를 나눴습니다.";
+  return wasNeedsSplit ? "근로계약에 맞게 다시 계산했습니다." : "출퇴근으로 다시 계산했습니다.";
+}
 
 /**
  * [확정]을 끄는 까닭 — 저장된 값 기준. 나누지 않은 섞인 명세서(needsSplit, 422 PAYSLIP_NEEDS_SPLIT)면 "needsSplit", 3.3% 를 켤 수 없는 장인데 켜진 채
