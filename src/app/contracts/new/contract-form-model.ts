@@ -237,12 +237,13 @@ export function withSchedule(f: ContractForm, patch: Partial<Pick<ContractForm, 
 }
 
 /**
- * 위 「휴게 없음」 체크를 켜고 끈다(rest: null 이면 켬). 휴게는 모든 요일에 같게 맞추되, 파트타이머가 표에서 요일마다 고친 근무시간은 그대로 둔다 —
- * 휴게만 바꿨는데 요일별 근무시간이 위 값으로 덮여 소정근로시간 · 급여가 바뀌지 않게(WHALEERP-824, PR-Agent 지적).
+ * 위 「휴게 없음」 체크를 켜고 끈다(rest: null 이면 켬). 위 휴게와 같은 휴게를 쓰던 요일만 함께 바꾸고, 파트타이머가 표에서 요일마다 따로 정한
+ * 휴게와 요일별 근무시간은 그대로 둔다 — 휴게 체크 하나로 다른 요일의 저장된 휴게 · 근무시간 · 급여가 바뀌지 않게(WHALEERP-824, PR-Agent 지적).
+ * 켜기 전 값을 기록해 되돌리지 않는다 — 화면을 연 때 · 템플릿 · 요일 체크와 섞이면 기록이 낡거나 덮였다(2026-12-11 사용자 결정)
  */
-export function withNoRest(f: ContractForm, rest: TimeSpan | null, restore: Partial<Record<Weekday, TimeSpan | null>> = {}): ContractForm {
-  // restore — 체크를 풀 때 켜기 직전의 요일별 휴게. 켰다 끄면 요일마다 달랐던 휴게가 그대로 돌아온다(PR-Agent 지적)
-  const dayTimes = Object.fromEntries(Object.entries(f.dayTimes).map(([d, t]) => [d, { ...t, rest: d in restore ? restore[d as Weekday]! : rest }]));
+export function withNoRest(f: ContractForm, rest: TimeSpan | null): ContractForm {
+  const followsTop = (t: DayTimes) => JSON.stringify(t.rest) === JSON.stringify(f.rest);
+  const dayTimes = Object.fromEntries(Object.entries(f.dayTimes).map(([d, t]) => [d, followsTop(t) ? { ...t, rest } : t]));
   return withSchedule(f, { rest, dayTimes });
 }
 

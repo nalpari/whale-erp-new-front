@@ -58,6 +58,7 @@ import {
   UNDER_15_ANNUAL_LEAVE_TERMS,
   UNDER_15_SEVERANCE_PAY_TERMS,
   type Weekday,
+  type DayTimes,
 } from "./contract-form-model.ts";
 
 /** 문장만 — 칸 매핑은 problemsByField 테스트가 본다 */
@@ -267,9 +268,13 @@ test("위 「휴게 없음」 체크는 요일별 근무시간을 두고 휴게�
   assert.equal(weeklyHours(none), 5); // 월 3 + 수 2
   const back = withNoRest(none, part.rest);
   assert.deepEqual(back.dayTimes.WED, { work: wed, rest: part.rest });
-  // 켜기 직전의 요일별 휴게를 넘기면 그 값으로 되돌린다 — 수요일만 30분이던 휴게
-  const half = { start: { hour: "10", minute: "30" }, end: { hour: "11", minute: "00" } } as const;
-  assert.deepEqual(withNoRest(none, part.rest, { WED: half }).dayTimes.WED, { work: wed, rest: half });
+  // 요일마다 따로 정한 휴게는 건드리지 않는다 — 월 휴게 없음(위 칸) · 토 14~22 휴게 18~19 계약을 열고 위 체크를 풀어도 토요일은 그대로
+  const sat: DayTimes = { work: { start: { hour: "14", minute: "00" }, end: { hour: "22", minute: "00" } }, rest: { start: { hour: "18", minute: "00" }, end: { hour: "19", minute: "00" } } };
+  const opened = { ...part, rest: null, days: ["MON", "SAT"] as Weekday[], dayTimes: { MON: { work: part.work, rest: null }, SAT: sat } };
+  const unchecked = withNoRest(opened, part.rest);
+  assert.deepEqual(unchecked.dayTimes.MON?.rest, part.rest);
+  assert.deepEqual(unchecked.dayTimes.SAT, sat);
+  assert.deepEqual(withNoRest(opened, null).dayTimes.SAT, sat);
 });
 
 test("휴게 0 h(시작 = 끝)는 [휴게 없음]을 체크하라고 막는다(WHALEERP-824)", () => {

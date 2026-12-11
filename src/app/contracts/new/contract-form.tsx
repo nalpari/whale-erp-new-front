@@ -546,8 +546,6 @@ export function ContractForm({
   // 체크뿐 아니라 템플릿 불러오기로 휴게 없음이 되어도 직전 값을 잃지 않게, 휴게 값이 바뀔 때마다 남긴다(리뷰 반영)
   const [lastRest, setLastRest] = useState<TimeSpan>(() => form.rest ?? (initialForm().rest as TimeSpan));
   if (form.rest && form.rest !== lastRest) setLastRest(form.rest);
-  // 「휴게 없음」(위 칸 · 표 요일)을 켜기 직전의 요일별 휴게 — 끄면 이 값으로 되돌려, 켰다 끄기만 해도 요일 휴게가 바뀌지 않게(PR-Agent 지적)
-  const [dayRests, setDayRests] = useState<Partial<Record<Weekday, TimeSpan | null>>>({});
   // 고칠 때마다 주 15시간 미만 · 이상이 바뀌면 연차 · 퇴직금 기본 문구를 맞춘다 — 직전 조건의 자동 문구일 때만(withAutoFields, 2026-12-07 사용자 지정 · ip-code-review)
   const setForm = (update: Form | ((f: Form) => Form)) =>
     setFormRaw((prev) => withAutoFields(typeof update === "function" ? update(prev) : update));
@@ -795,15 +793,9 @@ export function ContractForm({
   const setTop = <K extends "work" | "rest">(key: K, value: Form[K]) => setForm((f) => withSchedule(f, { [key]: value, dayTimes: {} }));
   // 「휴게 없음」 체크 — 켜면 휴게를 비우고(null, 휴게 시각을 보내지 않는다), 끄면 직전에 고른 시각으로 되돌린다(WHALEERP-824)
   // 요일별로 고친 근무시간은 그대로 두고 휴게만 모든 요일에 맞춘다 — 휴게만 바꿨는데 근무시간 · 급여가 바뀌지 않게(PR-Agent 지적)
-  const setNoRest = (none: boolean) => {
-    if (none) setDayRests(Object.fromEntries(Object.entries(form.dayTimes).map(([d, t]) => [d, t.rest])));
-    setForm((f) => (none ? withNoRest(f, null) : withNoRest(f, lastRest, dayRests)));
-  };
-  // 표 요일의 「휴게 없음」 — 풀면 그 요일의 직전 휴게, 없으면 위 휴게시간(위도 없음이면 직전 시각)
-  const setDayNoRest = (d: Weekday, none: boolean, current: TimeSpan | null) => {
-    if (none) setDayRests((m) => ({ ...m, [d]: current }));
-    setDay(d, "rest", none ? null : (dayRests[d] ?? form.rest ?? lastRest));
-  };
+  const setNoRest = (none: boolean) => setForm((f) => withNoRest(f, none ? null : lastRest));
+  // 표 요일의 「휴게 없음」 — 풀면 위 휴게시간(위도 없음이면 직전 시각)으로 채운다. 근무시간 밖이면 저장 때 막혀 고친다(2026-12-11 사용자 결정)
+  const setDayNoRest = (d: Weekday, none: boolean) => setDay(d, "rest", none ? null : (form.rest ?? lastRest));
   // 파트타이머 표에서 한 요일의 시간을 고친다
   const setDay = <K extends keyof DayTimes>(d: Weekday, key: K, value: DayTimes[K]) =>
     setForm((f) => withSchedule(f, { dayTimes: { ...f.dayTimes, [d]: { ...timesOf(f, d), [key]: value } } }));
@@ -826,7 +818,7 @@ export function ContractForm({
     // 채운다. 「월 3 h 휴게 없음 · 토 9 h 휴게 1 h」처럼 요일마다 다른 계약을 만들고 고칠 수 있게(WHALEERP-824 code-review, 2026-12-11 사용자 결정)
     const noRest = on ? (
       <span className="inline-flex justify-center">
-        <Checkbox label={<span className="sr-only">{`${dayLabel(d)}요일 휴게 없음`}</span>} checked={t.rest === null} onChange={(e) => setDayNoRest(d, e.target.checked, t.rest)} />
+        <Checkbox label={<span className="sr-only">{`${dayLabel(d)}요일 휴게 없음`}</span>} checked={t.rest === null} onChange={(e) => setDayNoRest(d, e.target.checked)} />
       </span>
     ) : (
       "-"
