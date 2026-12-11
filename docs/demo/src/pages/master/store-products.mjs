@@ -10,13 +10,15 @@
 // 목업 전용(목업 권한 · 목업 상태 줄, 보완안 · 1팀 작업 배지, 경로 표시, Q9 · 쟁점 3 꼬리표, 안내 · 도움말 문단)은 옮기지 않았다.
 // 동작(점포 찾기 · 상품 방식 · 기간 줄 더하기 · 빼기 · 기간 상태 · 오류 다시 셈, 판매 채널 칩 · 품절 · 노출 다시 셈, 상품 거르기 · 일괄 처리,
 // 옵션 펼치기, 카테고리 분류 사용)은 끝의 인라인 스크립트가 한다. 오늘은 목업과 같이 2026-11-30 으로 둔다.
+// 수량 옵션의 기본 수량(2026-12-10 사용자 지정)은 상품 등록 · 수정에서 정한 값을 따르고, 옵션 줄에서 이 점포만 바꿀 수 있다(0 = 이 점포에서는 기본 선택 아님,
+// 비우면 상품 값을 따른다, 최대 수량까지). 품절처럼 바로 저장하고 다른 상품 리스트의 같은 옵션 줄도 함께 바뀐다.
 import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import { kv, storePicker, tag, warnBand } from "../../config-parts.mjs";
 import { req } from "../../biz-form.mjs";
 import { noticeBand } from "../../store-parts.mjs";
 import { STORES, erpHeader } from "../../site.mjs";
-import { PRICE_LISTS, PRODUCT_LISTS, href, nil, productHref, productOf, won } from "../../master-parts.mjs";
+import { PRICE_LISTS, PRODUCT_LISTS, PRODUCT_OPTIONS, href, nil, optionOf, productHref, productOf, won } from "../../master-parts.mjs";
 
 const TODAY = "2026-11-30";
 const CH = ["POS", "KIOSK", "테이블오더", "픽업오더", "QR오더"];
@@ -84,13 +86,24 @@ function visOf(blocked, offs, total) {
 }
 
 // ── 자료 ──
-const prod = (code, price, src, cat, more = {}) => ({ code, name: productOf(code)[1], sample: productOf(code)[8], price, src, cat, sold: false, offs: [], block: [], opts: [], ...more });
-const opt = (grp, name, note = "") => ({ grp, name, note, sold: false, offs: [] });
+// 옵션 줄의 최대 수량 · 상품 기본 수량은 상품 옵션(master-parts PRODUCT_OPTIONS)에서 읽는다 — max 0 이면 수량 옵션이 아니다
+const qtyOf = (code, o) => {
+  const hit = (PRODUCT_OPTIONS[code] ?? []).find((st) => st.name === o.grp)?.opts.find(([c]) => optionOf(c)[0] === o.name);
+  return { max: hit?.[1] ?? 0, dq: hit?.[2] ?? 0 };
+};
+const prod = (code, price, src, cat, more = {}) => {
+  const p = { code, name: productOf(code)[1], sample: productOf(code)[8], price, src, cat, sold: false, offs: [], block: [], opts: [], ...more };
+  p.opts = p.opts.map((o) => ({ ...qtyOf(code, o), ...o }));
+  return p;
+};
+// sdq = 이 점포에서 바꾼 기본 수량(null 이면 상품 값을 따른다)
+const opt = (grp, name, note = "", sdq = null) => ({ grp, name, note, sold: false, offs: [], sdq });
 const LATTE_OPTS = () => [opt("추가", "샷 추가"), opt("추가", "바닐라 시럽")];
 const AMERICANO_OPTS = () => [opt("원두 선택", "디카페인 원두"), opt("추가", "샷 추가"), opt("추가", "바닐라 시럽")];
 // 여름 메뉴의 상품(을지로점). 가격은 일반 가격 리스트 「역세권가」 값, 표준은 표준가격 그대로
 const summerProducts = (R) => [
-  prod("PD000001", 3300, "일반", "아이스 커피 › 아메리카노", { opts: AMERICANO_OPTS() }),
+  // 을지로점은 아메리카노 샷 추가를 기본 2개로 바꿨다(상품 기본 1개) — 점포마다 기본 수량을 바꾸는 예시
+  prod("PD000001", 3300, "일반", "아이스 커피 › 아메리카노", { opts: [opt("원두 선택", "디카페인 원두"), opt("추가", "샷 추가", "", 2), opt("추가", "바닐라 시럽")] }),
   prod("PD000002", 3800, "일반", "라떼 › 카페라떼", { offs: ["KIOSK"], opts: LATTE_OPTS() }),
   prod("PD000004", 4500, "일반", "아이스 커피 › 콜드브루", { sold: true, opts: [opt("얼음 양", "얼음 많이", "옵션 상품 비활성")] }),
   prod("PD000005", 4500, "표준", "", { block: [["카테고리 미배정 — 여름 카테고리의 분류에 배정되지 않았습니다.", "카테고리에서 배정 ›", href(R, "categories.html")]] }),
@@ -261,6 +274,12 @@ const STATE_HTML = { "진행 중": ui.badge("on", "진행 중"), 예정: tag("�
 // 노출 — 노출은 파랑, 일부 안 보임은 회색 꼬리표, 안 보임은 회색 배지(줄 왼쪽 빨간 선으로 손볼 줄임을 보인다)
 const VIS_HTML = { ok: ui.badge("on", "노출"), part: tag("일부 안 보임"), hide: ui.badge("closed", "안 보임") };
 const SOLD = ui.badge("off", "품절");
+// 옵션 줄의 기본 수량 칸 — 수량 옵션만. 비우면 상품 값(placeholder), 바꾸면 옆 글이 「이 점포만 · 상품 기본 N개」가 된다
+const dqNote = (o) => (o.sdq == null ? `상품 기본 ${o.dq}개` : `이 점포만 바꿈 · 상품 기본 ${o.dq}개`);
+const dqCell = (o) =>
+  o.max > 0
+    ? `<div class="flex items-center gap-[6px] text-[13px] text-erp-ink"><span class="font-medium text-erp-label">기본 수량</span><span class="w-[44px]"><input data-dq data-dq-max="${o.max}" data-dq-base="${o.dq}" inputmode="numeric" maxlength="2" placeholder="${o.dq}" aria-label="${o.name} 기본 수량(비우면 상품 값)" value="${o.sdq ?? ""}" autocomplete="off" class="${ui.FIELD_BOX} h-[30px] pl-[8px] pr-[8px] text-right"></span>개<span data-dq-note class="text-erp-label">${dqNote(o)}</span></div>`
+    : "";
 
 // 판매 채널 칩 — 누르면 켜고 끈다(바로 저장). 끈 채널은 회색 바탕에 줄을 긋는다
 const chip = (c, on, name) =>
@@ -453,7 +472,7 @@ const productsPanel = (A, R, st, role) => {
         .map(
           (o) =>
             `<tr data-opt-of="${i}" data-sync="${list === "std" ? "std|" : ""}${p.code}|${o.grp}|${o.name}" data-name="${p.name} ${o.name}" hidden class="border-b border-erp-thead-line bg-erp-thead-bg"><td></td>` +
-            `<td class="h-[46px] px-[10px] text-left"><span class="flex items-center gap-[6px]"><span class="text-erp-label">└ ${o.grp} ›</span>${o.name}${o.note ? tag(o.note) : ""}<span data-soldtag${o.sold ? "" : " hidden"}>${SOLD}</span></span></td><td></td><td></td>` +
+            `<td class="h-[46px] px-[10px] text-left"><span class="flex items-center gap-[6px]"><span class="text-erp-label">└ ${o.grp} ›</span>${o.name}${o.note ? tag(o.note) : ""}<span data-soldtag${o.sold ? "" : " hidden"}>${SOLD}</span></span></td><td class="px-[10px] text-left">${dqCell(o)}</td><td></td>` +
             `<td class="text-center">${sw(sr(`${o.name} 품절`), o.sold, "data-sold")}</td><td class="px-[10px] py-[8px]">${chips(o)}</td><td></td></tr>`,
         )
         .join("");
@@ -882,7 +901,22 @@ function client() {
         apply();
       }
     });
+    // 기본 수량 — 숫자만, 최대 수량까지. 바꾸면 바로 저장하고 다른 상품 리스트의 같은 옵션 줄도 맞춘다
+    pt.addEventListener("input", (e) => {
+      const q = e.target.closest("[data-dq]");
+      if (!q) return;
+      q.value = q.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+      if (q.value && +q.value > +q.dataset.dqMax) q.value = q.dataset.dqMax;
+    });
+    const dqText = (q) => (q.value === "" ? "상품 기본 " + q.dataset.dqBase + "개" : "이 점포만 바꿈 · 상품 기본 " + q.dataset.dqBase + "개");
     pt.addEventListener("change", (e) => {
+      const q = e.target.closest("[data-dq]");
+      if (q) {
+        const tr = q.closest("tr");
+        $$("[data-sync]", pt).filter((o) => o.dataset.sync === tr.dataset.sync).forEach((o) => { const x = $("[data-dq]", o); x.value = q.value; $("[data-dq-note]", o).textContent = dqText(x); });
+        const n = q.value === "" ? +q.dataset.dqBase : +q.value;
+        return toast(tr.dataset.name + (q.value === "" ? " 기본 수량을 상품 값(" + n + "개)으로 되돌렸습니다." : n ? " 기본 수량을 이 점포에서 " + n + "개로 바꿨습니다." : " 이 점포에서는 기본으로 고르지 않습니다."));
+      }
       const s = e.target.closest("[data-sold]");
       if (s) {
         const tr = s.closest("tr");

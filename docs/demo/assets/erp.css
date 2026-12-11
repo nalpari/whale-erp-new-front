@@ -2002,8 +2002,8 @@
   .grid-cols-\[minmax\(0\,1fr\)_auto\] {
     grid-template-columns: minmax(0,1fr) auto;
   }
-  .grid-cols-\[minmax\(200px\,1fr\)_150px_120px_64px_48px_26px\] {
-    grid-template-columns: minmax(200px,1fr) 150px 120px 64px 48px 26px;
+  .grid-cols-\[minmax\(200px\,1fr\)_150px_220px_64px_48px_26px\] {
+    grid-template-columns: minmax(200px,1fr) 150px 220px 64px 48px 26px;
   }
   .grid-cols-\[minmax\(max-content\,7fr\)_13fr\] {
     grid-template-columns: minmax(max-content,7fr) 13fr;

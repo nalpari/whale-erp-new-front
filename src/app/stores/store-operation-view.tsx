@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { DetailTable, DetailValues } from "@/components/common";
 import { labelOf, type EnumValue } from "@/lib/enums";
-import { BREAK_GROUP_LABEL, DAYS, DAY_LABEL, holidayText, rangeText, type OperationForm } from "@/lib/store-operation";
+import { BREAK_GROUP_LABEL, DAYS, DAY_LABEL, holidayText, hoursText, rangeText, type OperationForm } from "@/lib/store-operation";
 import type { StoreAmenity } from "@/lib/store-types";
 
 // 편의시설 아이콘 — 한글은 GET /enums/StoreAmenity 에서 받고, 아이콘은 화면이 값마다 갖는다(공통코드가 아닌 까닭, okf stores.md).
@@ -68,7 +68,7 @@ export function StoreOperationTable({ operation, amenityLabels }: { operation: O
               {DAYS.map((day) => (
                 <span key={day} className="flex items-center gap-[12px]">
                   <b className="w-[20px] font-medium">{DAY_LABEL[day]}</b>
-                  {rangeText(operation.hours[day]) ?? muted("-")}
+                  {hoursText(operation.hours[day]) ?? muted("-")}
                 </span>
               ))}
             </span>

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>점포 상품 관리 · 상품 없음 · Whale ERP 데모</title>
-<link rel="stylesheet" href="../assets/erp.css?v=fafc7a54">
-<script src="../assets/erp.js?v=fafc7a54" defer></script>
+<link rel="stylesheet" href="../assets/erp.css?v=e018a2d9">
+<script src="../assets/erp.js?v=e018a2d9" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=REM:wght@800&display=swap">
 </head>
 <body>
@@ -366,7 +366,22 @@ function visOf(blocked, offs, total) {
         apply();
       }
     });
+    // 기본 수량 — 숫자만, 최대 수량까지. 바꾸면 바로 저장하고 다른 상품 리스트의 같은 옵션 줄도 맞춘다
+    pt.addEventListener("input", (e) => {
+      const q = e.target.closest("[data-dq]");
+      if (!q) return;
+      q.value = q.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+      if (q.value && +q.value > +q.dataset.dqMax) q.value = q.dataset.dqMax;
+    });
+    const dqText = (q) => (q.value === "" ? "상품 기본 " + q.dataset.dqBase + "개" : "이 점포만 바꿈 · 상품 기본 " + q.dataset.dqBase + "개");
     pt.addEventListener("change", (e) => {
+      const q = e.target.closest("[data-dq]");
+      if (q) {
+        const tr = q.closest("tr");
+        $$("[data-sync]", pt).filter((o) => o.dataset.sync === tr.dataset.sync).forEach((o) => { const x = $("[data-dq]", o); x.value = q.value; $("[data-dq-note]", o).textContent = dqText(x); });
+        const n = q.value === "" ? +q.dataset.dqBase : +q.value;
+        return toast(tr.dataset.name + (q.value === "" ? " 기본 수량을 상품 값(" + n + "개)으로 되돌렸습니다." : n ? " 기본 수량을 이 점포에서 " + n + "개로 바꿨습니다." : " 이 점포에서는 기본으로 고르지 않습니다."));
+      }
       const s = e.target.closest("[data-sold]");
       if (s) {
         const tr = s.closest("tr");

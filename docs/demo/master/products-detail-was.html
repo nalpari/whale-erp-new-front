@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>상품 상세 · 활성화했다가 비활성 · Whale ERP 데모</title>
-<link rel="stylesheet" href="../assets/erp.css?v=fafc7a54">
-<script src="../assets/erp.js?v=fafc7a54" defer></script>
+<link rel="stylesheet" href="../assets/erp.css?v=e018a2d9">
+<script src="../assets/erp.js?v=e018a2d9" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=REM:wght@800&display=swap">
 </head>
 <body>
@@ -54,14 +54,16 @@
   const total = () => {
     let sum = +pv.dataset.base;
     pv.querySelectorAll("input:checked").forEach((i) => (sum += +i.dataset.price));
-    pv.querySelectorAll("[data-pvq]").forEach((q) => { if (+q.querySelector("[data-n]").textContent > 0) sum += +q.dataset.price; });
+    // 기본 수량이 있으면 넘겨 더한 개수만큼 추가 가격을 더하고(기본 수량 밑으로 내려도 줄지 않는다), 없으면 한 번
+    pv.querySelectorAll("[data-pvq]").forEach((q) => { const n = +q.querySelector("[data-n]").textContent; if (n > 0) sum += +q.dataset.price * (+q.dataset.per ? Math.max(0, n - q.dataset.per) : 1); });
     pv.querySelector("[data-total]").textContent = won(sum);
   };
-  const setQty = (q, n) => {
+  // force — 단일선택 SET 에서 다른 옵션을 골라 비울 때는 기본 수량이 있어도 0 으로
+  const setQty = (q, n, force) => {
     const max = +q.dataset.max;
-    n = Math.max(0, Math.min(max, n));
+    n = Math.max(force ? 0 : +q.dataset.min, Math.min(max, n));
     q.querySelector("[data-n]").textContent = n;
-    q.querySelector('[data-step="-1"]').disabled = n === 0;
+    q.querySelector('[data-step="-1"]').disabled = n <= +q.dataset.min;
     q.querySelector('[data-step="1"]').disabled = n >= max;
     q.querySelector("[data-maxt]").classList.toggle("text-erp-off", n >= max);
     q.classList.toggle("border-erp-brand", n > 0);
@@ -69,7 +71,7 @@
   const clearGroup = (g, keep) =>
     pv.querySelectorAll('[data-grp="' + g + '"]').forEach((el) => {
       if (el === keep) return;
-      if (el.matches("[data-pvq]")) setQty(el, 0);
+      if (el.matches("[data-pvq]")) setQty(el, 0, true);
       else el.checked = false;
     });
   pv.addEventListener("click", (e) => {
