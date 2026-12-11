@@ -187,7 +187,7 @@ export function StoreOperationGroup({
         </div>
         <FieldMessage id={messageId("breakWeekday")} message={errors.breakWeekday} />
         <FieldMessage id={messageId("breakWeekend")} message={errors.breakWeekend} />
-        <Note>선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다. 자정을 넘으면 끝을 시작보다 이른 시각으로 입력합니다(예: 23:30 ~ 00:30, 그 묶음 영업 요일이 모두 익일 마감 · 24시간일 때만).</Note>
+        <Note>선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다. 자정을 넘으면 끝을 시작보다 이른 시각으로 입력합니다(예: 23:30 ~ 00:30). 그 묶음에서 영업시간을 넣은 요일(정기 휴무 요일 포함)이 모두 익일 마감이거나 24시간일 때만 넣을 수 있고, 24시간 요일은 다음 날도 00:00 부터 이어서 영업해야 합니다.</Note>
       </div>
 
       <AmenityPicker value={value.amenities} labels={amenityLabels} disabled={disabled} onChange={(amenities) => onChange({ ...value, amenities })} />

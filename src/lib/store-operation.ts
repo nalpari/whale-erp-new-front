@@ -129,7 +129,7 @@ function overnightOverlap(hours: Record<Weekday, TimeRange>): string | null {
 /** 자정을 넘는 브레이크 — 끝이 시작보다 이르다(23:30 ~ 00:30). 23:00 ~ 00:00 처럼 자정에 끝나는 것도 여기 든다 */
 const crossesMidnight = (b: TimeRange) => minutesOf(b.end) < minutesOf(b.start);
 /**
- * 브레이크가 그 요일 영업시간 안인지(api breakFits 와 같다). 24시간이면 아무 시각이나 된다. 익일 마감은 저녁 구간(시작 ~ 자정)과
+ * 브레이크가 그 요일 영업시간 안인지(api breakFits 와 같다). 24시간이면 그 요일 안에서는 아무 시각이나 된다(자정을 넘는 브레이크의 다음 날 쪽은 nextDayCovers 가 본다). 익일 마감은 저녁 구간(시작 ~ 자정)과
  * 자정 뒤 구간(자정 ~ 끝) 두 토막이다 — 같은 날 브레이크는 둘 중 한 토막 안에, 자정을 넘는 브레이크는 시작이 저녁 구간 · 끝이
  * 자정 뒤 구간에 들면 된다. 같은 날 마감 요일의 자정을 넘는 브레이크는 부르기 전에 막는다(2026-12-11 사용자 결정 — api 와 맞춰 받는다)
  */
@@ -139,7 +139,7 @@ function breakInside(b: TimeRange, h: TimeRange): boolean {
   if (!isNextDay(h)) return bs >= hs && be <= he;
   return crossesMidnight(b) ? bs >= hs && be <= he : bs >= hs || be <= he;
 }
-/** 브레이크 한 묶음 — 함께 적고 시작과 끝이 다르다. 끝이 시작보다 이르면 자정을 넘는 브레이크라 영업시간과 견줘 본다 */
+/** 브레이크 한 묶음의 형식 — 함께 적고 시작과 끝이 다르다. 끝 < 시작(자정 넘김)은 여기서 막지 않고 validateOperation 이 영업시간과 견줘 본다 */
 function breakProblem(r: TimeRange, name: string): string | null {
   const format = timeProblem(r.start) ?? timeProblem(r.end);
   if (format) return format;
