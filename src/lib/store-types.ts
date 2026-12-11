@@ -5,6 +5,14 @@ import type { components } from "./api-types.generated.ts";
 
 type Schemas = components["schemas"];
 
+export type StoreBusinessHour = Schemas["StoreBusinessHourResponseDto"];
+/**
+ * 영업시간 한 요일 요청. isOpen24Hours · closesNextDay 는 api 가 생략하면 false 로 받는데(@default false) 생성 타입은 필수로 나온다 —
+ * 켜진 것만 싣도록(toOperationInput) 두 칸만 선택으로 푼다
+ */
+type HourFlag = "isOpen24Hours" | "closesNextDay";
+export type StoreBusinessHourInput = Omit<Schemas["StoreBusinessHourInputDto"], HourFlag> & Partial<Pick<Schemas["StoreBusinessHourInputDto"], HourFlag>>;
+
 export type StoreSummary = Schemas["StoreSummaryResponseDto"];
 export type StoreList = Schemas["StoreListResponseDto"];
 export type StoreDetail = Schemas["StoreDetailResponseDto"];
@@ -19,10 +27,10 @@ export type StoreFloor = Schemas["StoreFloorResponseDto"];
 export type StoreTransitions = Schemas["StoreTransitionCheckResponseDto"];
 export type StoreHistory = Schemas["StoreHistoryResponseDto"];
 export type StoreHistoryList = Schemas["StoreHistoryListResponseDto"];
-export type CreateStoreInput = Schemas["CreateStoreDto"];
+export type CreateStoreInput = Omit<Schemas["CreateStoreDto"], "businessHours"> & { businessHours: StoreBusinessHourInput[] };
 export type CreateStoreResult = Schemas["CreateStoreResponseDto"];
 /** PUT /stores/:id — 화면 전체를 보낸다(빠진 선택 칸은 지운다). 층별 정보는 보낸 목록으로 통째로 바뀐다 */
-export type UpdateStoreInput = Schemas["UpdateStoreDto"];
+export type UpdateStoreInput = Omit<Schemas["UpdateStoreDto"], "businessHours"> & { businessHours: StoreBusinessHourInput[] };
 /** PUT /stores/:id 응답 — 폐점이면 처리 결과(closing), 그 밖의 수정이면 closing null */
 export type UpdateStoreResult = Schemas["UpdateStoreResponseDto"];
 export type StoreBusinessInput = Schemas["StoreBusinessInputDto"];

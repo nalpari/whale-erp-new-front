@@ -151,7 +151,17 @@ test("api 의 주소 · 연락처 · 운영정보 거절 문구는 그 칸에 �
   assert.equal(storeServerErrorField(400, "평일 브레이크 타임은 그 요일 영업시간 안이어야 합니다."), "breakWeekday");
   assert.equal(storeServerErrorField(400, "점포 소개는 500자까지입니다."), "introduction");
   assert.equal(storeServerErrorField(400, "영업 시작 · 끝 시각은 함께 넣거나 함께 비웁니다."), "hours");
-  assert.equal(storeServerErrorField(400, "영업 끝 시각은 시작보다 뒤여야 합니다. 자정을 넘기는 영업은 아직 받지 않습니다."), "hours");
+  // 24시간 · 익일 문구(api store-operation-info.ts, 2026-12-10)도 영업시간 칸이다
+  assert.equal(storeServerErrorField(400, "영업 끝 시각은 시작보다 뒤여야 합니다. 다음 날 새벽에 마감하면 익일 마감으로 보냅니다."), "hours");
+  assert.equal(storeServerErrorField(400, "시작과 끝이 같습니다. 24시간 영업이면 00:00 ~ 00:00 으로 입력해 주세요."), "hours");
+  assert.equal(storeServerErrorField(400, "24시간 영업과 익일 마감은 함께 지정할 수 없습니다."), "hours");
+  assert.equal(storeServerErrorField(400, "24시간 영업은 시각을 넣지 않습니다."), "hours");
+  assert.equal(storeServerErrorField(400, "익일 마감은 영업 시작 · 끝 시각을 함께 넣습니다."), "hours");
+  assert.equal(storeServerErrorField(400, "익일 마감이면 끝 시각이 시작보다 일러야 합니다."), "hours");
+  assert.equal(storeServerErrorField(400, "금요일 마감(익일 02:00)이 토요일 영업 시작보다 늦습니다."), "hours");
+  // 「익일」이 든 브레이크 문구는 브레이크 칸이다 — 브레이크를 먼저 본다
+  assert.equal(storeServerErrorField(400, "주말 브레이크 타임의 끝(익일 00:30)이 다음 날 영업시간 밖입니다."), "breakWeekend");
+  assert.equal(storeServerErrorField(400, "평일 브레이크 타임의 끝은 시작보다 뒤여야 합니다. 자정을 넘는 브레이크 타임은 익일 마감 · 24시간 영업 요일에만 넣습니다."), "breakWeekday");
   assert.equal(storeServerErrorField(400, "평일 브레이크 타임을 넣으려면 그 요일들의 영업시간이 필요합니다."), "breakWeekday");
   assert.equal(storeServerErrorField(400, "편의시설이 겹칩니다."), null);
 });
@@ -486,6 +496,8 @@ test("운영정보가 있는 점포 — 상세 → 수정 칸 → 수정 요청 
       isRegularHoliday: dayOfWeek === "SUN",
       openTime: "09:00:00",
       closeTime: "18:00:00",
+      isOpen24Hours: false,
+      closesNextDay: false,
       breakStartTime: dayOfWeek === "SAT" || dayOfWeek === "SUN" ? null : "15:00",
       breakEndTime: dayOfWeek === "SAT" || dayOfWeek === "SUN" ? null : "16:00",
     })),
@@ -498,6 +510,27 @@ test("운영정보가 있는 점포 — 상세 → 수정 칸 → 수정 요청 
   assert.deepEqual(input.breakTimes, { weekday: { startTime: "15:00", endTime: "16:00" }, weekend: null });
   assert.equal(input.businessHours?.length, 7);
   assert.deepEqual(input.businessHours?.[6], { dayOfWeek: "SUN", isRegularHoliday: true, openTime: "09:00", closeTime: "18:00" });
+});
+
+test("24시간 · 익일 영업 — 상세 → 수정 칸(00:00 ~ 00:00 · 끝 < 시작) → 수정 요청 왕복에서 두 표시를 지키고, 자정 뒤 브레이크도 통과한다", () => {
+  const days = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
+  const night: StoreDetail = {
+    ...detail,
+    breakTimes: { weekday: { startTime: "01:00", endTime: "01:30" }, weekend: null },
+    businessHours: days.map((dayOfWeek) =>
+      dayOfWeek === "SAT"
+        ? { dayOfWeek, isRegularHoliday: false, openTime: null, closeTime: null, isOpen24Hours: true, closesNextDay: false, breakStartTime: null, breakEndTime: null }
+        : { dayOfWeek, isRegularHoliday: false, openTime: "18:00:00", closeTime: "03:00:00", isOpen24Hours: false, closesNextDay: true, breakStartTime: null, breakEndTime: null },
+    ),
+  };
+  const form = formOfStore(night);
+  assert.deepEqual(validateStoreForm(form, "edit", REQUIREMENT_LABELS), {});
+  const input = toUpdateStoreInput(form, night.updatedAt);
+  assert.deepEqual(input.businessHours?.[4], { dayOfWeek: "FRI", isRegularHoliday: false, openTime: "18:00", closeTime: "03:00", closesNextDay: true });
+  assert.deepEqual(input.businessHours?.[5], { dayOfWeek: "SAT", isRegularHoliday: false, openTime: null, closeTime: null, isOpen24Hours: true });
+  // 일 18:00 ~ 익일 03:00 다음 월요일 시작을 02:00 으로 당기면 겹쳐서 막는다
+  const early = { ...form, operation: { ...form.operation, hours: { ...form.operation.hours, MON: { start: "02:00", end: "12:00" } } } };
+  assert.equal(validateStoreForm(early, "edit", REQUIREMENT_LABELS).hours, "일요일 마감(익일 03:00)이 월요일 영업 시작보다 늦습니다.");
 });
 
 test("운영정보 칸 오류도 폼 검사에 합쳐진다 — 화면 검사를 지나 api 400 을 받기 전에 막는다", () => {

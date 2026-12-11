@@ -9,8 +9,8 @@ const NO_SUBSCRIBE = () => () => {};
 const HAS_POPOVER = () => "popover" in HTMLElement.prototype;
 
 const HOURS = Array.from({ length: 24 }, (_, h) => pad(h));
-/** 판에서 고르는 분은 1분 단위(00~59)다(2026-11-27 사용자 지정 — 전엔 5분 단위). */
-const MINUTES = Array.from({ length: 60 }, (_, m) => pad(m));
+/** 판에서 고르는 분 — 기본 1분 단위(00~59, 2026-11-27 사용자 지정 — 전엔 5분 단위). 정책이 10분 단위인 칸(점포 영업시간 · 브레이크)은 minuteStep 으로 줄인다 */
+const minutesOf = (step: number) => Array.from({ length: Math.ceil(60 / step) }, (_, i) => pad(i * step));
 
 const COL = "flex h-[200px] w-[56px] flex-col gap-[2px] overflow-y-auto overscroll-contain pr-[2px] [scrollbar-width:thin]";
 const CELL = "grid h-[30px] w-full shrink-0 place-items-center rounded-[2px] text-[14px] tabular-nums transition-colors duration-150 ease-out";
@@ -27,6 +27,7 @@ export function TimeField({
   onChange,
   disabled,
   name,
+  minuteStep = 1,
   "aria-label": label,
   "aria-invalid": invalid,
   "aria-describedby": describedBy,
@@ -37,6 +38,11 @@ export function TimeField({
   onChange?: (value: string) => void;
   disabled?: boolean;
   name?: string;
+  /**
+   * 판의 분 간격(분) — 기본 1. 10 이면 00 · 10 · … · 50 만 고르고 [지금]도 그 간격으로 내린다(2026-12-10 점포 영업시간).
+   * 칸에 직접 친 값은 막지 않는다 — 간격 밖 값은 쓰는 쪽의 저장 검사가 잡는다
+   */
+  minuteStep?: number;
   "aria-label"?: string;
   "aria-invalid"?: boolean | "true" | "false";
   "aria-describedby"?: string;
@@ -127,7 +133,9 @@ export function TimeField({
   };
   const hourStop = cursor.hour ?? hour ?? HOURS[0];
   const shownMinute = pendingMinute ?? minute;
-  const minuteStop = cursor.minute ?? shownMinute ?? MINUTES[0];
+  const MINUTES = minutesOf(minuteStep);
+  // 친 값의 분이 판에 없으면(간격 밖) 첫 칸이 Tab 정지점이다
+  const minuteStop = cursor.minute ?? (shownMinute && MINUTES.includes(shownMinute) ? shownMinute : MINUTES[0]);
 
   const set = (next: string, closeAfter: boolean) => {
     setText(next);
@@ -256,7 +264,7 @@ export function TimeField({
                 type="button"
                 onClick={() => {
                   const now = new Date();
-                  set(`${pad(now.getHours())}:${pad(now.getMinutes())}`, true);
+                  set(`${pad(now.getHours())}:${pad(now.getMinutes() - (now.getMinutes() % minuteStep))}`, true);
                 }}
                 className={`${FOOT} text-erp-brand hover:text-erp-ink`}
               >

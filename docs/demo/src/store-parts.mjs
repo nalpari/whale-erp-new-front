@@ -160,11 +160,13 @@ const amenityIcon = (name) =>
   `<svg viewBox="0 0 24 24" width="18" height="18" class="shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AMENITY_ICON[name]}</svg>`;
 
 // 견본 값 — 정의서 12장 예시(「월화수목 07:30~21:00 · 토 12:00~18:30」 · 휴무 「금, 일」). 정기 휴무는 표시용이라 금 · 일에도 영업시간이 있다(2026-12-01 사용자 지정)
+// 24시간 영업은 00:00 ~ 00:00, 끝이 시작보다 이르면 익일 마감이다(따로 고르지 않는다, 2026-12-10 사용자 결정). 금 · 토가 그 예시다
 export const SAMPLE_OPERATION = {
   closed: ["금", "일"],
-  hours: { 월: ["07:30", "21:00"], 화: ["07:30", "21:00"], 수: ["07:30", "21:00"], 목: ["07:30", "21:00"], 금: ["07:30", "21:00"], 토: ["12:00", "18:30"], 일: ["12:00", "18:30"] },
-  // 브레이크 타임은 평일 · 주말 두 묶음으로 받는다(2026-12-01 사용자 결정) — 저장은 그 묶음 요일들의 영업시간 행에 같은 값으로 들어간다
-  breaks: { weekday: ["15:00", "16:00"], weekend: ["", ""] },
+  hours: { 월: ["07:30", "21:00"], 화: ["07:30", "21:00"], 수: ["07:30", "21:00"], 목: ["07:30", "21:00"], 금: ["18:00", "02:00"], 토: ["00:00", "00:00"], 일: ["12:00", "18:30"] },
+  // 브레이크 타임은 평일 · 주말 두 묶음으로 받는다(2026-12-01 사용자 결정) — 저장은 그 묶음 요일들의 영업시간 행에 같은 값으로 들어간다.
+  // 평일 묶음은 금 18:00 ~ 익일 02:00 과 월~목 07:30 ~ 21:00 이 겹치는 시간이 짧아 비우고, 주말(토 24시간 · 일 12:00 ~ 18:30)에 둔다
+  breaks: { weekday: ["", ""], weekend: ["15:00", "16:00"] },
   intro: "신촌역 3번 출구 앞, 아침 7시 반부터 문을 여는 동네 커피집입니다.\n원두는 매주 직접 볶아 씁니다.",
   amenities: ["무선 인터넷", "화장실", "유아의자"],
   subImages: 3,
@@ -173,16 +175,36 @@ export const SAMPLE_OPERATION = {
 const time = (value, label) => `<div class="w-[132px] shrink-0">${ui.textField({ type: "time", step: 600, value, "aria-label": label })}</div>`;
 const tilde = '<span class="shrink-0 text-[14px] text-erp-label">~</span>';
 
+// 24시간 · 익일 마감 — 시각으로 가른다(2026-12-10): 00:00 ~ 00:00 은 24시간, 끝 < 시작은 다음 날 마감
+const allDay = (s, e) => s === "00:00" && e === "00:00";
+const nextDay = (s, e) => Boolean(s && e) && !allDay(s, e) && e < s;
+// 영업시간 한 줄 표기 — 상세 · 요일 묶음 요약이 같이 쓴다: 「07:30 ~ 21:00」 · 「18:00 ~ 익일 02:00」 · 「24시간 영업」, 없으면 null
+export const hoursText = ([s = "", e = ""] = []) => (allDay(s, e) ? "24시간 영업" : s && e ? `${s} ~ ${nextDay(s, e) ? "익일 " : ""}${e}` : null);
+const hoursHint = (s, e) => (allDay(s, e) ? "24시간 영업" : nextDay(s, e) ? "익일 마감" : "");
+
+// 영업시간 표 검사 — 줄 끝 회색 안내(「24시간 영업」 · 「익일 마감」)를 고치고, 막는 문구를 띄운다(문구는 front · api 와 같다).
+// 00:00 이 아닌 같은 시각은 오타일 수 있어 막고, 전날 익일 마감이 오늘 시작보다 늦으면 막는다(일 → 월도, 오늘이 24시간이면 보지 않는다)
+const HOURS_SCRIPT =
+  "<script>window.storeHoursCheck=window.storeHoursCheck||((g)=>{const all=(h)=>h.s==='00:00'&&h.e==='00:00',next=(h)=>h.s&&h.e&&!all(h)&&h.e<h.s;" +
+  "const v=[...g.querySelectorAll('[data-hours-row]')].map((r)=>{const t=r.querySelectorAll('input[type=time]'),h={d:r.dataset.hoursRow,s:t[0].value,e:t[1].value};r.querySelector('[data-hours-hint]').textContent=all(h)?'24시간 영업':next(h)?'익일 마감':'';return h;}),m=g.querySelector('[data-hours-msg]');let msg='';" +
+  "for(const h of v){if(h.s&&h.e&&h.s===h.e&&!all(h)){msg=h.d+'요일 — 시작과 끝이 같습니다. 24시간 영업이면 00:00 ~ 00:00 으로 입력해 주세요.';break;}}" +
+  "if(!msg)v.forEach((p,i)=>{const c=v[(i+1)%7];if(msg||!next(p)||!c.s||!c.e||all(c))return;if(p.e>c.s)msg=p.d+'요일 마감(익일 '+p.e+')이 '+c.d+'요일 영업 시작보다 늦습니다.';});" +
+  "m.textContent=msg;m.hidden=!msg;});</script>";
+
 // 등록 · 수정 폼 묶음. v 를 주지 않으면 빈 칸(등록 화면)이다.
 export const operationGroup = (A, v = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", amenities: [] }) => {
   const closed = ui.field(
     "정기 휴무",
     `<div role="group" aria-label="정기 휴무 요일" class="flex flex-wrap gap-[18px]">${DAYS.map((d) => ui.checkbox(A, d, v.closed.includes(d))).join("")}</div>`,
   );
-  // 정기 휴무는 표시용이고 영업시간과 따로다 — 일곱 요일 모두 입력한다(2026-12-01 사용자 지정)
+  // 정기 휴무는 표시용이고 영업시간과 따로다 — 일곱 요일 모두 입력한다(2026-12-01 사용자 지정).
+  // 요일 줄은 「월 [07:30] ~ [21:00]」 — 24시간 · 익일 마감은 따로 고르지 않고 시각으로 가른다. 줄 끝에 「24시간 영업」 · 「익일 마감」을 회색으로 붙인다(2026-12-10)
   const rows = DAYS.map((d) => {
     const [s = "", e = ""] = v.hours[d] ?? [];
-    return `<div data-hours-row="${d}" class="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px] last:border-b-0"><span class="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">${d}</span><div class="flex items-center gap-[6px]">${time(s, `${d} 영업 시작`)}${tilde}${time(e, `${d} 영업 끝`)}</div></div>`;
+    return (
+      `<div data-hours-row="${d}" class="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px] last:border-b-0" onchange="storeHoursCheck(this.closest('[aria-label=영업시간]'))"><span class="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">${d}</span>` +
+      `<div class="flex items-center gap-[6px]">${time(s, `${d} 영업 시작`)}${tilde}${time(e, `${d} 영업 끝`)}</div><span data-hours-hint class="shrink-0 text-[13px] text-erp-label">${hoursHint(s, e)}</span></div>`
+    );
   }).join("");
   // 브레이크 타임 — 요일마다가 아니라 평일(월~금) · 주말(토 · 일) 두 줄로 받는다(2026-12-01 사용자 결정 — 실제 매장은 대부분 평일 · 주말로 갈린다).
   // 따로 테이블을 두지 않고 저장할 때 그 묶음의 각 요일 영업시간 행(store_business_hours)에 같은 값을 넣는다.
@@ -194,17 +216,19 @@ export const operationGroup = (A, v = { closed: [], hours: {}, breaks: { weekday
     `<div class="rounded-[2px] border border-erp-thead-line">${breakRow("weekday", "평일", "월~금")}${breakRow("weekend", "주말", "토 · 일")}</div>` +
     note("선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다.") +
     `</div>`;
-  // [모든 요일에 같게] — 맨 위 요일(월)의 영업 시작 · 끝을 아래 모든 요일에 복사한다(2026-11-30 사용자 지정).
+  // [모든 요일에 같게] — 맨 위 요일(월)의 영업 시작 · 끝을 아래 모든 요일에 복사한다(2026-11-30 사용자 지정). 24시간 · 익일 마감도 시각이라 함께 간다.
   // 맨 위 요일의 영업 시작 · 끝이 비어 있으면 복사하지 않고 안내한다.
   const COPY_HOURS =
     "const g=this.closest('[aria-label=영업시간]'),r=[...g.querySelectorAll('[data-hours-row]')],m=g.querySelector('[data-copy-msg]');if(!r.length)return;" +
-    "const f=[...r[0].querySelectorAll('input')].map((i)=>i.value);if(!f[0]||!f[1]){m.textContent=r[0].dataset.hoursRow+'요일 영업 시작 · 끝을 먼저 입력해 주세요.';m.hidden=false;return;}" +
-    "m.hidden=true;r.slice(1).forEach((x)=>x.querySelectorAll('input').forEach((i,k)=>{i.value=f[k];}));";
+    "const f=[...r[0].querySelectorAll('input[type=time]')].map((i)=>i.value);if(!f[0]||!f[1]){m.textContent=r[0].dataset.hoursRow+'요일 영업 시작 · 끝을 먼저 입력해 주세요.';m.hidden=false;return;}" +
+    "m.hidden=true;r.slice(1).forEach((x)=>x.querySelectorAll('input[type=time]').forEach((i,k)=>{i.value=f[k];}));storeHoursCheck(g);";
   const hours =
     `<div role="group" aria-label="영업시간" class="flex flex-col gap-[8px]"><span class="flex items-center justify-between text-[14px] font-medium text-erp-label">영업시간${ui.button("모든 요일에 같게", { variant: "soft", onclick: COPY_HOURS, title: "맨 위 요일의 영업시간을 아래 모든 요일에 똑같이 채웁니다." })}</span>` +
     `<div class="rounded-[2px] border border-erp-thead-line">${rows}</div>` +
     `<p data-copy-msg hidden class="text-[13px] text-erp-off"></p>` +
-    note("일곱 요일 모두 영업 시작 · 끝을 입력합니다. 정기 휴무는 픽업오더 앱에 보여 주는 표시라 영업시간과 따로 둡니다.<br>정기 휴무를 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.") +
+    `<p data-hours-msg hidden class="text-[13px] text-erp-off"></p>` +
+    note("일곱 요일 모두 영업 시작 · 끝을 입력합니다. 24시간 영업은 00:00 ~ 00:00, 다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다(예: 18:00 ~ 02:00).<br>정기 휴무는 픽업오더 앱에 보여 주는 표시라 영업시간과 따로 둡니다. 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.") +
+    HOURS_SCRIPT +
     `</div>`;
   return ui.formGroup("점포 운영정보", closed, hours, breaks, amenityPicker(A, v.amenities));
 };
@@ -268,10 +292,8 @@ export const introRow = (intro = "") => ["점포 소개", intro ? `<span class="
 export const operationTable = (v = SAMPLE_OPERATION) => {
   const dash = '<span class="text-erp-label">-</span>';
   // 정기 휴무와 따로 일곱 요일을 모두 보인다(2026-12-01 사용자 지정)
-  const hourLine = DAYS.map((d) => {
-    const [s, e] = v.hours[d] ?? [];
-    return `<span class="flex items-center gap-[12px]"><b class="w-[20px] font-medium">${d}</b>${s ? `${s} ~ ${e}` : dash}</span>`;
-  }).join("");
+  // 「금 18:00 ~ 익일 02:00」 · 「토 24시간 영업」(2026-12-10)
+  const hourLine = DAYS.map((d) => `<span class="flex items-center gap-[12px]"><b class="w-[20px] font-medium">${d}</b>${hoursText(v.hours[d]) ?? dash}</span>`).join("");
   // 브레이크 타임은 평일 · 주말 두 값으로 따로 한 줄(2026-12-01 사용자 결정). 없으면 「없음」
   const b = v.breaks ?? { weekday: ["", ""], weekend: ["", ""] };
   const breakVal = ([s, e]) => (s ? `${s} ~ ${e}` : '<span class="text-erp-label">없음</span>');

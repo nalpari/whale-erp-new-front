@@ -9702,7 +9702,12 @@ export interface components {
             /** @description 정기 휴무 — 휴무 요일도 시각을 가질 수 있다 */
             isRegularHoliday: boolean;
             openTime: string | null;
+            /** @description 익일 마감이면 다음 날 시각이라 openTime 보다 이르다 */
             closeTime: string | null;
+            /** @description 24시간 영업 — openTime · closeTime 은 null */
+            isOpen24Hours: boolean;
+            /** @description 익일 마감 — closeTime 이 다음 날 시각 */
+            closesNextDay: boolean;
             /** @description 이 요일에 저장된 브레이크 타임. 저장은 묶음(평일 · 주말) 값을 요일마다 넣은 것이다. */
             breakStartTime: string | null;
             breakEndTime: string | null;
@@ -9710,7 +9715,7 @@ export interface components {
         StoreBreakTimeResponseDto: {
             /** @description HH:MM */
             startTime: string;
-            /** @description HH:MM */
+            /** @description HH:MM — startTime 보다 이르면 자정을 넘는 브레이크(익일) */
             endTime: string;
         };
         StoreBreakTimesResponseDto: {
@@ -9852,6 +9857,16 @@ export interface components {
         };
         StoreBusinessHourInputDto: {
             dayOfWeek: components["schemas"]["Weekday"];
+            /**
+             * @description 24시간 영업 — 시각은 null 로 보낸다. 생략하면 false
+             * @default false
+             */
+            isOpen24Hours: boolean;
+            /**
+             * @description 익일 마감 — 끝 시각이 다음 날(끝 < 시작, 예: 18:00 ~ 익일 02:00). 끝 = 시작(하루 내내)은 isOpen24Hours 로 보낸다. 생략하면 false
+             * @default false
+             */
+            closesNextDay: boolean;
             /** @description 정기 휴무 */
             isRegularHoliday: boolean;
             /**
@@ -9872,7 +9887,7 @@ export interface components {
              */
             startTime: string;
             /**
-             * @description 10분 단위 HH:MM, 시작보다 뒤.
+             * @description 10분 단위 HH:MM, 시작과 다르다. 시작보다 이르면 자정을 넘는 브레이크 — 묶음의 영업 요일이 모두 익일 마감 · 24시간일 때만 받는다.
              * @example 16:30
              */
             endTime: string;

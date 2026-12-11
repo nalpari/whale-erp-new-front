@@ -14,11 +14,12 @@ import {
   SUB_IMAGE_MAX,
   breakFieldOf,
   copyFirstDayHours,
+  hoursHint,
   type OperationField,
   type OperationForm,
   type TimeRange,
 } from "@/lib/store-operation";
-import type { StoreAmenity, StoreImageFileType, StoreSubImage } from "@/lib/store-types";
+import type { StoreAmenity, StoreImageFileType, StoreSubImage, Weekday } from "@/lib/store-types";
 import { FieldMessage } from "./store-parts";
 import { AmenityIcon } from "./store-operation-view";
 
@@ -39,6 +40,9 @@ const Label = ({ children, action }: { children: ReactNode; action?: ReactNode }
 );
 const Tilde = () => <span className="shrink-0 text-[14px] text-erp-label">~</span>;
 
+/** 영업시간 · 브레이크는 10분 단위다(정책 · api 와 같다) — 시간 판도 00 · 10 · … · 50 분만 보인다 */
+const MINUTE_STEP = 10;
+
 /** 시작 ~ 끝 두 칸 */
 function RangeInputs({ value, label, invalid, describedBy, disabled, onChange }: {
   value: TimeRange;
@@ -51,11 +55,11 @@ function RangeInputs({ value, label, invalid, describedBy, disabled, onChange }:
   return (
     <div className="flex items-center gap-[6px]">
       <div className="w-[132px] shrink-0">
-        <TimeField value={value.start} onChange={(start) => onChange({ ...value, start })} aria-label={`${label} 시작`} aria-invalid={invalid || undefined} aria-describedby={describedBy} disabled={disabled} />
+        <TimeField value={value.start} onChange={(start) => onChange({ ...value, start })} minuteStep={MINUTE_STEP} aria-label={`${label} 시작`} aria-invalid={invalid || undefined} aria-describedby={describedBy} disabled={disabled} />
       </div>
       <Tilde />
       <div className="w-[132px] shrink-0">
-        <TimeField value={value.end} onChange={(end) => onChange({ ...value, end })} aria-label={`${label} 끝`} aria-invalid={invalid || undefined} aria-describedby={describedBy} disabled={disabled} />
+        <TimeField value={value.end} onChange={(end) => onChange({ ...value, end })} minuteStep={MINUTE_STEP} aria-label={`${label} 끝`} aria-invalid={invalid || undefined} aria-describedby={describedBy} disabled={disabled} />
       </div>
     </div>
   );
@@ -65,6 +69,28 @@ function RangeInputs({ value, label, invalid, describedBy, disabled, onChange }:
 const Row = ({ children }: { children: ReactNode }) => (
   <div className="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px] last:border-b-0">{children}</div>
 );
+
+/**
+ * 영업시간 한 요일 줄 — 「월 [07:30] ~ [21:00]」. 24시간 · 익일 마감은 따로 고르지 않고 시각으로 가른다(2026-12-10 사용자 결정, 데모 operationGroup 과 같다):
+ * 00:00 ~ 00:00 이면 줄 끝에 「24시간 영업」, 끝이 시작보다 이르면 「익일 마감」을 회색으로 붙여 어떻게 읽히는지 보인다
+ */
+function HoursRow({ day, value, invalid, describedBy, disabled, onChange }: {
+  day: Weekday;
+  value: TimeRange;
+  invalid: boolean;
+  describedBy?: string;
+  disabled?: boolean;
+  onChange: (next: TimeRange) => void;
+}) {
+  const hint = hoursHint(value);
+  return (
+    <Row>
+      <span className="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">{DAY_LABEL[day]}</span>
+      <RangeInputs value={value} label={`${DAY_LABEL[day]} 영업`} invalid={invalid} describedBy={describedBy} disabled={disabled} onChange={onChange} />
+      {hint && <span className="shrink-0 text-[13px] text-erp-label">{hint}</span>}
+    </Row>
+  );
+}
 
 /**
  * 「점포 운영정보」 묶음. 정기 휴무는 앱에 보여 주는 표시라 영업시간 입력을 막지 않는다 — 휴무 요일도 영업시간 줄을 둔다(2026-12-01 사용자 지정).
@@ -114,28 +140,26 @@ export function StoreOperationGroup({
         </Label>
         <div className="rounded-[2px] border border-erp-thead-line">
           {DAYS.map((day) => (
-            <Row key={day}>
-              <span className="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">{DAY_LABEL[day]}</span>
-              <RangeInputs
-                value={value.hours[day]}
-                label={`${DAY_LABEL[day]} 영업`}
-                invalid={Boolean(errors.hours)}
-                describedBy={describe("hours")}
-                disabled={disabled}
-                onChange={(range) => {
-                  setCopyMessage(null);
-                  onChange({ ...value, hours: { ...value.hours, [day]: range } }, "hours");
-                }}
-              />
-            </Row>
+            <HoursRow
+              key={day}
+              day={day}
+              value={value.hours[day]}
+              invalid={Boolean(errors.hours)}
+              describedBy={describe("hours")}
+              disabled={disabled}
+              onChange={(hours) => {
+                setCopyMessage(null);
+                onChange({ ...value, hours: { ...value.hours, [day]: hours } }, "hours");
+              }}
+            />
           ))}
         </div>
         {copyMessage && <p className="text-[13px] leading-[1.5] text-erp-off">{copyMessage}</p>}
         <FieldMessage id={messageId("hours")} message={errors.hours} />
         <Note>
-          10분 단위로 입력합니다. 정기 휴무는 앱에 보여 주는 표시라 영업시간과 따로 둡니다.
+          일곱 요일 모두 영업 시작 · 끝을 10분 단위로 입력합니다. 24시간 영업은 00:00 ~ 00:00 으로 입력합니다.
           <br />
-          자정을 넘기는 영업은 아직 입력할 수 없습니다(가장 늦은 마감 23:50).
+          다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다(예: 18:00 ~ 02:00). 정기 휴무는 앱에 보여 주는 표시라 영업시간과 따로 둡니다.
         </Note>
       </div>
 
