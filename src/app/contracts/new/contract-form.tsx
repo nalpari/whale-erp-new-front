@@ -402,7 +402,8 @@ function Group({
           ) : (
             <Hint>{hint}</Hint>
           ))}
-        {aside && <span className="ml-auto flex shrink-0 items-center">{aside}</span>}
+        {/* 체크 상자(20px)가 칸 이름 줄(18px)을 늘려 옆 칸보다 내려앉지 않게 줄 높이에 맞춘다(리뷰 반영) */}
+        {aside && <span className="ml-auto flex h-[18px] shrink-0 items-center">{aside}</span>}
       </span>
       {children}
       <FieldErrors id={errorId} errors={errors} />

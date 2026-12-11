@@ -693,8 +693,10 @@ function timeProblems(t: DayTimes, who = ""): { work: string[]; rest: string[] }
   const work: string[] = [];
   const rest: string[] = [];
   if (minutes(t.work.end) <= minutes(t.work.start)) work.push(`${who}근무시간은 끝이 시작보다 뒤여야 합니다.`);
-  // 휴게 없음은 보지 않는다. 0 h(시작 = 끝)로 휴게 없음을 나타내지 않고 [휴게 없음]을 체크하게 한다(WHALEERP-824)
-  if (t.rest && minutes(t.rest.end) === minutes(t.rest.start)) rest.push(`${who}휴게가 없으면 [휴게 없음]을 체크하세요.`);
+  // 휴게 없음은 보지 않는다. 0 h(시작 = 끝)로 휴게 없음을 나타내지 않고 [휴게 없음]을 체크하게 한다(WHALEERP-824).
+  // 체크는 위 휴게시간 칸에만 있어, 표의 요일(who)은 체크하라고 하지 않고 같을 수 없다고만 한다(리뷰 반영)
+  if (t.rest && minutes(t.rest.end) === minutes(t.rest.start))
+    rest.push(who ? `${who}휴게시간은 시작과 끝이 같을 수 없습니다.` : "휴게가 없으면 [휴게 없음]을 체크하세요.");
   else if (t.rest && !(minutes(t.rest.start) >= minutes(t.work.start) && minutes(t.rest.end) > minutes(t.rest.start) && minutes(t.rest.end) <= minutes(t.work.end)))
     rest.push(`${who}휴게시간은 근무시간 안이어야 합니다.`);
   return { work, rest };
