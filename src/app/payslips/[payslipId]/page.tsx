@@ -8,13 +8,14 @@ import { labelOf } from "@/lib/enums";
 import { formatDateTime } from "@/lib/format";
 import { getPayslip } from "@/lib/payslips-api";
 import { kstToday } from "@/lib/staff-members";
-import { payslipListHref } from "../payslip-list-query";
+import { parsePayslipListQuery, payslipListHref, toPayslipListSearch } from "../payslip-list-query";
 import { attendanceHref, deductionAnchor, detailReviewReasons, retirementCell, reviewBand, reviewDetailText } from "../payslip-row";
 import { CellView } from "../../staff-members/staff-table";
 import { payrollAccountDigits, payrollAccountRows } from "../../staff-members/[id]/contract-summary";
 import { PayrollAccountValue } from "../../staff-members/[id]/payroll-account-value";
 import { confirmBlockedUntil } from "./payslip-edit";
 import { PayslipReview } from "./payslip-review";
+import { SplitSiblings } from "./split-siblings";
 import { workBreakdownNotice, workBreakdownRows } from "./work-breakdown";
 import { ContractPeekButton, ContractPeekProvider } from "./contract-peek";
 import { ContractPeekContent, ContractPeekTitle } from "./contract-peek-content";
@@ -84,7 +85,29 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
   // 링크는 옛 경로에 탭 BP 를 붙여 그린다(WHALEERP-637). 근로계약도 탭 BP 주소 화면이다
   const at = await screenPath();
   const today = kstToday();
-  const listHref = at(payslipListHref(await searchParams, today));
+  const search = await searchParams;
+  const listHref = at(payslipListHref(search, today));
+  // 나눈 장이면 같은 달 다른 장으로 가는 링크 — 목록 조건을 그대로 붙여 다른 장에서도 「목록」이 같은 조건으로 돌아온다(WHALEERP-821)
+  const listSearch = toPayslipListSearch(parsePayslipListQuery(search, today));
+  // 나눈 장이면 splitTotals · deductionSplit · siblings 가 늘 있다(계약) — 빠졌으면 api 응답이 어긋난 것이라 남긴다(상자 · 나눠 넣기는 그리지 않는다)
+  if (payslip.isSplit && (!payslip.splitTotals || !payslip.deductionSplit || !payslip.siblings?.length))
+    console.error("[payslips] 나눈 장인데 같은 달 정보가 비었습니다", {
+      payslipId: payslip.payslipId,
+      missingSplitTotals: !payslip.splitTotals,
+      missingDeductionSplit: !payslip.deductionSplit,
+      siblingCount: payslip.siblings?.length ?? 0,
+    });
+  const siblingsCard =
+    payslip.isSplit && payslip.splitTotals && payslip.siblings.length > 0 ? (
+      <SplitSiblings
+        payslipId={payslip.payslipId}
+        siblings={payslip.siblings}
+        totals={payslip.splitTotals}
+        hrefOf={(id) => at(`/payslips/${id}${listSearch}`)}
+        employmentTypeLabels={employmentTypes}
+        statusLabels={payslipStatuses}
+      />
+    ) : null;
   const reasonOf = (value: string) => labelOf(reasonLabels, value);
   // 금액 미입력은 사유 줄로 저장되지 않아 저장된 공제 칸 · 종류 있는 상여 줄로 판정해 더한다 — 목록의 검토 대기 사유와 같다(PAY-06, WHALEERP-796).
   const reviewReasons = detailReviewReasons(payslip);
@@ -230,6 +253,8 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
             today={today}
             statusLabel={payslip.status ? labelOf(payslipStatuses, payslip.status) : "-"}
             employmentTypeLabel={labelOf(employmentTypes, payslip.employmentType)}
+            employmentTypeLabels={employmentTypes}
+            siblingsCard={siblingsCard}
             workBreakdown={work}
             taxFreeLimits={taxFreeLimits}
             aside={aside}

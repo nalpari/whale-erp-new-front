@@ -7,11 +7,11 @@ import { useCurrentBp } from "@/components/site/session-gate";
 import { Button, ConfirmDialog, DataTable, Field, FormRow, SearchField, Select, useAction, useToast, type Column } from "@/components/common";
 import { bpPath } from "@/lib/bp-path";
 import { labelOf, type EnumValue } from "@/lib/enums";
-import { monthLabel, type PayslipCandidate } from "@/lib/payslips";
+import { monthLabel, segmentsText, type PayslipCandidate } from "@/lib/payslips";
 import { storeOptionLabel } from "@/lib/store-scope";
 import { CellView } from "../staff-members/staff-table";
 import { bulkCreatePayslips, createPayslip, getPayslipCandidatesAction, type DraftFailure } from "./actions";
-import { bulkSummary, canDraft, candidateStores, attendanceCell, contractCell, filterCandidates, payslipCell } from "./payslip-draft";
+import { bulkSummary, canDraft, candidateStores, attendanceCell, contractCell, draftSheetCount, filterCandidates, payslipCell } from "./payslip-draft";
 import { retirementCell } from "./payslip-row";
 import { StoreNameWithType } from "@/components/site/store-type-tag";
 
@@ -85,6 +85,8 @@ export function PayslipDraftButton({ month, employmentTypeLabels }: { month: str
   // 좁히기로 고른 줄이 사라지면 고른 것도 지운다(데모와 같다)
   const pickedShown = shown.some((c) => c.staffMemberId === picked) ? picked : null;
   const creatable = (items ?? []).filter(canDraft).length;
+  // 일괄 작성 확인 문구의 건수는 장 수 — 고용 형태가 바뀐 직원은 구간마다 한 장(WHALEERP-821)
+  const creatableSheets = (items ?? []).filter(canDraft).reduce((n, c) => n + draftSheetCount(c), 0);
 
   const create = () => {
     if (pickedShown === null) return;
@@ -95,7 +97,7 @@ export function PayslipDraftButton({ month, employmentTypeLabels }: { month: str
       try {
         const result = await createOne(pickedShown, month);
         if (result.ok) {
-          toast("급여명세서를 작성했습니다.");
+          toast(result.sheets > 1 ? `급여명세서 ${result.sheets}장을 작성했습니다.` : "급여명세서를 작성했습니다.");
           return router.push(result.href);
         }
         setFailure(result);
@@ -172,7 +174,16 @@ export function PayslipDraftButton({ month, employmentTypeLabels }: { month: str
     },
     // 점포 이름 앞에 본사 · 직영 · 가맹 꼬리표, 왼쪽 정렬 — 직원 · 근로계약 목록과 같다(2026-11-19 사용자 지정)
     { header: "점포", width: "w-[170px]", align: "left", cell: (c) => <StoreNameWithType storeId={c.storeId} name={c.storeName} isHq={c.storeIsHq} /> },
-    { header: "계약 유형", width: "w-[86px]", cell: (c) => labelOf(employmentTypeLabels, c.employmentType) },
+    {
+      header: "계약 유형",
+      width: "w-[86px]",
+      // 고용 형태가 바뀐 달은 만들 장을 보인다 — 「파트타이머 12/1 ~ 12/6 · 정직원 12/7 ~ 12/31, 2장」(WHALEERP-821). 칸이 좁아 작은 글자로 줄을 바꾼다.
+      // 이미 작성했거나 계약이 없는 줄은 지금처럼 계약 유형만
+      cell: (c) => {
+        const segments = canDraft(c) ? segmentsText(c.segments ?? [], (t) => labelOf(employmentTypeLabels, t)) : null;
+        return segments ? <span className="block text-[12px] leading-[1.4] break-keep">{segments}</span> : labelOf(employmentTypeLabels, c.employmentType);
+      },
+    },
     { header: "근로계약", width: "w-[86px]", cell: (c) => <CellView cell={contractCell(c)} /> },
     // 출퇴근 기록 여부는 근로계약 · 명세서처럼 따로 열로 — 이름 옆에 붙으면 그 줄만 이름이 밀렸다(2026-11-23 사용자 지정)
     { header: "출퇴근", width: "w-[96px]", cell: (c) => <CellView cell={attendanceCell(c)} /> },
@@ -267,13 +278,14 @@ export function PayslipDraftButton({ month, employmentTypeLabels }: { month: str
       </dialog>
       <ConfirmDialog
         open={confirming}
-        title={`${monthLabel(month)} 급여명세서 ${creatable}건을 작성하시겠습니까?`}
+        title={`${monthLabel(month)} 급여명세서 ${creatableSheets}건을 작성하시겠습니까?`}
         confirmLabel="일괄 작성"
         busy={busy}
         onConfirm={createAll}
         onCancel={() => setConfirming(false)}
       >
         근로계약이 유효하고 아직 명세서가 없는 직원의 초안을 만듭니다. 이미 작성된 직원과 계약이 없는 직원은 건너뜁니다.
+        {creatableSheets > creatable && " 달 중간에 고용 형태가 바뀐 직원은 고용 형태별로 명세서를 나눠 만듭니다."}
       </ConfirmDialog>
     </>
   );
