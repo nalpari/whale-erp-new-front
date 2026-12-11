@@ -270,13 +270,21 @@ test("[합계로 나눠 넣기] 입력 — 빈 칸 빼기 · 숫자 아닌 칸�
   assert.deepEqual(splitTotalsOf(items, new Map()), { totals: [], invalid: [] });
 });
 
-test("[합계로 나눠 넣기] 미리 보기 일치 · [넣기] 끄기 — 미리 본 뒤 한 칸 바꾸면 불일치, 바뀜 · 잘못 친 칸 · 미리 보기 없음이면 끔", () => {
+test("[합계로 나눠 넣기] 미리 보기 일치 · [넣기] 끄기 — 미리 본 뒤 한 칸 · 장 updatedAt · 장 목록이 바뀌면 불일치, 바뀜 · 잘못 친 칸 · 미리 보기 없음이면 끔", () => {
   const before = [{ payslipItemMasterId: 1, amount: 150_000 }];
-  const key = splitPreviewKey(before);
-  assert.equal(isSplitPreviewCurrent(key, [{ payslipItemMasterId: 1, amount: 150_000 }]), true);
-  assert.equal(isSplitPreviewCurrent(key, [{ payslipItemMasterId: 1, amount: 150_001 }]), false);
-  assert.equal(isSplitPreviewCurrent(key, [...before, { payslipItemMasterId: 3, amount: 74_350 }]), false);
-  assert.equal(isSplitPreviewCurrent(null, before), false);
+  const sheets = [
+    { payslipId: 10, updatedAt: "2026-12-11T01:00:00.000Z" },
+    { payslipId: 11, updatedAt: "2026-12-11T01:00:00.000Z" },
+  ];
+  const key = splitPreviewKey(before, sheets);
+  assert.equal(isSplitPreviewCurrent(key, [{ payslipItemMasterId: 1, amount: 150_000 }], sheets.map((s) => ({ ...s }))), true);
+  assert.equal(isSplitPreviewCurrent(key, [{ payslipItemMasterId: 1, amount: 150_001 }], sheets), false);
+  assert.equal(isSplitPreviewCurrent(key, [...before, { payslipItemMasterId: 3, amount: 74_350 }], sheets), false);
+  // 합계가 같아도 한 장의 updatedAt 이 바뀌었거나(다른 사람이 저장) 장 목록이 바뀌면 다시 미리 봐야 한다
+  assert.equal(isSplitPreviewCurrent(key, before, [sheets[0], { payslipId: 11, updatedAt: "2026-12-11T02:00:00.000Z" }]), false);
+  assert.equal(isSplitPreviewCurrent(key, before, [...sheets, { payslipId: 12, updatedAt: "2026-12-11T01:00:00.000Z" }]), false);
+  assert.equal(isSplitPreviewCurrent(key, before, [sheets[0]]), false);
+  assert.equal(isSplitPreviewCurrent(null, before, sheets), false);
   assert.equal(splitConfirmDisabled({ dirty: false, invalid: [], previewCurrent: true }), false);
   assert.equal(splitConfirmDisabled({ dirty: true, invalid: [], previewCurrent: true }), true);
   assert.equal(splitConfirmDisabled({ dirty: false, invalid: ["건강보험"], previewCurrent: true }), true);

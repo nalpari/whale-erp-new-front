@@ -52,13 +52,14 @@ export function SplitDeductionsDialog({
 
   // 넣은 항목만, 받은 항목 순서대로 — 잘못 친 칸은 이름으로 막는다
   const { totals, invalid } = splitTotalsOf(items, texts);
-  const previewShown = preview !== null && isSplitPreviewCurrent(preview.key, totals) ? preview.result : null;
+  // 지금 상세의 같은 달 장(updatedAt 포함) — 미리 보기 열쇠에도 넣어, 그 뒤 다른 장이 저장되면 다시 미리 보게 한다
+  const sheets = payslip.siblings.map((s) => ({ payslipId: s.payslipId, updatedAt: s.updatedAt }));
+  const previewShown = preview !== null && isSplitPreviewCurrent(preview.key, totals, sheets) ? preview.result : null;
   // 입력이 바뀌면 앞 실패 문장을 지운다
   const setText = (id: number, text: string) => {
     setTexts((m) => new Map(m).set(id, text));
     setFailure(null);
   };
-  const sheets = payslip.siblings.map((s) => ({ payslipId: s.payslipId, updatedAt: s.updatedAt }));
 
   const close = () => {
     if (busy) return;
@@ -81,14 +82,12 @@ export function SplitDeductionsDialog({
       }
       if (!result.ok) {
         setFailure(result);
-        // 넣기가 실패하면(확정 장 생김 · 목록 바뀜 · 동시 저장 등) 상세를 다시 받고 미리 보기를 지운다 — 새 updatedAt · 장 목록으로 다시 미리 보게
-        if (!dryRun) {
-          setPreview(null);
-          router.refresh();
-        }
+        // 미리 보기 · 넣기가 실패하면(확정 장 생김 · 목록 바뀜 · 동시 저장 등) 미리 보기를 지우고 상세를 다시 받는다 — 새 updatedAt · 장 목록으로 다시 미리 보게
+        setPreview(null);
+        router.refresh();
         return;
       }
-      if (dryRun) return setPreview({ key: splitPreviewKey(totals), result: result.result });
+      if (dryRun) return setPreview({ key: splitPreviewKey(totals, sheets), result: result.result });
       close();
       toast("같은 달 명세서에 공제를 나눠 넣었습니다.");
       router.refresh();

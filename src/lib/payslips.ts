@@ -302,12 +302,19 @@ export function splitTotalsOf(
   return { totals, invalid };
 }
 
-/** 미리 보기를 받은 입력의 열쇠 — 지금 totals 와 같아야 미리 본 결과를 보이고 [넣기]를 연다 */
-export const splitPreviewKey = (totals: readonly { payslipItemMasterId: number; amount: number }[]) => JSON.stringify(totals);
+type SplitTotalInput = { payslipItemMasterId: number; amount: number };
+type SplitSheetInput = { payslipId: number; updatedAt: string };
 
-/** 미리 본 값이 지금 입력과 같은가 — 미리 보기 뒤 한 칸이라도 바꾸면 다시 미리 봐야 한다 */
-export const isSplitPreviewCurrent = (previewKey: string | null, totals: readonly { payslipItemMasterId: number; amount: number }[]) =>
-  previewKey !== null && previewKey === splitPreviewKey(totals);
+/**
+ * 미리 보기를 받은 입력의 열쇠 — 합계(totals)와 같은 달 장 목록(sheets 의 payslipId · updatedAt)을 함께 담는다. 둘 다 지금과 같아야 미리 본 결과를
+ * 보이고 [넣기]를 연다 — 미리 본 뒤 다른 장이 저장되거나 장이 늘면(상세를 다시 받음) 다시 미리 봐야 한다.
+ */
+export const splitPreviewKey = (totals: readonly SplitTotalInput[], sheets: readonly SplitSheetInput[]) =>
+  JSON.stringify({ totals, sheets: sheets.map((s) => [s.payslipId, s.updatedAt]) });
+
+/** 미리 본 값이 지금 입력 · 장 목록과 같은가 — 미리 보기 뒤 한 칸이라도 바꾸거나 장이 바뀌면 다시 미리 봐야 한다 */
+export const isSplitPreviewCurrent = (previewKey: string | null, totals: readonly SplitTotalInput[], sheets: readonly SplitSheetInput[]) =>
+  previewKey !== null && previewKey === splitPreviewKey(totals, sheets);
 
 /** [넣기]를 끄는가 — 저장하지 않은 바뀜이 있거나, 잘못 친 칸이 있거나, 지금 입력으로 미리 보지 않았다 */
 export const splitConfirmDisabled = (state: { dirty: boolean; invalid: readonly string[]; previewCurrent: boolean }) =>
