@@ -1,6 +1,8 @@
 # Bundle history
 
 ## 2026-12-11
+* **Update**: [급여명세서](/screens/payslips.md) — api staryu 설명 수정 뒤 생성 타입을 다시 만듦(목록 `isSplit` 설명 두 줄만 바뀜 — 가린 줄은 기간을 그 달 1일 ~ 말일로 싣고 늘 false. 목록 묶음 판정 `continuesPrevious` 는 이미 가린 줄을 묶지 않아 화면 변경 없음). [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
+* **Update**: [급여명세서](/screens/payslips.md) — PR #380 리뷰 반영: [합계로 나눠 넣기] 미리 보기도 실패하면 미리 보기를 지우고 상세를 다시 받음, 미리 보기 열쇠에 같은 달 장의 payslipId · updatedAt 을 넣어 다른 장이 저장되거나 장이 바뀌면 [넣기]가 꺼짐
 * **Update**: [급여명세서](/screens/payslips.md) — api staryu openapi 재변경으로 생성 타입을 다시 만듦: `PayslipSplitAllocationDto.itemCode` 가 `PayslipSplitItemCode` enum 이 되고 설명 글자(needsSplit · 4대보험 · 지난 명세서 · 발송)가 바뀜. 화면은 itemName 만 써서 고칠 곳 없음. [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
 * **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-821 PR 직전 리뷰 반영: 나눠 넣기 입력 조립 · 미리 보기 일치 · [넣기] 끄기와 3.3% 스위치 끄기를 순수 함수로 빼 시험, 함께 발송 안내는 작성 중 · 검토 중 장이 있으면 숨김, 3.3% 옛 명세서 확정 막힘 안내(상태 칸), 넣기 실패 시 미리 보기 지우고 상세 다시 받기, 응답이 계약과 어긋나면 console.error, needsSplit 다시 계산 토스트 「고용 형태별로 명세서를 나눴습니다.」, 머리말 api 목록에 split-deductions
 * **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-821 리뷰 반영: `needsSplit` 확정 막힘 안내를 제목 줄 버튼 옆에서 요약 띠 「상태」 칸으로 옮김(2026-11-19 사용자 지정과 맞춤), 나눠 넣기 [넣기]는 잘못 친 합계가 있으면 꺼짐 · 안내에서 장 수를 빼고 「그 공제가 있는 장끼리」로, 목록 둘째 줄 직원명은 투명도 대신 `text-erp-label`, 같은 달 명세서 상자의 지금 장에 `aria-current="page"`
