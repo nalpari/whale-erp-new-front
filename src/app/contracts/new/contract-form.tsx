@@ -541,8 +541,10 @@ export function ContractForm({
     // 재계약은 renewalFromDetail 이 이미 계산값으로 채워 여기서 그대로 지난다
     initial ? withStore(editableForm(initial), initial.storeId, stores) : withStore(initialForm(), initialStoreIdOf(branches, stores, listStoreId), stores),
   );
-  // 「휴게 없음」을 풀면 되돌릴 휴게 시각 — 체크하기 직전에 고른 값, 없으면 처음 값 12~13(WHALEERP-824)
+  // 「휴게 없음」을 풀면 되돌릴 휴게 시각 — 휴게 없음이 되기 직전 값, 없으면 처음 값 12~13(WHALEERP-824).
+  // 체크뿐 아니라 템플릿 불러오기로 휴게 없음이 되어도 직전 값을 잃지 않게, 휴게 값이 바뀔 때마다 남긴다(리뷰 반영)
   const [lastRest, setLastRest] = useState<TimeSpan>(() => form.rest ?? (initialForm().rest as TimeSpan));
+  if (form.rest && form.rest !== lastRest) setLastRest(form.rest);
   // 고칠 때마다 주 15시간 미만 · 이상이 바뀌면 연차 · 퇴직금 기본 문구를 맞춘다 — 직전 조건의 자동 문구일 때만(withAutoFields, 2026-12-07 사용자 지정 · ip-code-review)
   const setForm = (update: Form | ((f: Form) => Form)) =>
     setFormRaw((prev) => withAutoFields(typeof update === "function" ? update(prev) : update));
@@ -789,10 +791,7 @@ export function ContractForm({
   const underFifteenSeverance = form.severancePayTerms === UNDER_15_SEVERANCE_PAY_TERMS;
   const setTop = <K extends "work" | "rest">(key: K, value: Form[K]) => setForm((f) => withSchedule(f, { [key]: value, dayTimes: {} }));
   // 「휴게 없음」 체크 — 켜면 휴게를 비우고(null, 휴게 시각을 보내지 않는다), 끄면 직전에 고른 시각으로 되돌린다(WHALEERP-824)
-  const setNoRest = (none: boolean) => {
-    if (none && form.rest) setLastRest(form.rest);
-    setTop("rest", none ? null : lastRest);
-  };
+  const setNoRest = (none: boolean) => setTop("rest", none ? null : lastRest);
   // 파트타이머 표에서 한 요일의 시간을 고친다
   const setDay = (d: Weekday, key: keyof DayTimes, value: TimeSpan) =>
     setForm((f) => withSchedule(f, { dayTimes: { ...f.dayTimes, [d]: { ...timesOf(f, d), [key]: value } } }));
