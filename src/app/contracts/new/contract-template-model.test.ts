@@ -100,6 +100,8 @@ test("withTemplate: 당사자 · 기간 · 계약 방식은 그대로, 템플릿
   assert.deepEqual(form.days, ["MON", "WED"]);
   assert.deepEqual(form.work, { start: { hour: "10", minute: "00" }, end: { hour: "15", minute: "00" } });
   assert.deepEqual(form.dayTimes.WED?.work, { start: { hour: "11", minute: "00" }, end: { hour: "14", minute: "00" } });
+  // 휴게 없는 요일은 휴게 없음으로 — 처음 값 12~13 을 채우지 않는다(WHALEERP-824)
+  assert.equal(form.dayTimes.WED?.rest, null);
   assert.equal(form.mealAllowance, "");
   assert.equal(form.payMonth, "CURRENT_MONTH");
   assert.equal(form.payDay, "25");

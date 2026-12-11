@@ -22,10 +22,10 @@ export interface TimeSpan {
   start: HourMinute;
   end: HourMinute;
 }
-/** 한 요일의 근무시간 · 휴게시간 */
+/** 한 요일의 근무시간 · 휴게시간. 휴게 null 은 「휴게 없음」 — 하루 4시간 미만 근로는 휴게 의무가 없다(근로기준법 제54조, WHALEERP-824) */
 export interface DayTimes {
   work: TimeSpan;
-  rest: TimeSpan;
+  rest: TimeSpan | null;
 }
 
 /**
@@ -48,7 +48,8 @@ export interface ContractForm {
   wage: string;
   days: Weekday[];
   work: TimeSpan;
-  rest: TimeSpan;
+  /** null 은 「휴게 없음」(DayTimes.rest) */
+  rest: TimeSpan | null;
   payMonth: PayMonth;
   payDay: string;
   isHealthPensionInsured: boolean;
@@ -323,16 +324,21 @@ export type ContractDetail = components["schemas"]["ContractDetailDto"];
 
 export const toHourMinute = (hhmm: string): HourMinute => ({ hour: hhmm.slice(0, 2), minute: hhmm.slice(3, 5) === "30" ? "30" : "00" });
 
+/** 저장된 휴게 시각을 폼 값으로. 둘 다 없으면 「휴게 없음」(null) — 처음 값 12~13 으로 채우면 없던 휴게 1시간이 생긴다(WHALEERP-824) */
+export const restOf = (w: { breakStartTime?: string | null; breakEndTime?: string | null }): TimeSpan | null =>
+  w.breakStartTime && w.breakEndTime ? { start: toHourMinute(w.breakStartTime), end: toHourMinute(w.breakEndTime) } : null;
+
 /**
  * 임시저장한 계약을 폼으로 되돌린다. 위 근무시간 · 휴게시간은 첫 근무 요일의 시각을 쓰고, 파트타이머는 요일마다 저장한 시각을
  * 표의 요일별 시간(dayTimes)으로 연다. 비어 있는 칸은 처음 값(initialForm)을 둔다 — 근무시간 · 휴게 · 지급 월 · 지급 방식처럼 늘 값이 있는 칸.
+ * 근무 요일이 있는데 휴게가 없으면 「휴게 없음」으로 연다. 근무 요일이 하나도 없는 임시저장만 휴게를 처음 값으로 둔다.
  */
 export function fromDetail(d: ContractDetail): ContractForm {
   const base = initialForm(String(d.storeId));
   const first = d.workDays[0];
   const timesFrom = (w: ContractDetail["workDays"][number]): DayTimes => ({
     work: { start: toHourMinute(w.startTime), end: toHourMinute(w.endTime) },
-    rest: w.breakStartTime && w.breakEndTime ? { start: toHourMinute(w.breakStartTime), end: toHourMinute(w.breakEndTime) } : base.rest,
+    rest: restOf(w),
   });
   return {
     ...base,
@@ -348,7 +354,7 @@ export function fromDetail(d: ContractDetail): ContractForm {
     wage: d.wageAmount === null ? "" : d.wageAmount.toLocaleString("ko-KR"),
     days: d.workDays.map((w) => w.weekday),
     work: first ? { start: toHourMinute(first.startTime), end: toHourMinute(first.endTime) } : base.work,
-    rest: first?.breakStartTime && first.breakEndTime ? { start: toHourMinute(first.breakStartTime), end: toHourMinute(first.breakEndTime) } : base.rest,
+    rest: first ? restOf(first) : base.rest,
     payMonth: d.payMonth ?? base.payMonth,
     payDay: d.payDay === null ? "" : String(d.payDay),
     isHealthPensionInsured: d.isHealthPensionInsured ?? false,
@@ -483,9 +489,10 @@ export function hoursOf(text: string): number | null {
   return Number.isFinite(n) && n >= 0 && n <= 9999.5 && Number.isInteger(n * 2) ? n : NaN;
 }
 
-/** 하루 소정근로시간(시간). 종업 - 시업 - 휴게 */
+/** 하루 소정근로시간(시간). 종업 - 시업 - 휴게(휴게 없음은 0) */
 export function dailyHours(f: Pick<ContractForm, "work" | "rest">): number {
-  return Math.max(0, minutes(f.work.end) - minutes(f.work.start) - (minutes(f.rest.end) - minutes(f.rest.start))) / 60;
+  const rest = f.rest ? minutes(f.rest.end) - minutes(f.rest.start) : 0;
+  return Math.max(0, minutes(f.work.end) - minutes(f.work.start) - rest) / 60;
 }
 
 /** 시간 계산에 쓰는 칸. 고용 형태 · 요일별 시간이 없으면 모든 요일이 위 근무시간 · 휴게시간이다 */
@@ -686,7 +693,9 @@ function timeProblems(t: DayTimes, who = ""): { work: string[]; rest: string[] }
   const work: string[] = [];
   const rest: string[] = [];
   if (minutes(t.work.end) <= minutes(t.work.start)) work.push(`${who}근무시간은 끝이 시작보다 뒤여야 합니다.`);
-  if (!(minutes(t.rest.start) >= minutes(t.work.start) && minutes(t.rest.end) > minutes(t.rest.start) && minutes(t.rest.end) <= minutes(t.work.end)))
+  // 휴게 없음은 보지 않는다. 0 h(시작 = 끝)로 휴게 없음을 나타내지 않고 [휴게 없음]을 체크하게 한다(WHALEERP-824)
+  if (t.rest && minutes(t.rest.end) === minutes(t.rest.start)) rest.push(`${who}휴게가 없으면 [휴게 없음]을 체크하세요.`);
+  else if (t.rest && !(minutes(t.rest.start) >= minutes(t.work.start) && minutes(t.rest.end) > minutes(t.rest.start) && minutes(t.rest.end) <= minutes(t.work.end)))
     rest.push(`${who}휴게시간은 근무시간 안이어야 합니다.`);
   return { work, rest };
 }
@@ -825,8 +834,8 @@ export function toBody(f: ContractForm, temporary = false): CreateContractBody {
               weekday,
               startTime: hm(t.work.start),
               endTime: hm(t.work.end),
-              breakStartTime: hm(t.rest.start),
-              breakEndTime: hm(t.rest.end),
+              // 휴게 없음은 휴게 시각을 보내지 않는다 — api 가 둘 다 없으면 휴게 없음으로 저장한다
+              ...(t.rest ? { breakStartTime: hm(t.rest.start), breakEndTime: hm(t.rest.end) } : {}),
             };
           }),
         }),
