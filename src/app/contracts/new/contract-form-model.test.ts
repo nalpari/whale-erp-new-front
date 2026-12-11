@@ -18,6 +18,7 @@ import {
   renewalFromDetail,
   withEmploymentType,
   withSchedule,
+  withNoRest,
   editableForm,
   weeklyHoursOverLimit,
   baseHoursOf,
@@ -254,6 +255,18 @@ test("휴게 없음: 휴게 없는 계약은 휴게 없음으로 열고, 휴게 
     { weekday: "MON", startTime: "15:00", endTime: "18:00" },
     { weekday: "SAT", startTime: "09:00", endTime: "18:00", breakStartTime: "12:00", breakEndTime: "13:00" },
   ]);
+});
+
+test("위 「휴게 없음」 체크는 요일별 근무시간을 두고 휴게만 모든 요일에 맞춘다(WHALEERP-824)", () => {
+  const wed = { start: { hour: "10", minute: "00" }, end: { hour: "12", minute: "00" } } as const;
+  const part = filled({ employmentType: "PART_TIME", work: { start: { hour: "09", minute: "00" }, end: { hour: "12", minute: "00" } }, days: ["MON", "WED"] });
+  const f = { ...part, dayTimes: { WED: { work: wed, rest: part.rest } } };
+  const none = withNoRest(f, null);
+  assert.equal(none.rest, null);
+  assert.deepEqual(none.dayTimes.WED, { work: wed, rest: null });
+  assert.equal(weeklyHours(none), 5); // 월 3 + 수 2
+  const back = withNoRest(none, part.rest);
+  assert.deepEqual(back.dayTimes.WED, { work: wed, rest: part.rest });
 });
 
 test("휴게 0 h(시작 = 끝)는 [휴게 없음]을 체크하라고 막는다(WHALEERP-824)", () => {

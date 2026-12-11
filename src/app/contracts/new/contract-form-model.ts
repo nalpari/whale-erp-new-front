@@ -237,6 +237,15 @@ export function withSchedule(f: ContractForm, patch: Partial<Pick<ContractForm, 
 }
 
 /**
+ * 위 「휴게 없음」 체크를 켜고 끈다(rest: null 이면 켬). 휴게는 모든 요일에 같게 맞추되, 파트타이머가 표에서 요일마다 고친 근무시간은 그대로 둔다 —
+ * 휴게만 바꿨는데 요일별 근무시간이 위 값으로 덮여 소정근로시간 · 급여가 바뀌지 않게(WHALEERP-824, PR-Agent 지적)
+ */
+export function withNoRest(f: ContractForm, rest: TimeSpan | null): ContractForm {
+  const dayTimes = Object.fromEntries(Object.entries(f.dayTimes).map(([d, t]) => [d, { ...t, rest }]));
+  return withSchedule(f, { rest, dayTimes });
+}
+
+/**
  * 고용 형태를 바꾼다. 정직원으로 바꾸면 월 기본시간을 근무로 다시 계산한다(읽기 전용 칸). 파트타이머는 이 칸을 보내지 않으므로 그대로 둔다.
  */
 export function withEmploymentType(f: ContractForm, employmentType: EmploymentType): ContractForm {

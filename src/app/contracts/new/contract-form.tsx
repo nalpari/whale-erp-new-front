@@ -42,6 +42,7 @@ import {
   type ProblemField,
   timesOf,
   toBody,
+  withNoRest,
   weeklyHolidayOf,
   weeklyHours,
   hasDayDifference,
@@ -791,7 +792,8 @@ export function ContractForm({
   const underFifteenSeverance = form.severancePayTerms === UNDER_15_SEVERANCE_PAY_TERMS;
   const setTop = <K extends "work" | "rest">(key: K, value: Form[K]) => setForm((f) => withSchedule(f, { [key]: value, dayTimes: {} }));
   // 「휴게 없음」 체크 — 켜면 휴게를 비우고(null, 휴게 시각을 보내지 않는다), 끄면 직전에 고른 시각으로 되돌린다(WHALEERP-824)
-  const setNoRest = (none: boolean) => setTop("rest", none ? null : lastRest);
+  // 요일별로 고친 근무시간은 그대로 두고 휴게만 모든 요일에 맞춘다 — 휴게만 바꿨는데 근무시간 · 급여가 바뀌지 않게(PR-Agent 지적)
+  const setNoRest = (none: boolean) => setForm((f) => withNoRest(f, none ? null : lastRest));
   // 파트타이머 표에서 한 요일의 시간을 고친다
   const setDay = <K extends keyof DayTimes>(d: Weekday, key: K, value: DayTimes[K]) =>
     setForm((f) => withSchedule(f, { dayTimes: { ...f.dayTimes, [d]: { ...timesOf(f, d), [key]: value } } }));
