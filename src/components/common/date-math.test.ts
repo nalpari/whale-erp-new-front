@@ -2,7 +2,7 @@
 // Node 24 가 타입을 벗겨 그대로 실행한다. 테스트 도구를 따로 깔지 않는다.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addDays, atMonth, colonizeTime, hyphenateDate, isTime, iso, monthGrid, parse, parseTime, shiftMonth } from "./date-math.ts";
+import { addDays, atMonth, colonizeTime, floorTime, hyphenateDate, isTime, iso, monthGrid, parse, parseTime, pickerMinutes, shiftMonth } from "./date-math.ts";
 
 test("parse 는 사람이 치는 모양까지 받고, 없는 날짜는 버린다", () => {
   assert.equal(iso(parse("2020-08-28")!), "2020-08-28");
@@ -124,4 +124,19 @@ test("parseTime 은 사람이 치는 모양을 HH:MM 으로 맞추고 범위 밖
   assert.equal(parseTime(""), null);
   assert.equal(isTime("09:30"), true);
   assert.equal(isTime("9:30"), false);
+});
+
+test("시간 판 분 목록 — 기본 1분은 00~59, 점포 영업시간 10분은 00 · 10 · … · 50", () => {
+  assert.equal(pickerMinutes(1).length, 60);
+  assert.equal(pickerMinutes(1)[59], "59");
+  assert.deepEqual(pickerMinutes(10), ["00", "10", "20", "30", "40", "50"]);
+});
+
+test("[지금] — 간격으로 내린다(14:37 → 14:30, 14:59 → 14:50, 14:00 은 그대로), 1분 간격은 그대로", () => {
+  const at = (h: number, m: number) => new Date(2026, 11, 11, h, m);
+  assert.equal(floorTime(at(14, 37), 10), "14:30");
+  assert.equal(floorTime(at(14, 59), 10), "14:50");
+  assert.equal(floorTime(at(14, 0), 10), "14:00");
+  assert.equal(floorTime(at(9, 7), 1), "09:07");
+  assert.equal(floorTime(at(0, 5), 10), "00:00");
 });

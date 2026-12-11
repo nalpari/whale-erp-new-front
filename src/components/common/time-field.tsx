@@ -2,15 +2,13 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { POPOVER } from "./date-field";
-import { colonizeTime, isTime, pad, parseTime } from "./date-math";
+import { colonizeTime, floorTime, isTime, pad, parseTime, pickerMinutes } from "./date-math";
 import { FIELD_BOX } from "./theme";
 
 const NO_SUBSCRIBE = () => () => {};
 const HAS_POPOVER = () => "popover" in HTMLElement.prototype;
 
 const HOURS = Array.from({ length: 24 }, (_, h) => pad(h));
-/** 판에서 고르는 분 — 기본 1분 단위(00~59, 2026-11-27 사용자 지정 — 전엔 5분 단위). 정책이 10분 단위인 칸(점포 영업시간 · 브레이크)은 minuteStep 으로 줄인다 */
-const minutesOf = (step: number) => Array.from({ length: Math.ceil(60 / step) }, (_, i) => pad(i * step));
 
 const COL = "flex h-[200px] w-[56px] flex-col gap-[2px] overflow-y-auto overscroll-contain pr-[2px] [scrollbar-width:thin]";
 const CELL = "grid h-[30px] w-full shrink-0 place-items-center rounded-[2px] text-[14px] tabular-nums transition-colors duration-150 ease-out";
@@ -133,7 +131,8 @@ export function TimeField({
   };
   const hourStop = cursor.hour ?? hour ?? HOURS[0];
   const shownMinute = pendingMinute ?? minute;
-  const MINUTES = minutesOf(minuteStep);
+  // 판에서 고르는 분 — 기본 1분 단위(00~59, 2026-11-27 사용자 지정 — 전엔 5분 단위). 정책이 10분 단위인 칸(점포 영업시간 · 브레이크)은 minuteStep 으로 줄인다
+  const MINUTES = pickerMinutes(minuteStep);
   // 친 값의 분이 판에 없으면(간격 밖) 첫 칸이 Tab 정지점이다
   const minuteStop = cursor.minute ?? (shownMinute && MINUTES.includes(shownMinute) ? shownMinute : MINUTES[0]);
 
@@ -262,10 +261,7 @@ export function TimeField({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  const now = new Date();
-                  set(`${pad(now.getHours())}:${pad(now.getMinutes() - (now.getMinutes() % minuteStep))}`, true);
-                }}
+                onClick={() => set(floorTime(new Date(), minuteStep), true)}
                 className={`${FOOT} text-erp-brand hover:text-erp-ink`}
               >
                 지금

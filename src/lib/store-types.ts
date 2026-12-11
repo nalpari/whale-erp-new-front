@@ -5,7 +5,6 @@ import type { components } from "./api-types.generated.ts";
 
 type Schemas = components["schemas"];
 
-export type StoreBusinessHour = Schemas["StoreBusinessHourResponseDto"];
 /**
  * 영업시간 한 요일 요청. isOpen24Hours · closesNextDay 는 api 가 생략하면 false 로 받는데(@default false) 생성 타입은 필수로 나온다 —
  * 켜진 것만 싣도록(toOperationInput) 두 칸만 선택으로 푼다

@@ -89,3 +89,8 @@ export function atMonth(d: Date, year: number, month: number): Date {
   const last = new Date(year, month + 1, 0).getDate();
   return new Date(year, month, Math.min(d.getDate(), last));
 }
+
+/** 시간 판에서 고르는 분 — step 분 간격(1 이면 00~59, 10 이면 00 · 10 · … · 50). TimeField minuteStep(2026-12-10) */
+export const pickerMinutes = (step: number) => Array.from({ length: Math.ceil(60 / step) }, (_, i) => pad(i * step));
+/** [지금] — 지금 시각을 step 분 간격으로 내린 HH:MM(14:37 → 14:30) */
+export const floorTime = (d: Date, step: number) => `${pad(d.getHours())}:${pad(d.getMinutes() - (d.getMinutes() % step))}`;
