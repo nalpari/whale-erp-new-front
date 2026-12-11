@@ -238,10 +238,11 @@ export function withSchedule(f: ContractForm, patch: Partial<Pick<ContractForm, 
 
 /**
  * 위 「휴게 없음」 체크를 켜고 끈다(rest: null 이면 켬). 휴게는 모든 요일에 같게 맞추되, 파트타이머가 표에서 요일마다 고친 근무시간은 그대로 둔다 —
- * 휴게만 바꿨는데 요일별 근무시간이 위 값으로 덮여 소정근로시간 · 급여가 바뀌지 않게(WHALEERP-824, PR-Agent 지적)
+ * 휴게만 바꿨는데 요일별 근무시간이 위 값으로 덮여 소정근로시간 · 급여가 바뀌지 않게(WHALEERP-824, PR-Agent 지적).
  */
-export function withNoRest(f: ContractForm, rest: TimeSpan | null): ContractForm {
-  const dayTimes = Object.fromEntries(Object.entries(f.dayTimes).map(([d, t]) => [d, { ...t, rest }]));
+export function withNoRest(f: ContractForm, rest: TimeSpan | null, restore: Partial<Record<Weekday, TimeSpan | null>> = {}): ContractForm {
+  // restore — 체크를 풀 때 켜기 직전의 요일별 휴게. 켰다 끄면 요일마다 달랐던 휴게가 그대로 돌아온다(PR-Agent 지적)
+  const dayTimes = Object.fromEntries(Object.entries(f.dayTimes).map(([d, t]) => [d, { ...t, rest: d in restore ? restore[d as Weekday]! : rest }]));
   return withSchedule(f, { rest, dayTimes });
 }
 

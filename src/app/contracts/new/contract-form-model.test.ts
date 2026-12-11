@@ -267,6 +267,9 @@ test("위 「휴게 없음」 체크는 요일별 근무시간을 두고 휴게�
   assert.equal(weeklyHours(none), 5); // 월 3 + 수 2
   const back = withNoRest(none, part.rest);
   assert.deepEqual(back.dayTimes.WED, { work: wed, rest: part.rest });
+  // 켜기 직전의 요일별 휴게를 넘기면 그 값으로 되돌린다 — 수요일만 30분이던 휴게
+  const half = { start: { hour: "10", minute: "30" }, end: { hour: "11", minute: "00" } } as const;
+  assert.deepEqual(withNoRest(none, part.rest, { WED: half }).dayTimes.WED, { work: wed, rest: half });
 });
 
 test("휴게 0 h(시작 = 끝)는 [휴게 없음]을 체크하라고 막는다(WHALEERP-824)", () => {
