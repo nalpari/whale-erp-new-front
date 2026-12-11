@@ -1,6 +1,7 @@
 # Bundle history
 
 ## 2026-12-11
+* **Update**: [급여명세서](/screens/payslips.md) — api staryu `needsSplit` 설명 변경(결정 14 — 유일 구간의 형태가 장 형태와 달라도 true)으로 생성 타입을 다시 만듦, 타입 · 화면 변경 없음. [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
 * **Update**: [급여명세서](/screens/payslips.md) — api staryu 설명 수정 뒤 생성 타입을 다시 만듦(목록 `isSplit` 설명 두 줄만 바뀜 — 가린 줄은 기간을 그 달 1일 ~ 말일로 싣고 늘 false. 목록 묶음 판정 `continuesPrevious` 는 이미 가린 줄을 묶지 않아 화면 변경 없음). [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
 * **Update**: [급여명세서](/screens/payslips.md) — PR #380 리뷰 반영: [합계로 나눠 넣기] 미리 보기도 실패하면 미리 보기를 지우고 상세를 다시 받음, 미리 보기 열쇠에 같은 달 장의 payslipId · updatedAt 을 넣어 다른 장이 저장되거나 장이 바뀌면 [넣기]가 꺼짐
 * **Update**: [급여명세서](/screens/payslips.md) — api staryu openapi 재변경으로 생성 타입을 다시 만듦: `PayslipSplitAllocationDto.itemCode` 가 `PayslipSplitItemCode` enum 이 되고 설명 글자(needsSplit · 4대보험 · 지난 명세서 · 발송)가 바뀜. 화면은 itemName 만 써서 고칠 곳 없음. [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
