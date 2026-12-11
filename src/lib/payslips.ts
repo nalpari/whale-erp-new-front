@@ -1,7 +1,7 @@
 // 급여명세서 목록 · 상세의 타입과 조회 조건 · 달 · 합계. 응답 타입은 whale-erp-api openapi 에서 생성한 것을 그대로 쓴다.
 // api 를 부르는 함수는 payslips-api.ts 에 있다 — 이 파일은 next/* 를 읽지 않아 node --test 가 바로 읽는다.
 // node --test 가 이 파일을 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
-import type { components } from "./api-types.generated.ts";
+import type { components, operations } from "./api-types.generated.ts";
 import type { Scope } from "./browser-storage.ts";
 import { pickedStoreIdsOf } from "./staff-members.ts";
 
@@ -36,6 +36,8 @@ export type PayslipWorkDay = Schemas["PayslipWorkDayDto"];
 /** 작성 대상(GET /payslips/candidates). contractId 가 null 이면 유효한 근로계약이 없어, payslipId 가 있으면 이미 있어 만들 수 없다. */
 export type PayslipCandidates = Schemas["PayslipCandidatesResponseDto"];
 export type PayslipCandidate = Schemas["PayslipCandidateDto"];
+/** 직원 한 명 작성(POST /payslips) 결과 — payslipId 는 기간이 가장 앞선 장, payslipIds 는 만든 장 모두(기간 순, WHALEERP-821). */
+export type PayslipCreated = Schemas["PayslipCreatedDto"];
 /** 일괄 작성(POST /payslips/bulk) 결과 — 만든 것과 건너뛴 것(EXISTS 이미 있음 · NO_CONTRACT 계약 없음). */
 export type PayslipBulkResult = Schemas["PayslipBulkCreateResponseDto"];
 /** 「항목 추가」로 붙일 수 있는 추가 공제(GET /payslips/additional-items). */
@@ -49,6 +51,20 @@ export type PayslipPrevious = Schemas["PayslipPreviousDto"];
 export type PayslipSendResult = Schemas["PayslipSendResultDto"];
 /** 임시저장 본문(PUT /payslips/:id). */
 export type SavePayslipBody = Schemas["SavePayslipDto"];
+/** 작성 대상의 만들 장 하나(GET /payslips/candidates segments) — 고용 형태가 바뀐 달은 구간마다 한 장이다(WHALEERP-821, PAY-25). */
+export type PayslipSegment = Schemas["PayslipSegmentDto"];
+/** 같은 달 다른 장(GET /payslips/:id siblings) — 나눈 장이면 자기 포함 기간 순, 아니면 []. */
+export type PayslipSibling = Schemas["PayslipSiblingDto"];
+/** 같은 달 장들의 합계(GET /payslips/:id splitTotals) — 나눈 장이면 siblings 합계, 아니면 null. */
+export type PayslipSplitTotals = Schemas["PayslipSplitTotalsDto"];
+/** [합계로 나눠 넣기] 정보(GET /payslips/:id deductionSplit) — 나눈 장이면 나눌 수 있는 항목 · 어긋남, 아니면 null. */
+export type PayslipDeductionSplit = Schemas["PayslipDeductionSplitDto"];
+/** 나눠 넣을 수 있는 항목 하나(deductionSplit.items). */
+export type PayslipSplitItem = Schemas["PayslipSplitItemDto"];
+/** [합계로 나눠 넣기] 본문 · 결과(POST /payslips/:id/split-deductions 생성 오퍼레이션) — 나누기 셈은 api 한 곳에서만 한다. 화면은 dryRun 결과를 보인다. */
+type SplitDeductionsOperation = operations["PayslipsController_splitDeductions"];
+export type SplitPayslipDeductionsBody = SplitDeductionsOperation["requestBody"]["content"]["application/json"];
+export type SplitPayslipDeductionsResponse = SplitDeductionsOperation["responses"][200]["content"]["application/json"];
 
 export const PAYSLIP_STATUSES: readonly PayslipStatus[] = ["DRAFTING", "REVIEWING", "CONFIRMED", "SENT"];
 
@@ -189,9 +205,116 @@ export function isItemShown(
   return true;
 }
 
-/** 3.3% 원천징수를 켰는데 4대보험에 가입한 직원 — 근로소득자라 보통 3.3% 대상이 아니어서 상세가 안내한다(확정은 막지 않는다, WHALEERP-756) */
-export const withholdingNeedsCheck = (isWithholdingApplied: boolean, insurance: PayslipInsurance) =>
-  isWithholdingApplied && (insurance.isHealthPensionInsured || insurance.isEmploymentInjuryInsured);
+/**
+ * 3.3% 스위치를 잠그는가 — 파트타이머 명세서인데 그 장 기간 근로계약이 4대보험(건강 · 국민연금 또는 고용 · 산재)에 가입했다. 근로소득이라 3.3%
+ * (사업소득)를 켤 수 없다(WHALEERP-821, PAY-03). api 도 켠 저장을 400 · 확정을 422 WITHHOLDING_NOT_ALLOWED 로 막는다. 정직원은 스위치가 없다.
+ */
+export const isWithholdingLocked = (payslip: Pick<PayslipDetail, "employmentType"> & PayslipInsurance) =>
+  payslip.employmentType === "PART_TIME" && (payslip.isHealthPensionInsured || payslip.isEmploymentInjuryInsured);
+
+/** 3.3% 를 켤 수 없는 장의 안내(WHALEERP-821) — 잠긴 스위치 아래, 켜진 채 남은 옛 명세서도 같은 문장 */
+export const WITHHOLDING_LOCKED_TEXT = "4대보험 가입 근로계약이라 근로소득으로 공제합니다(3.3% 원천징수를 적용할 수 없습니다).";
+/** 아직 나누지 않은 섞인 명세서(needsSplit)의 위쪽 안내 */
+export const NEEDS_SPLIT_TEXT = "출퇴근으로 다시 계산을 누르면 고용 형태별로 명세서를 나눕니다.";
+/** needsSplit 일 때 요약 띠 「상태」 칸의 [확정] 막힘 안내 — api 422 PAYSLIP_NEEDS_SPLIT 문장과 같다(2026-12-11 사용자 결정) */
+export const NEEDS_SPLIT_CONFIRM_TEXT = "고용 형태가 바뀐 달입니다. 「출퇴근으로 다시 계산」으로 명세서를 나눈 뒤 확정해 주세요.";
+
+/**
+ * [확정]을 끄는 까닭 — 저장된 값 기준. 나누지 않은 섞인 명세서(needsSplit, 422 PAYSLIP_NEEDS_SPLIT)면 "needsSplit", 3.3% 를 켤 수 없는 장인데 켜진 채
+ * 저장돼 있으면(옛 명세서, 422 WITHHOLDING_NOT_ALLOWED) "withholding", 아니면 null. 확정 가능일 · 금액 미입력은 따로 본다.
+ */
+export function confirmBlockOf(
+  payslip: Pick<PayslipDetail, "employmentType" | "needsSplit" | "isWithholdingApplied"> & PayslipInsurance,
+): "needsSplit" | "withholding" | null {
+  if (payslip.needsSplit) return "needsSplit";
+  if (payslip.isWithholdingApplied && isWithholdingLocked(payslip)) return "withholding";
+  return null;
+}
+
+// ── 고용 형태가 바뀐 달의 나눈 장(WHALEERP-821) ──
+
+/** 「12/1」 — 앞 0 없이 */
+const monthDay = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+
+/** 장 기간 「12/1 ~ 12/6」 */
+export const segmentPeriodText = (start: string, end: string) => `${monthDay(start)} ~ ${monthDay(end)}`;
+
+/**
+ * 나눈 장 이름 「12월 · 파트타이머(12/1 ~ 12/6)」 — 메일 · PDF(api) · 직원 앱과 같은 글자다. 월 · 일은 0 을 채우지 않는다. 형태 한글은 화면이
+ * GET /enums EmploymentType 으로 받아 넘긴다(정직원 · 파트타이머).
+ */
+export function splitLabel(start: string, end: string, employmentTypeLabel: string): string {
+  return `${Number(start.slice(5, 7))}월 · ${employmentTypeLabel}(${segmentPeriodText(start, end)})`;
+}
+
+/** 작성 팝업에서 만들 장 — 「파트타이머 12/1 ~ 12/6 · 정직원 12/7 ~ 12/31, 2장」. 한 장이면 null(지금처럼 계약 유형만). */
+export function segmentsText(segments: readonly PayslipSegment[], labelOf: (employmentType: PayslipSegment["employmentType"]) => string): string | null {
+  if (segments.length < 2) return null;
+  return `${segments.map((s) => `${labelOf(s.employmentType)} ${segmentPeriodText(s.periodStartDate, s.periodEndDate)}`).join(" · ")}, ${segments.length}장`;
+}
+
+/**
+ * 공제 묶음 위 비율 안내 — 「이 달 공제는 장들의 과세 지급액 합계로 정해 비율로 나눕니다 · 이 장 1,000,000원 / 합계 3,000,000원(33.3%)」.
+ * 합계가 0 이면 비율을 붙이지 않는다.
+ */
+export function splitShareText(taxable: number, total: number): string {
+  const ratio = total > 0 ? `(${((taxable / total) * 100).toFixed(1)}%)` : "";
+  return `이 달 공제는 장들의 과세 지급액 합계로 정해 비율로 나눕니다 · 이 장 ${formatAmount(taxable)}원 / 합계 ${formatAmount(total)}원${ratio}`;
+}
+
+/** 같은 달 묶음에 확정 · 발송한 장이 있는가 — 있으면 [합계로 나눠 넣기]를 끈다(api 409 SPLIT_SHEET_NOT_EDITABLE) */
+export const hasLockedSibling = (siblings: readonly Pick<PayslipSibling, "status">[]) =>
+  siblings.some((s) => s.status !== "DRAFTING" && s.status !== "REVIEWING");
+
+/**
+ * [발송] 때 함께 보낼 장 수 — 나눈 장이고 같은 달에 확정(CONFIRMED)인 장이 둘 이상이면 그 수(api 가 처음 보낼 때 묶음의 확정 장을 함께 보낸다), 아니면 null.
+ * 다른 장이 모두 발송 완료면 이 장만 간다. 덜 확정된 장이 있으면 api 가 422 SPLIT_SIBLING_NOT_CONFIRMED 로 막고 그 문장을 보인다.
+ */
+export function sendTogetherCount(siblings: readonly Pick<PayslipSibling, "status">[]): number | null {
+  // 작성 중 · 검토 중인 장이 있으면 함께 보내지 못한다(api 422) — 「함께 보냅니다」라고 하지 않는다
+  if (siblings.some((s) => s.status === "DRAFTING" || s.status === "REVIEWING")) return null;
+  const confirmed = siblings.filter((s) => s.status === "CONFIRMED").length;
+  return confirmed >= 2 ? confirmed : null;
+}
+
+/**
+ * 3.3% 스위치를 끄는가 — 고칠 수 없으면 늘 끈다. 4대보험 가입 근로계약이라 잠긴 장(isWithholdingLocked)은 꺼져 있으면 끄고(켤 수 없음), 켜진 채 남은
+ * 옛 명세서는 끌 수 있게 둔다(끄기만, WHALEERP-821). checked 는 스위치의 지금 값이다.
+ */
+export const withholdingToggleDisabled = (editable: boolean, locked: boolean, checked: boolean) => !editable || (locked && !checked);
+
+/**
+ * [합계로 나눠 넣기] 창 입력 → 보낼 totals 와 잘못 친 칸 이름(WHALEERP-821). 항목 순서는 deductionSplit.items 순서, 빈 칸은 보내지 않고(그 항목 칸은 그대로),
+ * 숫자가 아닌 칸은 totals 에서 빼고 이름을 invalid 에 모은다. 「0」은 0원으로 보낸다(모든 참여 장에 0). texts 는 payslipItemMasterId → 칸 글자.
+ */
+export function splitTotalsOf(
+  items: readonly Pick<PayslipSplitItem, "payslipItemMasterId" | "itemName">[],
+  texts: ReadonlyMap<number, string>,
+): { totals: { payslipItemMasterId: number; amount: number }[]; invalid: string[] } {
+  const totals: { payslipItemMasterId: number; amount: number }[] = [];
+  const invalid: string[] = [];
+  for (const item of items) {
+    const amount = parseAmount(texts.get(item.payslipItemMasterId) ?? "");
+    if (amount === null) continue;
+    if (Number.isNaN(amount)) invalid.push(item.itemName);
+    else totals.push({ payslipItemMasterId: item.payslipItemMasterId, amount });
+  }
+  return { totals, invalid };
+}
+
+/** 미리 보기를 받은 입력의 열쇠 — 지금 totals 와 같아야 미리 본 결과를 보이고 [넣기]를 연다 */
+export const splitPreviewKey = (totals: readonly { payslipItemMasterId: number; amount: number }[]) => JSON.stringify(totals);
+
+/** 미리 본 값이 지금 입력과 같은가 — 미리 보기 뒤 한 칸이라도 바꾸면 다시 미리 봐야 한다 */
+export const isSplitPreviewCurrent = (previewKey: string | null, totals: readonly { payslipItemMasterId: number; amount: number }[]) =>
+  previewKey !== null && previewKey === splitPreviewKey(totals);
+
+/** [넣기]를 끄는가 — 저장하지 않은 바뀜이 있거나, 잘못 친 칸이 있거나, 지금 입력으로 미리 보지 않았다 */
+export const splitConfirmDisabled = (state: { dirty: boolean; invalid: readonly string[]; previewCurrent: boolean }) =>
+  state.dirty || state.invalid.length > 0 || !state.previewCurrent;
+
+/** 3.3% 를 켤 수 없는 장에 켜진 채 저장된 옛 명세서의 [확정] 막힘 안내(요약 띠 「상태」 칸) */
+export const WITHHOLDING_CONFIRM_TEXT = "3.3% 원천징수를 끄고 임시저장한 뒤 확정해 주세요.";
 
 /** 상여 급여 항목 코드 — 상여 줄은 종류마다 한 줄이고, 종류 있는 상여 줄은 금액이 비면 확정할 수 없다(옛 「상여」 줄은 세지 않음, WHALEERP-796 D9, PAY-21) */
 export const BONUS_ITEM_CODE = "BONUS";

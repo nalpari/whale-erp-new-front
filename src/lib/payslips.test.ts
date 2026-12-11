@@ -1,7 +1,29 @@
 // node --test src/lib/payslips.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PAYSLIP_STATUSES, isItemShown, monthLabel, parseAmount, payslipListApiSearch, payslipTotals, previousMonth, shiftMonth, withholdingNeedsCheck, type PayslipListQuery } from "./payslips.ts";
+import {
+  PAYSLIP_STATUSES,
+  confirmBlockOf,
+  hasLockedSibling,
+  isItemShown,
+  isWithholdingLocked,
+  monthLabel,
+  parseAmount,
+  payslipListApiSearch,
+  payslipTotals,
+  previousMonth,
+  segmentsText,
+  sendTogetherCount,
+  shiftMonth,
+  splitLabel,
+  splitConfirmDisabled,
+  isSplitPreviewCurrent,
+  splitPreviewKey,
+  splitShareText,
+  splitTotalsOf,
+  withholdingToggleDisabled,
+  type PayslipListQuery,
+} from "./payslips.ts";
 
 /** 4대보험 가입 여부(WHALEERP-756) — 예전 시험은 둘 다 가입(4대보험 줄이 모두 보이던 때)으로 본다 */
 const BOTH = { isHealthPensionInsured: true, isEmploymentInjuryInsured: true };
@@ -162,12 +184,103 @@ test("합계 — 가입하지 않은 4대보험 줄은 저장 값이 비었으�
   assert.equal(payslipTotals(items, amounts, false, { isHealthPensionInsured: false, isEmploymentInjuryInsured: true }).blankAmounts, 1);
 });
 
-test("3.3% 를 켜고 4대보험에 가입한 직원이면 안내한다 — 끄거나 미가입이면 안내하지 않는다(WHALEERP-756)", () => {
-  assert.equal(withholdingNeedsCheck(true, BOTH), true);
-  assert.equal(withholdingNeedsCheck(true, { isHealthPensionInsured: true, isEmploymentInjuryInsured: false }), true);
-  assert.equal(withholdingNeedsCheck(true, { isHealthPensionInsured: false, isEmploymentInjuryInsured: true }), true);
-  assert.equal(withholdingNeedsCheck(true, NONE), false);
-  assert.equal(withholdingNeedsCheck(false, BOTH), false);
+test("3.3% 잠금 — 파트타이머 + 4대보험 가입(건강 · 국민연금 또는 고용 · 산재)이면 잠그고, 미가입 파트는 켤 수 있고, 정직원은 스위치가 없다(WHALEERP-821)", () => {
+  assert.equal(isWithholdingLocked({ employmentType: "PART_TIME", ...BOTH }), true);
+  assert.equal(isWithholdingLocked({ employmentType: "PART_TIME", isHealthPensionInsured: true, isEmploymentInjuryInsured: false }), true);
+  assert.equal(isWithholdingLocked({ employmentType: "PART_TIME", isHealthPensionInsured: false, isEmploymentInjuryInsured: true }), true);
+  assert.equal(isWithholdingLocked({ employmentType: "PART_TIME", ...NONE }), false);
+  assert.equal(isWithholdingLocked({ employmentType: "FULL_TIME", ...BOTH }), false);
+});
+
+test("[확정] 끄는 까닭 — needsSplit 먼저, 가입 계약인데 3.3% 가 켜진 채 저장된 옛 명세서, 그 밖은 null(WHALEERP-821)", () => {
+  const part = { employmentType: "PART_TIME" as const, needsSplit: false, isWithholdingApplied: false };
+  assert.equal(confirmBlockOf({ ...part, ...NONE }), null);
+  assert.equal(confirmBlockOf({ ...part, needsSplit: true, ...NONE }), "needsSplit");
+  assert.equal(confirmBlockOf({ ...part, needsSplit: true, isWithholdingApplied: true, ...BOTH }), "needsSplit");
+  assert.equal(confirmBlockOf({ ...part, isWithholdingApplied: true, isHealthPensionInsured: false, isEmploymentInjuryInsured: true }), "withholding");
+  // 가입했어도 3.3% 를 끈 장 · 미가입 파트의 3.3% 는 막지 않는다
+  assert.equal(confirmBlockOf({ ...part, ...BOTH }), null);
+  assert.equal(confirmBlockOf({ ...part, isWithholdingApplied: true, ...NONE }), null);
+});
+
+test("나눈 장 이름 — 「12월 · 파트타이머(12/1 ~ 12/6)」, 월 · 일은 0 을 채우지 않는다", () => {
+  assert.equal(splitLabel("2026-12-01", "2026-12-06", "파트타이머"), "12월 · 파트타이머(12/1 ~ 12/6)");
+  assert.equal(splitLabel("2026-12-07", "2026-12-31", "정직원"), "12월 · 정직원(12/7 ~ 12/31)");
+  assert.equal(splitLabel("2027-01-10", "2027-01-31", "정직원"), "1월 · 정직원(1/10 ~ 1/31)");
+});
+
+test("작성 팝업의 장 — 둘 이상이면 「파트타이머 12/1 ~ 12/6 · 정직원 12/7 ~ 12/31, 2장」, 한 장이면 null", () => {
+  const label = (t: string) => (t === "FULL_TIME" ? "정직원" : "파트타이머");
+  const seg = (employmentType: "FULL_TIME" | "PART_TIME", periodStartDate: string, periodEndDate: string) => ({ employmentType, periodStartDate, periodEndDate, contractId: 1 });
+  assert.equal(
+    segmentsText([seg("PART_TIME", "2026-12-01", "2026-12-06"), seg("FULL_TIME", "2026-12-07", "2026-12-31")], label),
+    "파트타이머 12/1 ~ 12/6 · 정직원 12/7 ~ 12/31, 2장",
+  );
+  assert.equal(segmentsText([seg("PART_TIME", "2026-12-01", "2026-12-31")], label), null);
+  assert.equal(segmentsText([], label), null);
+});
+
+test("공제 비율 안내 — 이 장 / 합계(소수 한 자리 %), 합계 0 이면 비율 없이", () => {
+  assert.equal(splitShareText(1_000_000, 3_000_000), "이 달 공제는 장들의 과세 지급액 합계로 정해 비율로 나눕니다 · 이 장 1,000,000원 / 합계 3,000,000원(33.3%)");
+  assert.equal(splitShareText(0, 0), "이 달 공제는 장들의 과세 지급액 합계로 정해 비율로 나눕니다 · 이 장 0원 / 합계 0원");
+});
+
+test("묶음에 확정 · 발송 장이 있으면 나눠 넣기를 끄고, 확정 장이 둘 이상이면 함께 보낼 장 수", () => {
+  assert.equal(hasLockedSibling([{ status: "DRAFTING" }, { status: "REVIEWING" }]), false);
+  assert.equal(hasLockedSibling([{ status: "DRAFTING" }, { status: "CONFIRMED" }]), true);
+  assert.equal(hasLockedSibling([{ status: "SENT" }, { status: "REVIEWING" }]), true);
+  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "CONFIRMED" }]), 2);
+  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "SENT" }]), null);
+  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "REVIEWING" }]), null);
+  assert.equal(sendTogetherCount([]), null);
+  // 작성 중 · 검토 중인 장이 하나라도 있으면 함께 보내지 못한다(api 422)
+  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "CONFIRMED" }, { status: "REVIEWING" }]), null);
+  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "CONFIRMED" }, { status: "DRAFTING" }]), null);
+  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "CONFIRMED" }, { status: "SENT" }]), 2);
+});
+
+test("3.3% 스위치 끄기 — 잠금+꺼짐 끔 · 잠금+켜짐은 끌 수 있게 둠 · 미잠금 가능 · 고칠 수 없으면 늘 끔(WHALEERP-821)", () => {
+  assert.equal(withholdingToggleDisabled(true, true, false), true);
+  assert.equal(withholdingToggleDisabled(true, true, true), false);
+  assert.equal(withholdingToggleDisabled(true, false, false), false);
+  assert.equal(withholdingToggleDisabled(true, false, true), false);
+  for (const locked of [true, false]) for (const checked of [true, false]) assert.equal(withholdingToggleDisabled(false, locked, checked), true);
+});
+
+test("[합계로 나눠 넣기] 입력 — 빈 칸 빼기 · 숫자 아닌 칸은 이름으로 막기 · 「0」은 0원 · 순서는 items 순서", () => {
+  const items = [
+    { payslipItemMasterId: 1, itemName: "국민연금" },
+    { payslipItemMasterId: 2, itemName: "건강보험" },
+    { payslipItemMasterId: 3, itemName: "소득세" },
+  ];
+  // 입력 순서와 상관없이 items 순서로
+  const texts = new Map([
+    [3, "74,350"],
+    [1, "0"],
+    [2, ""],
+  ]);
+  assert.deepEqual(splitTotalsOf(items, texts), {
+    totals: [
+      { payslipItemMasterId: 1, amount: 0 },
+      { payslipItemMasterId: 3, amount: 74_350 },
+    ],
+    invalid: [],
+  });
+  assert.deepEqual(splitTotalsOf(items, new Map([[2, "abc"], [3, "100"]])), { totals: [{ payslipItemMasterId: 3, amount: 100 }], invalid: ["건강보험"] });
+  assert.deepEqual(splitTotalsOf(items, new Map()), { totals: [], invalid: [] });
+});
+
+test("[합계로 나눠 넣기] 미리 보기 일치 · [넣기] 끄기 — 미리 본 뒤 한 칸 바꾸면 불일치, 바뀜 · 잘못 친 칸 · 미리 보기 없음이면 끔", () => {
+  const before = [{ payslipItemMasterId: 1, amount: 150_000 }];
+  const key = splitPreviewKey(before);
+  assert.equal(isSplitPreviewCurrent(key, [{ payslipItemMasterId: 1, amount: 150_000 }]), true);
+  assert.equal(isSplitPreviewCurrent(key, [{ payslipItemMasterId: 1, amount: 150_001 }]), false);
+  assert.equal(isSplitPreviewCurrent(key, [...before, { payslipItemMasterId: 3, amount: 74_350 }]), false);
+  assert.equal(isSplitPreviewCurrent(null, before), false);
+  assert.equal(splitConfirmDisabled({ dirty: false, invalid: [], previewCurrent: true }), false);
+  assert.equal(splitConfirmDisabled({ dirty: true, invalid: [], previewCurrent: true }), true);
+  assert.equal(splitConfirmDisabled({ dirty: false, invalid: ["건강보험"], previewCurrent: true }), true);
+  assert.equal(splitConfirmDisabled({ dirty: false, invalid: [], previewCurrent: false }), true);
 });
 
 const base: PayslipListQuery = {
