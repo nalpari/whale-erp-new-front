@@ -1,6 +1,12 @@
 # Bundle history
 
 ## 2026-12-11
+* **Update**: [급여명세서](/screens/payslips.md) — api staryu openapi 재변경으로 생성 타입을 다시 만듦: `PayslipSplitAllocationDto.itemCode` 가 `PayslipSplitItemCode` enum 이 되고 설명 글자(needsSplit · 4대보험 · 지난 명세서 · 발송)가 바뀜. 화면은 itemName 만 써서 고칠 곳 없음. [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-821 PR 직전 리뷰 반영: 나눠 넣기 입력 조립 · 미리 보기 일치 · [넣기] 끄기와 3.3% 스위치 끄기를 순수 함수로 빼 시험, 함께 발송 안내는 작성 중 · 검토 중 장이 있으면 숨김, 3.3% 옛 명세서 확정 막힘 안내(상태 칸), 넣기 실패 시 미리 보기 지우고 상세 다시 받기, 응답이 계약과 어긋나면 console.error, needsSplit 다시 계산 토스트 「고용 형태별로 명세서를 나눴습니다.」, 머리말 api 목록에 split-deductions
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-821 리뷰 반영: `needsSplit` 확정 막힘 안내를 제목 줄 버튼 옆에서 요약 띠 「상태」 칸으로 옮김(2026-11-19 사용자 지정과 맞춤), 나눠 넣기 [넣기]는 잘못 친 합계가 있으면 꺼짐 · 안내에서 장 수를 빼고 「그 공제가 있는 장끼리」로, 목록 둘째 줄 직원명은 투명도 대신 `text-erp-label`, 같은 달 명세서 상자의 지금 장에 `aria-current="page"`
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-821 api 구현(staryu) openapi 로 생성 타입을 다시 만듦: 손으로 맞춘 칸과 이름 · 타입 차이 없음(설명 글자 · split-deductions 경로 · 오퍼레이션이 더해짐). 나눠 넣기 본문 · 결과 타입을 생성 오퍼레이션에서 꺼내게 바꿈. [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신, 본문 그대로
+* **Update**: [급여명세서](/screens/payslips.md) — 검토 화면 [출퇴근 다시 불러오기] 버튼 이름을 「출퇴근으로 다시 계산」으로 바꾸고 확인창 제목 「출퇴근으로 다시 계산하시겠습니까?」 · 토스트 「출퇴근으로 다시 계산했습니다.」를 맞춤(2026-12-11 사용자 결정, WHALEERP-821 안내 문구와 같은 이름)
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-821(고용 형태가 바뀐 달 명세서 나누기): 작성 팝업 장 수 · 목록 같은 직원 줄 묶음 · 상세 제목 라벨 · 같은 달 명세서 상자 · 공제 비율 안내 · [합계로 나눠 넣기] 창(api dryRun 미리 보기) · 4대보험 가입 계약 3.3% 잠금(확정 비활성) · `needsSplit` 안내와 확정 비활성 · 함께 발송 안내. 생성 타입은 처음엔 계약 칸대로 손으로 맞췄다가 api openapi 로 다시 만듦
 * **Update**: [점포 관리](/stores.md) — PR 리뷰 반영: 자정을 넘는 브레이크 조건 설명을 분명히 함(정기 휴무 요일도 영업시간이 있으면 보고, 24시간 요일은 다음 날이 00:00 부터 이어서 영업해야 함 — 화면 · 데모 · 목업 안내 함께), 24시간 요일 「아무 시각」은 같은 날 브레이크에 한정
 * **Update**: [점포 관리](/stores.md) — 자정을 넘는 브레이크 타임(23:30 ~ 00:30)을 front 도 api 와 같은 조건으로 받음(사용자 결정): 묶음 영업 요일이 모두 익일 마감 · 24시간, 24시간 요일은 다음 날이 이어서 열 때만. 상세 「23:30 ~ 익일 00:30」. 브레이크 타임 검사 기준(요일마다 영업시간 안)은 그대로 둠
 * **Update**: [whale-erp-front](/whale-erp-front.md) · [점포 관리](/stores.md) — PR 리뷰 반영: 공통 `TimeField` 의 `minuteStep`(판 분 간격 · [지금] 내림)을 공통 컴포넌트 설명에 더하고, 영업시간 안내 문구를 선택 입력에 맞게 고침(「일곱 요일 모두 …」 → 「영업 시작 · 끝은 10분 단위로 …」), 상세 표기 설명을 front 기준으로 고침
