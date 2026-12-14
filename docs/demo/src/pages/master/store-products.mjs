@@ -563,7 +563,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
     `<script>(() => {\n${periodState}\n${appliedKeys}\n${listLabelOf}\n${periodErrors}\n${visOf}\n${promoCellHtml}\n${spCal}\n(${client})();\n})();</script>`;
 
   return {
-    title: { base: "점포 상품 관리", unit: "점포 상품 관리 · 표준 상품 리스트(서초점)", empty: "점포 상품 관리 · 상품 없음", periods: "점포 상품 관리 · 기간 상품 리스트 많음", many: "점포 상품 관리 · 상품 많음", franchise: "점포 상품 관리 · 가맹 마스터", copied: "점포 상품 관리 · 복사 결과", error: "점포 상품 관리 · 기간 오류" }[sample],
+    title: { base: "점포 상품 관리", unit: "점포 상품 관리 · 표준 상품 리스트(서초점)", empty: "점포 상품 관리 · 새 점포(청담점)", periods: "점포 상품 관리 · 기간 상품 리스트 많음", many: "점포 상품 관리 · 상품 많음", franchise: "점포 상품 관리 · 가맹 마스터", copied: "점포 상품 관리 · 복사 결과", error: "점포 상품 관리 · 기간 오류" }[sample],
     html: ui.erpFrame({ header: erpHeader(A, R), title: "점포 상품 관리", body: ui.detailBody(content) + dialogs + script }),
   };
 };
