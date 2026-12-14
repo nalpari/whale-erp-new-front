@@ -623,15 +623,17 @@
           if ((x = t.closest("[data-ez-sample]"))) { sample(x.dataset.ezSample); return; }
           /* app.js 는 스위치 · 체크를 이 처리 뒤에 바꾼다(그 리스너가 페이지를 다 읽은 뒤 붙는다).
              기본 선택은 지금 꺼져 있는 것을 누르면 같은 묶음의 다른 기본 선택을 먼저 끈다. 스위치는 바뀐 뒤 값을 읽게 한 틱 미룬다 */
-          if ((x = t.closest("[data-opt-dflt]"))) { if (x.getAttribute("aria-checked") !== "true") oneDefault(x.closest("[data-set]"), x); update(); return; }
+          if ((x = t.closest("[data-opt-dflt]"))) { if (x.getAttribute("aria-checked") !== "true") oneDefault(x.closest("[data-set]"), x); else dropDq(x); update(); return; }
           if (t.closest(".toggle")) { setTimeout(function () { $$("[data-set]").forEach(function (s) { s.toggleAttribute("data-off", $("[data-set-use]", s).getAttribute("aria-pressed") !== "true"); }); update(); }, 0); }
         });
         function multiOf(card) { return $("[data-rule-multi]", card).getAttribute("aria-pressed") === "true"; }
         function reqOf(card) { return $("[data-rule-req]", card).getAttribute("aria-pressed") === "true"; }
         /* 기본 선택은 옵션 묶음마다 하나만 — 다중선택 묶음도 같다(2026-11-27 사용자 지정). 다시 누르면 풀린다 */
         function oneDefault(card, keep) {
-          $$('[data-opt-dflt][aria-checked="true"]', card).forEach(function (c) { if (c !== keep) c.setAttribute("aria-checked", "false"); });
+          $$('[data-opt-dflt][aria-checked="true"]', card).forEach(function (c) { if (c !== keep) { c.setAttribute("aria-checked", "false"); dropDq(c); } });
         }
+        /* 기본 수량은 기본 선택일 때만 — 기본을 끄거나 다른 옵션으로 옮기면 비운다(2026-12-14, 단일선택 SET 에 둘이 골라지지 않게) */
+        function dropDq(c) { var q = $("[data-opt-dq]", c.closest("[data-opt]")); if (q) q.value = ""; }
         function syncType() {
           var on = isSet();
           $$("[data-set-only]").forEach(function (el) { el.hidden = !on; });

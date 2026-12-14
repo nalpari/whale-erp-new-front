@@ -851,7 +851,7 @@ function spCal(o) {
     var len = '<span class="lbl">' + (rev ? "종료일이 시작일보다 앞섭니다" : days(r.from, r.to) + "일") + "</span>";
     var dates = ro
       ? '<span class="lbl">기간</span><b>' + r.from + " ~ " + r.to + "</b> " + len
-      : '<span class="lbl">기간</span><input type="date" class="spd-date" data-c-date="from" data-c-pid="' + i + '" value="' + r.from + '" aria-label="시작일" /> ~ <input type="date" class="spd-date" data-c-date="to" data-c-pid="' + i + '" value="' + r.to + '" aria-label="종료일" /> ' + len;
+      : '<span class="lbl">기간</span><input type="date" class="spd-date" min="2000-01-01" max="2099-12-31" data-c-date="from" data-c-pid="' + i + '" value="' + r.from + '" aria-label="시작일" /> ~ <input type="date" class="spd-date" min="2000-01-01" max="2099-12-31" data-c-date="to" data-c-pid="' + i + '" value="' + r.to + '" aria-label="종료일" /> ' + len;
     return '<div class="ga__info__row">' + badge + dates +
       '<span class="ga__info__end">' + (ro ? "" : '<button type="button" class="spd-btn-sm" data-c-remove="' + i + '">기간 빼기</button> ') + '<button type="button" class="spd-btn-sm" data-c-close>닫기</button></span></div>' +
       '<div class="ga__info__row ga__info__row--ed">' + edFields(r, String(i)) + "</div>";
@@ -1039,6 +1039,8 @@ function spCal(o) {
       return;
     }
     var dt = e.target.closest("[data-c-date]"); if (!dt || !dt.value) return;
+    /* 연도를 치는 중 값(0002-12-20)이나 범위 밖은 무시한다 — 달력 셈이 깨지지 않게 */
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dt.value) || dt.value < dt.min || dt.value > dt.max) return;
     var p = draft().periods[+dt.getAttribute("data-c-pid")], which = dt.getAttribute("data-c-date");
     p[which] = dt.value; S.sel = p;
     changed();

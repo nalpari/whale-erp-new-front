@@ -561,7 +561,9 @@ const SCRIPT = String.raw`<script>
     const fld = el.closest("[data-field]"); if (fld) { const er = $("[data-err]", fld); if (er) er.hidden = true; }
     const s = el.closest("[data-set]"); if (s && el.matches("[data-set-name]")) $("[data-set-err]", s).hidden = true;
   }
-  const clearDefaults = (card, keep) => $$("[data-opt-dflt]", card).forEach((x) => { if (x !== keep) x.checked = false; });
+  // 기본 수량은 기본 선택일 때만 — 기본을 끄거나 다른 옵션으로 옮기면 비운다(2026-12-14, 단일선택 SET 에 둘이 골라지지 않게)
+  const dropDq = (x) => { const q = $("[data-opt-dq]", x.closest("[data-opt]")); if (q) q.value = ""; };
+  const clearDefaults = (card, keep) => $$("[data-opt-dflt]", card).forEach((x) => { if (x !== keep) { if (x.checked) dropDq(x); x.checked = false; } });
   document.addEventListener("input", (e) => {
     const t = e.target;
     const ac = t.closest("[data-ac]"); if (ac) acOpen(ac);
@@ -601,7 +603,7 @@ const SCRIPT = String.raw`<script>
     if (t.id === "pf-c1") fillC2();
     if (t.id === "pf-c1" || t.id === "pf-c2") { clearErr(t); update(); }
     // 기본 선택은 SET 마다 하나 — 다중선택 SET 도 같다(2026-11-27 사용자 지정). 다시 누르면 풀린다
-    if (t.matches("[data-opt-dflt]") && t.checked) clearDefaults(t.closest("[data-set]"), t);
+    if (t.matches("[data-opt-dflt]")) { if (t.checked) clearDefaults(t.closest("[data-set]"), t); else dropDq(t); }
     if (t.matches("[data-set-use]")) t.closest("[data-set]").toggleAttribute("data-off", !t.checked);
     if (t.closest("[data-set]")) update();
   });
