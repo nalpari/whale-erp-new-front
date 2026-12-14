@@ -36,6 +36,7 @@
          상품 리스트에 「표준 상품 리스트 · 상품 10개 (단위 상품 · 프로모션만)」을 더했다 — 유형이 프로모션일 때만 보이고 일반으로 바꾸면 숨기며 골라 둔 것은 풀린다.
          회의 7번(만들기로 함)( 「단위 상품 시 표준 상품 리스트를 만들어 상품 등록 때 자동으로 담기고 단위 상품에서 프로모션 가격을 셋팅」) — 단위 상품을 등록하면 자동으로 담기는 리스트라
          일반 가격 리스트는 만들지 않는다(일반 가격은 표준가격). 그래서 기준가격 선택지는 표준가격 하나다.
+         2026-12-10 회의 반영: 가격 표 칸 플레이스홀더 대신 표 위 안내 한 줄 · 「판매 가격」 → 「비고」 · 프로모션은 고른 기준가격을 [등록] 때 함께 저장한다(상세로 ?ref= 를 넘긴다).
          목업 상태 줄 — 입력 중(원래 등록 목업과 같은 값) · 프로모션 입력 중 · 필수 누락 · 저장 실패(화면 위 빨간 띠). -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
@@ -171,7 +172,8 @@
           if (first) { first.scrollIntoView({ block: "center", behavior: "smooth" }); first.focus({ preventScroll: true }); return; }
           /* 목업 「저장 실패」 — 칸은 다 찼지만 서버가 실패한 경우. 칸에 묶이지 않는 실패라 화면 위 띠로 알린다 */
           if (failMode) { $("[data-fail-band]").hidden = false; $("[data-fail-band]").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
-          location.href = "prices-detail.html?id=" + (promo ? "win" : "yeok");
+          /* 프로모션은 고른 기준가격을 함께 저장한다 — 상세가 같은 기준가격으로 열린다(2026-12-10 회의) */
+          location.href = "prices-detail.html?id=" + (promo ? "win&ref=" + encodeURIComponent(grid && grid.ref ? grid.ref() : "") : "yeok");
         }
         /* 목업 상태 — 입력 중: 원래 등록 목업과 같은 값(상권 특가 · 일반 · 여름 메뉴)에 가격 두 칸 · 프로모션 입력 중: 12월 연말 할인 · 기본 메뉴 · 기간
            필수 누락: 모두 비우고 [등록]을 누른 모양 · 저장 실패: 다 채우고 [등록]을 눌렀는데 실패한 모양 */

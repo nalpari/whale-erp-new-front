@@ -4,8 +4,9 @@
 // 둘째 줄 「가격 리스트 이름 | 상품 리스트」. 상품 리스트를 고르면 그 상품이 아래 가격 표에 펼쳐진다. [취소] · [등록]은 제목 줄 오른쪽.
 // render 의 state: in(일반 입력 중, 이 화면) · promo(프로모션 입력 중, prices-new-promotion.mjs) · miss(모두 비우고 [등록]을 누른 모양, prices-new-error.mjs).
 // [등록]을 누르면 걸린 칸 바로 아래 빨간 문구를 보이고 첫 오류 칸으로 옮긴다. 통과하면 상세로 간다.
-// 2026-12-09 기초정보 회의(만들기로 함): 프로모션이면 상품 리스트에 「표준 상품 리스트」(단위 상품 방식 점포용, 단위 상품이 자동으로 담긴다)도 고를 수 있다.
+// 2026-12-09 기초정보 회의(만들기로 함): 프로모션이면 상품 리스트에 「표준 상품 리스트」(단위 상품이 자동으로 담긴다. 점포 상품 관리에서 기본 · 기간 상품 리스트로 표준 상품 리스트를 건 점포가 쓴다 - 2026-12-11 사용자 결정)도 고를 수 있다.
 // 프로모션 가격 표의 기준가격은 표준가격 · 일반 가격 리스트 중에서 고른다(master-price-parts gridShell).
+// 2026-12-10 회의: 고른 기준가격은 [등록] 때 함께 저장한다 — 등록 뒤 상세에서 같은 기준가격이 보인다.
 import * as ui from "../../ui.mjs";
 import { group, req } from "../../biz-form.mjs";
 import { erpHeader } from "../../site.mjs";
@@ -108,7 +109,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!key()) { err("list", "상품 리스트를 선택해 주세요."); first = first || list; }
     if (first) { first.scrollIntoView({ block: "center" }); first.focus({ preventScroll: true }); return; }
     window.erpToast && window.erpToast("가격 리스트를 등록했습니다.");
-    setTimeout(() => (location.href = promo() ? cfg.done.promotion : cfg.done.general), 900);
+    // 프로모션은 고른 기준가격을 함께 저장한다 — 상세가 같은 기준가격으로 열린다(2026-12-10 회의, 데모라 주소 ?ref= 로 넘긴다)
+    setTimeout(() => (location.href = promo() ? cfg.done.promotion + "?ref=" + encodeURIComponent(grid ? grid.ref() : "") : cfg.done.general), 900);
   };
   document.addEventListener("click", (e) => { if (e.target.closest("[data-submit]")) submit(); });
   paint(cfg.state.prices);

@@ -28,11 +28,10 @@ const SETS_OF = Object.fromEntries(
 );
 const PRODS = PRODUCTS.filter((p) => p[2] === "SINGLE").map(([code, name]) => [name, code, SETS_OF[code] ?? []]);
 
-// 대상 점포 후보 — 단위 상품 방식 점포만 고를 수 있고, 상품 리스트를 쓰는 점포는 사유와 함께 흐리게 둔다(목업 data-pool 과 같다)
-const STORE_LOCK = { ST000002: "기본 메뉴 사용 중", ST000005: "여름 메뉴 사용 중", ST000006: "여름 메뉴 사용 중", ST000007: "여름 메뉴 사용 중" };
+// 대상 점포 후보 — 모든 점포를 고를 수 있다(목업 data-pool 과 같다). 상품은 표준 상품 리스트를 건 점포에만 보인다(2026-12-11 사용자 결정 - 상품 방식을 없애 흐린 점포도 없앴다)
 const SALE_STORES = ["ST000001", "ST000002", "ST000005", "ST000006", "ST000007"].map((code) => {
   const s = STORES.find((x) => x[0] === code);
-  return [s[1], s[0], s[2], STORE_LOCK[code]];
+  return [s[1], s[0], s[2]];
 });
 
 // 화면 견본 — 기본 정보 값 · 옵션 SET(common = 세트 공통 또는 단일 상품의 옵션) · 세트 연결 상품
@@ -76,7 +75,7 @@ SAMPLES.act = fromProduct("PD000001", {
   common: SETS_OF.PD000001,
   links: [],
 });
-// 세트 상품은 카테고리 미배정(master-parts) — 수정 화면도 카테고리를 비워 두고, 저장하려면 골라야 한다
+// 세트 상품은 카테고리 미배정(master-parts) - 수정 화면도 카테고리를 비워 둔다. 카테고리는 필수가 아니다(2026-12-10 회의)
 SAMPLES.set = fromProduct("PD000012", {
   desc: "아메리카노 두 잔과 치즈케익 한 조각 세트입니다.",
   common: SET_OPTIONS.PD000012.common.map((st) => ({ name: st.name, req: st.req, multi: st.multi, opts: st.opts.map(([c, max]) => opt(optionOf(c)[0], max)) })),
@@ -106,8 +105,105 @@ const label = (t, right = "") => `<span class="flex items-center gap-[6px] text-
 const counter = (id, value, max) => `<span class="ml-auto text-[13px] font-normal text-erp-muted" data-count="${id}">${String(value).length} / ${max}</span>`;
 const fieldBox = (html) => `<div data-field class="flex min-w-px flex-1 flex-col gap-[8px]">${html}</div>`;
 // 묶음 상자(1팀 FormGroup 모양) — 오른쪽 입력 진행에서 이 id 로 옮겨 온다
-const section = (id, title, body, { hidden = false, right = "" } = {}) =>
-  `<section id="${id}" class="flex w-full scroll-mt-[24px] flex-col gap-[10px]"${hidden ? " data-set-only hidden" : ""}><div class="flex items-center gap-[6px]"><h3 class="flex-1 text-[15px] font-semibold text-erp-ink">${title}</h3>${right}</div><div class="flex flex-col gap-[18px] rounded-[2px] border border-erp-panel-line bg-white px-[16px] py-[20px]">${body}</div></section>`;
+const section = (id, title, body, { hidden = false, right = "", help = "" } = {}) =>
+  `<section id="${id}" class="flex w-full scroll-mt-[24px] flex-col gap-[10px]"${hidden ? " data-set-only hidden" : ""}><div class="flex items-center gap-[6px]"><h3 class="${help ? "" : "flex-1 "}text-[15px] font-semibold text-erp-ink">${title}</h3>${help ? `${help}<span class="flex-1"></span>` : ""}${right}</div><div class="flex flex-col gap-[18px] rounded-[2px] border border-erp-panel-line bg-white px-[16px] py-[20px]">${body}</div></section>`;
+// 옵션 도움말 - 「옵션」 제목 옆 i 아이콘에 마우스를 올리거나 키보드로 닿으면 쓰는 법을 그림과 함께 띄운다(2026-12-11 사용자 지정).
+// 처음 쓰는 사람용이라 길다 - 최상위 레이어(popover)에 띄워 창 안에 맞추고, 상자 위로 마우스를 옮겨도 닫히지 않아 안에서 스크롤할 수 있다.
+// 그림은 이 데모 상품 수정(아메리카노) 화면을 찍어 번호를 붙인 것이다 - assets/img/option-guide-edit.png · option-guide-preview.png
+const OPTION_HELP_ROWS = [
+  ["옵션 묶음 이름", "손님 주문 화면에 보이는 묶음 제목입니다. 예: 원두 선택, 추가, 사이즈"],
+  ["필수", "켜면 손님이 이 묶음에서 옵션을 꼭 골라야 주문할 수 있습니다."],
+  ["다중선택", "켜면 여러 개를 고를 수 있고, 끄면 하나만 고릅니다."],
+  ["옵션 이름", "옵션 상품 관리에 등록한 옵션을 찾아 고릅니다. 없는 이름을 쓰면 「새 옵션」으로 함께 등록됩니다."],
+  ["추가 가격", "이 옵션을 고르면 상품 가격에 더하는 금액입니다. 추가 금액이 없으면 비워 둡니다(0원)."],
+  ["수량", "손님이 개수를 고르게 하려면 <b class=\"font-semibold\">최대</b>를 넣습니다. 비우면 개수 없이 고르기만 합니다. 최대를 넣으면 <b class=\"font-semibold\">기본</b> 칸이 생기고, 기본 수량은 가격에 포함됩니다 - 기본을 넘긴 개수만큼만 추가 가격을 더합니다. 기본을 비우면 개수와 상관없이 추가 가격은 한 번만 더합니다."],
+  ["기본 선택", "주문 화면을 열 때 미리 골라 둘 옵션입니다. 묶음마다 하나만 됩니다."],
+  ["사용", "끄면 지우지 않고 손님 화면에서만 숨깁니다. 묶음 줄의 사용은 묶음 전체를 숨깁니다."],
+  ["즐겨찾기 옵션", "자주 쓰는 옵션을 눌러 바로 넣습니다. 옵션 상품 관리에서 ☆ 로 고릅니다."],
+  ["옵션 직접 추가", "빈 줄을 하나 더 만들어 옵션을 넣습니다. 줄 끝 ×는 그 옵션을 뺍니다."],
+];
+const OPTION_HELP_NUM = "grid size-[20px] shrink-0 place-items-center rounded-full bg-[#4a7ae0] text-[12px] leading-none font-semibold text-white";
+const OPTION_HELP_HEAD = "border-b border-erp-divider pb-[8px] text-[14px] font-semibold text-erp-ink";
+const OPTION_HELP_DOT = `<span class="mt-[9px] size-[4px] shrink-0 rounded-full bg-erp-label"></span>`;
+const optionHelp = (A) =>
+  `<span class="relative inline-flex shrink-0" data-ohelp><button type="button" aria-label="옵션 도움말" aria-describedby="pf-ohelp" class="grid size-[16px] place-items-center rounded-full text-erp-muted transition-colors duration-150 hover:text-erp-brand focus-visible:text-erp-brand" data-ohelp-btn><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="currentColor"/><rect x="7.3" y="7" width="1.4" height="5" rx="0.7" fill="#fff"/><circle cx="8" cy="4.8" r="0.9" fill="#fff"/></svg></button>` +
+  `<div id="pf-ohelp" popover="manual" role="tooltip" data-ohelp-pop class="fixed inset-auto m-0 w-[min(880px,calc(100vw-32px))] translate-y-[4px] overflow-y-auto rounded-[6px] border border-erp-brand bg-white p-[20px] text-left text-[14px] leading-[1.6] font-normal text-erp-ink opacity-0 transition-[opacity,translate] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] data-[open]:translate-y-0 data-[open]:opacity-100 motion-reduce:transition-none">` +
+  `<div class="flex flex-col gap-[18px]">` +
+  `<p class="border-b border-erp-divider pb-[10px] text-[15px] font-semibold">옵션 입력 방법</p>` +
+  `<p class="rounded-[4px] border border-[#e8a33d]/50 bg-[#fff6e5] px-[14px] py-[10px] font-medium text-[#956013]">옵션은 손님이 주문할 때 함께 고르는 선택입니다. 「원두 선택」 · 「추가」처럼 같은 종류끼리 <b class="font-semibold">옵션 묶음</b>을 만들고, 묶음 안에 옵션을 넣습니다.</p>` +
+  // 순서
+  `<div class="flex flex-col gap-[8px]"><p class="${OPTION_HELP_HEAD}">이 순서로 씁니다</p><ol class="grid grid-cols-4 gap-[10px]">` +
+  [
+    `<b class="font-semibold">[옵션 묶음 만들기]</b>를 눌러 묶음을 만듭니다.`,
+    `묶음 이름을 쓰고 <b class="font-semibold">필수 · 다중선택</b>을 정합니다.`,
+    `묶음 안에 옵션을 넣고 가격 · 수량을 정합니다.`,
+    `오른쪽 <b class="font-semibold">주문 화면 미리보기</b>로 손님 화면을 확인하고 저장합니다.`,
+  ].map((t, i) => `<li class="flex flex-col gap-[2px] rounded-[4px] bg-erp-thead-bg px-[10px] py-[8px] text-[13px] leading-[1.5]"><span class="text-[12px] font-semibold text-[#4a7ae0]">STEP ${i + 1}</span><span>${t}</span></li>`).join("") +
+  `</ol></div>` +
+  // 칸마다
+  `<div class="flex flex-col gap-[8px]"><p class="${OPTION_HELP_HEAD}">칸마다 이렇게 씁니다</p><div class="flex flex-col gap-[12px]">` +
+  `<img src="${A}img/option-guide-edit.png" width="860" height="535" alt="옵션 묶음 입력 칸에 번호를 붙인 화면 - 원두 선택 묶음과 추가 묶음" class="h-auto w-full rounded-[4px] border border-erp-panel-line">` +
+  `<ol class="grid grid-cols-2 gap-x-[24px] gap-y-[8px] text-[13px] leading-[1.5]">` +
+  OPTION_HELP_ROWS.map(([name, text], i) => `<li class="flex gap-[8px]"><span class="${OPTION_HELP_NUM} mt-px">${i + 1}</span><span><b class="font-semibold">${name}</b> - ${text}</span></li>`).join("") +
+  `</ol></div></div>` +
+  // 손님 화면
+  `<div class="flex flex-col gap-[8px]"><p class="${OPTION_HELP_HEAD}">위처럼 넣으면 손님 화면은 이렇습니다</p><div class="grid grid-cols-[300px_minmax(0,1fr)] items-start gap-[18px]">` +
+  `<img src="${A}img/option-guide-preview.png" width="300" height="327" alt="주문 화면 미리보기 - 원두 선택(필수)과 추가(여러 개, 샷 추가 1개 기본 선택)" class="rounded-[8px]">` +
+  `<ul class="flex flex-col gap-[6px] text-[13px] leading-[1.5]">` +
+  [
+    `<b class="font-semibold">원두 선택</b>은 필수 · 하나만이라 손님이 꼭 하나를 골라야 합니다.`,
+    `<b class="font-semibold">추가</b>는 다중선택이라 샷 추가와 바닐라 시럽을 함께 고를 수 있습니다.`,
+    `<b class="font-semibold">샷 추가</b>는 최대 3 · 기본 1이라 처음부터 1개가 골라져 있고 3개까지 올립니다. 기본 1개는 가격에 포함되어, 2개로 올리면 500원, 3개면 1,000원이 더해집니다.`,
+    `바닐라 시럽은 수량이 없어 고르면 500원이 한 번 더해집니다.`,
+  ].map((t) => `<li class="flex gap-[8px]">${OPTION_HELP_DOT}<span>${t}</span></li>`).join("") +
+  `</ul></div></div>` +
+  // 세트 상품
+  `<div class="flex flex-col gap-[8px]"><p class="${OPTION_HELP_HEAD}">세트 상품이면</p><ul class="flex flex-col gap-[6px] text-[13px] leading-[1.5]">` +
+  [
+    `옵션 위 버튼 줄에서 고칠 곳을 고릅니다. <b class="font-semibold">세트 공통</b>은 세트 전체에 한 번 묻는 옵션(예: 포장), 연결 상품 버튼은 그 상품에 붙는 옵션(예: 아메리카노 1의 원두 선택)입니다.`,
+    `세트 구성에 상품을 넣을 때 그 상품의 옵션 묶음을 가져올 수 있습니다. 가져온 뒤에는 세트에서 따로 고칩니다.`,
+  ].map((t) => `<li class="flex gap-[8px]">${OPTION_HELP_DOT}<span>${t}</span></li>`).join("") +
+  `</ul></div>` +
+  `</div></div></span>`;
+// 옵션 도움말 열고 닫기 - 아이콘 · 상자 위에 있는 동안 열어 두고, 둘 다 벗어나면 조금 뒤에 닫는다. Esc 로도 닫힌다.
+const OPTION_HELP_SCRIPT = String.raw`<script>
+(() => {
+  const wrap = document.querySelector("[data-ohelp]"); if (!wrap) return;
+  const btn = wrap.querySelector("[data-ohelp-btn]"), pop = wrap.querySelector("[data-ohelp-pop]");
+  let timer = 0;
+  // 아이콘을 덮지 않게 아이콘 아래 · 위 중 넓은 쪽에 띄우고, 높이는 그 공간까지 - 넘치면 상자 안에서 스크롤한다
+  const place = () => {
+    const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = innerHeight;
+    const below = vh - r.bottom - 24, above = r.top - 24, down = below >= above || below >= 600;
+    pop.style.maxHeight = (down ? below : above) + "px";
+    pop.style.top = pop.style.bottom = "auto";
+    pop.style.left = Math.max(16, Math.min(r.left - 8, vw - pop.offsetWidth - 16)) + "px";
+    if (down) pop.style.top = r.bottom + 8 + "px"; else pop.style.bottom = vh - r.top + 8 + "px";
+  };
+  const open = () => {
+    clearTimeout(timer);
+    if (pop.matches(":popover-open")) return;
+    pop.showPopover();
+    place();
+    requestAnimationFrame(() => pop.toggleAttribute("data-open", true));
+  };
+  const close = () => { pop.removeAttribute("data-open"); if (pop.matches(":popover-open")) pop.hidePopover(); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(close, 150); };
+  btn.addEventListener("mouseenter", open);
+  btn.addEventListener("focus", open);
+  btn.addEventListener("click", open);
+  btn.addEventListener("mouseleave", later);
+  btn.addEventListener("blur", later);
+  pop.addEventListener("mouseenter", () => clearTimeout(timer));
+  pop.addEventListener("mouseleave", later);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pop.matches(":popover-open")) { close(); btn.focus(); } });
+  // 바깥을 굴리면 닫는다 - 상자 안을 굴리는 건 그대로 두고, 아이콘 · 상자 위에 마우스가 있으면(굴리다 아이콘에서 멈춤) 자리만 다시 잡는다
+  addEventListener("scroll", (e) => {
+    if (!pop.matches(":popover-open") || pop.contains(e.target)) return;
+    if (btn.matches(":hover") || pop.matches(":hover")) place(); else close();
+  }, true);
+})();
+</script>`;
 // 접는 묶음(시설물 등록의 상세 정보 묶음과 같은 줄) — 이름 · 안에 든 항목 · 펼치기 / 접기
 const chevron = `<svg viewBox="0 0 10 6" aria-hidden="true" class="size-[10px] shrink-0 stroke-erp-label transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-open/fold:rotate-180 motion-reduce:transition-none"><path d="M1 1l4 4 4-4" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const fold = (title, hint, body, { attr = "", inner = "" } = {}) =>
@@ -144,7 +240,8 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
   // ① 상품 종류
   const kind = section("pf-s1", "상품 종류", `<div role="radiogroup" aria-label="상품 종류" class="grid grid-cols-2 gap-[12px]">${typeCard("single", "단일 상품", !isSet)}${typeCard("set", "세트 상품", isSet)}</div>`);
 
-  // ② 기본 정보 — 필수 넷(상품명 · 카테고리 · 표준가격 · 설명)과 과세 구분, 나머지는 「더 입력하기」에 접는다
+  // ② 기본 정보 - 필수 셋(상품명 · 표준가격 · 설명)과 카테고리 · 과세 구분, 나머지는 「더 입력하기」에 접는다.
+  //   표준 카테고리는 필수가 아니다 - 비워도 저장된다. 1단계만 고르고 2단계를 비운 채면 막는다(2026-12-10 회의)
   const [c1, c2] = s.cat;
   const catErr = errors ? (c1 ? "카테고리 2단계를 선택해 주세요." : "카테고리를 선택해 주세요.") : "";
   // 표준 카테고리는 여러 개 넣는다 — 1 · 2단계를 고르고 [추가]하면 아래 꼬리표로 쌓이고 ×로 뺀다(2026-12-09 사용자 지정).
@@ -164,7 +261,7 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
         ERR("상품명을 입력해 주세요.", errors && !s.name),
     ) +
       fieldBox(
-        label(f.req("카테고리"), `<a class="ml-auto text-[13px] font-normal text-erp-link hover:underline" href="${href(R, "categories.html")}">카테고리 정보 관리 ›</a>`) +
+        label("카테고리", `<a class="ml-auto text-[13px] font-normal text-erp-link hover:underline" href="${href(R, "categories.html")}">카테고리 정보 관리 ›</a>`) +
           `<div class="grid grid-cols-[1fr_1fr_auto] gap-[6px]"><select id="pf-c1" aria-label="카테고리 1단계" class="${SELECT_CLS}">${c1Opts}</select><select id="pf-c2" aria-label="카테고리 2단계" class="${SELECT_CLS}"${c2Kids.length ? "" : " disabled"}>${catOptions2(s1, s2)}</select>${ui.button("추가", { variant: "soft", "data-cat-add": true })}</div>` +
           ERR(catErr || "카테고리를 선택해 주세요.", !!catErr) +
           `<ul data-cat-list data-chip-cls="${CHIP_CLS}" data-del-cls="${CHIP_DEL_CLS}" aria-label="넣은 카테고리" class="flex flex-wrap gap-[6px]"${saved.length ? "" : " hidden"}>${saved.map(([a, b]) => catChip(a, b)).join("")}</ul>` +
@@ -226,13 +323,14 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
     `<div data-tabs role="group" aria-label="옵션을 고칠 곳" class="flex w-fit flex-wrap overflow-hidden rounded-[2px] border border-erp-button-line" hidden></div>` +
       `<div data-bundles class="flex flex-col gap-[12px]"></div>` +
       `<div class="flex items-center gap-[12px]">${ui.button("옵션 묶음 만들기", { variant: "soft", "data-set-add": true })}${ui.link("옵션 상품 관리 ›", href(R, "option-products.html"))}</div>`,
+    { help: optionHelp(A) },
   );
 
-  // ⑤ 대상 점포 — 선택. 비우면 단위 상품 방식 점포 전체, 고르면 고른 점포에만 보인다. 상품 리스트 방식 점포는 리스트를 따라간다. 접어 둔다
+  // ⑤ 대상 점포 — 선택. 비우면 표준 상품 리스트를 건 점포 전체, 고르면 그중 고른 점포에만 보인다(2026-12-11 사용자 결정). 접어 둔다
   const stores = `<section id="pf-s5" class="scroll-mt-[24px]">${fold(
     "대상 점포",
     "전체 점포",
-    `<p class="text-[13px] leading-[1.6] text-erp-label">대상 점포를 고르지 않으면 단위 상품 방식 점포 전체에 보입니다. 점포를 고르면 고른 점포에만 보입니다. 상품 리스트 방식 점포는 상품 리스트를 따릅니다.</p>` +
+    `<p class="text-[13px] leading-[1.6] text-erp-label">대상 점포를 고르지 않으면 표준 상품 리스트를 건 모든 점포에 보입니다. 점포를 고르면 그중 고른 점포에만 보입니다.</p>` +
     c.storePicker(A, { label: "대상 점포 찾기", clearLabel: "전체 제거", bulk: SALE_STORES, picked: [] }),
     { attr: "data-store-fold", inner: " data-store-hint" },
   )}</section>`;
@@ -274,7 +372,8 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
     ui.sectionHead(title, cancel + save) +
       `<div class="grid grid-cols-[minmax(0,1fr)_380px] items-start gap-[24px]"><div class="flex min-w-0 flex-col gap-[24px]">${kind}${basic}${setBox}${options}${stores}</div>${aside}</div>` +
       `<script type="application/json" id="pf-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>` +
-      SCRIPT,
+      SCRIPT +
+      OPTION_HELP_SCRIPT,
   );
   return {
     title: edit ? `상품 수정 · ${s.name}` : "상품 등록",
@@ -572,7 +671,8 @@ const SCRIPT = String.raw`<script>
   // 1단계만 고르고 2단계를 비운 채면 꼬리표가 있어도 막는다 — 넣으려던 카테고리가 말없이 빠지지 않게(리뷰 반영)
   const half = () => !!$("#pf-c1").value && !picked();
   const catDone = () => !half() && (chips().length > 0 || picked());
-  const reqDone = () => [!!$("#pf-name").value.trim(), catDone(), !!$("#pf-price").value.trim(), !!$("#pf-desc").value.trim()].filter(Boolean).length;
+  // 카테고리는 필수가 아니다 - 필수 셋만 센다(2026-12-10 회의)
+  const reqDone = () => [!!$("#pf-name").value.trim(), !!$("#pf-price").value.trim(), !!$("#pf-desc").value.trim()].filter(Boolean).length;
   function readSets(b) {
     return b ? $$("[data-set]", b).map((card) => ({
       name: $("[data-set-name]", card).value.trim(),
@@ -650,14 +750,14 @@ const SCRIPT = String.raw`<script>
     const stores = $$("[data-spick-list] > [data-code]").length;
     const rows = [
       ["#pf-s1", "상품 종류", OK, isSet() ? "세트 상품" : "단일 상품"],
-      ["#pf-s2", "기본 정보", done === 4 ? OK : BAD, done === 4 ? "완료" : "필수 " + done + " / 4"],
+      ["#pf-s2", "기본 정보", done === 3 && !half() ? OK : BAD, done === 3 && !half() ? "완료" : "필수 " + done + " / 3"],
     ];
     if (isSet()) rows.push(["#pf-s3", "세트 구성", links ? OK : BAD, links ? "상품 " + links + "개" : "1개 이상 필요"]);
     rows.push(["#pf-s4", "옵션", sets ? OK : MUTED, sets ? "묶음 " + sets + " · 옵션 " + opts : "없음 (선택)"]);
     rows.push(["#pf-s5", "대상 점포", stores ? OK : MUTED, stores ? stores + "개점" : "전체"]);
     $("[data-store-hint]").textContent = stores ? stores + "개점에만 보임" : "전체 점포";
     $("[data-check]").innerHTML = rows.map((r) => '<li><a href="' + r[0] + '" class="flex h-[38px] items-center gap-[10px] text-[14px] text-erp-ink hover:underline">' + r[1] + '<span class="' + r[2] + '">' + r[3] + "</span></a></li>").join("");
-    const need = isSet() ? 5 : 4, got = done + (isSet() && links ? 1 : 0);
+    const need = isSet() ? 4 : 3, got = done + (isSet() && links ? 1 : 0);
     $("[data-progress]").textContent = "필수 " + got + " / " + need;
   }
   let raf = 0;
@@ -673,7 +773,7 @@ const SCRIPT = String.raw`<script>
       if (!first) first = el;
     };
     if (!$("#pf-name").value.trim()) bad($("#pf-name"), "상품명을 입력해 주세요.");
-    if (!catDone()) $("#pf-c1").value ? bad($("#pf-c2"), "카테고리 2단계를 선택해 주세요.") : bad($("#pf-c1"), "카테고리를 선택해 주세요.");
+    if (half()) bad($("#pf-c2"), "카테고리 2단계를 선택해 주세요.");
     else if (picked()) addCat(true);
     if (!$("#pf-price").value.trim()) bad($("#pf-price"), "표준가격을 입력해 주세요.");
     if (!$("#pf-desc").value.trim()) bad($("#pf-desc"), "설명을 입력해 주세요.");

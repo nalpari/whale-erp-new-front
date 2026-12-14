@@ -22,6 +22,7 @@ export const STD_LIST = "표준 상품 리스트";
 export const listName = (key) => (key === "std" ? STD_LIST : PRODUCT_LISTS.find((l) => l[0] === key)?.[1] ?? key);
 
 // 가격 리스트 상세 값. stores: 이 리스트를 고른 점포, closed: 그중 폐점 점포. p: 상품 코드 → [적용 가격, 부가서비스별 가격, 최종수정]
+// ref(프로모션만): 저장한 기준가격 — 같은 상품 리스트의 일반 가격 리스트 id, 비우면 표준가격. 상세 · 수정에서 [기준가격] 선택칸이 이 값으로 열린다(2026-12-10 회의)
 export const DETAIL = {
   yeok: {
     stores: ["모리커피 을지로점", "모리커피 연남점", "모리커피 해운대점"],
@@ -35,13 +36,15 @@ export const DETAIL = {
   // 기본가는 표준가와 다른 값으로 둔다 — 프로모션 기준가격을 「일반 가격 · 기본가」로 바꾸면 차이가 보이게(2026-12-09 사용자 지정). 크루아상은 비워 표준가가 쓰인다
   gibon: { stores: ["모리커피 서초점", "모리커피 성수점"], p: { PD000001: [3200, {}, "2026-11-10 09:00 · 정하윤"], PD000002: [3600, {}, "2026-11-10 09:00 · 정하윤"], PD000003: [4100, {}, "2026-11-10 09:00 · 정하윤"], PD000004: [4500, {}, "2026-11-10 09:00 · 정하윤"] } },
   sangkwon: { stores: [], p: {} },
-  win: { stores: [], p: {} },
-  yearend: { stores: [], p: { PD000001: [2900, {}, ""], PD000005: [4000, {}, ""] } },
-  unitend: { stores: [], p: { PD000001: [2700, {}, ""], PD000002: [3200, {}, ""] } },
-  nov: { stores: ["모리커피 성수점"], p: { PD000001: [2500, {}, ""], PD000002: [null, { KIOSK: 3000 }, ""] } },
-  aug: { stores: [], p: { PD000001: [2800, {}, ""] } },
+  win: { ref: "", stores: [], p: {} },
+  yearend: { ref: "yeok", stores: [], p: { PD000001: [2900, {}, ""], PD000005: [4000, {}, ""] } },
+  unitend: { ref: "", stores: [], p: { PD000001: [2700, {}, ""], PD000002: [3200, {}, ""] } },
+  nov: { ref: "gibon", stores: ["모리커피 성수점"], p: { PD000001: [2500, {}, ""], PD000002: [null, { KIOSK: 3000 }, ""] } },
+  aug: { ref: "yeok", stores: [], p: { PD000001: [2800, {}, ""] } },
 };
 export const priceListOf = (id) => PRICE_LISTS.find((l) => l[0] === id);
+// 저장한 기준가격의 이름(가격 표 선택칸 값) — "" 는 표준가격(2026-12-10 회의)
+export const refName = (id) => (DETAIL[id]?.ref ? priceListOf(DETAIL[id].ref)[2] : "");
 // 같은 상품 리스트의 일반 가격 리스트 — 프로모션 가격 표의 기준가격 고르기에 쓴다 [id, 이름]
 export const generalRefs = (listKey) => PRICE_LISTS.filter((l) => l[1] === "general" && l[3] === listKey).map((l) => [l[0], l[2]]);
 // 가격 표에 넣을 상품 줄(상품 리스트의 상품 + 이 가격 리스트의 값). gen: 일반 가격 리스트 이름 → 그 리스트의 적용 가격(비면 null)
@@ -79,13 +82,15 @@ export const errSlot = (key) => `<p role="alert" data-err="${key}" hidden class=
 export const VBAR = '<span class="h-[11px] w-px shrink-0 bg-[#d9d9d9]"></span>';
 
 // ── 가격 표(목업 PriceGrid) ──
-// 상품마다 표준가격(프로모션은 기준가격) · 적용 가격 · 판매 가격 · 부가서비스별 가격(접으면 따로 정한 칸만 꼬리표, 펼치면 다섯 칸). 상세는 최종수정 열도 둔다.
+// 상품마다 표준가격(프로모션은 기준가격) · 적용 가격 · 비고 · 부가서비스별 가격(접으면 따로 정한 칸만 꼬리표, 펼치면 다섯 칸). 상세는 최종수정 열도 둔다.
 // 2026-12-09 기초정보 회의: 입력 칸 「기본 가격」을 「적용 가격」으로, 그 결과 칸은 「판매 가격」으로, 「바뀐 칸만 보기」는 「바뀐 항목만 보기」(저장값에서 바꾼 상품)로 두고 옆에 「입력 항목만 보기」(값이 있는 상품)를 더했다.
 // 프로모션은 「표준가격」 열을 「기준가격」으로 부르고, 표 위 [기준가격] 선택칸에서 표준가격 · 같은 상품 리스트의 일반 가격 리스트 중 하나를 고른다 —
 // 일괄 적용(정액 · 정률)과 「기준가 대비 %」가 고른 기준가격으로 셈한다. 고른 일반 가격 리스트에 값이 없는 상품은 표준가격이 기준가격이다.
 // 0원은 모든 가격(표준 · 일반 · 프로모션 · 부가서비스별)에 넣을 수 있고 「무료」로 보인다 — 빈 칸(다음 순위 가격)과 다르다.
 // 부가서비스별 가격은 프로모션만 — 일반 가격 리스트는 부가서비스 열 · [부가서비스별 가격 펼치기] · 일괄 적용의 부가서비스 칸이 없다(2026-12-01 사용자 지정).
-// 빈 적용 가격은 일반이면 표준가, 프로모션이면 일반 가격이 적용된다(PL-34) — 칸 안 회색 글자 「표준가 적용」 · 「일반가 적용」.
+// 빈 적용 가격은 일반이면 표준가, 프로모션이면 일반 가격이 적용된다(PL-34).
+// 2026-12-10 회의: 적용 가격 · 부가서비스별 가격 칸의 회색 플레이스홀더(「표준가 적용」 · 「일반가 적용」 · 「적용 가격과 같음」)를 없애고 표 위 느낌표 안내 한 줄로 알린다.
+// 「판매 가격」 열은 「비고」로 바꾸고 금액은 빼 설명(「표준가 대비 +10%」 · 무료)만 둔다. 적용 가격이 빈 줄은 비고도 비운다(2026-12-11). 프로모션의 기준가격은 저장한다(DETAIL ref).
 // 상품을 체크하면 일괄 적용 줄(정액 할인 · 정률 할인 · 지정가, 원 미만 버림)이 열리고, 바꾼 칸은 파란 테두리로 알린다(「이전 값」 글자는 두지 않는다, 2026-12-01 사용자 지정).
 // 겉 틀은 여기서 그리고 줄 · 머리는 GRID_SCRIPT 가 그린다. 표는 erp.js 의 목록 거르기가 잡지 않게 DOMContentLoaded 뒤에 그린다.
 // head: { title, right } — 표 위 제목 줄. ro 는 고칠 수 없는 표(종료된 프로모션), isNew 는 등록 화면(바뀐 칸 표시 · 입력 항목만 보기 없음)
@@ -110,6 +115,8 @@ export const gridShell = (A, { title, right = "", ro = false, isNew = false }) =
     (isNew || ro ? "" : ui.checkbox(A, "바뀐 항목만 보기", false, { "data-pg-only": true }) + ui.checkbox(A, "입력 항목만 보기", false, { "data-pg-filled": true })) +
     ui.button("부가서비스별 가격 펼치기", { variant: "outline", "data-pg-open": true }) +
     `<span data-pg-count class="ml-auto text-[14px] text-erp-label"></span></div>` +
+    // 빈 칸 규칙 안내 — 칸 안 플레이스홀더 대신 표 위 한 줄(GuideNote 모양, 문구는 유형마다 GRID_SCRIPT 가 채운다, 2026-12-10 회의)
+    `<p class="flex items-start gap-[6px] text-[13px] leading-[1.6] font-medium text-erp-ink"><span class="mt-[3px] flex"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0 text-erp-brand"><circle cx="8" cy="8" r="8" fill="currentColor"/><rect x="7.3" y="3.6" width="1.4" height="5.6" rx="0.7" fill="#fff"/><circle cx="8" cy="11.6" r="0.95" fill="#fff"/></svg></span><span data-pg-note></span></p>` +
     sel +
     `<div data-pg-wrap class="overflow-x-auto"><table data-pg-table class="w-full table-fixed border-collapse border-x border-erp-thead-line text-[14px]"><colgroup data-pg-cols></colgroup><thead data-pg-head></thead><tbody data-pg-body class="text-erp-ink"></tbody></table></div>` +
     `<p data-pg-empty hidden class="flex h-[92px] items-center justify-center border border-erp-thead-line text-[14px] text-erp-muted">조건에 맞는 상품이 없습니다.</p>` +
@@ -122,8 +129,8 @@ export const saveControls = (saveId) =>
   ui.button("되돌리기", { variant: "off", "data-pg-revert": true, disabled: true }) +
   ui.button("저장", { "data-pg-save": true, "data-dialog": saveId, disabled: true });
 
-// 브라우저 쪽 가격 표. window.PriceGrid.mount(section, opt) → { count, commit, filled, size, codes, base, set, bulk }
-// opt: { promo, ro, isNew, showUpd, productHref, items, check(체크 상자 견본 HTML), onChange(n), onSave(n) }
+// 브라우저 쪽 가격 표. window.PriceGrid.mount(section, opt) → { count, commit, filled, size, codes, base, set, bulk, ref }
+// opt: { promo, ro, isNew, showUpd, productHref, items, ref(저장한 기준가격 이름, "" 는 표준가격), check(체크 상자 견본 HTML), onChange(n), onSave(n, 바꾼 기준가격 이름 또는 null) }
 export const gridScript = (A) => `<script>
 window.PriceGrid = (() => {
   const SVC = ${JSON.stringify(SVC)};
@@ -153,46 +160,53 @@ window.PriceGrid = (() => {
       SVC.forEach((s) => (svc[s] = it.svc && it.svc[s] != null ? it.svc[s] : null));
       return { code: it.code, name: it.name, std: it.std, gen: it.gen || {}, upd: it.upd || "", base: it.base == null ? null : it.base, svc, o: { base: it.base == null ? null : it.base, svc: { ...svc } }, on: false };
     });
-    const st = { q: "", only: false, filled: false, open: false, ref: "" };
+    const st = { q: "", only: false, filled: false, open: false, ref: "", ref0: "" };
     const hasInput = (r) => r.base != null || SVC.some((s) => r.svc[s] != null);
     // 기준가격 — 프로모션만. "" 는 표준가격, 그 밖은 일반 가격 리스트 이름. 값이 없는 상품은 표준가격
     const refNames = promo && opt.items.length ? Object.keys(opt.items[0].gen || {}) : [];
-    { const rb = el.querySelector("[data-pg-refbox]"); if (rb) { rb.hidden = !promo; const rs = rb.querySelector("[data-pg-ref]"); rs.innerHTML = '<option value="">표준가격</option>' + refNames.map((n) => '<option value="' + esc(n) + '">일반 가격 · ' + esc(n) + "</option>").join(""); rs.disabled = ro; } }
+    // 저장한 기준가격으로 연다(2026-12-10 회의) — 같은 상품 리스트에 없는 이름이면 표준가격
+    st.ref = st.ref0 = opt.ref && refNames.includes(opt.ref) ? opt.ref : "";
+    { const rb = el.querySelector("[data-pg-refbox]"); if (rb) { rb.hidden = !promo; const rs = rb.querySelector("[data-pg-ref]"); rs.innerHTML = '<option value="">표준가격</option>' + refNames.map((n) => '<option value="' + esc(n) + '">일반 가격 · ' + esc(n) + "</option>").join(""); rs.value = st.ref; rs.disabled = ro; } }
+    // 표 위 안내 — 빈 칸이 어떤 가격으로 팔리는지(PL-34, 2026-12-10 회의)
+    { const nt = el.querySelector("[data-pg-note]"); if (nt) nt.textContent = !promo ? "적용 가격을 비우면 표준가격으로 팝니다." : "적용 가격을 비우면 " + (refNames.length ? "일반 가격(없으면 표준가격)" : "표준가격") + "으로 팝니다. 부가서비스별 가격을 비우면 적용 가격과 같습니다."; }
     const refOf = (r) => (st.ref && r.gen[st.ref] != null ? r.gen[st.ref] : r.std);
     const refWord = promo ? "기준가" : "표준가";
     const bk = { col: "base", how: "amt", val: "" };
 
     const changed = (r) => [r.base !== r.o.base ? "base" : null, ...SVC.map((s) => (r.svc[s] !== r.o.svc[s] ? s : null))].filter(Boolean);
     const count = () => rows.reduce((n, r) => n + changed(r).length, 0);
+    // 기준가격을 저장값에서 바꿨는지 — 가격 칸처럼 [저장] · [되돌리기]를 연다(등록 화면은 [등록]이 함께 저장한다)
+    const refDirty = () => !isNew && !ro && st.ref !== st.ref0;
+    const paintRef = () => { const rs = el.querySelector("[data-pg-ref]"); if (rs) { rs.value = st.ref; rs.classList.toggle("border-erp-on!", refDirty()); rs.classList.toggle("bg-erp-on-bg!", refDirty()); } };
     const rowOf = (t) => { const tr = t.closest("tr[data-code]"); return tr && rows.find((r) => r.code === tr.dataset.code); };
     const visible = () => {
       const q = st.q.trim().toLowerCase();
       return rows.filter((r) => (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q)) && (!st.only || changed(r).length) && (!st.filled || hasInput(r)));
     };
-    // 적용 가격 — 실제로 점포에 나가는 값과 표준가 대비 비율
+    // 비고 — 표준가(기준가) 대비 비율이나 어떤 가격이 쓰이는지. 금액은 두지 않는다(2026-12-10 회의 — 전엔 「판매 가격」 열에 금액 + 설명)
     const eff = (r) => {
-      // 빈 칸은 일반 가격으로 넘어가고, 일반 가격 리스트가 없는 상품 리스트(표준 상품 리스트)면 표준가로 넘어간다(리뷰 반영)
-      if (r.base == null) return promo && refNames.length ? '<span class="text-erp-label">일반가 적용</span>' : '<b class="font-semibold">' + won(r.std) + '원</b><span class="block text-[12px] text-erp-label">표준가 적용</span>';
-      if (r.base === 0) return '<span class="flex items-center gap-[6px]"><b class="font-semibold">0원</b>' + TAG.replace("@", "무료") + "</span>";
+      // 적용 가격을 비우면 비고도 비운다 - 어떤 가격으로 파는지는 표 위 안내 한 줄이 알린다(2026-12-11 사용자 지정, 전엔 「일반가 적용」 · 「표준가 적용」)
+      if (r.base == null) return "";
+      if (r.base === 0) return TAG.replace("@", "무료");
       const ref = refOf(r), d = ref ? Math.round(((r.base - ref) / ref) * 100) : 0;
-      return '<b class="font-semibold">' + won(r.base) + '원</b><span class="block text-[12px] text-erp-label">' + refWord + " 대비 " + (d > 0 ? "+" : "") + d + "%</span>";
+      return '<span class="text-[12px] text-erp-label">' + refWord + " 대비 " + (d > 0 ? "+" : "") + d + "%</span>";
     };
     // 바꾼 칸은 파란 테두리로만 알린다 — 「이전 값」 글자는 두지 않는다(2026-12-01 사용자 지정)
     const was = () => "";
     const input = (r, key) => {
       const v = key === "base" ? r.base : r.svc[key], o = key === "base" ? r.o.base : r.o.svc[key], chg = !isNew && v !== o;
-      const ph = key === "base" ? (promo && refNames.length ? "일반가 적용" : "표준가 적용") : "적용 가격";
-      return '<div class="flex flex-col items-end gap-[2px] py-[6px]"><input data-k="' + key + '" inputmode="numeric" autocomplete="off" placeholder="' + ph + '" aria-label="' + esc(r.name) + " " + (key === "base" ? "적용 가격" : key) + '" value="' + (v == null ? "" : won(v)) + '"' + (ro ? " readonly" : "") +
+      // 플레이스홀더는 두지 않는다 — 빈 칸 규칙은 표 위 안내 한 줄(2026-12-10 회의)
+      return '<div class="flex flex-col items-end gap-[2px] py-[6px]"><input data-k="' + key + '" inputmode="numeric" autocomplete="off" aria-label="' + esc(r.name) + " " + (key === "base" ? "적용 가격" : key) + '" value="' + (v == null ? "" : won(v)) + '"' + (ro ? " readonly" : "") +
         ' class="' + FIELD + " pr-[10px] text-right " + (chg ? "border-erp-on! bg-erp-on-bg! " : "") + '">' + (chg ? was(o) : "") + "</div>";
     };
     function head() {
-      // 열 폭 — 상품 열이 남는 폭을 갖는다(체크 · 상품 · 표준가격(기준가격) · 적용 가격 · 판매 가격 · 부가서비스 · 최종수정)
+      // 열 폭 — 상품 열이 남는 폭을 갖는다(체크 · 상품 · 표준가격(기준가격) · 적용 가격 · 비고 · 부가서비스 · 최종수정)
       const cols = [...(ro ? [] : ["w-[52px]"]), "", "w-[110px]", "w-[150px]", "w-[150px]", ...(!promo ? [] : st.open ? SVC.map(() => "w-[124px]") : ["w-[260px]"]), ...(opt.showUpd ? ["w-[200px]"] : [])];
       $("[data-pg-cols]").innerHTML = cols.map((c) => (c ? '<col class="' + c + '">' : "<col>")).join("");
       const th = (t, right) => '<th scope="col" class="px-[10px] font-medium text-erp-thead-text' + (right ? " pr-[18px] text-right" : "") + '">' + t + "</th>";
       $("[data-pg-head]").innerHTML = '<tr class="h-[42px] border-y border-erp-thead-line bg-erp-thead-bg">' +
         (ro ? "" : '<th scope="col" class="px-[10px]"><span class="inline-flex">' + check('data-pg-all aria-label="보이는 상품 모두 선택"', false) + "</span></th>") +
-        th("상품") + th(promo ? "기준가격" : "표준가격", true) + th("적용 가격", true) + th("판매 가격") +
+        th("상품") + th(promo ? "기준가격" : "표준가격", true) + th("적용 가격", true) + th("비고") +
         (!promo ? "" : st.open ? SVC.map((s) => th(s, true)).join("") : th("부가서비스별 가격")) + (opt.showUpd ? th("최종수정") : "") + "</tr>";
       $("[data-pg-table]").classList.toggle("min-w-[1240px]", promo && st.open);
     }
@@ -208,7 +222,7 @@ window.PriceGrid = (() => {
           '<td class="px-[10px]">' + input(r, "base") + "</td>" +
           '<td data-eff class="px-[10px] leading-[1.4]">' + eff(r) + "</td>" +
           (!promo ? "" : st.open ? SVC.map((s) => '<td class="px-[10px]">' + input(r, s) + "</td>").join("")
-            : '<td class="px-[10px]">' + (set.length ? '<span class="flex flex-wrap gap-[4px]">' + set.map((s) => TAG.replace("@", s + " " + (r.svc[s] === 0 ? "무료" : won(r.svc[s])))).join("") + "</span>" : '<span class="text-erp-muted">적용 가격과 같음</span>') + "</td>") +
+            : '<td class="px-[10px]">' + (set.length ? '<span class="flex flex-wrap gap-[4px]">' + set.map((s) => TAG.replace("@", s + " " + (r.svc[s] === 0 ? "무료" : won(r.svc[s])))).join("") + "</span>" : "") + "</td>") + // 비면 빈 칸(2026-12-10 회의 — 전엔 「적용 가격과 같음」)
           (opt.showUpd ? '<td class="truncate px-[10px] text-center text-erp-label">' + (r.upd || '<span class="text-erp-muted">-</span>') + "</td>" : "") + "</tr>";
       }).join("");
       $("[data-pg-empty]").hidden = vs.length > 0;
@@ -249,7 +263,7 @@ window.PriceGrid = (() => {
     const $page = (s) => el.querySelector(s) || document.querySelector(s);
     function all() { head(); body(); tools(); sel(); barAll(); if (opt.onChange) opt.onChange(count()); }
     function barAll() {
-      const n = count();
+      const n = count() + (refDirty() ? 1 : 0);
       [$page("[data-pg-revert]"), $page("[data-pg-save]")].forEach((b) => b && (b.disabled = !n));
     }
     const sig = { signal: off.signal };
@@ -281,7 +295,7 @@ window.PriceGrid = (() => {
       if (t.matches("[data-pg-all]")) { const on = t.checked; visible().forEach((r) => (r.on = on)); body(); sel(); return; }
       if (t.matches("[data-pg-only]")) { st.only = t.checked; body(); tools(); return; }
       if (t.matches("[data-pg-filled]")) { st.filled = t.checked; body(); tools(); return; }
-      if (t.matches("[data-pg-ref]")) { st.ref = t.value; body(); sel(); toast("기준가격을 " + (st.ref ? "일반 가격 「" + st.ref + "」" : "표준가격") + "으로 바꿨습니다. 일괄 적용과 대비 %가 이 값으로 셈합니다."); }
+      if (t.matches("[data-pg-ref]")) { st.ref = t.value; body(); sel(); paintRef(); barAll(); toast("기준가격을 " + (st.ref ? "일반 가격 「" + st.ref + "」" : "표준가격") + "으로 바꿨습니다. 일괄 적용과 대비 %가 이 값으로 셈합니다." + (refDirty() ? " 저장해야 반영됩니다." : "")); }
     }, sig);
     el.addEventListener("click", (e) => {
       const t = e.target;
@@ -300,14 +314,16 @@ window.PriceGrid = (() => {
       }
     }, sig);
     document.addEventListener("click", (e) => {
-      if (e.target.closest("[data-pg-revert]")) { rows.forEach((r) => { r.base = r.o.base; r.svc = { ...r.o.svc }; }); all(); toast("바꾼 가격을 모두 되돌렸습니다."); return; }
-      if (e.target.closest("[data-pg-save]") && opt.onSave) opt.onSave(count());
+      if (e.target.closest("[data-pg-revert]")) { rows.forEach((r) => { r.base = r.o.base; r.svc = { ...r.o.svc }; }); st.ref = st.ref0; paintRef(); all(); toast("바꾼 가격을 모두 되돌렸습니다."); return; }
+      if (e.target.closest("[data-pg-save]") && opt.onSave) opt.onSave(count(), refDirty() ? st.ref : null);
     }, sig);
     all();
     const find = (code) => rows.find((r) => r.code === code);
     return {
       count,
-      commit: (stamp) => { rows.forEach((r) => { if (changed(r).length) r.upd = stamp || r.upd; r.o = { base: r.base, svc: { ...r.svc } }; }); all(); },
+      commit: (stamp) => { rows.forEach((r) => { if (changed(r).length) r.upd = stamp || r.upd; r.o = { base: r.base, svc: { ...r.svc } }; }); st.ref0 = st.ref; paintRef(); all(); },
+      // 고른 기준가격 이름("" 는 표준가격) — 등록 · 상세가 저장할 때 함께 넘긴다(2026-12-10 회의)
+      ref: () => st.ref,
       filled: () => rows.filter((r) => r.base != null).length,
       size: () => rows.length,
       codes: () => rows.map((r) => r.code),

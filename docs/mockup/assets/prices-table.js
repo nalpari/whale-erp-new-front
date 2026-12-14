@@ -9,7 +9,10 @@
    2026-12-09 기초정보 회의 반영: 입력 칸 「기본 가격」 → 「적용 가격」, 그 결과 칸 「적용 가격」 → 「판매 가격」, 「바뀐 칸만 보기」 → 「바뀐 항목만 보기」(저장값에서 바꾼 상품) + 옆에 「입력 항목만 보기」(값이 있는 상품).
    프로모션은 「표준가격」 열을 「기준가격」으로 부르고 도구 줄 [기준가격] 선택칸에서 표준가격 · 같은 상품 리스트의 일반 가격 리스트 중 하나를 고른다 —
    일괄 적용 · 미리보기 · 「기준가 대비 %」가 고른 기준가격으로 셈한다. 고른 일반 가격 리스트에 값이 없는 상품은 표준가격이 기준가격이다.
-   items[].gen — { 일반 가격 리스트 이름: 그 리스트의 적용 가격(비면 null) }. 프로모션만 쓴다(첫 상품의 키 순서가 선택지 순서). */
+   items[].gen — { 일반 가격 리스트 이름: 그 리스트의 적용 가격(비면 null) }. 프로모션만 쓴다(첫 상품의 키 순서가 선택지 순서).
+   2026-12-10 회의 반영: 적용 가격 · 부가서비스별 가격 칸의 회색 플레이스홀더(「표준가 적용」 · 「일반가 적용」 · 「적용 가격과 같음」)를 없애고 표 위 안내 한 줄(.note)로 알린다.
+   「판매 가격」 열은 「비고」로 바꾸고 금액은 빼 설명(「표준가 대비 +10%」 · 무료)만 둔다. 적용 가격이 빈 줄은 비고도 비운다(2026-12-11).
+   프로모션의 기준가격은 저장한다 — opt.ref(저장한 일반 가격 리스트 이름, "" 는 표준가격)로 열고, 바꾸면 가격 칸처럼 [저장] · [되돌리기]가 열린다. onSave(n, 바꾼 기준가격 이름 또는 null). */
 (function () {
   var SVC = ["POS", "KIOSK", "테이블오더", "픽업오더", "QR오더"];
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
@@ -21,6 +24,7 @@
     '.pg-tools .inputwrap{width:240px}.pg-tools label{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}.pg-count{margin-left:auto;font-size:13px;color:#777}' +
     '.pg-sel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 20px;background:#eef1f4;border-bottom:1px solid var(--hairline);font-size:13.5px}' +
     '.pg-sel b{font-weight:600}.pg-sel .select{width:auto;height:32px}.pg-sel .input{width:96px;height:32px;text-align:right}.pg-prev{color:#555;font-size:12.5px}' +
+    '.pg-note{margin:0;padding:10px 20px;border-bottom:1px solid var(--hairline)}.pg-ref .select.chg{border-color:#7aa2ee!important;background:#f4f8ff}' +
     '.pg-ref{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:#777}.pg-ref .select{width:200px;height:32px}.pg-src{display:block;font-size:11.5px}' +
     '.pg-in{width:124px;text-align:right}.pg-in.pg-svc{width:92px}.pg-in.chg{border-color:#7aa2ee!important;background:#f4f8ff}' +
     '.pg-was{display:block;font-size:11.5px;color:#5e8ce9;margin-top:2px;text-align:right}.pg-eff b{font-weight:600}.pg-eff small{display:block;font-size:11.5px;color:#888}' +
@@ -39,9 +43,14 @@
       var svc = {}; SVC.forEach(function (s) { svc[s] = it.svc && it.svc[s] != null ? it.svc[s] : null; });
       return { code: it.code, name: it.name, std: it.std, gen: it.gen || {}, upd: it.upd || "", base: it.base == null ? null : it.base, svc: svc, o: { base: it.base == null ? null : it.base, svc: Object.assign({}, svc) }, on: false };
     });
-    var ui = { q: "", onlyChg: false, onlyFilled: false, open: !!opt.open, ref: "" };
+    var ui = { q: "", onlyChg: false, onlyFilled: false, open: !!opt.open, ref: "", ref0: "" };
     /* 기준가격 — 프로모션만. "" 는 표준가격, 그 밖은 일반 가격 리스트 이름. 고른 리스트에 값이 없는 상품은 표준가격 */
     var refNames = promo && opt.items.length ? Object.keys(opt.items[0].gen || {}) : [];
+    /* 저장한 기준가격으로 연다(2026-12-10 회의) — 같은 상품 리스트에 없는 이름이면 표준가격 */
+    ui.ref = ui.ref0 = opt.ref && refNames.indexOf(opt.ref) > -1 ? opt.ref : "";
+    /* 기준가격을 저장값에서 바꿨는지 — 등록 화면은 [등록]이 함께 저장하므로 세지 않는다 */
+    function refDirty() { return !opt.isNew && !ro && ui.ref !== ui.ref0; }
+    function paintRef() { var rs = el.querySelector("[data-pg-ref]"); if (rs) { rs.value = ui.ref; rs.classList.toggle("chg", refDirty()); } }
     function refOf(r) { return ui.ref && r.gen[ui.ref] != null ? r.gen[ui.ref] : r.std; }
     function refSrc(r) { return ui.ref && r.gen[ui.ref] != null ? "일반 · " + ui.ref : "표준가"; }
     var refWord = promo ? "기준가" : "표준가";
@@ -50,12 +59,14 @@
       '<div class="pg-tools">' +
       '<div class="inputwrap"><span data-icon="search" data-icon-done="1">' + ic("search", 15) + '</span><input class="input" data-pg-q placeholder="상품명 · 상품 코드" autocomplete="off" aria-label="상품 찾기" /></div>' +
       (promo ? '<span class="pg-ref">기준가격<select class="select" data-pg-ref aria-label="기준가격"' + (ro ? " disabled" : "") + '><option value="">표준가격</option>' +
-        refNames.map(function (n) { return '<option value="' + esc(n) + '">일반 가격 · ' + esc(n) + "</option>"; }).join("") + "</select></span>" : "") +
+        refNames.map(function (n) { return '<option value="' + esc(n) + '"' + (n === ui.ref ? " selected" : "") + '>일반 가격 · ' + esc(n) + "</option>"; }).join("") + "</select></span>" : "") +
       /* 바뀐 항목만 보기 — 저장된 값에서 바꾼 상품만. 입력 항목만 보기 — 적용 가격 · 부가서비스별 가격 중 값이 있는 상품은 모두(2026-12-09 사용자 지정) */
       (opt.isNew ? "" : '<label><span class="check" role="checkbox" aria-checked="false" tabindex="0" data-pg-only>' + ic("check", 11) + "</span>바뀐 항목만 보기</label>" +
         '<label><span class="check" role="checkbox" aria-checked="false" tabindex="0" data-pg-filled>' + ic("check", 11) + "</span>입력 항목만 보기</label>") +
       (promo ? '<button class="btn btn--secondary btn--sm" type="button" data-pg-open></button>' : "") +
       '<span class="pg-count" data-pg-count></span></div>' +
+      /* 빈 칸 규칙 안내 — 칸 안 플레이스홀더 대신 표 위 한 줄(PL-34, 2026-12-10 회의) */
+      '<p class="note pg-note">' + ic("info", 14) + "<span>" + (!promo ? "적용 가격을 비우면 표준가격으로 팝니다." : "적용 가격을 비우면 " + (refNames.length ? "일반 가격(없으면 표준가격)" : "표준가격") + "으로 팝니다. 부가서비스별 가격을 비우면 적용 가격과 같습니다.") + "</span></p>" +
       '<div class="pg-sel" data-pg-sel hidden></div>' +
       '<div class="tblwrap"><table class="tbl" data-pg-table><thead data-pg-head></thead><tbody data-pg-body></tbody></table></div>' +
       '<div class="pg-empty" data-pg-empty hidden>조건에 맞는 상품이 없습니다.</div>' +
@@ -66,21 +77,23 @@
     function hasInput(r) { return r.base != null || SVC.some(function (s) { return r.svc[s] != null; }); }
     function changed(r) { var c = []; if (r.base !== r.o.base) c.push("base"); SVC.forEach(function (s) { if (r.svc[s] !== r.o.svc[s]) c.push(s); }); return c; }
     function count() { return rows.reduce(function (n, r) { return n + changed(r).length; }, 0); }
+    /* 비고 — 표준가(기준가) 대비 비율이나 어떤 가격이 쓰이는지. 금액은 두지 않는다(2026-12-10 회의 — 전엔 「판매 가격」 열에 금액 + 설명) */
     function eff(r) {
-      if (r.base == null) return promo && refNames.length ? '<span class="subtle">일반 가격 적용</span>' : '<b>' + won(r.std) + '원</b><small>표준가 적용</small>';
-      if (r.base === 0) return '<b>0원</b> <span class="tag">무료</span>';
+      /* 적용 가격을 비우면 비고도 비운다 - 어떤 가격으로 파는지는 표 위 안내 한 줄이 알린다(2026-12-11 사용자 지정, 전엔 「일반가 적용」 · 「표준가 적용」) */
+      if (r.base == null) return "";
+      if (r.base === 0) return '<span class="tag">무료</span>';
       var ref = refOf(r), d = ref ? Math.round((r.base - ref) / ref * 100) : 0;
-      return "<b>" + won(r.base) + "원</b><small" + (d < 0 ? ' class="down"' : d > 0 ? ' class="up"' : "") + ">" + refWord + " 대비 " + (d > 0 ? "+" : "") + d + "%</small>";
+      return "<small" + (d < 0 ? ' class="down"' : d > 0 ? ' class="up"' : "") + ">" + refWord + " 대비 " + (d > 0 ? "+" : "") + d + "%</small>";
     }
     function input(r, key) {
       var v = key === "base" ? r.base : r.svc[key], o = key === "base" ? r.o.base : r.o.svc[key], chg = !opt.isNew && v !== o;
-      /* 일반 가격 리스트가 없는 상품 리스트(표준)의 프로모션은 빈 칸이 표준가로 넘어간다 */ var ph = key === "base" ? (promo && refNames.length ? "일반가 적용" : "표준가 적용") : "적용 가격";
-      return '<input class="input mono pg-in' + (key === "base" ? "" : " pg-svc") + (chg ? " chg" : "") + '" data-k="' + key + '" inputmode="numeric" placeholder="' + ph + '" aria-label="' + esc(r.name) + " " + (key === "base" ? "적용 가격" : key) + '" value="' + (v == null ? "" : won(v)) + '"' + (ro ? " disabled" : "") + " />" +
+      /* 플레이스홀더는 두지 않는다 — 빈 칸 규칙은 표 위 안내 한 줄(2026-12-10 회의) */
+      return '<input class="input mono pg-in' + (key === "base" ? "" : " pg-svc") + (chg ? " chg" : "") + '" data-k="' + key + '" inputmode="numeric" aria-label="' + esc(r.name) + " " + (key === "base" ? "적용 가격" : key) + '" value="' + (v == null ? "" : won(v)) + '"' + (ro ? " disabled" : "") + " />" +
         "";
     }
     function head() {
       $("[data-pg-head]").innerHTML = "<tr>" + (ro ? "" : '<th scope="col" style="width: 40px"><span class="check" role="checkbox" tabindex="0" aria-label="보이는 상품 모두 선택" data-pg-all>' + ic("check", 11) + "</span></th>") +
-        '<th scope="col">상품</th><th scope="col" class="num">' + (promo ? "기준가격" : "표준가격") + '</th><th scope="col" class="num">적용 가격</th><th scope="col">판매 가격</th>' +
+        '<th scope="col">상품</th><th scope="col" class="num">' + (promo ? "기준가격" : "표준가격") + '</th><th scope="col" class="num">적용 가격</th><th scope="col">비고</th>' +
         (!promo ? "" : ui.open ? SVC.map(function (s) { return '<th scope="col" class="num">' + s + "</th>"; }).join("") : '<th scope="col">부가서비스별 가격</th>') +
         (opt.showUpd ? '<th scope="col">최종수정</th>' : "") + "</tr>";
     }
@@ -100,7 +113,7 @@
           '<td class="num">' + input(r, "base") + "</td>" +
           '<td class="pg-eff" data-eff>' + eff(r) + "</td>" +
           (!promo ? "" : ui.open ? SVC.map(function (s) { return '<td class="num">' + input(r, s) + "</td>"; }).join("")
-            : '<td>' + (set.length ? '<div class="pg-chips">' + set.map(function (s) { return '<span class="pg-chip">' + s + " " + (r.svc[s] === 0 ? "무료" : won(r.svc[s])) + "</span>"; }).join("") + "</div>" : '<span class="pg-x">적용 가격과 같음</span>') + "</td>") +
+            : '<td>' + (set.length ? '<div class="pg-chips">' + set.map(function (s) { return '<span class="pg-chip">' + s + " " + (r.svc[s] === 0 ? "무료" : won(r.svc[s])) + "</span>"; }).join("") + "</div>" : "") + "</td>") + /* 비면 빈 칸(2026-12-10 회의 — 전엔 「적용 가격과 같음」) */
           (opt.showUpd ? '<td class="mono subtle" style="font-size: 12.5px">' + (r.upd || "-") + "</td>" : "") + "</tr>";
       }).join("");
       $("[data-pg-empty]").hidden = vs.length > 0;
@@ -137,7 +150,7 @@
     function bar() {
       var b = $("[data-pg-bar]"); if (!b) return;
       if (opt.barHtml) { b.innerHTML = opt.barHtml(count()); return; }
-      var n = count();
+      var n = count() + (refDirty() ? 1 : 0);
       b.innerHTML = ro ? '<span class="subtle">' + (opt.roText || "고칠 수 없는 가격 리스트입니다.") + "</span>"
         : /* 바뀐 칸 수 글자는 두지 않는다 — 바뀐 칸은 파란 테두리로 보인다(2026-12-09 사용자 지정) */
           '<span class="pg-end"><button class="btn btn--ghost btn--sm" type="button" data-pg-revert' + (n ? "" : " disabled") + '>되돌리기</button><button class="btn btn--primary btn--sm" type="button" data-pg-save' + (n ? "" : ' disabled title="바뀐 가격이 없습니다."') + ">저장</button></span>";
@@ -166,8 +179,8 @@
       var t = e.target;
       if (t.matches('[data-bk="col"], [data-bk="how"]')) { bk[t.dataset.bk] = t.value; sel(); return; }
       if (t.matches("[data-pg-ref]")) {
-        ui.ref = t.value; body(); sel();
-        if (opt.toast) opt.toast("기준가격을 " + (ui.ref ? "일반 가격 「" + ui.ref + "」" : "표준가격") + "으로 바꿨습니다. 일괄 적용과 대비 %가 이 값으로 셈합니다.");
+        ui.ref = t.value; body(); sel(); paintRef(); bar();
+        if (opt.toast) opt.toast("기준가격을 " + (ui.ref ? "일반 가격 「" + ui.ref + "」" : "표준가격") + "으로 바꿨습니다. 일괄 적용과 대비 %가 이 값으로 셈합니다." + (refDirty() ? " 저장해야 반영됩니다." : ""));
       }
     });
     el.addEventListener("click", function (e) {
@@ -191,13 +204,15 @@
         if (opt.toast) opt.toast(picked.length + "개 상품 " + n + "칸에 적용했습니다. 원 미만은 버렸습니다. 저장해야 반영됩니다.");
         return;
       }
-      if ((x = t.closest("[data-pg-revert]"))) { rows.forEach(function (r) { r.base = r.o.base; r.svc = Object.assign({}, r.o.svc); }); all(); if (opt.toast) opt.toast("바꾼 가격을 모두 되돌렸습니다."); return; }
-      if ((x = t.closest("[data-pg-save]"))) { if (opt.onSave) opt.onSave(count()); return; }
+      if ((x = t.closest("[data-pg-revert]"))) { rows.forEach(function (r) { r.base = r.o.base; r.svc = Object.assign({}, r.o.svc); }); ui.ref = ui.ref0; paintRef(); all(); if (opt.toast) opt.toast("바꾼 가격을 모두 되돌렸습니다."); return; }
+      if ((x = t.closest("[data-pg-save]"))) { if (opt.onSave) opt.onSave(count(), refDirty() ? ui.ref : null); return; }
     });
     all();
     return {
       count: count,
-      commit: function (stamp) { rows.forEach(function (r) { if (changed(r).length) r.upd = stamp || r.upd; r.o = { base: r.base, svc: Object.assign({}, r.svc) }; }); all(); },
+      commit: function (stamp) { rows.forEach(function (r) { if (changed(r).length) r.upd = stamp || r.upd; r.o = { base: r.base, svc: Object.assign({}, r.svc) }; }); ui.ref0 = ui.ref; paintRef(); all(); },
+      /* 고른 기준가격 이름("" 는 표준가격) — 등록 · 상세가 저장할 때 함께 넘긴다(2026-12-10 회의) */
+      ref: function () { return ui.ref; },
       filled: function () { return rows.filter(function (r) { return r.base != null; }).length; },
       size: function () { return rows.length; },
       redraw: all,
