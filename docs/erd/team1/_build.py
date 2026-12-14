@@ -961,7 +961,6 @@ DIAGRAMS.append(Diagram(
           ["#|점포 상품 설정 ID|id|store_product_setting_id|", "→|점포|id|store_id|",
            "→|단위 상품|id|product_id|", "→|옵션|id|product_option_id|비면 상품 줄",
            "|품절 여부|bool|is_sold_out|모든 부가서비스",
-           "|기본 수량|int|default_quantity|옵션 줄만, 비면 상품 값",
            "|최근 수정 일시|datetime|updated_at|", "→|수정자|id|updated_by|"],
           3, 460),
         E("store_service", "부가서비스별 판매 상태", "store_product_service_settings", "entity",
