@@ -3,7 +3,8 @@
 // 화면은 두 단이다 — 왼쪽 분류 트리(380px), 오른쪽 분류 설정 · 배정 상품. 목록 틀(listBody)이 아니라 카드 하나 안에 두 단을 둔다.
 // 트리 · 설정 · 배정은 값이 바뀔 때마다 다시 그려야 해서 처음 값(JSON)을 화면 끝 스크립트가 그린다. 생김새는 ui.mjs 부품의 마크업을 틀(__자리__)로 받아 쓴다.
 // 2026-12-09 기초정보 회의 반영: 배정 상품 표 「순서」 열 · [등록순으로] · 순서 안내, 표준 카테고리 미배정은 분류가 삭제되었거나 미사용인 상품도 센다.
-// render 의 state: 고른 분류(sel) · 처음 열린 확인창(open: del-node · subblock · del-list · new-list) · 비우기(empty: 분류 없음 · 리스트 없음).
+// 2026-12-10 회의 반영: 리스트 정보 제목 줄 [리스트 복사] — 분류 구조 · 상품 배정을 그대로 가진 새 카테고리 리스트를 만든다(상품 리스트를 바꾸면 그 리스트에 없는 상품의 배정은 빠진다).
+// render 의 state: 고른 분류(sel) · 처음 열린 확인창(open: del-node · subblock · del-list · new-list · copy-list) · 비우기(empty: 분류 없음 · 리스트 없음).
 import * as ui from "./ui.mjs";
 import * as x from "./extra.mjs";
 import { req } from "./biz-form.mjs";
@@ -110,7 +111,8 @@ const headBar = (title, right = "", attrs = "") =>
 const ICON_PLUS = '<svg viewBox="0 0 16 16" class="size-[12px] fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
 const ICON_DOWN = '<svg viewBox="0 0 16 16" class="size-[14px] shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
 const ICON_SEARCH = '<svg viewBox="0 0 16 16" class="size-[14px] fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>';
-// 느낌표 동그라미(GuideIcon — 회청) — 배정 상품 순서 안내 앞
+// 느낌표 동그라미(GuideIcon — 회청) — 리스트 복사 확인창의 배정 빠짐 안내 앞(2026-12-10 회의)
+const ICON_GUIDE = '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true" class="shrink-0"><circle cx="10" cy="10" r="10" fill="var(--color-erp-brand)"/><rect x="9.1" y="4.8" width="1.8" height="6.6" rx="0.9" fill="#fff"/><circle cx="10" cy="14.4" r="1.1" fill="#fff"/></svg>';
 // 느낌표 동그라미(GuideIcon risk 와 같은 모양) — 미배정 띠 앞
 const ICON_WARN = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" class="shrink-0"><circle cx="10" cy="10" r="10" fill="var(--color-erp-off)"/><rect x="9.1" y="4.8" width="1.8" height="6.6" rx="0.9" fill="#fff"/><circle cx="10" cy="14.4" r="1.1" fill="#fff"/></svg>';
 
@@ -158,6 +160,8 @@ export function render({ A, R }, { tab = "std", sel, open = "", empty = false } 
     quick: `<button type="button" class="${SMALL_BUTTON}" data-quick-assign="__C__">배정</button>`,
     missLink: ui.link("__T__", "__U__"),
     plistLink: ui.link("__T__", "__U__"),
+    // 느낌표 안내(GuideNote) — 리스트 복사 확인창에서 상품 리스트를 바꿔 배정이 빠질 때(2026-12-10 회의)
+    guide: `<p class="flex items-center gap-[6px] text-[13px] font-medium text-erp-ink">${ICON_GUIDE}<span>__T__</span></p>`,
     dt: "flex min-h-[46px] w-[110px] shrink-0 items-center truncate border-b border-l border-erp-thead-line bg-white p-[12px] text-[14px] font-medium text-erp-label",
     dd: "flex min-h-[46px] min-w-px flex-1 items-center gap-[10px] border-r border-b border-erp-thead-line bg-white px-[12px] py-[5px] text-[14px] text-erp-ink",
   };
@@ -202,7 +206,8 @@ export function render({ A, R }, { tab = "std", sel, open = "", empty = false } 
   const listInfo = isList
     ? `<section data-listinfo class="flex flex-col">${headBar(
         "리스트 정보",
-        ui.button("리스트 삭제", { variant: "soft", "data-list-del": true }) + ui.button("저장", { "data-list-save": true, "data-toast": "" }),
+        // [리스트 복사] — 누르면 새 리스트 이름 · 상품 리스트를 정하는 확인창(2026-12-10 회의)
+        x.dialogTrigger("리스트 복사", "cat-list-copy", "soft") + ui.button("리스트 삭제", { variant: "soft", "data-list-del": true }) + ui.button("저장", { "data-list-save": true, "data-toast": "" }),
       )}${dl([
         [req("리스트명"), `<div class="flex w-full flex-col gap-[4px]"><div class="w-[320px]">${ui.textField({ "data-list-name": true, maxlength: 30, "aria-label": "리스트명" })}</div><div data-list-err></div></div>`],
         ["상태", `${x.toggle("", true).replace('type="checkbox"', 'type="checkbox" data-list-use aria-label="카테고리 리스트 상태"')}<span data-list-usetext></span>`],
@@ -273,6 +278,17 @@ export function render({ A, R }, { tab = "std", sel, open = "", empty = false } 
             `<div class="flex flex-col gap-[8px]"><label for="cat-ln-q" class="text-[14px] font-medium text-erp-label">${req("상품 리스트")}</label>${findInput(' id="cat-ln-q" placeholder="상품 리스트 찾기" aria-controls="cat-ln-list"')}` +
             `<div id="cat-ln-list" role="listbox" aria-label="카테고리 리스트가 없는 상품 리스트" class="flex max-h-[180px] flex-col overflow-y-auto rounded-[2px] border border-erp-field-line p-[4px]"></div><div data-ln-plerr></div></div></div>`,
           ui.button("취소", { variant: "off", "data-close": true }) + ui.button("등록", { "data-ln-yes": true, "data-toast": "" }),
+          "w-[460px]",
+        ) +
+        // 카테고리 리스트 복사 — 새 리스트명(기본 「원래 이름 복사본」) · 붙일 상품 리스트(카테고리 리스트가 아직 없는 것만, 처음엔 안 고름 - 2026-12-14 사용자 결정)를 정한다(2026-12-10 회의)
+        x.dialog(
+          "cat-list-copy",
+          "카테고리 리스트 복사",
+          `<div class="flex flex-col gap-[18px]"><p data-lc-src></p>` +
+            `<div class="flex flex-col gap-[8px]"><label for="cat-lc-name" class="text-[14px] font-medium text-erp-label">${req("리스트명")}</label>${ui.textField({ id: "cat-lc-name", maxlength: 30 })}<div data-lc-err></div></div>` +
+            `<div class="flex flex-col gap-[8px]"><label for="cat-lc-q" class="text-[14px] font-medium text-erp-label">${req("상품 리스트")}</label>${findInput(' id="cat-lc-q" placeholder="상품 리스트 찾기" aria-controls="cat-lc-list"')}` +
+            `<div id="cat-lc-list" role="listbox" aria-label="상품 리스트" class="flex max-h-[180px] flex-col overflow-y-auto rounded-[2px] border border-erp-field-line p-[4px]"></div><div data-lc-plerr></div><div data-lc-drop></div></div></div>`,
+          ui.button("취소", { variant: "off", "data-close": true }) + ui.button("복사", { "data-lc-yes": true, "data-toast": "" }),
           "w-[460px]",
         )
       : "");
@@ -429,7 +445,7 @@ const SCRIPT = `<script>
     el.hidden = !miss.length;
     if (!miss.length) return (el.innerHTML = "");
     const LIMIT = 3;
-    el.innerHTML = '${ICON_WARN.replace(/'/g, "\\'")}' + '<span class="' + C.missText + '">' + (K === "std" ? "분류가 삭제되었거나 미사용인 상품 " : "카테고리에 배정되지 않은 상품 ") + '<b class="' + C.missNum + '">' + miss.length + "개</b>" + (K === "std" ? "는 단위 상품 방식 점포에" : "는 이 리스트를 쓰는 점포에") + " 보이지 않습니다.</span>" +
+    el.innerHTML = '${ICON_WARN.replace(/'/g, "\\'")}' + '<span class="' + C.missText + '">' + (K === "std" ? "분류가 삭제되었거나 미사용인 상품 " : "카테고리에 배정되지 않은 상품 ") + '<b class="' + C.missNum + '">' + miss.length + "개</b>" + (K === "std" ? "는 표준 상품 리스트를 건 점포에" : "는 이 리스트를 쓰는 점포에") + " 보이지 않습니다.</span>" +
       miss.slice(0, LIMIT).map((c) => '<span class="' + C.missChip + '">' + esc(P[c][0]) + fill(T.quick, { C: c }) + "</span>").join("") +
       fill(T.missLink, { T: (miss.length > LIMIT ? "외 " + (miss.length - LIMIT) + "개 · " : "") + "모두 보기 ›", U: D.miss });
   }
@@ -474,7 +490,9 @@ const SCRIPT = `<script>
       delete s.nodes[id]; draw(); toast("「" + nm + "」 분류를 삭제했습니다.");
     } else if (pending === "list") {
       const l = S.lists[S.cur];
-      delete S.lists[S.cur]; S.freePl.push({ key: l.plistKey, name: l.plist, pool: l.pool }); S.cur = Object.keys(S.lists)[0] || null;
+      delete S.lists[S.cur]; S.cur = Object.keys(S.lists)[0] || null;
+      /* 그 상품 리스트를 쓰는 카테고리 리스트가 더 없을 때만 등록 후보로 돌린다 — 복사로 한 상품 리스트에 둘이 붙을 수 있다(2026-12-10 회의) */
+      if (!Object.values(S.lists).some((o) => o.plistKey === l.plistKey)) S.freePl.push({ key: l.plistKey, name: l.plist, pool: l.pool });
       draw(); toast("「" + l.name + "」를 삭제했습니다.");
     }
     pending = null;
@@ -501,6 +519,8 @@ const SCRIPT = `<script>
     if (t.closest("[data-ask-yes]")) { const fn = askFn; askFn = null; return fn && fn(); }
     if (t.closest("[data-ln-yes]")) return registerList();
     if (t.closest('[data-dialog="cat-list-new"]')) return fillListNew();
+    if (t.closest("[data-lc-yes]")) return copyList();
+    if (t.closest('[data-dialog="cat-list-copy"]')) return fillListCopy();
     if (!t.closest("[data-scope]")) return;
     const s = sc(); if (!s) return;
     if ((x = t.closest("[data-fold]"))) { const id = x.closest("[data-node]").dataset.node; setFold(id, !folded(id)); return drawTree(); }
@@ -748,6 +768,66 @@ const SCRIPT = `<script>
     document.addEventListener("click", (e) => { const o = e.target.closest("[data-pl-i]"); if (o) { plSel = +o.dataset.plI; $("[data-ln-plerr]").innerHTML = ""; drawPl(); } });
   }
 
+  /* ---------- 카테고리 리스트 복사(2026-12-10 회의) ----------
+     분류 구조(1 · 2단계, 사용 여부, 순서) · 상품 배정 · 상품 순서 · 리스트 상태를 그대로 가진 새 리스트를 만든다. 리스트 코드 · 분류 코드는 새로 채번한다.
+     붙일 상품 리스트는 카테고리 리스트가 아직 없는 것만 고른다(PL-25 1:1, 2026-12-14 사용자 결정 — 카테고리 정보만 복사하고 원래 상품 리스트 연결은 복사하지 않는다). 처음엔 고르지 않은 상태다.
+     고른 상품 리스트에 없는 상품의 배정은 빠지고, 그 상품 리스트에만 있는 상품은 미배정으로 남는다.
+     리스트명 검사는 등록과 같고(필수 · 30자) 같은 이름은 막는다. */
+  let lcSel = null;
+  const lcSrc = () => S.lists[S.cur];
+  // 고를 수 있는 상품 리스트 — 카테고리 리스트가 아직 없는 것만(등록과 같은 후보)
+  const lcOpts = () => S.freePl.map((p) => ({ key: p.key, name: p.name, pool: p.pool }));
+  // 바뀐 상품 리스트에 없어 배정에서 빠지는 상품 수
+  const lcDrop = (pool) => Object.keys(assigned(lcSrc())).filter((c) => !pool.includes(c)).length;
+  function drawLc() {
+    const v = $("#cat-lc-q").value.trim().toLowerCase(), src = lcSrc();
+    const rows = lcOpts().filter((p) => !v || p.name.toLowerCase().includes(v));
+    $("#cat-lc-list").innerHTML = rows.length
+      ? rows.map((p) => '<div role="option" data-lc-key="' + esc(p.key) + '" aria-selected="' + (p.key === lcSel) + '" class="' + C.opt + '"><span class="min-w-0 flex-1">' + mark(p.name, v) + '<span class="' + C.optSub + '">상품 ' + p.pool.length + "개</span></span>" + (p.key === lcSel ? '<span class="' + C.optEnd + ' text-erp-brand">선택됨</span>' : "") + "</div>").join("")
+      : '<p class="' + C.optNone + '">' + (S.freePl.length ? "조건에 맞는 상품 리스트가 없습니다." : "카테고리 리스트가 없는 상품 리스트가 없습니다.") + "</p>";
+    const pl = lcOpts().find((p) => p.key === lcSel), drop = pl ? lcDrop(pl.pool) : 0;
+    $("[data-lc-drop]").innerHTML = drop ? fill(T.guide, { T: "고른 상품 리스트에 없는 상품 " + drop + "개는 배정에서 빠집니다." }) : "";
+  }
+  function fillListCopy() {
+    const src = lcSrc(); if (!src || !$("#cat-lc-name")) return;
+    const taken = (n) => Object.values(S.lists).some((l) => l.name === n);
+    let nm = (src.name + " 복사본").slice(0, 30), i = 2;
+    while (taken(nm)) nm = (src.name + " 복사본 " + i++).slice(0, 30);
+    $("[data-lc-src]").textContent = "「" + src.name + "」의 분류 " + ids(src).length + "개(사용 여부 · 순서 포함)를 복사해 새 카테고리 리스트를 만듭니다. 붙일 상품 리스트는 카테고리 리스트가 아직 없는 것만 고를 수 있고, 그 상품 리스트에 있는 상품의 배정만 따라갑니다.";
+    $("#cat-lc-name").value = nm; $("[data-lc-err]").innerHTML = ""; $("[data-lc-plerr]").innerHTML = "";
+    $("#cat-lc-q").value = ""; lcSel = null; drawLc();
+  }
+  function copyList() {
+    const src = lcSrc(), inp = $("#cat-lc-name"), nm = inp.value.trim();
+    $("[data-lc-err]").innerHTML = ""; $("[data-lc-plerr]").innerHTML = "";
+    if (!nm) { $("[data-lc-err]").innerHTML = fill(T.err, { T: "리스트명을 입력해 주세요." }); return inp.focus(); }
+    if (Object.values(S.lists).some((l) => l.name === nm)) { $("[data-lc-err]").innerHTML = fill(T.err, { T: "이미 있는 리스트명입니다." }); return inp.focus(); }
+    const pl = lcOpts().find((p) => p.key === lcSel);
+    if (!pl) { $("[data-lc-plerr]").innerHTML = fill(T.err, { T: "상품 리스트를 골라 주세요." }); return; }
+    // 새 코드 — 리스트 코드는 지금 있는 것 다음 번호, 분류 코드는 모든 리스트의 분류 코드 · 채번 다음 번호부터
+    const num = (c) => parseInt(String(c).slice(2), 10) || 0, all = Object.values(S.lists);
+    const ct = Math.max(0, ...all.map((l) => num(l.code))) + 1;
+    let seq = Math.max(0, ...all.map((l) => l.seq), ...all.flatMap((l) => Object.values(l.nodes).map((n) => num(n.code))));
+    const map = {}, no = {}, nodes = {};
+    ids(src).forEach((id) => { no[id] = ++seq; map[id] = "n" + seq; });
+    ids(src).forEach((id) => {
+      const n = src.nodes[id];
+      nodes[map[id]] = { name: n.name, code: src.prefix + String(no[id]).padStart(4, "0"), lvl: n.lvl, parent: n.parent ? map[n.parent] : null, items: n.items.filter((c) => pl.pool.includes(c)), kids: n.kids.map((k) => map[k]), use: n.use };
+    });
+    const key = "L" + Date.now();
+    S.lists[key] = { name: nm, code: "CT" + String(ct).padStart(6, "0"), plist: pl.name, plistKey: pl.key, use: src.use, prefix: src.prefix, seq, pool: pl.pool, order: src.order.map((id) => map[id]), sel: map[src.sel] || map[src.order[0]] || null, nodes };
+    // 고른 상품 리스트는 이제 카테고리 리스트가 있어 후보에서 뺀다
+    const fi = S.freePl.findIndex((p) => p.key === pl.key); if (fi > -1) S.freePl.splice(fi, 1);
+    S.cur = key; adding = null;
+    $("#cat-list-copy").close();
+    draw(); toast("「" + nm + "」 카테고리 리스트를 만들었습니다.");
+  }
+  if ($("#cat-lc-q")) {
+    $("#cat-lc-q").addEventListener("input", drawLc);
+    $("#cat-lc-name").addEventListener("input", () => ($("[data-lc-err]").innerHTML = ""));
+    document.addEventListener("click", (e) => { const o = e.target.closest("[data-lc-key]"); if (o) { lcSel = o.dataset.lcKey; $("[data-lc-plerr]").innerHTML = ""; drawLc(); } });
+  }
+
   // 상품 리스트 키(상품 리스트 상세로 가는 링크) — 처음 값의 키가 곧 상품 리스트 키다
   Object.entries(S.lists).forEach(([key, l]) => (l.plistKey = l.plistKey || key));
   draw();
@@ -757,6 +837,7 @@ const SCRIPT = `<script>
     if (D.open === "del-list") askDel("list");
     if (D.open === "subblock") addSub(sc().sel);
     if (D.open === "new-list") { fillListNew(); $("#cat-list-new").showModal(); $("#cat-ln-name").focus(); }
+    if (D.open === "copy-list") { fillListCopy(); $("#cat-list-copy").showModal(); $("#cat-lc-name").focus(); }
   };
   if (D.open) document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", open) : open();
 })();

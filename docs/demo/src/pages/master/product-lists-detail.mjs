@@ -9,7 +9,7 @@ import * as x from "../../extra.mjs";
 import * as c from "../../config-parts.mjs";
 import { erpHeader } from "../../site.mjs";
 import { blocked, noticeBand } from "../../store-parts.mjs";
-import { PRICE_LISTS, PRODUCTS, activeBadge, href, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
+import { PRICE_LISTS, PRODUCTS, activeBadge, hint, href, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
 import * as m from "../../master-product-parts.mjs";
 
 // 담은 상품: [상품 코드, 이 리스트의 카테고리 리스트에서 배정된 카테고리(비면 미배정)]
@@ -28,9 +28,9 @@ const SAMPLES = {
     prices: [], picked: [], closed: "", stores: 0,
   },
 };
-// 적용 점포 후보 — 단위 상품 방식 점포는 상품 리스트를 쓸 수 없어 흐리게 둔다. 폐점 점포는 후보에 없다(이미 적용된 것만 조회)
+// 적용 점포 후보 — 모든 점포가 상품 리스트를 고를 수 있다(2026-12-11 사용자 결정 - 상품 방식을 없애 「단위 상품 방식」 흐림을 풀었다). 폐점 점포는 후보에 없다(이미 적용된 것만 조회)
 const STORE_POOL = [
-  ["모리커피 서초점", "ST000001", "직영점포", "단위 상품 방식"],
+  ["모리커피 서초점", "ST000001", "직영점포"],
   ["모리커피 성수점", "ST000002", "직영점포"],
   ["모리커피 을지로점", "ST000005", "가맹점포"],
   ["모리커피 연남점", "ST000006", "가맹점포"],
@@ -106,6 +106,8 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
     `적용 점포${m.count(`${d.stores}개점`)}`,
     ui.rowButton("저장", { variant: "primary" }),
     c.storePicker(A, { label: "적용할 점포 찾기", clearLabel: "전체 제거", bulk: STORE_POOL, picked: d.picked }) +
+      // 기본은 점포마다 꼭 하나 - 빼면 표준 상품 리스트로 돌아간다(2026-12-14 사용자 결정, 목업과 같은 문구)
+      hint("점포를 빼면 그 점포의 이 리스트 기간 줄은 빠지고, 이 리스트가 기본이던 점포는 기본 상품 리스트가 표준 상품 리스트로 돌아갑니다.") +
       (d.closed ? m.roundRows([["폐점 · 조회만", `<span class="text-erp-label">${d.closed}</span>${ui.badge("closed", "폐점")}`]]) : ""),
     { id: "l-stores" },
   );

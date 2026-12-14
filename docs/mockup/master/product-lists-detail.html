@@ -84,11 +84,11 @@
             </section>
           </div>
 
-          <!-- 적용 점포 -->
+          <!-- 적용 점포 — 모든 점포가 이 상품 리스트를 고를 수 있다(2026-12-11 사용자 결정 - 상품 방식을 없애 서초점의 「단위 상품 방식」 흐림을 풀었다). 폐점 점포만 흐리다 -->
           <section class="panel ez-open" id="l-stores">
             <div class="panel__head"><h2 class="t-h2">적용 점포</h2><span class="badge badge--quiet" data-stores-n></span><div class="panel__end"><button class="btn btn--primary btn--sm" type="button" data-store-save>저장</button></div></div>
             <div class="panel__body" style="display: flex; flex-direction: column; gap: var(--s-3)">
-              <div class="spick" data-spick data-pool="ST000001|모리커피 서초점|직영점포|단위 상품 방식;ST000002|모리커피 성수점|직영점포;ST000005|모리커피 을지로점|가맹점포;ST000006|모리커피 연남점|가맹점포;ST000007|모리커피 청담점|가맹점포;ST000012|모리커피 합정점|가맹점포|폐점 — 이미 적용된 것만 남음" data-picked="">
+              <div class="spick" data-spick data-pool="ST000001|모리커피 서초점|직영점포;ST000002|모리커피 성수점|직영점포;ST000005|모리커피 을지로점|가맹점포;ST000006|모리커피 연남점|가맹점포;ST000007|모리커피 청담점|가맹점포;ST000012|모리커피 합정점|가맹점포|폐점 — 이미 적용된 것만 남음" data-picked="">
                 <div class="spick__find">
                   <div class="spick__head"><b>점포 찾기</b></div>
                   <div class="spick__row">
@@ -106,6 +106,8 @@
                   <p class="spick__empty" data-spick-empty hidden>아직 고른 점포가 없습니다. 위에서 찾아 더하세요.</p>
                 </div>
               </div>
+              <!-- 기본은 점포마다 꼭 하나 - 빼면 표준 상품 리스트로 돌아간다(2026-12-14 사용자 결정) -->
+              <p class="note" style="margin: 0"><span data-icon="info" data-icon-size="14"></span><span>점포를 빼면 그 점포의 이 리스트 기간 줄은 빠지고, 이 리스트가 기본이던 점포는 기본 상품 리스트가 표준 상품 리스트로 돌아갑니다.</span></p>
               <dl class="kv" data-closed style="margin: 0; font-size: 13.5px" hidden><dt>폐점 · 조회만</dt><dd class="subtle">모리커피 합정점 <span class="badge badge--risk">폐점</span></dd></dl>
             </div>
           </section>

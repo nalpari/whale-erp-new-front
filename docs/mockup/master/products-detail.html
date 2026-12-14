@@ -13,7 +13,7 @@
          기능은 단위 상품 상세(products-detail.html)와 같다 — 상태 전환, 삭제(한 번도 활성화하지 않은 상품만, PL-14 · 쟁점 4 추천안 A), 수정, 기본 정보 · 가격 리스트 · 카테고리 · 연결 상품 · 옵션 구성 · 상품 리스트 · 대상 점포(대상 점포 설정).
          바꾼 것: ① 이름 줄 아래 요약 띠(표준가격 · 카테고리 · 옵션 · 상품 리스트 · 대상 점포 · 최종수정)를 누르면 그 칸으로 간다. ② 기본 정보는 두 칸 이름 · 값.
          ③ 옵션은 표 대신 묶음마다 칩(기본 선택은 진하게, 수량은 「최대 N개」). 세트는 세트 공통 · 연결 상품마다 묶는다. ④ 오른쪽에 주문 화면 미리보기가 스크롤을 따라온다.
-         2026-12-09 기초정보 회의 반영 — 노출 순서 줄을 뺐다(카테고리 정보 관리에서 정한다). 「마케팅」은 「마케팅 표시」, 「적용 점포」는 「대상 점포」 — 점포를 고르지 않으면 「전체」(단위 상품 방식 점포 모두)이고 고르면 고른 점포에만 보인다.
+         2026-12-09 기초정보 회의 반영 — 노출 순서 줄을 뺐다(카테고리 정보 관리에서 정한다). 「마케팅」은 「마케팅 표시」, 「적용 점포」는 「대상 점포」 — 점포를 고르지 않으면 「전체」(표준 상품 리스트를 건 점포 모두)이고 고르면 그중 고른 점포에만 보인다(2026-12-11 사용자 결정 - 상품 방식을 없앴다).
          표준 카테고리 분류가 미사용이거나 삭제되었으면 「미배정」이다(미사용 · 미배정 배지, 빈 분류는 「미배정 분류 삭제」).
          목업 상태는 ?state=act|off|never|was|set. 화면 내용은 목업 전용 스크립트가 그린다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -95,7 +95,7 @@
                 </section>
                 <section class="panel" id="d-stores">
                   <div class="panel__head"><h2 class="t-h2">대상 점포</h2><span class="badge badge--quiet" data-stores-n></span><div class="panel__end"><button class="btn btn--secondary btn--sm" type="button" data-open="pop-map">대상 점포 설정</button></div></div>
-                  <div class="panel__body" style="display: flex; flex-direction: column; gap: var(--s-2)"><div class="ez-linkchips" data-stores></div><p class="subtle" style="margin: 0; font-size: 13px; line-height: 1.6">대상 점포를 고르지 않으면 단위 상품 방식 점포 전체에 보입니다. 점포를 고르면 고른 점포에만 보입니다. 상품 리스트 방식 점포는 상품 리스트를 따릅니다.</p></div>
+                  <div class="panel__body" style="display: flex; flex-direction: column; gap: var(--s-2)"><div class="ez-linkchips" data-stores></div><p class="subtle" style="margin: 0; font-size: 13px; line-height: 1.6">대상 점포를 고르지 않으면 표준 상품 리스트를 건 모든 점포에 보입니다. 점포를 고르면 그중 고른 점포에만 보입니다.</p></div>
                 </section>
               </div>
             </div>
@@ -114,7 +114,7 @@
       </main>
     </div>
 
-    <!-- 대상 점포 설정 — 단위 상품 방식 점포만(PL-15). 비우면 전체 점포(2026-12-09 기초정보 회의) -->
+    <!-- 대상 점포 설정 — 모든 점포를 고를 수 있고 표준 상품 리스트를 건 점포에만 보인다(2026-12-11 사용자 결정, 전엔 단위 상품 방식 점포만 PL-15). 비우면 전체 점포(2026-12-09 기초정보 회의) -->
     <div class="modal" id="pop-map" hidden role="dialog" aria-modal="true" aria-labelledby="pm-t">
       <div class="modal__box">
         <div class="modal__head">
@@ -122,8 +122,8 @@
           <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
         </div>
         <div class="modal__body">
-          <p class="subtle" style="margin: 0 0 var(--s-3); font-size: 13px; line-height: 1.6">대상 점포를 고르지 않으면 단위 상품 방식 점포 전체에 보입니다. 점포를 고르면 고른 점포에만 보입니다. 상품 리스트 방식 점포는 상품 리스트를 따릅니다.</p>
-          <div class="spick" data-spick data-pool="ST000001|모리커피 서초점|직영점포;ST000002|모리커피 성수점|직영점포|기본 메뉴 사용 중;ST000005|모리커피 을지로점|가맹점포|여름 메뉴 사용 중;ST000006|모리커피 연남점|가맹점포|여름 메뉴 사용 중;ST000007|모리커피 청담점|가맹점포|여름 메뉴 사용 중" data-picked="">
+          <p class="subtle" style="margin: 0 0 var(--s-3); font-size: 13px; line-height: 1.6">대상 점포를 고르지 않으면 표준 상품 리스트를 건 모든 점포에 보입니다. 점포를 고르면 그중 고른 점포에만 보입니다.</p>
+          <div class="spick" data-spick data-pool="ST000001|모리커피 서초점|직영점포;ST000002|모리커피 성수점|직영점포;ST000005|모리커피 을지로점|가맹점포;ST000006|모리커피 연남점|가맹점포;ST000007|모리커피 청담점|가맹점포" data-picked="">
             <div class="spick__find">
               <div class="spick__head"><b>점포 찾기</b></div>
               <div class="spick__row">

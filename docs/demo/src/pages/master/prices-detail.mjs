@@ -5,12 +5,14 @@
 //        · delete(삭제 확인창, prices-detail-delete.mjs).
 // 근거: PL-30 ~ 37. 저장하면 이 리스트를 고른 점포에 바로 적용되고 바뀐 가격은 가격 변경 이력에 남는다. 종료된 프로모션은 가격 · 기간을 고칠 수 없다(PL-35).
 // 삭제하면 고른 점포의 선택이 풀리고 다음 순위 가격(프로모션 → 일반 → 표준가격)이 적용된다(PL-37).
+// 2026-12-10 회의: 프로모션은 등록 · 저장 때 고른 기준가격(DETAIL ref)을 저장하고, 상세는 [기준가격] 선택칸 · 요약 띠에 그 값을 보인다.
+// 등록에서 넘어올 때는 주소의 ?ref=(일반 가격 리스트 이름)로 등록 때 고른 기준가격을 이어받는다(데모라 저장소가 없어서).
 import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import { erpHeader } from "../../site.mjs";
 import { noticeBand } from "../../store-parts.mjs";
 import { href, productHref, productListHref, promoBadge, summaryStrip, tag } from "../../master-parts.mjs";
-import { DETAIL, STATUS_HTML, TODAY, VBAR, errSlot, gridItems, gridScript, gridShell, listName, objectParticle, priceListOf, saveControls } from "../../master-price-parts.mjs";
+import { DETAIL, STATUS_HTML, TODAY, VBAR, errSlot, gridItems, gridScript, gridShell, listName, objectParticle, priceListOf, refName, saveControls } from "../../master-price-parts.mjs";
 
 export const render = ({ A, R }, { id = "yeok", state = "base" } = {}) => {
   const [, type, name, listKey, period, status, mod] = priceListOf(id);
@@ -49,6 +51,8 @@ export const render = ({ A, R }, { id = "yeok", state = "base" } = {}) => {
     ["가격 적은 상품", `<span data-strip-filled>${filled} / ${items.length}</span>`],
     ["고른 점포", `${d.stores.length}곳`],
     ...(promo ? [["기간", `<span data-strip-period>${from.slice(5)} ~ ${to.slice(5)}</span>`]] : []),
+    // 저장한 기준가격(2026-12-10 회의) — 저장하면 따라 바뀐다
+    ...(promo ? [["기준가격", `<span data-strip-ref>${refName(id) ? `일반 가격 · ${refName(id)}` : "표준가격"}</span>`]] : []),
     ["최종수정", `<span data-strip-mod>${mod.split(" · ")[0]}</span>`],
   ]);
 
@@ -84,29 +88,38 @@ export const render = ({ A, R }, { id = "yeok", state = "base" } = {}) => {
   );
 
   // 화면 동작 — 가격 표를 그리고 요약 띠 · 저장 확인 · 기간 저장을 잇는다. 견본 상태(edited · bulk · delete)는 그린 뒤 얹는다
-  const cfg = { promo, ro: ended, showUpd: !promo, productHref: productHref(R, "act"), items, storeCount: d.stores.length, today: TODAY, state, deleteId, status: STATUS_HTML };
+  const cfg = { promo, ro: ended, showUpd: !promo, productHref: productHref(R, "act"), items, ref: refName(id), storeCount: d.stores.length, today: TODAY, state, deleteId, status: STATUS_HTML };
   const PAGE_SCRIPT = `<script type="application/json" id="price-cfg">${JSON.stringify(cfg)}</script><script>
 document.addEventListener("DOMContentLoaded", () => {
   const cfg = JSON.parse(document.getElementById("price-cfg").textContent);
   const $ = (s) => document.querySelector(s);
   const toast = (t) => window.erpToast && window.erpToast(t);
   let grid = null;
+  // 등록에서 넘어온 기준가격(?ref=) — 이 리스트의 선택지에 있을 때만 받는다(2026-12-10 회의)
+  const qref = new URLSearchParams(location.search).get("ref");
+  if (cfg.promo && qref != null) cfg.ref = qref;
+  const refText = (n) => (n ? "일반 가격 · " + n : "표준가격");
+  // 「으로」 · 「로」 — 받침이 없거나 ㄹ 받침이면 「로」
+  const ro = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00, j = c % 28; return c >= 0 && c <= 11171 && j && j !== 8 ? "으로" : "로"; };
   const strip = () => grid && ($("[data-strip-filled]").textContent = grid.filled() + " / " + grid.size());
   grid = PriceGrid.mount($("[data-pg]"), {
     ...cfg,
     onChange: strip,
-    onSave: (n) => {
-      $("[data-save-msg]").innerHTML = "가격 <b class=\\"font-semibold\\">" + n + "칸</b>을 바꿉니다. " +
+    onSave: (n, ref) => {
+      // 기준가격만 바꿨으면 그 말을, 가격도 바꿨으면 둘 다 말한다(2026-12-10 회의)
+      $("[data-save-msg]").innerHTML = (ref != null ? "기준가격을 <b class=\\"font-semibold\\">" + refText(ref) + "</b>" + ro(refText(ref)) + " 바꿉니다. " : "") + (n ? "가격 <b class=\\"font-semibold\\">" + n + "칸</b>을 바꿉니다. " : "") +
         (cfg.storeCount ? "이 리스트를 고른 점포 " + cfg.storeCount + "곳에 바로 적용됩니다." : "이 리스트를 고른 점포가 없어 점포에는 아직 적용되지 않습니다.");
     },
   });
   strip();
+  if (cfg.promo) $("[data-strip-ref]").textContent = refText(grid.ref());
   document.addEventListener("click", (e) => {
     if (!e.target.closest("[data-save-yes]")) return;
     const n = grid.count(), stamp = cfg.today + " 10:00 · 정하윤";
     grid.commit(stamp);
     $("[data-strip-mod]").textContent = cfg.today;
-    toast("가격 " + n + "칸을 저장했습니다. 가격 변경 이력에 남았습니다.");
+    if (cfg.promo) $("[data-strip-ref]").textContent = refText(grid.ref());
+    toast(n ? "가격 " + n + "칸을 저장했습니다. 가격 변경 이력에 남았습니다." : "기준가격을 저장했습니다.");
   });
 
   // 기간(프로모션, 종료 전)
