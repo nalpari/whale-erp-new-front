@@ -80,7 +80,7 @@ table.spec td.n{color:var(--muted)}
 <div class="header">
 <p class="eyebrow">WHALE ERP · LOGICAL · PHYSICAL ERD · 1차 범위 · 1팀</p>
 <h1>기초정보관리 · 카테고리 · 가격 · 점포 적용</h1>
-<p class="subtitle">카테고리 리스트 · 가격 리스트는 상품 리스트를 따라가고(PL-7), 점포는 단위 상품 · 상품 리스트 방식 중 하나로 상품 · 가격을 쓴다(PL-6). 가격은 부가서비스마다 프로모션 → 일반 → 표준가격 순이다(PL-34). api DDL 이 없어 논리 모델만 그린다.</p>
+<p class="subtitle">카테고리 리스트 · 가격 리스트는 상품 리스트를 따라가고(PL-7), 점포는 표준 상품 리스트 · 매핑한 상품 리스트 가운데 기본 · 기간 상품 리스트를 골라 상품 · 가격을 쓴다(2026-12-11 사용자 결정, 옛 PL-6 두 방식은 없앰). 가격은 부가서비스마다 프로모션 → 일반 → 표준가격 순이다(PL-34). api DDL 이 없어 논리 모델만 그린다.</p>
 </div>
 <div class="nav-row">
 <nav aria-label="ERD 영역"><a href="index.html">개요</a><a href="auth.html">인증·계정</a><a href="store.html">점포관리</a><a href="bp.html">BP 관리</a><a href="system.html">환경설정 &amp; 시스템관리</a><a href="facility.html">시설물·장비</a><a href="product.html">기초정보 · 상품</a><a href="pricing.html" aria-current="page">기초정보 · 카테고리·가격·점포</a></nav>
@@ -109,7 +109,7 @@ table.spec td.n{color:var(--muted)}
 <path d="M 712,664 L 616,664" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 952,640 L 1048,640" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 1168,172 L 1168,240" fill="none" stroke="#60646c" stroke-width="1"/>
-<path d="M 1168,672 L 1168,740" fill="none" stroke="#60646c" stroke-width="1"/>
+<path d="M 1168,692 L 1168,740" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 280,680 L 336,680 Q 344,680 344,688 L 344,1212 Q 344,1220 352,1220 L 376,1220" fill="none" stroke="#60646c" stroke-width="1"/>
 <g id="logical-ent-cat_list">
 <rect x="40" y="40" width="240" height="292" rx="6" fill="#ffffff"/>
@@ -597,8 +597,8 @@ table.spec td.n{color:var(--muted)}
 </g>
 </g>
 <g id="logical-ent-store_setting">
-<rect x="1048" y="240" width="240" height="152" rx="6" fill="#ffffff"/>
-<rect x="1048" y="240" width="240" height="152" rx="6" fill="rgba(129,69,181,0.04)" stroke="#8145b5" stroke-width="1"/>
+<rect x="1048" y="240" width="240" height="132" rx="6" fill="#ffffff"/>
+<rect x="1048" y="240" width="240" height="132" rx="6" fill="rgba(129,69,181,0.04)" stroke="#8145b5" stroke-width="1"/>
 <rect x="1049" y="241" width="238" height="51" rx="5" fill="rgba(129,69,181,0.10)"/>
 <line x1="1048" y1="292" x2="1288" y2="292" stroke="#8145b5" stroke-opacity="0.35" stroke-width="1"/>
 <text x="1064" y="260" fill="#8145b5" font-size="8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="500" letter-spacing="0.08em">CORE ENTITY · store_master_data_settings</text>
@@ -609,22 +609,18 @@ table.spec td.n{color:var(--muted)}
 <text x="1272" y="316" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">id</text>
 </g>
 <g data-key="none">
-<text x="1064" y="336" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">상품 방식</text>
-<text x="1272" y="336" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">enum</text>
-</g>
-<g data-key="none">
-<text x="1064" y="356" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">최근 수정 일시</text>
-<text x="1272" y="356" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">datetime</text>
+<text x="1064" y="336" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">최근 수정 일시</text>
+<text x="1272" y="336" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">datetime</text>
 </g>
 <g data-key="fk">
-<text x="1064" y="376" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
-<text x="1078" y="376" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">수정자</text>
-<text x="1272" y="376" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">id</text>
+<text x="1064" y="356" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
+<text x="1078" y="356" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">수정자</text>
+<text x="1272" y="356" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">id</text>
 </g>
 </g>
 <g id="logical-ent-store_product">
-<rect x="1048" y="460" width="240" height="212" rx="6" fill="#ffffff"/>
-<rect x="1048" y="460" width="240" height="212" rx="6" fill="#ffffff" stroke="#171717" stroke-width="1"/>
+<rect x="1048" y="460" width="240" height="232" rx="6" fill="#ffffff"/>
+<rect x="1048" y="460" width="240" height="232" rx="6" fill="#ffffff" stroke="#171717" stroke-width="1"/>
 <rect x="1049" y="461" width="238" height="51" rx="5" fill="rgba(23,23,23,0.04)"/>
 <line x1="1048" y1="512" x2="1288" y2="512" stroke="#171717" stroke-opacity="0.35" stroke-width="1"/>
 <text x="1064" y="480" fill="#60646c" font-size="8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="500" letter-spacing="0.08em">ENTITY · store_product_settings</text>
@@ -654,13 +650,17 @@ table.spec td.n{color:var(--muted)}
 <text x="1272" y="616" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">bool</text>
 </g>
 <g data-key="none">
-<text x="1064" y="636" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">최근 수정 일시</text>
-<text x="1272" y="636" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">datetime</text>
+<text x="1064" y="636" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">기본 수량</text>
+<text x="1272" y="636" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">int</text>
+</g>
+<g data-key="none">
+<text x="1064" y="656" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">최근 수정 일시</text>
+<text x="1272" y="656" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">datetime</text>
 </g>
 <g data-key="fk">
-<text x="1064" y="656" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
-<text x="1078" y="656" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">수정자</text>
-<text x="1272" y="656" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">id</text>
+<text x="1064" y="676" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
+<text x="1078" y="676" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">수정자</text>
+<text x="1272" y="676" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">id</text>
 </g>
 </g>
 <g id="logical-ent-store_service">
@@ -754,8 +754,8 @@ table.spec td.n{color:var(--muted)}
 <text x="1180" y="190" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">1</text>
 <rect x="1172" y="220" width="36" height="12" rx="2" fill="#ffffff"/>
 <text x="1190" y="230" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">0..1</text>
-<rect x="1172" y="680" width="16" height="12" rx="2" fill="#ffffff"/>
-<text x="1180" y="690" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">1</text>
+<rect x="1172" y="700" width="16" height="12" rx="2" fill="#ffffff"/>
+<text x="1180" y="710" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">1</text>
 <rect x="1172" y="720" width="16" height="12" rx="2" fill="#ffffff"/>
 <text x="1180" y="730" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">N</text>
 <rect x="286" y="664" width="16" height="12" rx="2" fill="#ffffff"/>
@@ -795,7 +795,7 @@ table.spec td.n{color:var(--muted)}
 <path d="M 760,444 L 812,444 Q 820,444 820,452 L 820,720 Q 820,728 828,728 L 880,728" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 1028,548 L 1028,612" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 880,480 L 828,480 Q 820,480 820,488 L 820,720 Q 820,728 812,728 L 760,728" fill="none" stroke="#60646c" stroke-width="1"/>
-<path d="M 1180,508 L 1300,508" fill="none" stroke="#60646c" stroke-width="1"/>
+<path d="M 1180,500 L 1300,500" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 1448,192 L 1448,256" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 1448,684 L 1448,748" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 340,552 L 392,552 Q 400,552 400,560 L 400,1220 Q 400,1228 408,1228 L 460,1228" fill="none" stroke="#60646c" stroke-width="1"/>
@@ -1288,8 +1288,8 @@ table.spec td.n{color:var(--muted)}
 </g>
 </g>
 <g id="physical-ent-store_setting">
-<rect x="1300" y="256" width="300" height="152" rx="6" fill="#ffffff"/>
-<rect x="1300" y="256" width="300" height="152" rx="6" fill="rgba(129,69,181,0.04)" stroke="#8145b5" stroke-width="1"/>
+<rect x="1300" y="256" width="300" height="132" rx="6" fill="#ffffff"/>
+<rect x="1300" y="256" width="300" height="132" rx="6" fill="rgba(129,69,181,0.04)" stroke="#8145b5" stroke-width="1"/>
 <rect x="1301" y="257" width="298" height="51" rx="5" fill="rgba(129,69,181,0.10)"/>
 <line x1="1300" y1="308" x2="1600" y2="308" stroke="#8145b5" stroke-opacity="0.35" stroke-width="1"/>
 <text x="1316" y="276" fill="#8145b5" font-size="8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="500" letter-spacing="0.08em">CORE ENTITY · store_master_data_settings</text>
@@ -1300,49 +1300,49 @@ table.spec td.n{color:var(--muted)}
 <text x="1584" y="332" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
 </g>
 <g data-key="none">
-<text x="1316" y="352" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">product_source_type</text>
-<text x="1584" y="352" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">enum</text>
-</g>
-<g data-key="none">
-<text x="1316" y="372" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">updated_at</text>
-<text x="1584" y="372" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">datetime</text>
+<text x="1316" y="352" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">updated_at</text>
+<text x="1584" y="352" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">datetime</text>
 </g>
 <g data-key="fk">
-<text x="1316" y="392" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
-<text x="1330" y="392" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">updated_by</text>
-<text x="1584" y="392" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
+<text x="1316" y="372" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
+<text x="1330" y="372" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">updated_by</text>
+<text x="1584" y="372" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
 </g>
 </g>
 <g id="physical-ent-store_product">
-<rect x="1300" y="472" width="300" height="212" rx="6" fill="#ffffff"/>
-<rect x="1300" y="472" width="300" height="212" rx="6" fill="#ffffff" stroke="#171717" stroke-width="1"/>
-<rect x="1301" y="473" width="298" height="51" rx="5" fill="rgba(23,23,23,0.04)"/>
-<line x1="1300" y1="524" x2="1600" y2="524" stroke="#171717" stroke-opacity="0.35" stroke-width="1"/>
-<text x="1316" y="492" fill="#60646c" font-size="8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="500" letter-spacing="0.08em">ENTITY · store_product_settings</text>
-<text x="1316" y="512" fill="#171717" font-size="16" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="600">점포 상품 설정</text>
+<rect x="1300" y="452" width="300" height="232" rx="6" fill="#ffffff"/>
+<rect x="1300" y="452" width="300" height="232" rx="6" fill="#ffffff" stroke="#171717" stroke-width="1"/>
+<rect x="1301" y="453" width="298" height="51" rx="5" fill="rgba(23,23,23,0.04)"/>
+<line x1="1300" y1="504" x2="1600" y2="504" stroke="#171717" stroke-opacity="0.35" stroke-width="1"/>
+<text x="1316" y="472" fill="#60646c" font-size="8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="500" letter-spacing="0.08em">ENTITY · store_product_settings</text>
+<text x="1316" y="492" fill="#171717" font-size="16" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="600">점포 상품 설정</text>
 <g data-key="pk">
-<text x="1316" y="548" fill="#8145b5" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">#</text>
-<text x="1330" y="548" fill="#171717" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="600">store_product_setting_id</text>
+<text x="1316" y="528" fill="#8145b5" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">#</text>
+<text x="1330" y="528" fill="#171717" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="600">store_product_setting_id</text>
+<text x="1584" y="528" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
+</g>
+<g data-key="fk">
+<text x="1316" y="548" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
+<text x="1330" y="548" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">store_id</text>
 <text x="1584" y="548" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
 </g>
 <g data-key="fk">
 <text x="1316" y="568" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
-<text x="1330" y="568" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">store_id</text>
+<text x="1330" y="568" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">product_id</text>
 <text x="1584" y="568" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
 </g>
 <g data-key="fk">
 <text x="1316" y="588" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
-<text x="1330" y="588" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">product_id</text>
+<text x="1330" y="588" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">product_option_id</text>
 <text x="1584" y="588" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
 </g>
-<g data-key="fk">
-<text x="1316" y="608" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
-<text x="1330" y="608" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">product_option_id</text>
-<text x="1584" y="608" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
+<g data-key="none">
+<text x="1316" y="608" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">is_sold_out</text>
+<text x="1584" y="608" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">bool</text>
 </g>
 <g data-key="none">
-<text x="1316" y="628" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">is_sold_out</text>
-<text x="1584" y="628" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">bool</text>
+<text x="1316" y="628" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">default_quantity</text>
+<text x="1584" y="628" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">int</text>
 </g>
 <g data-key="none">
 <text x="1316" y="648" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">updated_at</text>
@@ -1437,10 +1437,10 @@ table.spec td.n{color:var(--muted)}
 <text x="866" y="474" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">1</text>
 <rect x="766" y="712" width="16" height="12" rx="2" fill="#ffffff"/>
 <text x="774" y="722" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">N</text>
-<rect x="1186" y="492" width="16" height="12" rx="2" fill="#ffffff"/>
-<text x="1194" y="502" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">1</text>
-<rect x="1278" y="492" width="16" height="12" rx="2" fill="#ffffff"/>
-<text x="1286" y="502" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">N</text>
+<rect x="1186" y="484" width="16" height="12" rx="2" fill="#ffffff"/>
+<text x="1194" y="494" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">1</text>
+<rect x="1278" y="484" width="16" height="12" rx="2" fill="#ffffff"/>
+<text x="1286" y="494" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">N</text>
 <rect x="1452" y="200" width="16" height="12" rx="2" fill="#ffffff"/>
 <text x="1460" y="210" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">1</text>
 <rect x="1452" y="236" width="36" height="12" rx="2" fill="#ffffff"/>
@@ -1486,7 +1486,7 @@ table.spec td.n{color:var(--muted)}
 <path d="M 1240,444 L 1292,444 Q 1300,444 1300,452 L 1300,720 Q 1300,728 1308,728 L 1360,728" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 1628,548 L 1628,612" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 1360,480 L 1308,480 Q 1300,480 1300,488 L 1300,720 Q 1300,728 1292,728 L 1240,728" fill="none" stroke="#60646c" stroke-width="1"/>
-<path d="M 1900,508 L 2020,508" fill="none" stroke="#60646c" stroke-width="1"/>
+<path d="M 1900,500 L 2020,500" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 2288,192 L 2288,256" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 2288,684 L 2288,748" fill="none" stroke="#60646c" stroke-width="1"/>
 <path d="M 580,552 L 632,552 Q 640,552 640,560 L 640,1220 Q 640,1228 648,1228 L 700,1228" fill="none" stroke="#60646c" stroke-width="1"/>
@@ -2066,8 +2066,8 @@ table.spec td.n{color:var(--muted)}
 <text x="2224" y="176" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">name</text>
 </g>
 <g id="both-ent-store_setting">
-<rect x="2020" y="256" width="540" height="152" rx="6" fill="#ffffff"/>
-<rect x="2020" y="256" width="540" height="152" rx="6" fill="rgba(129,69,181,0.04)" stroke="#8145b5" stroke-width="1"/>
+<rect x="2020" y="256" width="540" height="132" rx="6" fill="#ffffff"/>
+<rect x="2020" y="256" width="540" height="132" rx="6" fill="rgba(129,69,181,0.04)" stroke="#8145b5" stroke-width="1"/>
 <rect x="2021" y="257" width="538" height="51" rx="5" fill="rgba(129,69,181,0.10)"/>
 <line x1="2020" y1="308" x2="2560" y2="308" stroke="#8145b5" stroke-opacity="0.35" stroke-width="1"/>
 <text x="2036" y="276" fill="#8145b5" font-size="8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="500" letter-spacing="0.08em">CORE ENTITY · store_master_data_settings</text>
@@ -2078,53 +2078,52 @@ table.spec td.n{color:var(--muted)}
 <text x="2544" y="332" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
 </g>
 <g data-key="none">
-<text x="2036" y="352" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">상품 방식</text>
-<text x="2544" y="352" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">enum</text>
-</g>
-<g data-key="none">
-<text x="2036" y="372" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">최근 수정 일시</text>
-<text x="2544" y="372" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">datetime</text>
+<text x="2036" y="352" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">최근 수정 일시</text>
+<text x="2544" y="352" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">datetime</text>
 </g>
 <g data-key="fk">
-<text x="2036" y="392" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
-<text x="2050" y="392" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">수정자</text>
-<text x="2544" y="392" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
+<text x="2036" y="372" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
+<text x="2050" y="372" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">수정자</text>
+<text x="2544" y="372" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
 </g>
 <text x="2224" y="332" fill="#171717" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">store_id</text>
-<text x="2224" y="352" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">product_source_type</text>
-<text x="2224" y="372" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">updated_at</text>
-<text x="2224" y="392" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">updated_by</text>
+<text x="2224" y="352" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">updated_at</text>
+<text x="2224" y="372" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">updated_by</text>
 </g>
 <g id="both-ent-store_product">
-<rect x="2020" y="472" width="540" height="212" rx="6" fill="#ffffff"/>
-<rect x="2020" y="472" width="540" height="212" rx="6" fill="#ffffff" stroke="#171717" stroke-width="1"/>
-<rect x="2021" y="473" width="538" height="51" rx="5" fill="rgba(23,23,23,0.04)"/>
-<line x1="2020" y1="524" x2="2560" y2="524" stroke="#171717" stroke-opacity="0.35" stroke-width="1"/>
-<text x="2036" y="492" fill="#60646c" font-size="8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="500" letter-spacing="0.08em">ENTITY · store_product_settings</text>
-<text x="2036" y="512" fill="#171717" font-size="16" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="600">점포 상품 설정</text>
+<rect x="2020" y="452" width="540" height="232" rx="6" fill="#ffffff"/>
+<rect x="2020" y="452" width="540" height="232" rx="6" fill="#ffffff" stroke="#171717" stroke-width="1"/>
+<rect x="2021" y="453" width="538" height="51" rx="5" fill="rgba(23,23,23,0.04)"/>
+<line x1="2020" y1="504" x2="2560" y2="504" stroke="#171717" stroke-opacity="0.35" stroke-width="1"/>
+<text x="2036" y="472" fill="#60646c" font-size="8" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="500" letter-spacing="0.08em">ENTITY · store_product_settings</text>
+<text x="2036" y="492" fill="#171717" font-size="16" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="600">점포 상품 설정</text>
 <g data-key="pk">
-<text x="2036" y="548" fill="#8145b5" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">#</text>
-<text x="2050" y="548" fill="#171717" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="600">점포 상품 설정 ID</text>
+<text x="2036" y="528" fill="#8145b5" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">#</text>
+<text x="2050" y="528" fill="#171717" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="600">점포 상품 설정 ID</text>
+<text x="2544" y="528" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
+</g>
+<g data-key="fk">
+<text x="2036" y="548" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
+<text x="2050" y="548" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">점포</text>
 <text x="2544" y="548" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
 </g>
 <g data-key="fk">
 <text x="2036" y="568" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
-<text x="2050" y="568" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">점포</text>
+<text x="2050" y="568" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">단위 상품</text>
 <text x="2544" y="568" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
 </g>
 <g data-key="fk">
 <text x="2036" y="588" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
-<text x="2050" y="588" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">단위 상품</text>
+<text x="2050" y="588" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">옵션</text>
 <text x="2544" y="588" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
 </g>
-<g data-key="fk">
-<text x="2036" y="608" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600">→</text>
-<text x="2050" y="608" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">옵션</text>
-<text x="2544" y="608" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
+<g data-key="none">
+<text x="2036" y="608" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">품절 여부</text>
+<text x="2544" y="608" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">bool</text>
 </g>
 <g data-key="none">
-<text x="2036" y="628" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">품절 여부</text>
-<text x="2544" y="628" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">bool</text>
+<text x="2036" y="628" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">기본 수량</text>
+<text x="2544" y="628" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">int</text>
 </g>
 <g data-key="none">
 <text x="2036" y="648" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">최근 수정 일시</text>
@@ -2135,11 +2134,12 @@ table.spec td.n{color:var(--muted)}
 <text x="2050" y="668" fill="#2b2e33" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="400">수정자</text>
 <text x="2544" y="668" fill="#6f747c" font-size="9" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" text-anchor="end">integer</text>
 </g>
-<text x="2224" y="548" fill="#171717" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">store_product_setting_id</text>
-<text x="2224" y="568" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">store_id</text>
-<text x="2224" y="588" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">product_id</text>
-<text x="2224" y="608" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">product_option_id</text>
-<text x="2224" y="628" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">is_sold_out</text>
+<text x="2224" y="528" fill="#171717" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">store_product_setting_id</text>
+<text x="2224" y="548" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">store_id</text>
+<text x="2224" y="568" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">product_id</text>
+<text x="2224" y="588" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">product_option_id</text>
+<text x="2224" y="608" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">is_sold_out</text>
+<text x="2224" y="628" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">default_quantity</text>
 <text x="2224" y="648" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">updated_at</text>
 <text x="2224" y="668" fill="#60646c" font-size="11" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace">updated_by</text>
 </g>
@@ -2231,10 +2231,10 @@ table.spec td.n{color:var(--muted)}
 <text x="1346" y="474" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">1</text>
 <rect x="1246" y="712" width="16" height="12" rx="2" fill="#ffffff"/>
 <text x="1254" y="722" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">N</text>
-<rect x="1906" y="492" width="16" height="12" rx="2" fill="#ffffff"/>
-<text x="1914" y="502" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">1</text>
-<rect x="1998" y="492" width="16" height="12" rx="2" fill="#ffffff"/>
-<text x="2006" y="502" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">N</text>
+<rect x="1906" y="484" width="16" height="12" rx="2" fill="#ffffff"/>
+<text x="1914" y="494" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">1</text>
+<rect x="1998" y="484" width="16" height="12" rx="2" fill="#ffffff"/>
+<text x="2006" y="494" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">N</text>
 <rect x="2292" y="200" width="16" height="12" rx="2" fill="#ffffff"/>
 <text x="2300" y="210" fill="#60646c" font-size="10" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace" font-weight="600" text-anchor="middle">1</text>
 <rect x="2292" y="236" width="36" height="12" rx="2" fill="#ffffff"/>
@@ -2265,7 +2265,7 @@ table.spec td.n{color:var(--muted)}
 <text x="748" y="1411" fill="#60646c" font-size="12" font-family="'Pretendard Variable', Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', Roboto, sans-serif" font-weight="500">관계 수</text>
 </svg></div>
 </div>
-<div class="cards"><div class="card"><p class="ey">중심</p><div class="card-h"><span class="dot coral"></span><h3>상품 리스트를 따라가는 카테고리 · 가격</h3></div><ul><li>표준 카테고리는 상품 리스트 없는 카테고리 리스트 한 줄(BP 마다 하나), 카테고리 리스트는 상품 리스트와 1:1</li><li>가격 리스트는 상품 리스트 하나에 붙고(1:N) 묶인 리스트 · 유형은 바꾸지 않는다</li><li>트리는 2단계, 리스트 · 분류 삭제는 실제 삭제(배정도 함께)</li></ul></div><div class="card"><div class="card-h"><span class="dot ink"></span><h3>가격 적용</h3></div><ul><li>부가서비스마다 프로모션 → 일반 → 표준가격 — 빈 칸(행 없음)은 다음 순위, 0 은 무료</li><li>가격 줄은 저장해야 생긴다. 부가서비스별 칸은 프로모션만 — 비우면 기본 가격을 따른다</li><li>모든 가격 변경은 칸마다 한 행으로 이력에 남기고 지우지 않는다</li><li>프로모션 상태(대기 · 진행 중 · 종료)는 기간으로 셈한다</li></ul></div><div class="card"><div class="card-h"><span class="dot muted"></span><h3>점포 적용 · 설정</h3></div><ul><li>점포는 단위 상품 · 상품 리스트 방식 중 하나(행 없으면 단위 상품)</li><li>상품 리스트 방식은 매핑한 리스트 중 기본 하나 · 기간 리스트와 리스트마다 일반 · 프로모션 가격 리스트를 고른다(문의 Q9)</li><li>점포 설정(품절 · 부가서비스별 판매 · 분류 사용)은 기초 정보 수정에 덮이지 않는다</li><li>점포 상품 설정 · 점포 분류 사용은 점포 FK, 분류 상품 배정은 단위 상품 FK 도 갖는다(선은 줄였다)</li></ul></div></div>
+<div class="cards"><div class="card"><p class="ey">중심</p><div class="card-h"><span class="dot coral"></span><h3>상품 리스트를 따라가는 카테고리 · 가격</h3></div><ul><li>표준 카테고리는 상품 리스트 없는 카테고리 리스트 한 줄(BP 마다 하나), 카테고리 리스트는 상품 리스트와 1:1</li><li>가격 리스트는 상품 리스트 하나에 붙고(1:N) 묶인 리스트 · 유형은 바꾸지 않는다</li><li>트리는 2단계, 리스트 · 분류 삭제는 실제 삭제(배정도 함께)</li></ul></div><div class="card"><div class="card-h"><span class="dot ink"></span><h3>가격 적용</h3></div><ul><li>부가서비스마다 프로모션 → 일반 → 표준가격 — 빈 칸(행 없음)은 다음 순위, 0 은 무료</li><li>가격 줄은 저장해야 생긴다. 부가서비스별 칸은 프로모션만 — 비우면 기본 가격을 따른다</li><li>모든 가격 변경은 칸마다 한 행으로 이력에 남기고 지우지 않는다</li><li>프로모션 상태(대기 · 진행 중 · 종료)는 기간으로 셈한다</li></ul></div><div class="card"><div class="card-h"><span class="dot muted"></span><h3>점포 적용 · 설정</h3></div><ul><li>상품 방식은 없앴다 — 모두 상품 리스트(2026-12-11)</li><li>표준 상품 리스트(매핑 없음) · 매핑한 리스트 중 기본 하나 · 기간 리스트와 리스트마다 일반 · 프로모션 가격 리스트를 고른다(문의 Q9)</li><li>점포 설정(품절 · 부가서비스별 판매 · 분류 사용)은 기초 정보 수정에 덮이지 않는다</li><li>점포 상품 설정 · 점포 분류 사용은 점포 FK, 분류 상품 배정은 단위 상품 FK 도 갖는다(선은 줄였다)</li></ul></div></div>
 
 
 <div class="footer"><span>근거 · 1팀 목업 (auth·mypage·stores·bp·config·system) · Manyfast 명세</span><span>_build.py 로 생성 · 손으로 고치지 말 것</span></div>
