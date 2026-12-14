@@ -8,7 +8,7 @@
 // 상품 탭은 카테고리 분류 탭처럼 선택칸으로 기본 · 기간 상품 리스트를 골라 그 리스트의 상품을 본다 — 기간 상품 리스트의 상품도 기간 전에 품절 · 판매 상태를
 // 정한다(2026-12-09 사용자 지정). 품절 · 판매 상태는 점포 상품마다 하나라 같은 상품이 다른 리스트에도 있으면 함께 바뀐다.
 // render 의 sample(목업 상태 · 점포를 화면으로 나눴다):
-//   base(을지로점, 여름 메뉴 기본) · unit(서초점, 기본 상품 리스트 = 표준 상품 리스트) · empty(청담점, 기본 상품 리스트를 고르지 않아 상품 없음)
+//   base(을지로점, 여름 메뉴 기본) · unit(서초점, 기본 상품 리스트 = 표준 상품 리스트) · empty(청담점, 새로 등록한 점포 - 기본 = 표준 상품 리스트로 시작, 여름 메뉴 매핑)
 //   periods(기간 상품 리스트 7개 — 달력 막대 7개) · many(상품 30개 — 표 안 스크롤) · franchise(가맹 마스터 — 점포 적용은 보기만)
 //   copied(다른 점포에 복사 뒤 일부 적용 안내 띠) · error(기간이 겹치거나 종료일이 앞선 채 고치는 중 — 저장하지 않은 변경)
 // 목업 전용(목업 권한 · 목업 상태 줄, 보완안 · 1팀 작업 배지, 경로 표시, Q9 · 쟁점 3 꼬리표, 안내 · 도움말 문단)은 옮기지 않았다.
@@ -241,7 +241,9 @@ const storeOf = (sample, R) => {
   }
   if (sample === "empty") {
     const s = storeRow("ST000007");
-    return { code: s[0], name: s[1], type: "가맹", apply: { base: null, periods: [] }, mapped: [SUMMER], products: [], cats: [] };
+    // 청담점 - 새로 등록한 점포. 기본은 표준 상품 리스트로 시작한다(2026-12-14 사용자 결정 - 기본은 점포마다 꼭 하나)
+    const products = stdProducts(R);
+    return { code: s[0], name: s[1], type: "가맹", apply: { base: { list: STD, normal: "", promo: "" }, periods: [] }, mapped: [SUMMER], products, plists: [{ key: STD, products }], cats: [STD_CAT()] };
   }
   const s = storeRow("ST000005");
   const st = {

@@ -1456,8 +1456,9 @@
           { key: "seongsu", name: "모리커피 성수점", code: "ST000002", type: "직영", nodata: true },
           euljiro(false),
           { key: "yeonnam", name: "모리커피 연남점", code: "ST000006", type: "가맹", nodata: true },
+          /* 청담점 - 새로 등록한 점포. 기본 상품 리스트는 표준 상품 리스트로 시작한다(2026-12-14 사용자 결정 - 기본은 점포마다 꼭 하나). 여름 메뉴가 매핑돼 있어 바꿔 걸 수 있다 */
           { key: "cheongdam", name: "모리커피 청담점", code: "ST000007", type: "가맹",
-            apply: { base: null, periods: [] }, mapped: ["여름 메뉴"] },
+            apply: { base: { list: STD, normal: "", promo: "" }, periods: [] }, mapped: ["여름 메뉴"] },
           { key: "hapjeong", name: "모리커피 합정점", code: "ST000008", type: "가맹", closed: true, nodata: true }
         ];
 

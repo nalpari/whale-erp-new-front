@@ -9,7 +9,7 @@ import * as x from "../../extra.mjs";
 import * as c from "../../config-parts.mjs";
 import { erpHeader } from "../../site.mjs";
 import { blocked, noticeBand } from "../../store-parts.mjs";
-import { PRICE_LISTS, PRODUCTS, activeBadge, href, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
+import { PRICE_LISTS, PRODUCTS, activeBadge, hint, href, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
 import * as m from "../../master-product-parts.mjs";
 
 // 담은 상품: [상품 코드, 이 리스트의 카테고리 리스트에서 배정된 카테고리(비면 미배정)]
@@ -106,6 +106,8 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
     `적용 점포${m.count(`${d.stores}개점`)}`,
     ui.rowButton("저장", { variant: "primary" }),
     c.storePicker(A, { label: "적용할 점포 찾기", clearLabel: "전체 제거", bulk: STORE_POOL, picked: d.picked }) +
+      // 기본은 점포마다 꼭 하나 - 빼면 표준 상품 리스트로 돌아간다(2026-12-14 사용자 결정, 목업과 같은 문구)
+      hint("점포를 빼면 그 점포의 이 리스트 기간 줄은 빠지고, 이 리스트가 기본이던 점포는 기본 상품 리스트가 표준 상품 리스트로 돌아갑니다.") +
       (d.closed ? m.roundRows([["폐점 · 조회만", `<span class="text-erp-label">${d.closed}</span>${ui.badge("closed", "폐점")}`]]) : ""),
     { id: "l-stores" },
   );
