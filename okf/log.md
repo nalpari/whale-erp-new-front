@@ -7,6 +7,7 @@
 * **Update**: [기초정보관리](/master.md) - 옵션 기본 수량은 상품 값 하나, 점포에서 바꾸지 않음: 점포 상품 관리 옵션 줄의 기본 수량 입력을 없애고 「기본 N개 · 최대 M개」를 읽기만 하게, 점포별 칸 `store_product_setting.default_quantity` 를 뺌(사용자 결정)
 * **Update**: [기초정보관리](/master.md) - 점포 상품 관리 달력의 기간 줄은 막대 아래 24px 만 두고 끄는 동안에도 늘리지 않는다(늘 있던 빈 줄 하나를 뺐다 - 차 있는 날짜에 새 기간을 놓으면 겹침 오류라 필요 없었다). 목업 · 데모 같이 고침.
 * **Update**: [기초정보관리](/master.md) - 1팀 ERD(`docs/erd/team1`) 점포 상품 설정에서 기본 수량 칸을 빼고 그림을 다시 만들었고, 정책서 사본 PL-12 · 10장에 「옵션은 상품 등록 · 수정에서만, 점포는 품절 · 판매 불가만」을 적었다(2026-12-14 사용자 결정).
+* **Update**: [기초정보관리](/master.md) - PR #381 리뷰 결정: 표준 상품 리스트는 늘 활성(PL-38), 점포 상품 리스트를 매핑(`store_product_lists`)과 노출(`product_list_schedules`)로 나눠 같은 리스트를 기본 · 여러 기간에 걸 수 있게 함(ERD 다시 생성), 카테고리 리스트 복사는 카테고리 리스트가 없는 상품 리스트에만 붙임(PL-25, 목업 · 데모).
 
 ## 2026-12-11
 * **Update**: [기초정보관리](/master.md) - 점포 옵션 기본 수량은 별도 표(`store_product_option_setting`) 대신 점포 상품 설정의 옵션 줄 칸 `store_product_setting.default_quantity` 로 둠, 상품 대상 점포 「전체」는 `product.is_all_stores`(사용자 결정).

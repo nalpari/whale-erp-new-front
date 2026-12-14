@@ -115,9 +115,9 @@
             등록 팝업의 상품 리스트도 찾기 칸으로 거른다(2026-11-27 사용자 지정 — 칩은 리스트가 많으면 여러 줄이 되어 바꿨다). 이름 수정은 팝업 대신 리스트 정보 칸에서 고친다.
          2026-12-09 기초정보 회의 반영: 상품 정보의 「노출 순서」 칸을 없애고 분류 안 상품 순서를 여기서 정한다 — 배정 상품 표 맨 앞 「순서」 열(순번 + ▲ ▼), 머리 [등록순으로], 표 위 안내.
             처음 순서는 상품 등록순(상품 코드 오름차순), 새로 배정한 상품은 맨 아래. 표준 카테고리 미배정은 분류가 삭제되었거나 미사용(2단계 자신 또는 상위 1단계)인 상품도 센다.
-         2026-12-10 회의 반영: 리스트 정보 제목 줄 [리스트 복사] - 확인창에서 새 리스트명(기본 「원래 이름 복사본」) · 상품 리스트(기본 원래 상품 리스트)를 정하면
+         2026-12-10 회의 반영: 리스트 정보 제목 줄 [리스트 복사] - 확인창에서 새 리스트명(기본 「원래 이름 복사본」) · 붙일 상품 리스트(카테고리 리스트가 아직 없는 것만, 처음엔 안 고름 - 2026-12-14 사용자 결정)를 정하면
             분류 구조(1 · 2단계, 사용 여부, 순서) · 상품 배정 · 리스트 상태를 그대로 가진 새 리스트를 만들고 그 리스트로 바꾼다. 리스트 코드 · 분류 코드는 새로 채번한다.
-            상품 리스트를 바꾸면 새 상품 리스트에 없는 상품의 배정은 빠진다(확인창에 한 줄로 알림). 원래 상품 리스트를 그대로 두면 한 상품 리스트에 카테고리 리스트가 둘 붙는다 - PL-25(1:1)와 어긋나 확인 필요.
+            카테고리 정보만 복사하고 원래 상품 리스트 연결은 복사하지 않는다 - PL-25(1:1)를 지킨다. 고른 상품 리스트에 없는 상품의 배정은 빠진다(확인창에 한 줄로 알림).
          1팀 확인 필요. 화면 동작은 모두 목업 전용 스크립트다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
@@ -758,16 +758,12 @@
 
         /* ---------- 카테고리 리스트 복사(2026-12-10 회의) ----------
            분류 구조(1 · 2단계, 사용 여부, 순서) · 상품 배정 · 상품 순서 · 리스트 상태를 그대로 가진 새 리스트를 만든다. 리스트 코드 · 분류 코드는 새로 채번한다.
-           상품 리스트는 기본이 원래 리스트의 것이고 다른 것으로 바꿀 수 있다 - 바꾸면 새 상품 리스트에 없는 상품의 배정은 빠지고, 새 상품 리스트에만 있는 상품은 미배정으로 남는다.
+           붙일 상품 리스트는 카테고리 리스트가 아직 없는 것만 고른다(PL-25 1:1, 2026-12-14 사용자 결정 - 카테고리 정보만 복사하고 원래 상품 리스트 연결은 복사하지 않는다). 처음엔 고르지 않은 상태다.
+           고른 상품 리스트에 없는 상품의 배정은 빠지고, 그 상품 리스트에만 있는 상품은 미배정으로 남는다.
            리스트명 검사는 등록과 같고(필수 · 30자) 같은 이름은 막는다. */
         var lcSel = null;
-        /* 고를 수 있는 상품 리스트 - 카테고리 리스트가 있는 것(원래 것 포함) + 아직 없는 것. 목업은 상품 리스트를 이름으로 가른다 */
-        function lcOpts() {
-          var out = [], seen = {};
-          Object.keys(S.lists).forEach(function (key) { var l = S.lists[key]; if (seen[l.plist]) { seen[l.plist].cats++; return; } seen[l.plist] = { name: l.plist, pool: l.pool, cats: 1 }; out.push(seen[l.plist]); });
-          S.freePl.forEach(function (p) { out.push({ name: p[0], pool: p[1], cats: 0 }); });
-          return out;
-        }
+        /* 고를 수 있는 상품 리스트 - 카테고리 리스트가 아직 없는 것만(등록과 같은 후보). 목업은 상품 리스트를 이름으로 가른다 */
+        function lcOpts() { return S.freePl.map(function (p) { return { name: p[0], pool: p[1] }; }); }
         function lcFind(name) { return lcOpts().filter(function (p) { return p.name === name; })[0]; }
         /* 바뀐 상품 리스트에 없어 배정에서 빠지는 상품 수 */
         function lcDrop(pool) { return Object.keys(assigned(S.lists[S.cur])).filter(function (c) { return pool.indexOf(c) < 0; }).length; }
@@ -775,10 +771,10 @@
           var q = $("#lc-plq").value.trim().toLowerCase(), src = S.lists[S.cur];
           var rows = lcOpts().filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) > -1; });
           $("#lc-pllist").innerHTML = rows.length ? rows.map(function (p) {
-            return '<div class="cz-opt" role="option" data-lc-pl="' + esc(p.name) + '" aria-selected="' + (p.name === lcSel) + '"><span>' + mark(p.name, q) + '<span class="cz-opt__sub">상품 ' + p.pool.length + "개" + (p.name === src.plist ? " · 원래 상품 리스트" : p.cats ? " · 카테고리 리스트 " + p.cats + "개" : "") + "</span></span>" + (p.name === lcSel ? '<span class="cz-opt__end">' + ic("check", 14) + "</span>" : "") + "</div>";
-          }).join("") : '<div class="cz-opt__none">조건에 맞는 상품 리스트가 없습니다.</div>';
-          var pl = lcFind(lcSel), drop = pl && pl.name !== src.plist ? lcDrop(pl.pool) : 0, d = $("[data-lc-drop]");
-          d.innerHTML = drop ? '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#6b7988"/><rect x="9.1" y="4.8" width="1.8" height="6.6" rx="0.9" fill="#fff"/><circle cx="10" cy="14.4" r="1.1" fill="#fff"/></svg>바뀐 상품 리스트에 없는 상품 ' + drop + "개는 배정에서 빠집니다." : "";
+            return '<div class="cz-opt" role="option" data-lc-pl="' + esc(p.name) + '" aria-selected="' + (p.name === lcSel) + '"><span>' + mark(p.name, q) + '<span class="cz-opt__sub">상품 ' + p.pool.length + "개</span></span>" + (p.name === lcSel ? '<span class="cz-opt__end">' + ic("check", 14) + "</span>" : "") + "</div>";
+          }).join("") : '<div class="cz-opt__none">' + (S.freePl.length ? "조건에 맞는 상품 리스트가 없습니다." : "카테고리 리스트가 없는 상품 리스트가 없습니다.") + "</div>";
+          var pl = lcFind(lcSel), drop = pl ? lcDrop(pl.pool) : 0, d = $("[data-lc-drop]");
+          d.innerHTML = drop ? '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#6b7988"/><rect x="9.1" y="4.8" width="1.8" height="6.6" rx="0.9" fill="#fff"/><circle cx="10" cy="14.4" r="1.1" fill="#fff"/></svg>고른 상품 리스트에 없는 상품 ' + drop + "개는 배정에서 빠집니다." : "";
           d.hidden = !drop;
         }
         function openListCopy() {
@@ -786,9 +782,9 @@
           var taken = function (n) { return Object.keys(S.lists).some(function (key) { return S.lists[key].name === n; }); };
           var nm = (src.name + " 복사본").slice(0, 30), i = 2;
           while (taken(nm)) nm = (src.name + " 복사본 " + i++).slice(0, 30);
-          $("[data-lc-src]").textContent = "「" + src.name + "」의 분류 " + ids(src).length + "개(사용 여부 · 순서 포함)와 상품 배정을 그대로 복사해 새 카테고리 리스트를 만듭니다.";
+          $("[data-lc-src]").textContent = "「" + src.name + "」의 분류 " + ids(src).length + "개(사용 여부 · 순서 포함)를 복사해 새 카테고리 리스트를 만듭니다. 붙일 상품 리스트는 카테고리 리스트가 아직 없는 것만 고를 수 있고, 그 상품 리스트에 있는 상품의 배정만 따라갑니다.";
           $("#lc-name").value = nm; $("[data-lc-err]").hidden = true; $("[data-lc-plerr]").hidden = true;
-          $("#lc-plq").value = ""; lcSel = src.plist; drawLc();
+          $("#lc-plq").value = ""; lcSel = null; drawLc();
           $("#pop-listcopy").hidden = false; $("#lc-name").focus();
         }
         document.addEventListener("input", function (e) { if (e.target.id === "lc-plq") drawLc(); if (e.target.id === "lc-name") $("[data-lc-err]").hidden = true; });
@@ -815,7 +811,7 @@
           var key = "L" + Date.now();
           S.lists[key] = { name: nm, code: "CT" + String(ct).padStart(6, "0"), plist: pl.name, use: src.use, prefix: src.prefix, seq: seq, pool: pl.pool,
             order: src.order.map(function (id) { return map[id]; }), sel: map[src.sel] || map[src.order[0]] || null, nodes: nodes };
-          /* 카테고리 리스트가 없던 상품 리스트를 골랐으면 등록 후보에서 뺀다 */
+          /* 고른 상품 리스트는 이제 카테고리 리스트가 있어 후보에서 뺀다 */
           S.freePl = S.freePl.filter(function (p) { return p[0] !== pl.name; });
           S.cur = key; adding.list = null;
           $("#pop-listcopy").hidden = true;
