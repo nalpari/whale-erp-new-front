@@ -4,12 +4,12 @@ title: 급여명세서 관리 화면 (구현)
 description: /payslips 목록(급여명세서 작성 팝업 포함)과 /payslips/[payslipId] 검토 화면. 데이터는 급여명세서 api(GET /payslips · GET /payslips/:id · GET /payslips/candidates · POST /payslips · POST /payslips/bulk · POST /payslips/:id/split-deductions)이고, api 에 칸이 없어 뺀 것과 아직 동작이 없는 버튼.
 tags: [staff, payroll, screen]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-11T09:24:53Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-15T05:15:47Z }
 sources:
   - id: payslips-lib
     resource: ../../src/lib/payslips.ts
     title: 타입(생성한 api 타입) · 조회 조건 · api 쿼리 · 달 · 합계 · 금액 미입력 판정(isAmountMissing)
-    last_modified: 2026-12-11T09:24:53Z
+    last_modified: 2026-12-15T05:15:47Z
   - id: payslips-api
     resource: ../../src/lib/payslips-api.ts
     title: GET /payslips · GET /payslips/:id 호출(404 → null)
@@ -41,7 +41,7 @@ sources:
   - id: payslip-review
     resource: ../../src/app/payslips/[payslipId]/payslip-review.tsx
     title: 검토 화면 — 머리 버튼 · 요약 띠 · 일자별 근무 내역 표 · 지급 · 공제 묶음(합계 · 도구 줄 · 근무시간 칸) · 합계 띠 · 확인창(공제 항목 추가 · 상여 추가 체크 목록)
-    last_modified: 2026-12-11T09:24:53Z
+    last_modified: 2026-12-15T05:15:47Z
   - id: payslip-split-siblings
     resource: ../../src/app/payslips/[payslipId]/split-siblings.tsx
     title: 나눈 장의 「같은 달 명세서」 상자(WHALEERP-821) — 장마다 기간 · 형태 · 상태 · 금액, 합계 줄, 다른 장 링크
@@ -274,5 +274,5 @@ page 가 `updatedAt` 을 `PayslipReview` 의 key 로 줘 금액 칸 · 스위치
 * **3.3% 잠금** — 파트타이머 장이고 그 장 기간 계약이 4대보험(건강 · 국민연금 또는 고용 · 산재)에 가입했으면 스위치를 꺼진 채 잠근다(api 저장 400 · 확정 422 `WITHHOLDING_NOT_ALLOWED`). 켜진 채 남은 옛 명세서는 끌 수만 있고(`withholdingToggleDisabled`) 안내가 빨갛게 서며 [확정]이 꺼지고 요약 띠 「상태」 칸에 「3.3% 원천징수를 끄고 임시저장한 뒤 확정해 주세요.」(`confirmBlockOf` — 저장된 값 기준).
 * **근로계약과 고용 형태가 맞지 않는 명세서(`needsSplit`)** — 장 기간에 형태가 섞였는데 아직 나누지 않았거나, 유일한 구간의 형태가 장 형태와 다르다(api 결정 14, 예: 파트 초안 뒤 1일자 정직원 재계약). 위쪽 빨간 띠 「근로계약과 고용 형태가 맞지 않아 확정할 수 없습니다. [출퇴근으로 다시 계산]으로 계약에 맞춰 주세요(고용 형태가 바뀐 달이면 명세서를 나눕니다).」, [확정] 꺼짐과 요약 띠 「상태」 칸의 짧은 안내 「근로계약과 고용 형태가 맞지 않습니다. [출퇴근으로 다시 계산]으로 맞춘 뒤 확정해 주세요.」(api 422 `PAYSLIP_NEEDS_SPLIT` 문장은 확정을 눌렀을 때 그대로). [출퇴근으로 다시 계산] 확인창에 「계약에 맞춰 다시 계산합니다. 고용 형태가 바뀐 달이면 명세서를 나눕니다.」. 성공 토스트는 응답 상세의 같은 달 장 수가 전보다 늘었으면 「고용 형태별로 명세서를 나눴습니다.」, 늘지 않은 needsSplit 장은 「근로계약에 맞게 다시 계산했습니다.」, needsSplit 이 아니던 장은 「출퇴근으로 다시 계산했습니다.」(`recalcToastText`, 2026-12-11 사용자 결정). 상세를 다시 받으면 같은 달 명세서 상자에 새 장이 보인다. 나눈 장인데 같은 달 정보(splitTotals · deductionSplit · siblings)가 빠진 응답은 상세가 `console.error` 로 남긴다.
 * 생성 타입은 api 브랜치(staryu) openapi 로 다시 만들었다. [합계로 나눠 넣기] 본문 · 결과 타입은 생성 오퍼레이션 `PayslipsController_splitDeductions` 에서 꺼낸다.
-* **확정 · 발송** — [확정]은 api `confirmableFrom`(묶음의 마지막 장 기준) 그대로. [발송] 확인창은 나눈 장이고 같은 달 확정 장이 둘 이상이면 「같은 달 N장을 함께 보냅니다.」(`sendTogetherCount` — 화면은 다른 장의 발송 이력을 몰라 상태로 어림한다. 작성 중 · 검토 중 장이 있으면 보이지 않는다). 덜 확정이면 api 422 `SPLIT_SIBLING_NOT_CONFIRMED` 문장을 보인다.
+* **확정 · 발송** — [확정]은 api `confirmableFrom`(묶음의 마지막 장 기준) 그대로. [발송] 확인창은 api 상세 `sendTogetherCount`(지금 발송하면 메일이 나갈 장 수, 발송과 같은 판정 — 결정 기록 18)가 2 이상일 때만 「같은 달 N장을 함께 보냅니다.」(`sendTogetherText`). 1 · 0 이면 없고, 화면은 `siblings` 상태로 세지 않는다(모두 보낸 뒤 확정 취소 → 다시 확정하면 그 장만 간다). 덜 확정이면 api 422 `SPLIT_SIBLING_NOT_CONFIRMED` 문장을 보인다.
 

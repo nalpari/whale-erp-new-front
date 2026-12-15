@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-15
+
+* **Update**: [급여명세서](/screens/payslips.md) — PR #380 재영님 블로커(결정 기록 18): [발송] 확인창 「같은 달 N장을 함께 보냅니다.」를 api 상세 `sendTogetherCount` 가 2 이상일 때만 띄움(`sendTogetherText`), siblings 상태로 세던 클라이언트 `sendTogetherCount` 함수는 지움. api staryu 로 생성 타입을 다시 만듦. [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
+
 ## 2026-12-14
 
 * **Update**: [기초정보관리](/master.md) - PR #381 4차 리뷰: 새 점포 · 설정 없던 점포는 기본 = 표준 상품 리스트, 기본 상품 리스트는 점포마다 꼭 하나이고 빠지면 표준 상품 리스트로 돌아간다(사용자 결정). 표준 상품 리스트는 BP 가 생길 때 만든다.
