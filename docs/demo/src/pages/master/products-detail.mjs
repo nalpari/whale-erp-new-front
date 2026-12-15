@@ -2,8 +2,8 @@
 // 틀은 DESIGN.md 「상세 화면 틀」 — 이름 줄(이름 · 상태 스위치 · 코드 · 유형 + [삭제] [수정] [목록]) → 요약 띠 → 두 단.
 // 왼쪽은 기본 정보 · 연결 상품(세트) · 옵션 · 가격 리스트, 오른쪽은 카테고리 · 상품 리스트 · 적용 점포 확인 상자와 스크롤을 따라오는 주문 화면 미리보기.
 // render 의 sample: act(활성 · 아메리카노) · off(비활성으로 돌린 아메리카노) · never(한 번도 활성화하지 않은 딸기라떼) · was(활성화했다가 비활성인 시즌 밤라떼) · set(세트).
-// 대상 점포는 기본이 전체(단위 상품 방식 점포 모두)이고, 점포를 고르면 고른 점포에만 보인다. 노출 순서는 카테고리 정보 관리에서 정한다(2026-12-09 기초정보 회의).
-// 근거: PL-13 · 14(한 번도 활성화하지 않은 상품만 삭제, 쟁점 4) · PL-15(점포 매핑은 단위 상품 방식 점포만) · PL-22(미배정 상품은 부가서비스에 안 보임).
+// 대상 점포는 기본이 전체(표준 상품 리스트를 건 점포 모두)이고, 점포를 고르면 그중 고른 점포에만 보인다(2026-12-11 사용자 결정 - 상품 방식을 없앴다). 노출 순서는 카테고리 정보 관리에서 정한다(2026-12-09 기초정보 회의).
+// 근거: PL-13 · 14(한 번도 활성화하지 않은 상품만 삭제, 쟁점 4) · PL-15(점포 매핑 - 2026-12-11 사용자 결정으로 모든 점포를 고를 수 있다) · PL-22(미배정 상품은 부가서비스에 안 보임).
 // 옵션 수량입력은 최대 수량이다 — 값이 있으면 「3개」, 없으면 「-」(2026-11-27 사용자 지정). 추가 가격은 수량과 상관없이 한 번이다.
 import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
@@ -48,13 +48,13 @@ const SAMPLES = {
   },
 };
 const LIST_NAME = { basic: "기본 메뉴", summer: "여름 메뉴", fall: "가을 메뉴(준비)" };
-// 점포 매핑 후보 — 상품 리스트 방식 점포는 단위 상품을 매핑할 수 없어 흐리게 둔다(PL-15)
+// 점포 매핑 후보 — 모든 점포를 고를 수 있다(2026-12-11 사용자 결정 - 상품 방식을 없애 흐린 점포도 없앴다)
 const STORE_POOL = [
   ["모리커피 서초점", "ST000001", "직영점포"],
-  ["모리커피 성수점", "ST000002", "직영점포", "기본 메뉴 사용 중"],
-  ["모리커피 을지로점", "ST000005", "가맹점포", "여름 메뉴 사용 중"],
-  ["모리커피 연남점", "ST000006", "가맹점포", "여름 메뉴 사용 중"],
-  ["모리커피 청담점", "ST000007", "가맹점포", "여름 메뉴 사용 중"],
+  ["모리커피 성수점", "ST000002", "직영점포"],
+  ["모리커피 을지로점", "ST000005", "가맹점포"],
+  ["모리커피 연남점", "ST000006", "가맹점포"],
+  ["모리커피 청담점", "ST000007", "가맹점포"],
 ];
 
 export const render = ({ A, R }, { sample = "act" } = {}) => {
@@ -198,7 +198,7 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
     `대상 점포${m.count(d.stores.length ? `${d.stores.length}개점` : "전체")}`,
     (d.stores.length
       ? m.chips(d.stores.map(([name, type]) => m.chip(`${name}${tag(type)}${ui.badge("on", "운영")}`)))
-      : m.chips([m.chip("전체 점포")])) + `<div class="mt-[8px]"><p class="text-[13px] leading-[1.6] text-erp-label">대상 점포를 고르지 않으면 단위 상품 방식 점포 전체에 보입니다. 점포를 고르면 고른 점포에만 보입니다. 상품 리스트 방식 점포는 상품 리스트를 따릅니다.</p></div>`,
+      : m.chips([m.chip("전체 점포")])) + `<div class="mt-[8px]"><p class="text-[13px] leading-[1.6] text-erp-label">대상 점포를 고르지 않으면 표준 상품 리스트를 건 모든 점포에 보입니다. 점포를 고르면 그중 고른 점포에만 보입니다.</p></div>`,
     `<button type="button" data-dialog="${mapId}" class="inline-flex h-[26px] shrink-0 items-center justify-center rounded-[2px] border border-erp-brand bg-white px-[10px] text-[13px] font-medium whitespace-nowrap text-erp-ink transition-colors duration-150 ease-out hover:bg-erp-subtle">대상 점포 설정</button>`,
   );
 
@@ -248,7 +248,7 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
   const mapDialog = x.dialog(
     mapId,
     "대상 점포 설정",
-    `<div class="mb-[12px]"><p class="text-[13px] leading-[1.6] text-erp-label">대상 점포를 고르지 않으면 단위 상품 방식 점포 전체에 보입니다. 점포를 고르면 고른 점포에만 보입니다. 상품 리스트 방식 점포는 상품 리스트를 따릅니다.</p></div>` +
+    `<div class="mb-[12px]"><p class="text-[13px] leading-[1.6] text-erp-label">대상 점포를 고르지 않으면 표준 상품 리스트를 건 모든 점포에 보입니다. 점포를 고르면 그중 고른 점포에만 보입니다.</p></div>` +
     c.storePicker(A, { label: "대상 점포 찾기", clearLabel: "전체 제거", bulk: STORE_POOL, picked: d.picked }),
     ui.button("취소", { variant: "off", "data-close": true }) + ui.button("저장", { "data-close": true }),
     "w-[640px]",

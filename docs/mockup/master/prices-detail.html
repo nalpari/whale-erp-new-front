@@ -24,6 +24,8 @@
          ③ 가격 표는 공용 assets/prices-table.js — 부가서비스 칸 접기 · 적용 가격 열 · 체크하면 나타나는 일괄 적용 줄(미리보기) · 이전 값 · 입력 항목만 보기 · 늘 보이는 저장 줄.
          2026-12-09 기초정보 회의 반영: 입력 칸 「기본 가격」 → 「적용 가격」 · 결과 칸 → 「판매 가격」 · 「입력 항목만 보기」, 0원(무료)을 모든 가격에 넣을 수 있다.
          프로모션은 「기준가격」 열과 도구 줄 [기준가격] 선택칸(표준가격 · 같은 상품 리스트의 일반 가격 리스트) — 일괄 적용 · 대비 %가 고른 값으로 셈한다. 종료된 프로모션은 선택칸이 막힌다.
+         2026-12-10 회의 반영: 적용 가격 · 부가서비스별 가격 칸의 플레이스홀더 대신 표 위 안내 한 줄, 「판매 가격」 열 → 「비고」(금액 없이 설명만),
+         프로모션 기준가격을 저장한다(D[].ref — 선택칸 · 요약 띠가 저장값으로 열리고, 바꾸면 [저장]이 열린다). 등록에서 넘어오면 ?ref= 로 등록 때 고른 값을 받는다.
          목업 상태는 ?id=yeok|gibon|sangkwon(일반) · nov|win|aug(프로모션) · &state=edited|bulk|confirm|delete(위 「목업 리스트」 · 「목업 상태」 두 줄로 고른다). 화면 내용은 목업 전용 스크립트가 그린다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
@@ -122,11 +124,12 @@
             p: { PD000001: [3300, { KIOSK: 3500 }, "2026-11-17 14:20 · 정하윤"], PD000002: [3800, {}, "2026-10-20 16:05 · 이도윤"], PD000004: [4500, {}, "2026-10-20 16:05 · 이도윤"], PD000005: [null, {}, "2026-11-25 10:10 · 정하윤"] } },
           gibon: { name: "기본가", promo: false, list: "basic", stores: ["서초점", "성수점"], updated: "2026-11-10 14:02 · 정하윤", p: { PD000001: [3200, {}, "2026-11-10 14:02 · 정하윤"], PD000002: [3600, {}, "2026-11-10 14:02 · 정하윤"], PD000003: [4100, {}, "2026-11-10 14:02 · 정하윤"], PD000004: [4500, {}, "2026-11-10 14:02 · 정하윤"] } }, /* 기본가는 표준가와 다른 값 — 기준가격 차이가 보이게(2026-12-09 사용자 지정) */
           sangkwon: { name: "상권 일반가", promo: false, list: "summer", stores: [], updated: "2026-11-05 09:30 · 이도윤", p: {} },
-          nov: { name: "11월 감사제", promo: true, list: "basic", from: "2026-11-01", to: "2026-11-30", stores: ["성수점"], updated: "2026-11-09 18:00 · 정하윤", p: { PD000001: [2500, {}, ""], PD000002: [null, { KIOSK: 3000 }, ""] } },
-          unitend: { name: "연말 단위 상품 할인", promo: true, list: "std", from: "2026-12-20", to: "2026-12-31", stores: [], updated: "2026-11-28 10:30 · 정하윤", p: { PD000001: [2700, {}, ""], PD000002: [3200, {}, ""] } },
-          yearend: { name: "연말 감사 할인", promo: true, list: "summer", from: "2026-12-15", to: "2026-12-31", stores: [], updated: "2026-11-28 10:00 · 정하윤", p: { PD000001: [2900, {}, ""], PD000005: [4000, {}, ""] } },
-          win: { name: "겨울 시즌 할인", promo: true, list: "basic", from: "2026-12-01", to: "2026-12-31", stores: [], updated: "2026-11-20 11:00 · 정하윤", p: {} },
-          aug: { name: "8월 할인", promo: true, list: "summer", from: "2026-08-01", to: "2026-08-31", stores: [], updated: "2026-07-28 15:00 · 이도윤", p: { PD000001: [2800, {}, ""] } }
+          /* ref — 저장한 기준가격(같은 상품 리스트의 일반 가격 리스트 키, 비우면 표준가격. 2026-12-10 회의 · 데모 DETAIL 과 같은 값) */
+          nov: { name: "11월 감사제", promo: true, ref: "gibon", list: "basic", from: "2026-11-01", to: "2026-11-30", stores: ["성수점"], updated: "2026-11-09 18:00 · 정하윤", p: { PD000001: [2500, {}, ""], PD000002: [null, { KIOSK: 3000 }, ""] } },
+          unitend: { name: "연말 단위 상품 할인", promo: true, ref: "", list: "std", from: "2026-12-20", to: "2026-12-31", stores: [], updated: "2026-11-28 10:30 · 정하윤", p: { PD000001: [2700, {}, ""], PD000002: [3200, {}, ""] } },
+          yearend: { name: "연말 감사 할인", promo: true, ref: "yeok", list: "summer", from: "2026-12-15", to: "2026-12-31", stores: [], updated: "2026-11-28 10:00 · 정하윤", p: { PD000001: [2900, {}, ""], PD000005: [4000, {}, ""] } },
+          win: { name: "겨울 시즌 할인", promo: true, ref: "", list: "basic", from: "2026-12-01", to: "2026-12-31", stores: [], updated: "2026-11-20 11:00 · 정하윤", p: {} },
+          aug: { name: "8월 할인", promo: true, ref: "yeok", list: "summer", from: "2026-08-01", to: "2026-08-31", stores: [], updated: "2026-07-28 15:00 · 이도윤", p: { PD000001: [2800, {}, ""] } }
         };
         var TODAY = "2026-11-27";
         var qs = new URLSearchParams(location.search), ID = D[qs.get("id")] ? qs.get("id") : "yeok", L = D[ID], ST = qs.get("state") || "base", DEL = ST === "delete";
@@ -138,6 +141,10 @@
         var list = LISTS[L.list];
         /* 프로모션 기준가격 선택지 — 같은 상품 리스트의 일반 가격 리스트와 그 리스트의 적용 가격(비면 null → 표준가격) */
         var GENS = Object.keys(D).filter(function (k) { return !D[k].promo && D[k].list === L.list; });
+        /* 저장한 기준가격 이름 — 등록에서 넘어오면 ?ref=(일반 가격 리스트 이름)가 먼저다 */
+        var REF = qs.get("ref") != null ? qs.get("ref") : L.ref ? D[L.ref].name : "";
+        var refText = function (n) { return n ? "일반 가격 · " + n : "표준가격"; };
+        var ro = function (w) { var c = w.charCodeAt(w.length - 1) - 0xac00, j = c % 28; return c >= 0 && c <= 11171 && j && j !== 8 ? "으로" : "로"; };
         function genOf(c) { var g = {}; GENS.forEach(function (k) { var p = D[k].p[c]; g[D[k].name] = p && p[0] != null ? p[0] : null; }); return g; }
 
         /* 목업 상태 줄 */
@@ -159,6 +166,7 @@
           var filled = grid ? grid.filled() : 0, n = list[1].length;
           var s = [["상품", n + "개"], ["가격 적은 상품", filled + " / " + n + (filled < n ? ' <span class="subtle" style="font-size: 12.5px; font-weight: 400">나머지 ' + (L.promo && L.list !== "std" ? "일반 가격" : "표준가") + " 적용</span>" : "")], ["고른 점포", L.stores.length + "곳"]];
           if (L.promo) s.push(["기간", L.from.slice(5) + " ~ " + L.to.slice(5)]);
+          if (L.promo) s.push(["기준가격", esc(refText(grid ? grid.ref() : REF))]); /* 저장한 기준가격(2026-12-10 회의) */
           s.push(["최종수정", L.updated.split(" · ")[0]]);
           $("[data-strip]").innerHTML = s.map(function (x) { return "<div><span>" + x[0] + "</span><b>" + x[1] + "</b></div>"; }).join("");
         }
@@ -188,12 +196,13 @@
 
         /* 가격 표 */
         var grid = PriceGrid.mount($("[data-grid]"), {
-          promo: L.promo, readonly: ended, showUpd: !L.promo, productHref: "products-detail.html?state=act", toast: toast,
+          promo: L.promo, ref: REF, readonly: ended, showUpd: !L.promo, productHref: "products-detail.html?state=act", toast: toast,
           roText: "기간이 끝난 프로모션은 가격을 고칠 수 없습니다.",
           items: list[1].map(function (c) { var p = L.p[c] || [null, {}, ""]; return { code: c, name: STD[c][0], std: STD[c][1], base: p[0], svc: p[1], upd: p[2], gen: genOf(c) }; }),
           onChange: function () { if (grid) strip(); },
-          onSave: function (n) {
-            $("[data-save-msg]").innerHTML = "가격 <b>" + n + "칸</b>을 바꿉니다." + (L.stores.length ? " 이 리스트를 고른 점포 " + L.stores.length + "곳에 바로 적용됩니다." : " 이 리스트를 고른 점포가 없어 점포에는 아직 적용되지 않습니다.");
+          onSave: function (n, ref) {
+            /* 기준가격만 바꿨으면 그 말을, 가격도 바꿨으면 둘 다 말한다(2026-12-10 회의) */
+            $("[data-save-msg]").innerHTML = (ref != null ? "기준가격을 <b>" + esc(refText(ref)) + "</b>" + ro(refText(ref)) + " 바꿉니다." : "") + (n ? (ref != null ? " " : "") + "가격 <b>" + n + "칸</b>을 바꿉니다." : "") + (L.stores.length ? " 이 리스트를 고른 점포 " + L.stores.length + "곳에 바로 적용됩니다." : " 이 리스트를 고른 점포가 없어 점포에는 아직 적용되지 않습니다.");
             $("#pop-save").hidden = false;
           }
         });
@@ -201,7 +210,7 @@
         document.addEventListener("click", function (e) {
           if (!e.target.closest("[data-save-yes]")) return;
           var n = grid.count(); grid.commit(TODAY + " 10:00 · 정하윤"); L.updated = TODAY + " 10:00 · 정하윤"; strip();
-          toast("가격 " + n + "칸을 저장했습니다. 가격 변경 이력에 남았습니다.");
+          toast(n ? "가격 " + n + "칸을 저장했습니다. 가격 변경 이력에 남았습니다." : "기준가격을 저장했습니다.");
         });
 
         /* 삭제 */

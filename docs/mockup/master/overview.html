@@ -32,7 +32,7 @@
               <div class="band__title">상품 · 카테고리 · 가격은 BP 가 만들고, 점포는 그중 무엇을 쓸지만 정한다</div>
               <p class="band__desc">
                 단위 정보(단위 상품 · 표준 카테고리 · 표준가격)로 운영할 수도 있고, 리스트(상품 리스트 · 카테고리 리스트 · 가격 리스트)를 묶어 점포마다 다르게 운영할 수도 있다.
-                점포는 <b>단위 상품 방식</b>과 <b>상품 리스트 방식</b> 중 하나만 쓴다(PL-6). 기초정보관리 메뉴는 마스터 권한자(BP 마스터 · BP 관리자)에게만 준다.
+                점포는 점포 상품 관리에서 기본 · 기간 상품 리스트를 고르고, 단위 정보로 운영하려면 선택지 맨 위의 <b>표준 상품 리스트</b>를 고른다(2026-12-11 사용자 결정 - 전엔 단위 상품 방식 · 상품 리스트 방식 중 하나만 썼다, PL-6). 기초정보관리 메뉴는 마스터 권한자(BP 마스터 · BP 관리자)에게만 준다.
                 예외로 기초정보관리 › 「점포 상품 관리」는 가맹 역할에게도 줄 수 있다. 가맹 역할은 맡은 점포의 판매 상태 · 품절 · 분류 사용만 바꾼다(PL-2 · PL-40).
               </p>
             </div>
@@ -50,7 +50,7 @@
             <span>설계 <span class="mono">docs/superpowers/specs/2026-11-18-master-data-mockup-design.md</span></span>
           </div>
 
-          <!-- 구조 — 개념 정의서 3 · 5 · 9 · 10쪽을 한 표로 -->
+          <!-- 구조 — 개념 정의서 3 · 5 · 9 · 10쪽을 한 표로. 2026-12-11 사용자 결정: 상품 방식(단위 상품 / 상품 리스트)을 없애고 「표준 상품 리스트」 · 「상품 리스트」 두 열로 바꿨다 -->
           <section class="section">
             <div class="panel__head" style="padding-left: 0; padding-right: 0">
               <h2 class="t-h2">구조</h2>
@@ -59,12 +59,13 @@
             <div class="tblwrap">
               <table class="tbl">
                 <thead>
-                  <tr><th scope="col"></th><th scope="col">단위 상품 방식</th><th scope="col">상품 리스트 방식</th></tr>
+                  <tr><th scope="col"></th><th scope="col">표준 상품 리스트</th><th scope="col">상품 리스트</th></tr>
                 </thead>
                 <tbody>
-                  <tr><td class="k">상품</td><td>단위 상품마다 점포를 매핑한다(N:N) — 단위 상품 등록 · 수정 · 상세</td><td>상품 리스트 상세에서 이 리스트를 쓸 수 있는 점포를 매핑한다. 점포 상품 관리에서 기본 상품 리스트 하나와 기간 상품 리스트를 고른다</td></tr>
+                  <tr><td class="k">상품</td><td>단위 상품을 등록하면 자동으로 담긴다. 단위 상품의 대상 점포(전체 / 고른 점포)로 점포마다 보일 상품을 거른다 - 단위 상품 등록 · 수정 · 상세</td><td>상품 리스트 상세에서 담을 상품과 이 리스트를 쓸 수 있는 점포를 매핑한다</td></tr>
+                  <tr><td class="k">점포 적용</td><td colspan="2">점포 상품 관리에서 기본 상품 리스트 하나와 기간 상품 리스트를 고른다. 선택지 맨 위가 표준 상품 리스트이고 모든 점포가 고를 수 있다(기간 상품 리스트로도 건다). 다른 점포에 복사할 때 표준 상품 리스트는 매핑 없이 늘 복사된다</td></tr>
                   <tr><td class="k">카테고리</td><td>표준 카테고리(BP 마다 하나, 2단계)</td><td>상품 리스트에 1:1 로 붙은 카테고리 리스트</td></tr>
-                  <tr><td class="k">가격</td><td>단위 상품의 표준가격</td><td><b>프로모션 가격 리스트 → 일반 가격 리스트 → 표준가격</b> 순으로, 앞 순위에 가격이 있으면 그것. 가격 리스트는 점포 상품 관리에서 고른다</td></tr>
+                  <tr><td class="k">가격</td><td><b>프로모션 가격 리스트 → 표준가격</b> 순. 일반 가격 리스트는 없고, 프로모션은 표준 상품 리스트용 프로모션 가격 리스트에서 고른다</td><td><b>프로모션 가격 리스트 → 일반 가격 리스트 → 표준가격</b> 순으로, 앞 순위에 가격이 있으면 그것. 가격 리스트는 점포 상품 관리에서 고른다</td></tr>
                   <tr><td class="k">옵션</td><td colspan="2">단위 상품마다 옵션 SET 을 만들고, SET 안에 옵션 상품 관리의 옵션 상품을 넣는다. 추가 가격은 단위 상품마다 바꿀 수 있다(PL-44 · PL-45)</td></tr>
                   <tr><td class="k">부가서비스 노출</td><td colspan="2">상품(리스트) 활성 · 점포 매핑 · 적용 가격 · 카테고리 분류 배정 · 점포의 판매 상태가 모두 맞아야 보인다(PL-38)</td></tr>
                 </tbody>
@@ -88,7 +89,7 @@
               <a class="mk-card" href="products-detail.html">
                 <span class="mk-card__route">/products/:productId</span>
                 <span class="mk-card__name">단위 상품 상세 · 점포 매핑</span>
-                <span class="mk-card__desc">기본(상품 유형 포함) · 가격 · 연결 상품 · 옵션 구성 · 카테고리 · 상품 리스트 · 적용 점포. 단위 상품 방식 점포만 매핑한다. 한 번도 활성화하지 않은 상품만 삭제한다.</span>
+                <span class="mk-card__desc">기본(상품 유형 포함) · 가격 · 연결 상품 · 옵션 구성 · 카테고리 · 상품 리스트 · 대상 점포. 대상 점포는 표준 상품 리스트를 건 점포 중 이 상품을 보일 점포다(비우면 전체). 한 번도 활성화하지 않은 상품만 삭제한다.</span>
                 <span class="mk-card__end"><span class="badge badge--quiet">PL-13 ~ 15 · PL-46 · 47</span><span class="badge badge--warn">쟁점 4</span></span>
               </a>
               <a class="mk-card" href="products-new.html">
@@ -142,7 +143,7 @@
               <a class="mk-card" href="store-products.html">
                 <span class="mk-card__route">/store-products</span>
                 <span class="mk-card__name">점포 상품 관리</span>
-                <span class="mk-card__desc">점포 하나를 골라 상품 방식 · 기본 · 기간 상품 리스트 · 일반 · 프로모션 가격 리스트를 고르고, 다른 점포에 복사한다(BP 마스터 · BP 관리자만). 적용된 상품 · 최종 가격(출처 꼬리표)을 본다. 상품 · 옵션의 부가서비스별 판매 상태 · 품절 · 상품 리스트별 분류 사용은 가맹 역할도 바꾼다.</span>
+                <span class="mk-card__desc">점포 하나를 골라 기본 · 기간 상품 리스트(맨 위 표준 상품 리스트 포함) · 일반 · 프로모션 가격 리스트를 고르고, 다른 점포에 복사한다(BP 마스터 · BP 관리자만). 적용된 상품 · 최종 가격(출처 꼬리표)을 본다. 상품 · 옵션의 부가서비스별 판매 상태 · 품절 · 상품 리스트별 분류 사용은 가맹 역할도 바꾼다.</span>
                 <span class="mk-card__end"><span class="badge badge--quiet">PL-39 ~ 43</span><span class="badge badge--warn">쟁점 3</span></span>
               </a>
             </div>
@@ -201,8 +202,8 @@
             <div class="gap is-decided">
               <div class="gap__head"><span class="gap__no">쟁점 7</span><b>「점포 적용 관리」 메뉴를 새로 만드는가</b><span class="gap__decided">확정 · 새 메뉴 없음 (2026-11-25)</span><span class="gap__ref">PL-40</span></div>
               <p class="gap__note">
-                점포 상품 관리에서 점포마다 상품 방식 · 기본 · 기간 상품 리스트 · 가격 리스트를 고른다. 점포 상품 관리는 점포관리에서 기초정보관리로 옮겼다.
-                단위 상품(단위 상품 방식 점포)과 상품 리스트 상세(쓸 수 있는 점포)에서도 매핑한다.
+                점포 상품 관리에서 점포마다 기본 · 기간 상품 리스트(표준 상품 리스트 포함) · 가격 리스트를 고른다(2026-12-11 사용자 결정 - 상품 방식을 없앴다). 점포 상품 관리는 점포관리에서 기초정보관리로 옮겼다.
+                단위 상품(대상 점포 - 표준 상품 리스트를 건 점포 중)과 상품 리스트 상세(쓸 수 있는 점포)에서도 매핑한다.
               </p>
             </div>
             <div class="gap is-held">
