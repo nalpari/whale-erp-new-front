@@ -538,6 +538,8 @@
           if ((x = t.closest("[data-list-save]"))) {
             var l = S.lists[S.cur], li = $("[data-list-name]", sr);
             if (!li.value.trim()) { toast("리스트명을 입력해 주세요."); li.focus(); return; }
+            /* 리스트명은 BP 안 고유(2026-12-15 사용자 결정) — 자기 자신은 빼고 본다 */
+            if (Object.keys(S.lists).some(function (key) { return key !== S.cur && S.lists[key].name === li.value.trim(); })) { toast("이미 있는 리스트명입니다."); li.focus(); return; }
             l.name = li.value.trim(); l.use = $("[data-list-use]", sr).getAttribute("aria-pressed") === "true";
             draw("list"); toast("「" + l.name + "」를 저장했습니다."); return;
           }
@@ -748,6 +750,7 @@
         function registerList() {
           var nm = $("#ln-name").value.trim(), er = $("[data-ln-err]"), pe = $("[data-ln-plerr]");
           if (!nm) { er.innerHTML = ic("alert") + "리스트명을 입력해 주세요."; er.hidden = false; $("#ln-name").focus(); return; }
+          if (Object.keys(S.lists).some(function (key) { return S.lists[key].name === nm; })) { er.innerHTML = ic("alert") + "이미 있는 리스트명입니다."; er.hidden = false; $("#ln-name").focus(); return; }
           if (plSel < 0) { pe.innerHTML = ic("alert") + (S.freePl.length ? "상품 리스트를 골라 주세요." : "카테고리 리스트가 없는 상품 리스트가 없습니다."); pe.hidden = false; return; }
           var pl = S.freePl.splice(plSel, 1)[0], key = "L" + Date.now(); plSel = -1;
           S.lists[key] = { name: nm, code: "CT" + String(Object.keys(S.lists).length + 1).padStart(6, "0"), plist: pl[0], use: true, prefix: "CL", seq: 90, pool: pl[1], order: [], sel: null, nodes: {} };

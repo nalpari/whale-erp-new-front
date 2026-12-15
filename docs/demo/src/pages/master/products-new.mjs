@@ -15,7 +15,8 @@ import { infoTip } from "../../staff-parts.mjs";
 import { CATEGORIES, PRODUCTS, categoriesOf, href, productOf, thumb, OPTION_PRODUCTS, PRODUCT_OPTIONS, SET_OPTIONS, optionOf } from "../../master-parts.mjs";
 
 // 옵션 상품(옵션 상품 관리의 예시와 같다) [이름, 코드, 추가 가격]
-const OPTS = OPTION_PRODUCTS.map(([name, code, price]) => [name, code, price]);
+// 넷째 값은 활성 여부 — 비활성 옵션은 자동완성 후보에서 빼고(새로 고를 수 없다), 이미 고른 줄의 값 찾기에는 그대로 쓴다
+const OPTS = OPTION_PRODUCTS.map(([name, code, price, on]) => [name, code, price, on]);
 // 즐겨찾기 옵션 — 옵션 상품 관리에서 ☆ 로 넣은 순서(2026-11-30 사용자 지정)
 const FAV = ["OP000001", "OP000002", "OP000005", "OP000006", "OP000004"].map((code) => OPTS.find((o) => o[1] === code));
 
@@ -509,7 +510,7 @@ const SCRIPT = String.raw`<script>
     const q = $("input", box).value.trim(), n = norm(q);
     if (box.dataset.ac === "link")
       return D.prods.filter((p) => !n || norm(p[0]).includes(n) || p[1].toLowerCase().includes(n)).map((p) => ({ p, html: '<span class="min-w-0 flex-1 truncate">' + esc(p[0]) + '</span><span class="shrink-0 text-[12px] text-erp-muted">' + p[1] + '</span><span class="w-[86px] shrink-0 text-right text-[12px] text-erp-muted">' + (p[2].length ? "옵션 묶음 " + p[2].length + "개" : "옵션 없음") + "</span>" }));
-    const out = D.opts.filter((o) => !n || norm(o[0]).includes(n)).map((o) => ({ o, html: '<span class="min-w-0 flex-1 truncate">' + esc(o[0]) + '</span><span class="shrink-0 text-[12px] text-erp-muted">' + o[1] + '</span><span class="w-[56px] shrink-0 text-right text-[12px] text-erp-muted">' + won(o[2]) + "</span>" }));
+    const out = D.opts.filter((o) => o[3] !== false && (!n || norm(o[0]).includes(n))).map((o) => ({ o, html: '<span class="min-w-0 flex-1 truncate">' + esc(o[0]) + '</span><span class="shrink-0 text-[12px] text-erp-muted">' + o[1] + '</span><span class="w-[56px] shrink-0 text-right text-[12px] text-erp-muted">' + won(o[2]) + "</span>" }));
     if (n && !known(q)) out.push({ isNew: q, html: '<b class="w-[14px] shrink-0 text-center">+</b><span class="min-w-0 flex-1 truncate">「' + esc(q) + "」 새 옵션으로 등록</span>" });
     return out;
   }
