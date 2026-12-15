@@ -66,7 +66,7 @@ export const activeBadge = (on) => ui.badge(on ? "on" : "closed", on ? "활성" 
 // 카테고리에 배정되지 않은 상품은 부가서비스에 보이지 않아(PL-22) 손볼 일이라 빨강
 export const unassignedBadge = () => ui.badge("off", "미배정");
 // 표준 카테고리 미배정 — 상품에 표준 카테고리를 등록했지만 그 분류가 삭제되었거나(카테고리 글자가 빈 상품) 미사용인 것(2026-12-09 기초정보 회의).
-// 등록 화면은 카테고리를 꼭 고르게 해서, 고르지 않은 상품은 없다. 미사용 분류에 든 상품은 분류 이름 뒤에 「미사용」을 붙인다
+// 표준 카테고리는 필수가 아니라(2026-12-10 회의) 고르지 않은 상품도 있다. 미사용 분류에 든 상품은 분류 이름 뒤에 「미사용」을 붙인다
 export const categoryOff = (c) => {
   const [c1, c2] = (c || "").split(" › ");
   return !!c2 && CATEGORIES.some(([n, subs]) => n === c1 && subs.some(([s, use]) => s === c2 && !use));

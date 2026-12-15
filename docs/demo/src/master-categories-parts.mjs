@@ -333,8 +333,8 @@ const SCRIPT = `<script>
   const ids = (s) => s.order.flatMap((id) => [id, ...s.nodes[id].kids]);
   const assigned = (s) => { const m = {}; ids(s).forEach((id) => s.nodes[id].items.forEach((c) => (m[c] = m[c] || []).push(s.nodes[id].name))); return m; };
   const countOf = (s, id) => { const n = s.nodes[id]; return n.items.length + n.kids.reduce((t, k) => t + s.nodes[k].items.length, 0); };
-  // 미배정 상품 — 카테고리 리스트는 어느 분류에도 배정되지 않은 상품. 표준 카테고리는 상품 등록 때 분류를 꼭 고르므로
-  // 그 분류가 삭제되었거나(배정이 풀림) 미사용인 상품이다 — 배정된 분류가 모두 미사용이거나 상위 1단계가 미사용이면 센다(2026-12-09 기초정보 회의)
+  // 미배정 상품 — 카테고리 리스트는 어느 분류에도 배정되지 않은 상품. 표준 카테고리는 어느 분류에도 배정되지 않았거나
+  // (상품 등록 때 고르지 않음 · 분류 삭제로 배정이 풀림) 배정된 분류가 미사용인 상품이다 — 배정된 분류가 모두 미사용이거나 상위 1단계가 미사용이면 센다(2026-12-09 기초정보 회의)
   const missOf = (s) => {
     if (K !== "std") { const m = assigned(s); return s.pool.filter((c) => !m[c]); }
     const live = {};
@@ -551,6 +551,8 @@ const SCRIPT = `<script>
     if (t.closest("[data-list-save]")) {
       const l = S.lists[S.cur], inp = $("[data-list-name]");
       if (!inp.value.trim()) { $("[data-list-err]").innerHTML = fill(T.err, { T: "리스트명을 입력해 주세요." }); return inp.focus(); }
+      // 리스트명은 BP 안 고유(2026-12-15 사용자 결정) — 자기 자신은 빼고 본다
+      if (Object.entries(S.lists).some(([k, o]) => k !== S.cur && o.name === inp.value.trim())) { $("[data-list-err]").innerHTML = fill(T.err, { T: "이미 있는 리스트명입니다." }); return inp.focus(); }
       l.name = inp.value.trim(); l.use = $("[data-list-use]").checked;
       draw(); return toast("「" + l.name + "」를 저장했습니다.");
     }
@@ -756,6 +758,7 @@ const SCRIPT = `<script>
     const nm = $("#cat-ln-name").value.trim();
     $("[data-ln-err]").innerHTML = ""; $("[data-ln-plerr]").innerHTML = "";
     if (!nm) { $("[data-ln-err]").innerHTML = fill(T.err, { T: "리스트명을 입력해 주세요." }); return $("#cat-ln-name").focus(); }
+    if (Object.values(S.lists).some((l) => l.name === nm)) { $("[data-ln-err]").innerHTML = fill(T.err, { T: "이미 있는 리스트명입니다." }); return $("#cat-ln-name").focus(); }
     if (plSel < 0) { $("[data-ln-plerr]").innerHTML = fill(T.err, { T: S.freePl.length ? "상품 리스트를 골라 주세요." : "카테고리 리스트가 없는 상품 리스트가 없습니다." }); return; }
     const pl = S.freePl.splice(plSel, 1)[0], key = "L" + Date.now(); plSel = -1;
     S.lists[key] = { name: nm, code: "CT" + String(Object.keys(S.lists).length + 3).padStart(6, "0"), plist: pl.name, plistKey: pl.key, use: true, prefix: "CL", seq: 90, pool: pl.pool, order: [], sel: null, nodes: {} };

@@ -4,6 +4,8 @@
 
 * **Update**: [직원 정보 관리 화면 (구현)](/screens/staff-members.md) — api 커밋 3ba80a35 에서 `sendTogetherCount` 설명이 「(이 장 포함, PAY-25 · 결정 기록 18)」로 바뀌어 생성 타입을 다시 만듦(주석만 바뀜). 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
 * **Update**: [급여명세서](/screens/payslips.md) — PR #380 재영님 블로커(결정 기록 18): [발송] 확인창 「같은 달 N장을 함께 보냅니다.」를 api 상세 `sendTogetherCount` 가 2 이상일 때만 띄움(`sendTogetherText`), siblings 상태로 세던 클라이언트 `sendTogetherCount` 함수는 지움. api staryu 로 생성 타입을 다시 만듦. [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
+* **Update**: [기초정보관리](/master.md) - 점포 상품 관리 달력의 기간 카드 · 범례 · 전체 흐름 띠를 상태 색으로 가른다(진행 중 연한 파랑 · 예정 연한 노랑 · 종료 회색, 사용자 지정). 상태는 저장하지 않고 날짜로 셈한다.
+* **Update**: [기초정보관리](/master.md) - 1팀 ERD 를 기초정보관리 데모와 대조해 반영: 상품 분류 · 상품 노출 순서 칸 삭제, 분류 안 상품 순서 · 점포 리스트별 카테고리 사용 · 옵션 추가 가격 직접 수정 여부 칸 추가, 마케팅 · 온도 칸을 `product_marketing_codes` · `product_temperature_codes` 로, 즐겨찾기 순서를 `display_order` 로. 사용자 결정 - 옵션 추가 가격은 늘 저장(비우면 0원), 카테고리 리스트명 BP 안 고유(목업 · 데모 등록 · 이름 수정에도 검사), 미사용 2단계는 상품 화면에서만 막음. 비활성 옵션은 자동완성 후보에서 뺐다.
 
 ## 2026-12-14
 
