@@ -396,7 +396,7 @@ export function spCal(o) {
       var p = x.p, c = clip(lo(p), hi(p)); if (!c) return "";
       var st = state(p), w = X(add(c.to, 1)) - X(c.from), isBad = bad.indexOf(p) >= 0, rev = p.to < p.from;
       var badge = w < 130 ? "" : '<span class="spd-badge spd-badge--' + (isBad ? "bad" : st) + '">' + (rev ? "날짜 확인" : isBad ? "겹침" : STATE_TXT[st]) + "</span>";
-      return '<div class="gb' + (st === "now" ? " is-now" : st === "end" ? " is-end" : "") + (isBad ? " is-bad" : "") + (S.sel === p ? " is-sel" : "") + (ro ? " is-ro" : "") + '" tabindex="0" role="button"' +
+      return '<div class="gb' + (st === "now" ? " is-now" : st === "soon" ? " is-soon" : st === "end" ? " is-end" : "") + (isBad ? " is-bad" : "") + (S.sel === p ? " is-sel" : "") + (ro ? " is-ro" : "") + '" tabindex="0" role="button"' +
         ' title="' + (rev ? "종료일이 시작일보다 앞섭니다" : isBad ? "다른 기간과 겹칩니다" : STATE_TXT[st]) + '" aria-label="' + esc(p.list) + " " + STATE_TXT[st] + " " + md(p.from) + " ~ " + md(p.to) + (ro ? ", Enter 로 보기" : ", Enter 로 고르기, 화살표로 옮기기, Shift+화살표로 끝 날 바꾸기") + '"' +
         ' data-c-bar="' + x.i + '"' + (ro ? "" : ' data-c-drop="any" data-c-pid="' + x.i + '"') + ' style="left:' + X(c.from) + "px;width:" + (w + 1) + "px;top:" + (10 + ROW[x.i] * ROWH) + 'px">' +
         promoBand(p, c.from, c.to, X(c.from)) +
@@ -867,7 +867,7 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .spd-date:focus { border-color: var(--e-brand); }
 .spd-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 5px; border-radius: 2px; font-size: 12px; font-weight: 500; white-space: nowrap; border: 1px solid transparent; }
 .spd-badge--now { background: var(--e-on-bg); color: var(--e-on); border-color: rgba(94, 140, 233, 0.4); }
-.spd-badge--soon { background: var(--e-thead); color: #858b94; border-color: var(--e-line); }
+.spd-badge--soon { background: #fff6e5; color: #956013; border-color: rgba(149, 96, 19, 0.3); }
 .spd-badge--end { background: #fff; color: var(--e-empty); border-color: var(--e-line); }
 .spd-badge--bad { background: var(--e-off-bg); color: var(--e-off); border-color: rgba(239, 99, 99, 0.4); }
 
@@ -996,7 +996,12 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .gb { position: absolute; height: 150px; border: 1px solid #dfe3ea; border-radius: 2px; background: #fff; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; padding: 14px 12px 20px 12px; cursor: grab; user-select: none; touch-action: none; overflow: hidden; z-index: 1; transition: border-color 0.15s var(--e-ease), background-color 0.15s var(--e-ease); }
 .gb:hover { border-color: var(--e-brand); }
 .gb:focus-visible { outline: 2px solid var(--e-brand); outline-offset: 1px; }
-.gb.is-now { border-color: rgba(94, 140, 233, 0.55); }
+.gb.is-now { background: var(--e-on-bg); border-color: rgba(94, 140, 233, 0.55); }
+/* 예정 - 이용약관 「시행 예정」과 같은 연한 노랑(2026-12-15 사용자 지정) */
+.gb.is-soon { background: #fff6e5; border-color: rgba(149, 96, 19, 0.3); }
+/* 진행 중 · 예정 막대 안 칸은 흰 바탕으로 띄운다 - 막대 바탕과 섞이지 않게 */
+.gb.is-now .gb__tag:not(.gb__tag--promo):not(.gb__tag--warn), .gb.is-soon .gb__tag:not(.gb__tag--promo):not(.gb__tag--warn) { background: #fff; }
+.gb.is-now .gb__tag--promo { background: #fff; }
 .gb.is-end { background: var(--e-thead); color: var(--e-empty); border-color: var(--e-line); }
 .gb.is-bad { border-color: var(--e-off); background: var(--e-off-bg); }
 .gb.is-sel { outline: 2px solid var(--e-brand); outline-offset: 1px; }
