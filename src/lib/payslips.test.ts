@@ -14,7 +14,7 @@ import {
   previousMonth,
   recalcToastText,
   segmentsText,
-  sendTogetherCount,
+  sendTogetherText,
   shiftMonth,
   splitLabel,
   splitConfirmDisabled,
@@ -226,18 +226,17 @@ test("공제 비율 안내 — 이 장 / 합계(소수 한 자리 %), 합계 0 �
   assert.equal(splitShareText(0, 0), "이 달 공제는 장들의 과세 지급액 합계로 정해 비율로 나눕니다 · 이 장 0원 / 합계 0원");
 });
 
-test("묶음에 확정 · 발송 장이 있으면 나눠 넣기를 끄고, 확정 장이 둘 이상이면 함께 보낼 장 수", () => {
+test("묶음에 확정 · 발송 장이 있으면 나눠 넣기를 끈다", () => {
   assert.equal(hasLockedSibling([{ status: "DRAFTING" }, { status: "REVIEWING" }]), false);
   assert.equal(hasLockedSibling([{ status: "DRAFTING" }, { status: "CONFIRMED" }]), true);
   assert.equal(hasLockedSibling([{ status: "SENT" }, { status: "REVIEWING" }]), true);
-  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "CONFIRMED" }]), 2);
-  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "SENT" }]), null);
-  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "REVIEWING" }]), null);
-  assert.equal(sendTogetherCount([]), null);
-  // 작성 중 · 검토 중인 장이 하나라도 있으면 함께 보내지 못한다(api 422)
-  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "CONFIRMED" }, { status: "REVIEWING" }]), null);
-  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "CONFIRMED" }, { status: "DRAFTING" }]), null);
-  assert.equal(sendTogetherCount([{ status: "CONFIRMED" }, { status: "CONFIRMED" }, { status: "SENT" }]), 2);
+});
+
+test("[발송] 확인 창 함께 보냄 문장 — api sendTogetherCount 2 이상만, 1 · 0 은 없음(결정 기록 18)", () => {
+  assert.equal(sendTogetherText(2), "같은 달 2장을 함께 보냅니다.");
+  assert.equal(sendTogetherText(3), "같은 달 3장을 함께 보냅니다.");
+  assert.equal(sendTogetherText(1), null);
+  assert.equal(sendTogetherText(0), null);
 });
 
 test("3.3% 스위치 끄기 — 잠금+꺼짐 끔 · 잠금+켜짐은 끌 수 있게 둠 · 미잠금 가능 · 고칠 수 없으면 늘 끔(WHALEERP-821)", () => {

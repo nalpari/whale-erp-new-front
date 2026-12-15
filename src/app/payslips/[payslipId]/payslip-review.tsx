@@ -21,7 +21,7 @@ import {
   parseAmount,
   payslipTotals,
   recalcToastText,
-  sendTogetherCount,
+  sendTogetherText,
   splitLabel,
   splitShareText,
   WITHHOLDING_CONFIRM_TEXT,
@@ -393,7 +393,8 @@ export function PayslipReview({
   const sheetLabel = payslip.isSplit ? splitLabel(payslip.periodStartDate, payslip.periodEndDate, employmentTypeLabel) : null;
   const { deductionSplit } = payslip;
   const splitLocked = deductionSplit ? hasLockedSibling(payslip.siblings) : false;
-  const sendTogether = payslip.isSplit ? sendTogetherCount(payslip.siblings) : null;
+  // [발송] 확인 창 「같은 달 N장을 함께 보냅니다」 — api 상세 sendTogetherCount(결정 기록 18)가 2 이상일 때만, siblings 상태로 세지 않는다
+  const sendTogether = sendTogetherText(payslip.sendTogetherCount);
 
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [failure, setFailure] = useState<EditFailure | null>(null);
@@ -1057,8 +1058,8 @@ export function PayslipReview({
         onCancel={close}
       >
         {payslip.staffName} 님의 직원 근무 앱 계정 이메일로 보내고 발송 완료로 바꿉니다. 앱 푸시 알림은 아직 보내지 않습니다.
-        {/* 고용 형태가 바뀌어 나눈 달은 처음 보낼 때 같은 달 확정 장을 함께 보낸다 — 덜 확정이면 api 422 문장이 아래 뜬다(WHALEERP-821) */}
-        {sendTogether !== null && <p className="mt-[6px] font-semibold">같은 달 {sendTogether}장을 함께 보냅니다.</p>}
+        {/* 함께 보낼 장 수는 api 상세 sendTogetherCount(결정 기록 18) — 덜 확정이면 api 422 문장이 아래 뜬다(WHALEERP-821) */}
+        {sendTogether !== null && <p className="mt-[6px] font-semibold">{sendTogether}</p>}
         {failureText}
       </ConfirmDialog>
       <ConfirmDialog

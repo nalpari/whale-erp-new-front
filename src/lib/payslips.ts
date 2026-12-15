@@ -281,15 +281,11 @@ export const hasLockedSibling = (siblings: readonly Pick<PayslipSibling, "status
   siblings.some((s) => s.status !== "DRAFTING" && s.status !== "REVIEWING");
 
 /**
- * [발송] 때 함께 보낼 장 수 — 나눈 장이고 같은 달에 확정(CONFIRMED)인 장이 둘 이상이면 그 수(api 가 처음 보낼 때 묶음의 확정 장을 함께 보낸다), 아니면 null.
- * 다른 장이 모두 발송 완료면 이 장만 간다. 덜 확정된 장이 있으면 api 가 422 SPLIT_SIBLING_NOT_CONFIRMED 로 막고 그 문장을 보인다.
+ * [발송] 확인 창의 「같은 달 N장을 함께 보냅니다.」 — api 상세 sendTogetherCount(결정 기록 18, 발송과 같은 판정)가 2 이상일 때만, 아니면 null.
+ * 화면은 siblings 상태로 세지 않는다(모두 보낸 뒤 확정 취소 → 다시 확정하면 그 장만 간다).
  */
-export function sendTogetherCount(siblings: readonly Pick<PayslipSibling, "status">[]): number | null {
-  // 작성 중 · 검토 중인 장이 있으면 함께 보내지 못한다(api 422) — 「함께 보냅니다」라고 하지 않는다
-  if (siblings.some((s) => s.status === "DRAFTING" || s.status === "REVIEWING")) return null;
-  const confirmed = siblings.filter((s) => s.status === "CONFIRMED").length;
-  return confirmed >= 2 ? confirmed : null;
-}
+export const sendTogetherText = (sendTogetherCount: number): string | null =>
+  sendTogetherCount >= 2 ? `같은 달 ${sendTogetherCount}장을 함께 보냅니다.` : null;
 
 /**
  * 3.3% 스위치를 끄는가 — 고칠 수 없으면 늘 끈다. 4대보험 가입 근로계약이라 잠긴 장(isWithholdingLocked)은 꺼져 있으면 끄고(켤 수 없음), 켜진 채 남은
