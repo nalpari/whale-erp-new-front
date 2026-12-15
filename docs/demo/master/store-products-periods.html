@@ -208,7 +208,7 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .ga__labels > div { display: flex; flex-direction: column; justify-content: center; padding: 0 10px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--e-line); }
 .ga__labels > div small { font-size: 11px; font-weight: 400; color: var(--e-label); line-height: 1.4; }
 .ga__labels > div:first-child { background: var(--e-thead); font-weight: 400; color: #858b94; font-size: 12px; }
-/* 전체 흐름 띠(미니맵) - 1년을 한 줄에. 막대 색은 상태(진행 중 파랑 · 예정 연회청 · 종료 옅은 선 색 · 겹침 빨강), 회청 상자는 아래 달력이 보이는 구간 */
+/* 전체 흐름 띠(미니맵) - 1년을 한 줄에. 막대 색은 아래 카드와 같은 상태 바탕 · 테두리(진행 중 연한 파랑 · 예정 연한 노랑 · 종료 회색 · 겹침 빨강, 2026-12-15 사용자 지정), 회청 상자는 아래 달력이 보이는 구간 */
 .gm { display: grid; grid-template-columns: 92px minmax(0, 1fr); border-bottom: 1px solid var(--e-panel); }
 .gm__lbl { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 0 10px; font-size: 13px; color: #858b94; background: var(--e-thead); border-right: 1px solid var(--e-line); }
 .gm__track { padding: 24px 14px 10px; cursor: pointer; outline: 0; user-select: none; touch-action: none; min-width: 0; }
@@ -220,9 +220,9 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .gm__lane { position: relative; border-radius: 2px; background: var(--e-thead); min-height: 10px; }
 .gm__lane.has-base { background: var(--e-subtle); }
 .gm__bar { position: absolute; height: 10px; padding: 0; border: 0; border-radius: 2px; cursor: pointer; z-index: 2; }
-.gm__bar--now { background: var(--e-on); }
-.gm__bar--soon { background: var(--e-soft); }
-.gm__bar--end { background: var(--e-strong); }
+.gm__bar--now { background: var(--e-on-bg); box-sizing: border-box; border: 1px solid rgba(94, 140, 233, 0.55); }
+.gm__bar--soon { background: #fff6e5; box-sizing: border-box; border: 1px solid rgba(149, 96, 19, 0.3); }
+.gm__bar--end { background: var(--e-thead); box-sizing: border-box; border: 1px solid #b4bac4; } /* 띠 바탕(회색)에서 보이게 카드보다 진한 회색 테두리 */
 .gm__bar--bad { background: var(--e-off); }
 .gm__bar:hover, .gm__bar.is-sel { outline: 2px solid var(--e-brand); outline-offset: 1px; }
 .gm__now { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: var(--e-brand); pointer-events: none; z-index: 1; }
@@ -367,7 +367,10 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .ga__seg--none { color: var(--e-empty); font-weight: 400; }
 .ga__lg { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .ga__lg--base { background: var(--e-subtle); border: 1px solid #dfe3ea; }
-.ga__lg--per { background: #fff; border: 1px solid #dfe3ea; }
+/* 기간 카드 상태 - 카드 바탕 · 테두리와 같은 색(2026-12-15 사용자 지정) */
+.ga__lg--now { background: var(--e-on-bg); border: 1px solid rgba(94, 140, 233, 0.55); }
+.ga__lg--soon { background: #fff6e5; border: 1px solid rgba(149, 96, 19, 0.3); }
+.ga__lg--end { background: var(--e-thead); border: 1px solid var(--e-line); }
 .ga__lg--promo { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #7ea6f2, #5e8ce9); vertical-align: 1px; }
 .ga__lg--bad { background: repeating-linear-gradient(135deg, rgba(239, 99, 99, 0.35) 0 3px, #fff 3px 6px); border: 1px solid var(--e-off); }
 .spd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -834,7 +837,7 @@ function spCal(o) {
     root.innerHTML =
       '<div class="ga">' +
       '<div class="ga__tools"><button type="button" class="ga__nav" data-c-nav="-1" aria-label="앞으로">‹</button><button type="button" class="ga__nav" data-c-nav="1" aria-label="뒤로">›</button><button type="button" class="ga__today" data-c-today>오늘</button><span class="ga__range" data-c-range></span>' +
-      '<span class="ga__legend"><span><i class="ga__lg ga__lg--base"></i>기본</span><span><i class="ga__lg ga__lg--per"></i>기간</span><span><i class="ga__lg ga__lg--promo"></i>프로모션 날</span><span><i class="ga__lg ga__lg--bad"></i>겹침</span></span></div>' +
+      '<span class="ga__legend"><span><i class="ga__lg ga__lg--base"></i>기본</span><span><i class="ga__lg ga__lg--now"></i>진행 중</span><span><i class="ga__lg ga__lg--soon"></i>예정</span><span><i class="ga__lg ga__lg--end"></i>종료</span><span><i class="ga__lg ga__lg--promo"></i>프로모션 날</span><span><i class="ga__lg ga__lg--bad"></i>겹침</span></span></div>' +
       miniHtml(xs, bad) +
       '<div class="ga__wrap"><div class="ga__labels"><div style="height:53px">날짜</div><div style="height:131px">기본' + (ro ? "" : "<small>놓으면 기본이 바뀜</small>") + '</div><div style="height:' + (laneH + 1) + 'px">기간' + (ro ? "" : "<small>날짜 위에 놓기</small>") + "</div></div>" +
       '<div class="ga__scroll" data-c-scroll><div class="ga__canvas" style="width:' + W + 'px">' +
