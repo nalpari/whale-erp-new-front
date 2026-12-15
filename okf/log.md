@@ -2,6 +2,7 @@
 
 ## 2026-12-15
 
+* **Update**: [직원 정보 관리 화면 (구현)](/screens/staff-members.md) — api 커밋 3ba80a35 에서 `sendTogetherCount` 설명이 「(이 장 포함, PAY-25 · 결정 기록 18)」로 바뀌어 생성 타입을 다시 만듦(주석만 바뀜). 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
 * **Update**: [급여명세서](/screens/payslips.md) — PR #380 재영님 블로커(결정 기록 18): [발송] 확인창 「같은 달 N장을 함께 보냅니다.」를 api 상세 `sendTogetherCount` 가 2 이상일 때만 띄움(`sendTogetherText`), siblings 상태로 세던 클라이언트 `sendTogetherCount` 함수는 지움. api staryu 로 생성 타입을 다시 만듦. [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
 
 ## 2026-12-14
