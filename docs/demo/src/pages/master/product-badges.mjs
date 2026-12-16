@@ -91,7 +91,7 @@ export const render = ({ A, R }, { sample = "base", open } = {}) => {
 
   const main =
     `<main class="flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto rounded-[4px] border border-erp-panel-line bg-white p-[25px]">` +
-    `<p class="flex items-center gap-[6px] text-[13px] font-medium text-erp-ink">${GUIDE}등록한 활성 뱃지는 상품 등록 · 수정의 「상품 뱃지」에서 최대 ${BADGE_MAX}개까지 고르고, 고른 색으로 보입니다.</p>` +
+    `<p class="flex items-center gap-[6px] text-[13px] font-medium text-erp-ink">${GUIDE}등록한 활성 뱃지는 상품 등록 · 수정의 「상품 뱃지」에서 최대 ${BADGE_MAX}개(이미 단 비활성 뱃지 포함)까지 고르고, 고른 색으로 보입니다.</p>` +
     ui.listToolbar(list.length, `<div class="w-[80px] shrink-0">${ui.select(["50", "100"], { "aria-label": "페이지당 건수" })}</div>`) +
     `<div class="flex flex-1 flex-col">${tableHtml}</div>` +
     `<div class="pt-[14px]">${ui.pagination(A, 1, 1)}</div>` +
