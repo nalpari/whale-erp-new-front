@@ -1,20 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Checkbox, DataTable, FilterPanel, FilterSection, GuideNote, PageBar, SearchField, useAction, useToast, type Column } from "@/components/common";
+import { Button, DataTable, FilterPanel, FilterSection, GuideNote, PageBar, SearchField, useAction, useToast, type Column } from "@/components/common";
 import { ListBody, RowActive, StatusSection, unknownResult, useDialog, useListNavigation } from "@/components/base-info/parts";
 import { usePagePermission } from "@/components/site/session-gate";
-import { isChecked, KEYWORD_MAX, keywordOf, withChecked } from "@/lib/base-info-list";
-import { labelOf, type EnumValue } from "@/lib/enums";
+import { KEYWORD_MAX, keywordOf } from "@/lib/base-info-list";
 import { formatDate } from "@/lib/format";
 import type { ProductBadgeItem } from "@/lib/product-badges";
 import { changeProductBadgeActiveAction } from "./actions";
 import { BadgePill } from "./badge-pill";
 import { ProductBadgeDialog } from "./product-badge-dialog";
-import { BADGE_CLASSES, DEFAULT_QUERY, productBadgesHref, type ProductBadgesQuery } from "./product-badges-query";
+import { DEFAULT_QUERY, productBadgesHref, type ProductBadgesQuery } from "./product-badges-query";
 
 /** 왼쪽 필터 · 표. 등록 · 수정은 같은 팝업이고 명칭(뱃지)을 누르면 수정이 열린다. 버튼은 이 메뉴의 권한대로 보인다 */
-export function ProductBadgesView({ query, items, total, badgeClasses, empty }: { query: ProductBadgesQuery; items: ProductBadgeItem[]; total: number; badgeClasses: EnumValue[]; empty: string }) {
+export function ProductBadgesView({ query, items, total, empty }: { query: ProductBadgesQuery; items: ProductBadgeItem[]; total: number; empty: string }) {
   const can = usePagePermission();
   const toast = useToast();
   const { current, navigate } = useListNavigation(query, productBadgesHref);
@@ -31,7 +30,6 @@ export function ProductBadgesView({ query, items, total, badgeClasses, empty }: 
   };
 
   const columns: Column<ProductBadgeItem>[] = [
-    { header: "분류", width: "w-[110px]", cell: (item) => labelOf(badgeClasses, item.badgeClass) },
     {
       header: "명칭",
       align: "left",
@@ -81,23 +79,13 @@ export function ProductBadgesView({ query, items, total, badgeClasses, empty }: 
               onClear={() => filter({ keyword: "" })}
             />
           </FilterSection>
-          <FilterSection label="분류">
-            {BADGE_CLASSES.map((c) => (
-              <Checkbox
-                key={c}
-                label={labelOf(badgeClasses, c)}
-                checked={isChecked(current.badgeClass, c)}
-                onChange={(e) => filter({ badgeClass: withChecked(BADGE_CLASSES, current.badgeClass, c, e.target.checked) })}
-              />
-            ))}
-          </FilterSection>
           <StatusSection status={current.status} onChange={(status) => filter({ status })} last />
         </FilterPanel>
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-[12px] overflow-y-auto rounded-[4px] border border-erp-panel-line bg-white p-[25px] [&>:not([data-table-scroll])]:shrink-0">
-          <GuideNote>등록한 활성 뱃지는 상품 등록 · 수정의 「뱃지 표시」에서 고르고, 고른 색으로 보입니다.</GuideNote>
+          <GuideNote>등록한 활성 뱃지는 상품 등록 · 수정의 「상품 뱃지」에서 최대 3개까지 고르고, 고른 색으로 보입니다.</GuideNote>
           <ListBody query={current} total={total} navigate={navigate}>
-            <DataTable columns={columns} rows={items} rowKey={(item) => item.productBadgeId} empty={empty} scroll fillEmpty minWidth="min-w-[690px]" />
+            <DataTable columns={columns} rows={items} rowKey={(item) => item.productBadgeId} empty={empty} scroll fillEmpty minWidth="min-w-[580px]" />
           </ListBody>
         </main>
       </div>
@@ -107,7 +95,6 @@ export function ProductBadgesView({ query, items, total, badgeClasses, empty }: 
           key={dialog.key}
           open={dialog.open}
           productBadgeId={dialog.target}
-          badgeClasses={badgeClasses}
           canUpdate={can.update}
           canDelete={can.delete}
           onClose={dialog.hide}

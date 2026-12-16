@@ -1,15 +1,15 @@
 // 상품 뱃지 관리 데이터 접근(/product-badges). 근거 okf/master.md 「상품 뱃지」. 탭 BP 는 옵션 상품(option-products.ts)과 같다.
 // 단위 상품 API 가 생기기 전까지 isDeletable 은 늘 true 다.
+// 분류(badgeClass)는 2026-12-16 사용자 지정으로 없앴다. 생성한 타입에는 api 가 바뀌기 전 값이 남아 있어 여기서 뺀다 - api 반영 뒤 타입을 다시 만들면 Omit 을 지운다.
 import type { components } from "./api-types.generated";
 import { authHeaders, request, send } from "./api";
 
 type Schemas = components["schemas"];
-export type ProductBadgeClass = Schemas["ProductBadgeClass"];
-export type ProductBadgeItem = Schemas["ProductBadgeItemDto"];
-export type ProductBadgeList = Schemas["ProductBadgeListResponseDto"];
-export type ProductBadgeDetail = Schemas["ProductBadgeDetailResponseDto"];
-export type CreateProductBadgeInput = Schemas["CreateProductBadgeDto"];
-export type UpdateProductBadgeInput = Schemas["UpdateProductBadgeDto"];
+export type ProductBadgeItem = Omit<Schemas["ProductBadgeItemDto"], "badgeClass">;
+export type ProductBadgeList = Omit<Schemas["ProductBadgeListResponseDto"], "items"> & { items: ProductBadgeItem[] };
+export type ProductBadgeDetail = Omit<Schemas["ProductBadgeDetailResponseDto"], "badgeClass">;
+export type CreateProductBadgeInput = Omit<Schemas["CreateProductBadgeDto"], "badgeClass">;
+export type UpdateProductBadgeInput = Omit<Schemas["UpdateProductBadgeDto"], "badgeClass">;
 
 /** GET /product-badges - 쿼리는 product-badges-query.ts 가 만든다. 최근 등록이 위 */
 export async function getProductBadges(search: string): Promise<ProductBadgeList> {
