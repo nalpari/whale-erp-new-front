@@ -1,0 +1,70 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import type { ActionFailure, ActionResult } from "@/lib/api";
+import { isValidId } from "@/lib/base-info-list";
+import { changeProductListActive, createProductList, deleteProductList, renameProductList, setProductInList, updateProductListStores } from "@/lib/product-lists";
+import { saveFailure } from "../save-failure";
+
+// 상품 리스트 등록 · 이름 · 상태 · 담은 상품 · 적용 점포 · 삭제. 메뉴 권한과 값 검사는 api 가 한다 - server action 은 공개 엔드포인트라 id 범위만 다시 본다.
+
+const FEATURE = { feature: "상품 리스트" };
+const NOT_FOUND: ActionFailure = { ok: false, status: 404, message: "상품 리스트를 찾을 수 없습니다.", messages: ["상품 리스트를 찾을 수 없습니다."] };
+
+/** 화면을 새로 받는다. 무효화가 실패해도 저장은 끝났으므로 성공으로 돌려준다 */
+function refresh() {
+  try {
+    revalidatePath("/products", "layout");
+  } catch (error) {
+    console.error("상품 리스트 화면 갱신 실패", error);
+  }
+}
+
+async function save(id: number, what: string, work: () => Promise<void>): Promise<ActionResult> {
+  if (!isValidId(id)) return NOT_FOUND;
+  try {
+    await work();
+    refresh();
+    return { ok: true };
+  } catch (error) {
+    return saveFailure(error, what, { ...FEATURE, productListId: id });
+  }
+}
+
+export async function createProductListAction(name: string): Promise<ActionResult<{ productListId: number }>> {
+  try {
+    const productListId = await createProductList(name);
+    refresh();
+    return { ok: true, productListId };
+  } catch (error) {
+    return saveFailure(error, "등록", FEATURE);
+  }
+}
+
+export async function renameProductListAction(id: number, name: string, updatedAt: string): Promise<ActionResult> {
+  return save(id, "리스트명 저장", () => renameProductList(id, { name, updatedAt }));
+}
+
+export async function changeProductListActiveAction(id: number, isActive: boolean): Promise<ActionResult> {
+  return save(id, "상태 변경", () => changeProductListActive(id, isActive));
+}
+
+export async function setProductInListAction(id: number, productId: number, isIncluded: boolean): Promise<ActionResult> {
+  if (!isValidId(productId)) return { ok: false, status: 404, message: "상품을 찾을 수 없습니다.", messages: ["상품을 찾을 수 없습니다."] };
+  return save(id, isIncluded ? "상품 넣기" : "상품 빼기", () => setProductInList(id, productId, isIncluded));
+}
+
+export async function updateProductListStoresAction(id: number, storeIds: number[], updatedAt: string): Promise<ActionResult> {
+  return save(id, "적용 점포 저장", () => updateProductListStores(id, { storeIds, updatedAt }));
+}
+
+/** 삭제 - 화면은 새로 받지 않는다. 지운 상세가 다시 그려지면 찾을 수 없음이 되므로 부르는 쪽이 목록으로 옮긴다 */
+export async function deleteProductListAction(id: number): Promise<ActionResult> {
+  if (!isValidId(id)) return NOT_FOUND;
+  try {
+    await deleteProductList(id);
+    return { ok: true };
+  } catch (error) {
+    return saveFailure(error, "삭제", { ...FEATURE, productListId: id });
+  }
+}

@@ -1,0 +1,46 @@
+// 상품 리스트 데이터 접근(/products/lists). 근거 okf/master.md 「상품 리스트」 · 정책서 PL-16 ~ 19. 표준 상품 리스트는 목록에 나오지 않는다.
+import type { components } from "./api-types.generated";
+import { authHeaders, request, send } from "./api";
+
+type Schemas = components["schemas"];
+export type ProductListItem = Schemas["ProductListItemDto"];
+export type ProductListPage = Schemas["ProductListPageResponseDto"];
+export type ProductListDetail = Schemas["ProductListDetailResponseDto"];
+export type ProductInProductList = Schemas["ProductInProductListDto"];
+
+/** GET /products/lists - counts 는 조건과 무관한 탭 건수 */
+export async function getProductLists(search: string): Promise<ProductListPage> {
+  return request(`/products/lists?${search}`, { headers: await authHeaders() });
+}
+
+export async function getProductList(id: number): Promise<ProductListDetail> {
+  return request(`/products/lists/${id}`, { headers: await authHeaders() });
+}
+
+/** POST /products/lists - 늘 비활성으로 만든다 */
+export async function createProductList(name: string): Promise<number> {
+  return (await send<Schemas["CreateProductListResponseDto"]>("/products/lists", "POST", { name })).productListId;
+}
+
+export async function renameProductList(id: number, input: Schemas["UpdateProductListDto"]): Promise<void> {
+  await send(`/products/lists/${id}`, "PUT", input);
+}
+
+export async function changeProductListActive(id: number, isActive: boolean): Promise<void> {
+  await send(`/products/lists/${id}/active`, "PATCH", { isActive });
+}
+
+/** PUT · DELETE /products/lists/:id/products/:productId - 하나씩 넣고 뺀다(본문 없음). 빼면 그 리스트의 가격 · 카테고리 배정도 지워진다 */
+export async function setProductInList(id: number, productId: number, isIncluded: boolean): Promise<void> {
+  await send(`/products/lists/${id}/products/${productId}`, isIncluded ? "PUT" : "DELETE");
+}
+
+/** PUT /products/lists/:id/stores - 적용 점포 전체. 폐점한 점포의 적용은 보내지 않아도 남는다 */
+export async function updateProductListStores(id: number, input: Schemas["UpdateProductListStoresDto"]): Promise<void> {
+  await send(`/products/lists/${id}/stores`, "PUT", input);
+}
+
+/** DELETE /products/lists/:id - 적용 점포가 있으면(폐점 포함) 409 */
+export async function deleteProductList(id: number): Promise<void> {
+  await send(`/products/lists/${id}`, "DELETE");
+}
