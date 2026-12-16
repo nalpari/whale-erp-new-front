@@ -49,7 +49,12 @@ async function loadContract(contractId: number): Promise<ContractDetail | null> 
 /** [출퇴근 기록 보기] 미니창에 쓸 이 직원의 산정 기간 출퇴근 — 받지 못하면(권한 · 오류) null 이고 지금처럼 출퇴근 현황으로 옮기는 링크를 둔다 */
 async function loadAttendance(p: { storeId: number; staffMemberId: number; attendanceStartDate: string; attendanceEndDate: string }): Promise<PeriodAttendance["items"] | null> {
   try {
-    const res = await getPeriodAttendance(new URLSearchParams({ storeIds: String(p.storeId) }), p.attendanceStartDate, p.attendanceEndDate);
+    // 이 직원 · 이 점포만 받는다 — 점포 직원 전원의 한 달치를 받아 거르지 않게(2026-12-11 통합테스트 리뷰, 직원 상세 요약과 같은 조회)
+    const res = await getPeriodAttendance(
+      new URLSearchParams({ storeIds: String(p.storeId), staffMemberId: String(p.staffMemberId) }),
+      p.attendanceStartDate,
+      p.attendanceEndDate,
+    );
     return res.items.filter((i) => i.staffMemberId === p.staffMemberId);
   } catch (error) {
     unstable_rethrow(error);

@@ -310,7 +310,7 @@ const OPTIONAL_EARNINGS = new Set(ADDABLE_EARNINGS);
 
 type PreviewLine = { key: number; name: string; amount: number };
 /** 명세서 「계산 방법」 표 한 줄 — 항목 · 산출식 · 금액 */
-type CalcRow = { key: number; name: string; formula: string; amount: number };
+type CalculationRow = { key: number; name: string; formula: string; amount: number };
 
 const previewWon = (n: number) => `${formatAmount(n)} 원`;
 
@@ -326,7 +326,7 @@ function PayslipPreview({
   deductions,
   totals,
   workTable,
-  calcRows,
+  calculationRows,
 }: {
   title: string;
   sub: string;
@@ -336,7 +336,7 @@ function PayslipPreview({
   /** 파트타이머의 일자별 근무 내역 표(없으면 null) — 지급 · 공제 표 위 */
   workTable?: ReactNode;
   /** 「계산 방법」 표 줄 — 지급 · 공제 표 아래(근로기준법 시행령 제27조의2) */
-  calcRows: CalcRow[];
+  calculationRows: CalculationRow[];
 }) {
   const rows = Math.max(earnings.length, deductions.length, 1);
   // 검토 화면 지급 · 공제 상자와 같은 색 — 바깥 연회청(erp-brand-soft) 테두리, 머리 · 합계 줄 표 머리 바탕에 #c9d1de 선, 실지급액은 짙은 줄(erp-nav) 흰 글자(2026-12-11 통합테스트 사용자 지정)
@@ -410,7 +410,7 @@ function PayslipPreview({
       </div>
       {/* 계산 방법 — 지급 · 공제 표보다 한 단계 가볍게: 옅은 바깥 선(표 선 색) · 머리는 바탕 없이 13px 회색 + 아래 선 하나, 줄 사이 가로선 없이 26px 줄 ·
           13px(2026-12-11 통합테스트 사용자 지정 — 지급 · 공제 표와 같은 진한 선 · 34px 줄은 너무 강조돼 보였다). 항목(150) · 산출식(남는 폭) · 금액(130) */}
-      {calcRows.length > 0 && (
+      {calculationRows.length > 0 && (
         // 영역을 통으로 흐린 회색(표 머리 바탕 #f8f9fb, 두 바탕 규칙의 둘째 색) 상자로 감싼다 — 지급 · 공제 표와 갈리고 참고 영역으로 읽힌다(2026-12-11 통합테스트 사용자 지정)
         // 상자 테두리는 표 선 색(#e9edf5) 1px, 제목 앞에 당구장 표시 「※」(같은 날 사용자 지정)
         <div className="flex flex-col gap-[6px] rounded-[4px] border border-erp-thead-line bg-erp-thead-bg px-[16px] py-[12px]">
@@ -435,7 +435,7 @@ function PayslipPreview({
               </tr>
             </thead>
             <tbody className="[&>tr:first-child>td]:pt-[4px]">
-              {calcRows.map((r) => (
+              {calculationRows.map((r) => (
                 <tr key={r.key} className="h-[24px]">
                   <td className="px-[10px] text-left text-erp-label">{r.name}</td>
                   <td className="px-[10px] text-left tabular-nums">{r.formula}</td>
@@ -565,13 +565,13 @@ let taxRecalculatedFor: number | null = null;
 
 /** 가산 스위치를 바꿨을 때 연장근로수당 — api repriceOvertime 과 같은 식: 날마다 연장 분 × 시급 × 배율(1.5 · 1) 반올림, 앞 달 근무 연장 가산은 켤 때 주마다 분 × 시급 × 0.5 반올림 */
 function repricedOvertime(b: NonNullable<PayslipDetail["workBreakdown"]>, premium: boolean): number {
-  const [num, den] = premium ? [3, 2] : [1, 1];
+  const [numerator, denominator] = premium ? [3, 2] : [1, 1];
   return b.weeks.reduce(
     (total, w) =>
       total +
-      w.days.reduce((t, d) => t + Math.round((d.overtimeMinutes * d.hourlyWage * num) / (60 * den)), 0) +
+      w.days.reduce((t, d) => t + Math.round((d.overtimeMinutes * d.hourlyWage * numerator) / (60 * denominator)), 0) +
       (w.priorMonthOvertimeMinutes > 0 && w.priorMonthOvertimeHourlyWage !== null
-        ? Math.round((w.priorMonthOvertimeMinutes * w.priorMonthOvertimeHourlyWage * (num - den)) / (60 * den))
+        ? Math.round((w.priorMonthOvertimeMinutes * w.priorMonthOvertimeHourlyWage * (numerator - denominator)) / (60 * denominator))
         : 0),
     0,
   );
@@ -871,10 +871,12 @@ export function PayslipReview({
     if (now === null || Number.isNaN(now) || now === item.calculatedAmount) return undefined;
     const calculated = item.calculatedAmount;
     // 5인 이상 스위치를 바꾸고 저장 전이면 연장근로수당의 계산값도 새 배율로 보인다 — 「원래 맞는 금액」을 묻는 자리라 바뀐 배율 기준이어야 한다(2026-12-11 통합테스트 사용자 지정).
-    // [되돌리기]는 저장된 계산값을 넣는다 — 그러면 위 미리 셈(overtimePendingPreview)이 새 배율 금액을 보인다
+    // [되돌리기]는 저장된 계산값을 넣는다 — 그러면 위 미리 셈(overtimePendingPreview)이 새 배율 금액을 보인다. 그 금액과 같게 같은 식으로 센다(2026-12-11 통합테스트 리뷰)
     const amount =
       item.itemCode === "OVERTIME_PAY" && premium !== payslip.isPremiumApplied
-        ? Math.round((calculated * (premium ? 3 : 2)) / (payslip.isPremiumApplied ? 3 : 2))
+        ? payslip.workBreakdown
+          ? repricedOvertime(payslip.workBreakdown, premium)
+          : Math.round((calculated * (premium ? 3 : 2)) / (payslip.isPremiumApplied ? 3 : 2))
         : calculated;
     return { amount, onClick: () => setText(item.payslipItemId, formatAmount(calculated)) };
   };
@@ -937,8 +939,8 @@ export function PayslipReview({
   // 일자별 표가 있고 한 달 시급이 하나 · 칸이 계산값과 같을 때만. 시급이 둘 이상이면 api 식, 칸을 고쳤으면 「직접 입력 · 계산값 N 되돌리기」(systemReset)
   // 시간 · 시급 · 배율을 곱한 값이 금액과 꼭 같을 때만 식, 아니면(앞 달 근무 연장 가산 · 날마다 반올림) 「일자별 근무 내역 합계」(exactFormula, 2026-12-11 통합테스트 리뷰)
   const overtimeFormula = (amount: number, isPremium: boolean) => {
-    const calc = workBreakdown?.rows.find((r) => r.key === "month/overtime")?.calc;
-    return calc ? (exactFormula(calc.minutes, calc.wage, amount, isPremium ? 1.5 : 1) ?? WORK_TABLE_SUM) : null;
+    const calculation = workBreakdown?.rows.find((r) => r.key === "month/overtime")?.calculation;
+    return calculation ? (exactFormula(calculation.minutes, calculation.wage, amount, isPremium ? 1.5 : 1) ?? WORK_TABLE_SUM) : null;
   };
   const overtimeShort = (item: PayslipItem) => {
     // 저장된 고친 값(adjustedAmount)이 있어도 칸을 계산값으로 되돌렸으면 이 식 — 저장된 「직접 입력 · 고침」 글자가 남지 않게
@@ -961,8 +963,8 @@ export function PayslipReview({
   // 명세서 「계산 방법」 표 — 근로기준법 시행령 제27조의2(항목별 계산방법 · 연장 · 야간 · 휴일근로 시간 수). 미리보기 · 직원 앱 · PDF 가 같은 줄이다(2026-12-11 통합테스트 사용자 지정).
   // 시스템 계산 항목은 식, 사장님이 고친 금액 · 직접 입력하는 야간 · 휴일근로수당은 시간 + 「사업장 지급 금액」(공제는 「사업장 공제 금액」) — 「직접 입력」은 직원이 알아듣기 어려웠다.
   // 상여 · 비과세 수당 · 4대보험처럼 식이 없는 줄은 두지 않는다
-  const calcRows = (() => {
-    const out: CalcRow[] = [];
+  const calculationRows = (() => {
+    const out: CalculationRow[] = [];
     const now = (i: PayslipItem) => parseAmount(texts.get(i.payslipItemId) ?? "");
     const month = (key: string) => workBreakdown?.rows.find((r) => r.key === key);
     const paid = (minutes: number | null | undefined) => (minutes ? `${workHoursText(minutes)} · 사업장 지급 금액` : "사업장 지급 금액");
@@ -975,8 +977,8 @@ export function PayslipReview({
         formula =
           amount !== i.calculatedAmount
             ? "사업장 지급 금액"
-            : r?.calc
-              ? (exactFormula(r.calc.minutes, r.calc.wage, amount) ?? WORK_TABLE_SUM)
+            : r?.calculation
+              ? (exactFormula(r.calculation.minutes, r.calculation.wage, amount) ?? WORK_TABLE_SUM)
               : i.calculationText;
       } else if (i.itemCode === "OVERTIME_PAY") {
         formula =
@@ -1408,7 +1410,7 @@ export function PayslipReview({
                     // 표 달 합계 줄(기본급 · 주휴수당)을 그대로 — 표가 지급 항목과 같은 이름 · 시간으로 나뉘었다(2026-12-11 통합테스트 사용자 지정).
                     // 식은 시간 × 시급이 금액과 꼭 같을 때만, 아니면 시간만(exactFormula)
                     const amount = Number(r.amount.replace(/[^\d]/g, "")) || 0;
-                    const formula = (r.calc && exactFormula(r.calc.minutes, r.calc.wage, amount)) ?? r.hours;
+                    const formula = (r.calculation && exactFormula(r.calculation.minutes, r.calculation.wage, amount)) ?? r.hours;
                     return <SumRow key={r.key} label={r.label} formula={formula} amount={formatAmount(amount)} />;
                   })}
                   {lines.map((i) =>
@@ -1715,7 +1717,7 @@ export function PayslipReview({
           deductions={previewLines([...basicDeductions, ...shown.filter((i) => i.itemCategory === "ADDITIONAL")])}
           totals={totals}
           workTable={workBreakdownTable}
-          calcRows={calcRows}
+          calculationRows={calculationRows}
         />
       </FloatingCard>
     </>

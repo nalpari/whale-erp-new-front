@@ -93,9 +93,9 @@ test("주마다 날짜 줄 → 주간 소계 → 주휴 수당 → 주간 소계
     { key: "2026-11-30/subtotal", kind: "summary", date: "", weekday: "", label: "주간 소계", note: null, hours: "14.5 h", wage: "", amount: "146,438 원" },
     { key: "2026-11-30/holiday", kind: "summary", date: "", weekday: "", label: "주휴 수당", note: null, hours: "2.7 h", wage: "10,030 원", amount: "27,081 원" },
     { key: "2026-11-30/total", kind: "summary", date: "", weekday: "", label: "주간 소계(주휴 포함)", note: null, hours: "17.2 h", wage: "", amount: "173,519 원" },
-    { key: "month/work", kind: "summary", date: "", weekday: "", label: "기본급", note: null, hours: "13.5 h", wage: "10,030 원", amount: "135,405 원", calc: { minutes: 810, wage: 10_030, amount: 135_405 } },
-    { key: "month/overtime", kind: "summary", date: "", weekday: "", label: "연장근로수당", note: null, hours: "1 h", wage: "", amount: "11,033 원", calc: { minutes: 60, wage: 10_030, amount: 11_033 } },
-    { key: "month/holiday", kind: "summary", date: "", weekday: "", label: "주휴수당", note: null, hours: "2.7 h", wage: "10,030 원", amount: "27,081 원", calc: { minutes: 162, wage: 10_030, amount: 27_081 } },
+    { key: "month/work", kind: "summary", date: "", weekday: "", label: "기본급", note: null, hours: "13.5 h", wage: "10,030 원", amount: "135,405 원", calculation: { minutes: 810, wage: 10_030, amount: 135_405 } },
+    { key: "month/overtime", kind: "summary", date: "", weekday: "", label: "연장근로수당", note: null, hours: "1 h", wage: "", amount: "11,033 원", calculation: { minutes: 60, wage: 10_030, amount: 11_033 } },
+    { key: "month/holiday", kind: "summary", date: "", weekday: "", label: "주휴수당", note: null, hours: "2.7 h", wage: "10,030 원", amount: "27,081 원", calculation: { minutes: 162, wage: 10_030, amount: 27_081 } },
     { key: "total", kind: "summary", date: "", weekday: "", label: "급여 소계", note: null, hours: "17.2 h", wage: "10,030 원", amount: "173,519 원" },
   ]);
 });

@@ -19,7 +19,7 @@ export type WorkBreakdownRow = {
   wage: string;
   amount: string;
   /** 한 달 합계 줄(기본급 · 연장근로수당 · 주휴수당)만 — 계산 방법 식을 셀 분 · 시급(한 달에 하나일 때만) · 출퇴근으로 셈한 금액 */
-  calc?: { minutes: number; wage: number | null; amount: number };
+  calculation?: { minutes: number; wage: number | null; amount: number };
 };
 
 /** 표 안 시간 글자 — 근로계약 소정근로시간 표(detail-format.ts hoursText)와 같은 「8 h」 · 「6.5 h」 · 「7.83 h」. 지급 항목의 「7시간 50분」과 다르다 */
@@ -199,18 +199,18 @@ export function workBreakdownRows(
   const holidayAmount = sum((w) => w.weeklyHolidayAmount);
   rows.push({
     ...summary("month/work", "기본급", workHoursText(workMinutes - overtimeMinutes), single(dayWages), won(baseAmount)),
-    calc: { minutes: workMinutes - overtimeMinutes, wage: one(dayWages), amount: baseAmount },
+    calculation: { minutes: workMinutes - overtimeMinutes, wage: one(dayWages), amount: baseAmount },
   });
   // 연장 시간에는 앞 달 날 연장 가산 시간도 더한다 — 금액에 들어 있어서. 시급은 배율이 섞여 비운다
   if (overtimeMinutes > 0 || overtimeAmount > 0)
     rows.push({
       ...summary("month/overtime", "연장근로수당", workHoursText(overtimeMinutes + sum((w) => w.priorMonthOvertimeMinutes)), "", won(overtimeAmount)),
       // 식은 이 달 날 연장만 센다 — 앞 달 근무 연장 가산이 섞이면 금액이 맞지 않아 식 대신 「일자별 근무 내역 합계」가 된다
-      calc: { minutes: overtimeMinutes, wage: one(dayWages), amount: overtimeAmount },
+      calculation: { minutes: overtimeMinutes, wage: one(dayWages), amount: overtimeAmount },
     });
   rows.push({
     ...summary("month/holiday", "주휴수당", workHoursText(holidayMinutes), single(holidayWages), won(holidayAmount)),
-    calc: { minutes: holidayMinutes, wage: one(holidayWages), amount: holidayAmount },
+    calculation: { minutes: holidayMinutes, wage: one(holidayWages), amount: holidayAmount },
   });
   rows.push(summary("total", "급여 소계", workHoursText(workMinutes + holidayMinutes), single([...dayWages, ...holidayWages]), won(b.totalAmount)));
   return rows;
