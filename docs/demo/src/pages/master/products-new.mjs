@@ -3,7 +3,7 @@
 // 오른쪽에 스크롤을 따라오는 입력 진행 · 주문 화면 미리보기를 둔다. 취소 · 저장은 다른 등록 화면처럼 묶음 제목 줄 오른쪽이다(시설물 등록과 같다).
 // render 의 mode: "create"(등록) · "edit"(수정 — ?edit=act|set), sample: "single"(바닐라 크림 콜드브루 입력 중) · "act"(아메리카노 PD000001) · "set"(세트 PD000012),
 // errors: [저장]을 눌러 필수 칸이 걸린 견본(products-new-error.mjs) — 걸린 칸 바로 아래 빨간 문구만, 알럿 · 띠 없음.
-// 근거: PL-10 ~ 15(상품 · 과세 · 새 상품 비활성), PL-20 ~ 22(표준 카테고리 배정), PL-44 ~ 47(옵션 SET · 세트 연결 상품).
+// 근거: PL-10 ~ 15(상품 · 과세 · 새 상품 비활성), PL-20 ~ 22(표준 카테고리 배정), PL-44 ~ 47(옵션 SET · 세트 연결 상품), PL-48(상품 뱃지).
 // 목업과 다른 점: 미사용 2단계 카테고리는 고를 수 없다(사용자 지정). 도움말 · 설명 문구와 단계 번호는 두지 않는다(사용자 지정) — 상품 뱃지 도움말 · 대상 점포 안내만 둔다.
 // 2026-12-09 기초정보 회의: 노출 순서 칸을 없앴다(카테고리 정보 관리의 배정 상품 순서로 정한다).
 // 2026-12-15 사용자 지정: 「마케팅 표시」 · 「온도」를 「상품 뱃지」(2026-12-16 이름 확정, 전 「뱃지 표시」) 한 칸으로 합쳤다. 값은 공통코드가 아니라 상품 뱃지 관리(product-badges)에서 BP 가 등록한
@@ -211,7 +211,7 @@ const fold = (title, hint, body, { attr = "", inner = "" } = {}) =>
   `<span class="h-[11px] w-px shrink-0 bg-[#d9d9d9]"></span><span class="min-w-0 truncate text-[13px] text-erp-label"${inner}>${hint}</span>` +
   `<span class="ml-auto shrink-0 text-[13px] font-medium text-erp-label group-open/fold:hidden">펼치기</span><span class="ml-auto hidden shrink-0 text-[13px] font-medium text-erp-label group-open/fold:inline">접기</span>${chevron}</summary>` +
   `<div class="mt-[10px] flex flex-col gap-[18px] rounded-[2px] border border-erp-panel-line bg-white px-[16px] py-[20px]">${body}</div></details>`;
-// 뱃지 고르기 버튼 — 늘 그 뱃지 색(글자 · 테두리 · 옅은 바탕)이고, 고르지 않으면 흐리게(40%), 고르면 또렷하게 앞에 체크를 붙인다(2026-12-15 사용자 지정)
+// 뱃지 고르기 버튼 - 바탕 · 테두리는 그 뱃지 색, 글자는 흰색이고, 고르지 않으면 흐리게(40%), 고르면 또렷하게 앞에 체크를 붙인다(2026-12-15 사용자 지정)
 const CHECK = `<svg viewBox="0 0 12 12" aria-hidden="true" class="hidden size-[11px] shrink-0 group-aria-pressed:block"><path d="M2.5 6.2l2.3 2.3 4.7-4.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const badgePick = ([code, name, color, on], picked, full) =>
   `<button type="button" aria-pressed="${picked}" data-badge="${code}" data-name="${name}" data-color="${color}"${on ? "" : ' title="비활성 뱃지 - 새로 고를 수 없습니다"'}${full && !picked ? ' aria-disabled="true"' : ""} class="group inline-flex h-[28px] items-center gap-[4px] rounded-full border px-[12px] text-[13px] font-semibold opacity-40 transition-opacity duration-150 ease-out hover:opacity-75 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-pressed:opacity-100" style="${badgeStyle(color)}">${CHECK}${name}${on ? "" : ' <span class="text-[12px] font-normal">(비활성)</span>'}</button>`;
