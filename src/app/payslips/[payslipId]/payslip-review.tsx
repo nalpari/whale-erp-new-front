@@ -948,6 +948,15 @@ export function PayslipReview({
     if (parseAmount(texts.get(item.payslipItemId) ?? "") !== item.calculatedAmount) return null;
     return overtimeFormula(item.calculatedAmount, payslip.isPremiumApplied);
   };
+  // 가산을 바꿔도 지키는 연장근로수당 — api 와 같은 기준: 지금 칸 값이 저장된 금액과 다르거나(이번에 고침) 앞서 고쳐 둔 값이 있다. 저장된 값만 보면
+  // 저장 전에 칸을 고쳤을 때 안내와 결과가 어긋난다(PR #137 리뷰).
+  // 아래 계산 방법 줄(calculationRows — 그리는 중에 바로 셈한다)이 overtimePending 으로 읽으니 그보다 위에 둔다 — 아래에 두면 스위치를 바꾸자마자 화면이 깨졌다(PR #386 리뷰)
+  const overtimeItem = payslip.items.find((i) => i.itemCode === "OVERTIME_PAY");
+  const overtimeText = overtimeItem ? parseAmount(rawTexts.get(overtimeItem.payslipItemId) ?? "") : null;
+  const keptOvertime =
+    overtimeItem && overtimeText !== null && !Number.isNaN(overtimeText) && overtimeText !== overtimeItem.calculatedAmount
+      ? overtimeText
+      : null;
   const overtimePending = (item: PayslipItem) => {
     if (keptOvertime !== null) return "직접 고친 금액이라 임시저장해도 그대로 둡니다";
     return (overtimePendingPreview !== null ? overtimeFormula(overtimePendingPreview, premium) : null) ?? `${workHoursText(item.workMinutes ?? 0)} × ${premium ? "1.5배" : "1배"}`;
@@ -1030,14 +1039,6 @@ export function PayslipReview({
         : `임시저장하면 연장근로수당을 ${times}로 다시 계산합니다.`,
     );
   };
-  // 가산을 바꿔도 지키는 연장근로수당 — api 와 같은 기준: 지금 칸 값이 저장된 금액과 다르거나(이번에 고침) 앞서 고쳐 둔 값이 있다. 저장된 값만 보면
-  // 저장 전에 칸을 고쳤을 때 안내와 결과가 어긋난다(PR #137 리뷰)
-  const overtimeItem = payslip.items.find((i) => i.itemCode === "OVERTIME_PAY");
-  const overtimeText = overtimeItem ? parseAmount(rawTexts.get(overtimeItem.payslipItemId) ?? "") : null;
-  const keptOvertime =
-    overtimeItem && overtimeText !== null && !Number.isNaN(overtimeText) && overtimeText !== overtimeItem.calculatedAmount
-      ? overtimeText
-      : null;
 
   /** api 를 부르고, 성공하면 확인창을 닫고 알린 뒤 상세를 다시 받는다. 실패하면 확인창에 남기고(onFail 이 있으면 부르고), 결과를 모르면 상세도 다시 받는다. */
   const run = (call: () => Promise<{ ok: true } | EditFailure>, done: string, onFail?: () => void) =>
