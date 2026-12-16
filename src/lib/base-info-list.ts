@@ -61,7 +61,7 @@ export function parseBaseInfoQuery(raw: RawSearch): BaseInfoListQuery {
 /** 검색어 정리 - 앞뒤 공백을 떼고 api 한도로 자른다 */
 export const keywordOf = (value: string) => value.trim().slice(0, KEYWORD_MAX).trim();
 
-/** 화면 주소에 싣는다 - 기본값은 뺀다. 화면마다 다른 조건(분류 · 즐겨찾기만 등)은 extra 로 */
+/** 화면 주소에 싣는다 - 기본값은 뺀다. 화면마다 다른 조건(즐겨찾기만 등)은 extra 로 */
 export function baseInfoHref(path: string, q: BaseInfoListQuery, extra: Record<string, string | undefined> = {}): string {
   const params = new URLSearchParams();
   if (q.keyword) params.set("keyword", q.keyword);

@@ -4,7 +4,6 @@ import type { components } from "./api-types.generated";
 import { authHeaders, request, send } from "./api";
 
 type Schemas = components["schemas"];
-export type ProductBadgeClass = Schemas["ProductBadgeClass"];
 export type ProductBadgeItem = Schemas["ProductBadgeItemDto"];
 export type ProductBadgeList = Schemas["ProductBadgeListResponseDto"];
 export type ProductBadgeDetail = Schemas["ProductBadgeDetailResponseDto"];
