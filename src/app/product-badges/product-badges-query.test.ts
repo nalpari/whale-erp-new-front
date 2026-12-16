@@ -18,8 +18,7 @@ test("주소와 조건이 서로 오간다", () => {
 });
 
 test("명칭 중복 409 만 명칭 칸으로 보낸다", () => {
-  // 뒤의 것은 분류가 있던 옛 api 문구 - api 전환이 끝나면 지운다
-  for (const message of ["이미 있는 명칭입니다(NEW).", "이미 있는 명칭입니다(마케팅 · NEW)."]) assert.equal(isNameTaken({ status: 409, message }), true);
+  assert.equal(isNameTaken({ status: 409, message: "이미 있는 명칭입니다(NEW)." }), true);
   assert.equal(isNameTaken({ status: 409, message: "다른 관리자가 먼저 수정했습니다. 최신 정보를 불러온 뒤 다시 저장해 주세요." }), false);
   assert.equal(isNameTaken({ message: "이미 있는 명칭입니다" }), false);
 });
