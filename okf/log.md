@@ -2,6 +2,7 @@
 
 ## 2026-12-16
 
+* **Update**: [점포 관리](/stores.md) - SNS URL(점포마다 1개)과 점포 공지(점포 상세에서 등록 · 수정 · 삭제, 1건 · 200자 · 기간과 내용 필수 · 변경이력 남김) 정책을 더하고 「점포 공지는 보류」를 없앴다(사용자 결정, 목업 · 데모 · ERD · 명세 S-STRINF · S-AGGZZG 반영, 앱 · api 는 아직).
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) - 옵션 상품 · 상품 뱃지 화면 리뷰 반영: 저장에 실패한 팝업을 닫으면 목록을 새로 받고, api 가 불안정할 때(5xx · 끊김)는 화면을 다시 그리지 않아 열린 팝업의 입력을 지킨다. 상태를 바꾸는 동안에도 즐겨찾기 순서를 잠근다. api 는 main 에 병합됐다(api #362).
 * **Update**: [기초정보관리](/master.md) · [Whale ERP Frontend](/whale-erp-front.md) - 옵션 상품 관리(`/option-products`) · 상품 뱃지 관리(`/product-badges`) 화면 코드를 더했다. api 는 altaria 브랜치 계약 기준이고 공용 DB 적용 전이다.
 * **Update**: [기초정보관리](/master.md) - BP 가 생길 때 기본 상품 뱃지 다섯(NEW · BEST · EVENT · HOT · ICED)을 미리 등록하고 색을 정했다(사용자 지정 - HOT 빨강 · ICED 파랑, 나머지 제안). 「상품 뱃지」 절이 상품 규칙 줄 사이에 끼어 있던 것도 제자리로 옮겼다.
