@@ -131,6 +131,46 @@ export const productTabs = (R, active) =>
     active,
   );
 
+// ── 상품 뱃지 — 상품 뱃지 관리 · 상품 등록 · 상세가 모두 이 값을 쓴다(2026-12-15 사용자 지정).
+// 전엔 상품 등록의 「마케팅 표시」 · 「온도」가 공통코드(PRODUCT_MARKETING · PRODUCT_TEMPERATURE)에서 값을 받았다. 이제 BP 가 상품 뱃지 관리에서
+// 분류(마케팅 · 속성) · 명칭 · 색상 · 활성 여부로 등록하고, 상품 등록은 「뱃지 표시」 한 칸에서 활성 뱃지를 고른다 — 카페가 아닌 업종도 제 뱃지를 쓴다.
+// 색상은 256색 중 하나다. 뱃지는 고른 색을 바탕 · 테두리에 칠하고 글자는 흰색이다(2026-12-15 사용자 지정, 픽업오더 Figma 뱃지) — 「색은 상태다」 규칙의 예외(뱃지 색은 BP 가 정한다).
+// 줄: 코드(화면에는 보이지 않는다) · 분류 · 명칭 · 색상 · 활성 · 최종수정
+export const BADGE_CLASSES = [
+  ["MARKETING", "마케팅"],
+  ["ATTRIBUTE", "속성"],
+];
+export const BADGES = [
+  ["BG000001", "MARKETING", "NEW", "#00af5f", true, "2026-12-01"],
+  ["BG000002", "MARKETING", "BEST", "#d70000", true, "2026-12-01"],
+  ["BG000003", "MARKETING", "EVENT", "#af5fd7", true, "2026-12-01"],
+  ["BG000004", "ATTRIBUTE", "HOT", "#ff5f00", true, "2026-12-01"],
+  ["BG000005", "ATTRIBUTE", "ICED", "#0087d7", true, "2026-12-01"],
+  ["BG000006", "ATTRIBUTE", "디카페인", "#875f00", true, "2026-12-03"],
+  ["BG000007", "MARKETING", "시즌 한정", "#ff8700", false, "2026-12-05"],
+];
+export const badgeOf = (code) => BADGES.find((b) => b[0] === code);
+export const badgeClassName = (cls) => BADGE_CLASSES.find((c) => c[0] === cls)?.[1] ?? cls;
+// 상품에 단 뱃지 — 고른 순서(분류 · 등록 순)
+export const PRODUCT_BADGES = {
+  PD000001: ["BG000002", "BG000004", "BG000005"],
+  PD000002: ["BG000002", "BG000004", "BG000005"],
+  PD000004: ["BG000005"],
+  PD000009: ["BG000005"],
+  PD000010: ["BG000004"],
+  PD000011: ["BG000001"],
+};
+// 뱃지를 단 상품 이름(코드 순) — 상품 뱃지 관리의 「쓰는 상품」 · 삭제 막기
+export const badgeUses = (code) =>
+  Object.keys(PRODUCT_BADGES)
+    .sort()
+    .filter((p) => PRODUCT_BADGES[p].includes(code))
+    .map((p) => productOf(p)[1]);
+// 뱃지 모양 — 바탕 · 테두리는 고른 색, 글자는 흰색, 알약형(2026-12-15 사용자 지정 — 픽업오더 Figma 뱃지)
+export const badgeStyle = (hex) => `color:#fff;border-color:${hex};background-color:${hex}`;
+export const badgeTag = (name, hex) =>
+  `<span class="inline-flex h-[22px] shrink-0 items-center rounded-full border px-[8px] text-[12px] font-semibold whitespace-nowrap" style="${badgeStyle(hex)}">${name}</span>`;
+
 // ── 옵션 상품과 상품별 옵션 SET — 상품 등록 · 상세 · 옵션 상품 관리가 모두 이 값을 쓴다(2026-11-30 사용자 지정).
 // 옵션 상품 관리의 「쓰는 단위 상품」은 따로 적지 않고 아래 상품 옵션에서 거꾸로 센다 — 화면끼리 숫자가 어긋나지 않게.
 // 옵션 상품. 줄: 이름 · 코드 · 기본 추가 가격 · 활성 · 최종수정

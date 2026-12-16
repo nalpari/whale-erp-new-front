@@ -10,7 +10,7 @@ import * as x from "../../extra.mjs";
 import * as c from "../../config-parts.mjs";
 import { erpHeader } from "../../site.mjs";
 import { blocked, noticeBand } from "../../store-parts.mjs";
-import { PRICE_LISTS, categoriesOf, categoryOff, href, nil, productOf, priceHref, productHref, productListHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won, PRODUCT_OPTIONS, SET_OPTIONS, optionOf } from "../../master-parts.mjs";
+import { PRICE_LISTS, PRODUCT_BADGES, badgeOf, badgeTag, categoriesOf, categoryOff, href, nil, productOf, priceHref, productHref, productListHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won, PRODUCT_OPTIONS, SET_OPTIONS, optionOf } from "../../master-parts.mjs";
 import * as m from "../../master-product-parts.mjs";
 
 // 옵션 줄: [옵션 상품명, 옵션 코드, 추가 가격, 최대 수량(0 = 수량 선택 없음), 기본 선택(수량 옵션은 기본 수량, 0 = 아님), 사용]
@@ -21,7 +21,7 @@ const setsOf = (code) => (PRODUCT_OPTIONS[code] ?? []).map(toSet);
 const AMERICANO = {
   name: "아메리카노", code: "PD000001", on: true, type: "단일 상품", price: 3000, cat: "커피 › 에스프레소", cats: categoriesOf(productOf("PD000001")),
   lcat: [["기본 카테고리", "커피 › 아메리카노"], ["여름 카테고리", "아이스 커피 › 아메리카노"]],
-  mkt: "BEST", temp: "HOT · ICED", tax: "과세 (부가세 포함)", order: 1, img: ["americano.jpg", "120KB"],
+  tax: "과세 (부가세 포함)", order: 1, img: ["americano.jpg", "120KB"],
   desc: "에스프레소에 물을 더한 깔끔한 기본 커피입니다.", ml: "영어 Americano · 중국어 간체 美式咖啡 · 중국어 번체 美式咖啡 · 일본어 アメリカーノ",
   created: "2026-10-02 10:00 · 정하윤", updated: "2026-11-05 15:40 · 정하윤",
   // 가격 리스트 id → 이 상품의 가격(null 은 빈 칸 — 표준가격이 적용된다)
@@ -33,15 +33,15 @@ const SAMPLES = {
   act: AMERICANO,
   off: { ...AMERICANO, on: false, updated: "2026-11-18 09:10 · 정하윤" },
   never: {
-    name: "딸기라떼", code: "PD000009", on: false, type: "단일 상품", price: 5500, cat: "논커피 › 시즌", catOff: true, lcat: [], mkt: "", temp: "ICED", tax: "과세 (부가세 포함)", order: 9, img: null,
+    name: "딸기라떼", code: "PD000009", on: false, type: "단일 상품", price: 5500, cat: "논커피 › 시즌", catOff: true, lcat: [], tax: "과세 (부가세 포함)", order: 9, img: null,
     desc: "딸기 과육을 넣은 시즌 라떼입니다.", ml: "", created: "2026-11-02 11:20 · 정하윤", updated: "", prices: [], bundles: [], lists: [], stores: [], picked: [], del: true,
   },
   was: {
-    name: "시즌 밤라떼", code: "PD000010", on: false, type: "단일 상품", price: 5000, cat: "", lcat: [], mkt: "", temp: "HOT", tax: "과세 (부가세 포함)", order: 10, img: null,
+    name: "시즌 밤라떼", code: "PD000010", on: false, type: "단일 상품", price: 5000, cat: "", lcat: [], tax: "과세 (부가세 포함)", order: 10, img: null,
     desc: "밤 시럽을 넣은 가을 한정 라떼입니다.", ml: "", created: "2026-11-12 09:45 · 정하윤", updated: "2026-11-16 17:05 · 정하윤", prices: [], bundles: [], lists: ["fall"], stores: [], picked: [], del: false,
   },
   set: {
-    name: "아메리카노 2잔 + 치즈케익 세트", code: "PD000012", on: false, type: "세트 상품", price: 9500, cat: "", lcat: [], mkt: "", temp: "", tax: "과세 (부가세 포함)", order: 11, img: null,
+    name: "아메리카노 2잔 + 치즈케익 세트", code: "PD000012", on: false, type: "세트 상품", price: 9500, cat: "", lcat: [], tax: "과세 (부가세 포함)", order: 11, img: null,
     desc: "아메리카노 2잔과 치즈케익 1개를 함께 파는 세트입니다.", ml: "", created: "2026-11-25 14:10 · 정하윤", updated: "", prices: [], lists: [], stores: [], picked: [], del: true,
     links: [["아메리카노", "PD000001", "act"], ["아메리카노", "PD000001", "act"], ["치즈케익", "PD000011", "act"]],
     bundles: [["세트 공통", SET_OPTIONS.PD000012.common.map(toSet)], ...SET_OPTIONS.PD000012.parts.map(([label, code]) => [`${label} · ${code}`, setsOf(code)])],
@@ -96,8 +96,8 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
   const info = m.kvGrid("기본 정보", [
     ["상품 유형", d.type],
     ["과세", d.tax],
-    ["마케팅 표시", d.mkt ? tag(d.mkt) : nil],
-    ["온도", d.temp || nil],
+    // 뱃지 표시 - 상품 뱃지 관리에서 등록한 뱃지를 그 색으로(2026-12-15 사용자 지정, 전엔 마케팅 표시 · 온도 두 줄)
+    ["뱃지 표시", (PRODUCT_BADGES[d.code] ?? []).length ? `<span class="flex flex-wrap gap-[4px]">${PRODUCT_BADGES[d.code].map((b) => badgeTag(badgeOf(b)[2], badgeOf(b)[3])).join("")}</span>` : nil],
     ["목록 이미지", d.img ? `${ui.link(d.img[0], "#")}${m.sub(d.img[1])}` : nil],
     ["설명", d.desc, true],
     ["다국어 이름", d.ml || nil, true],
