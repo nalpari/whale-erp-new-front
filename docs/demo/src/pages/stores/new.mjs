@@ -5,7 +5,7 @@
 import * as ui from "../../ui.mjs";
 import * as f from "../../biz-form.mjs";
 import { erpHeader, link } from "../../site.mjs";
-import { IMAGE_NOTE, LOCATION_NOTE, address, introField, note, operationGroup, statusBadge, storeImage, subImagesField, typeCards, locationApplyField } from "../../store-parts.mjs";
+import { IMAGE_NOTE, LOCATION_NOTE, address, introField, note, operationGroup, snsField, statusBadge, storeImage, subImagesField, typeCards, locationApplyField } from "../../store-parts.mjs";
 
 export const render = ({ A, R }, { bpStatus } = {}) => {
   // 대표 이미지(184px 점포 아이콘)는 기본정보 맨 아래 — 버튼 · 안내는 그림 아래쪽에 맞춘다(앱과 같다)
@@ -41,6 +41,7 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
       ) +
       LOCATION_NOTE +
       `</div>`,
+    snsField(),
     introField(),
     image,
     subImagesField(0),
