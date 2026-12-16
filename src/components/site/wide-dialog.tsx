@@ -22,7 +22,7 @@ const DIALOG_WIDTH = { wide: "w-[1000px]", form: "w-[760px]", narrow: "w-[480px]
 /**
  * 표가 들어가는 팝업(네이티브 <dialog>, 최상위 레이어) — ConfirmDialog 와 같은 껍데기. Esc 는 onClose 로 돌린다(닫는 것은 부르는 쪽 상태).
  * 폭: wide 1000(1팀 변경이력 팝업 모두 — 2026-11-03 BP 휴일, 2026-11-04 나머지도 사용자 지정, 전엔 860) · narrow 480(BP 휴일 점포 목록 · 옵션 상품 등록) ·
- * form 760(상품 뱃지 등록 · 수정 - 데모 product-badges. 옵션 상품 수정은 데모가 720 이지만 폭을 늘리지 않게 같이 쓴다).
+ * form 760(상품 뱃지 등록 · 수정 - 데모 product-badges. 옵션 상품 수정은 데모가 720 이지만 폭 종류를 더 만들지 않으려고 760 을 같이 쓴다).
  * 제목 · [닫기]는 늘 그 자리 — 본문은 남는 높이만 쓰고, 그 안의 표(HistoryScroll)가 머리 줄을 고정한 채 줄만 스크롤한다(2026-11-03 사용자 지정 —
  * 길면 [닫기]가 아래로 밀려 안 보였다). 열렸을 때만 flex(닫힌 dialog 는 숨김 그대로).
  * 표 칸(td) 안에 놓여도 칸의 줄바꿈 막기 · 가운데 정렬을 물려받지 않게 되돌린다(점포 목록 팝업은 목록 칸 안에 있다, 코드 리뷰).
@@ -42,7 +42,7 @@ export function WideDialog({
   children: ReactNode;
   footer: ReactNode;
   width?: keyof typeof DIALOG_WIDTH;
-  /** 제목 줄 오른쪽 끝 — 변경이력의 총 건수 · 한 쪽 건수(HistoryTotalBar). 제목 아래 빈 줄을 없앤다(2026-11-04 사용자 지정) */
+  /** 제목 줄 오른쪽 끝 — 변경이력의 총 건수 · 한 쪽 건수(HistoryTotalBar)나 옵션 상품 수정의 즐겨찾기 별. 제목 아래 빈 줄을 없앤다(2026-11-04 사용자 지정) */
   titleAside?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
