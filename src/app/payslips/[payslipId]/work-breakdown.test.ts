@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PayslipWorkBreakdown, PayslipWorkDay, PayslipWorkWeek } from "../../../lib/payslips.ts";
-import { workBreakdownRows, workHoursText } from "./work-breakdown.ts";
+import { exactFormula, exactHoursText, workBreakdownRows, workHoursText } from "./work-breakdown.ts";
 
 const WEEKDAY: Record<string, string> = { MON: "월", TUE: "화", WED: "수", THU: "목", FRI: "금", SAT: "토", SUN: "일" };
 const REASON: Record<string, string> = {
@@ -65,7 +65,7 @@ test("null 이면 줄이 없다", () => {
   assert.deepEqual(workBreakdownRows(null, labels), []);
 });
 
-test("주마다 날짜 줄 → 주간 소계 → 주휴 수당 → 주간 소계(주휴 포함), 맨 아래 급여 소계 — 근무 없이 앞 · 다음 달 명세서가 맡는 주는 빼고, 값은 api 그대로", () => {
+test("주마다 날짜 줄 → 주간 소계 → 주휴 수당 → 주간 소계(주휴 포함), 맨 아래 급여 소계 — 급여월을 주지 않으면 근무 없이 앞 · 다음 달 명세서가 맡는 주는 빼고, 값은 api 그대로", () => {
   const b = breakdown(
     [
       week({
@@ -90,12 +90,12 @@ test("주마다 날짜 줄 → 주간 소계 → 주휴 수당 → 주간 소계
   assert.deepEqual(workBreakdownRows(b, labels), [
     { key: "2026-11-30/2026-12-01", kind: "day", date: "2026-12-01", weekday: "화", label: "", note: "연장근로 1 h", hours: "6.5 h", wage: "10,030 원", amount: "66,198 원" },
     { key: "2026-11-30/2026-12-02", kind: "day", date: "2026-12-02", weekday: "수", label: "", note: null, hours: "8 h", wage: "10,030 원", amount: "80,240 원" },
-    { key: "2026-11-30/subtotal", kind: "summary", date: "", weekday: "", label: "주간 소계", note: null, hours: "14.5 h", wage: "10,030 원", amount: "146,438 원" },
+    { key: "2026-11-30/subtotal", kind: "summary", date: "", weekday: "", label: "주간 소계", note: null, hours: "14.5 h", wage: "", amount: "146,438 원" },
     { key: "2026-11-30/holiday", kind: "summary", date: "", weekday: "", label: "주휴 수당", note: null, hours: "2.7 h", wage: "10,030 원", amount: "27,081 원" },
-    { key: "2026-11-30/total", kind: "summary", date: "", weekday: "", label: "주간 소계(주휴 포함)", note: null, hours: "17.2 h", wage: "10,030 원", amount: "173,519 원" },
-    { key: "month/work", kind: "summary", date: "", weekday: "", label: "기본급", note: null, hours: "13.5 h", wage: "10,030 원", amount: "135,405 원" },
-    { key: "month/overtime", kind: "summary", date: "", weekday: "", label: "연장근로수당", note: null, hours: "1 h", wage: "", amount: "11,033 원" },
-    { key: "month/holiday", kind: "summary", date: "", weekday: "", label: "주휴수당", note: null, hours: "2.7 h", wage: "10,030 원", amount: "27,081 원" },
+    { key: "2026-11-30/total", kind: "summary", date: "", weekday: "", label: "주간 소계(주휴 포함)", note: null, hours: "17.2 h", wage: "", amount: "173,519 원" },
+    { key: "month/work", kind: "summary", date: "", weekday: "", label: "기본급", note: null, hours: "13.5 h", wage: "10,030 원", amount: "135,405 원", calc: { minutes: 810, wage: 10_030, amount: 135_405 } },
+    { key: "month/overtime", kind: "summary", date: "", weekday: "", label: "연장근로수당", note: null, hours: "1 h", wage: "", amount: "11,033 원", calc: { minutes: 60, wage: 10_030, amount: 11_033 } },
+    { key: "month/holiday", kind: "summary", date: "", weekday: "", label: "주휴수당", note: null, hours: "2.7 h", wage: "10,030 원", amount: "27,081 원", calc: { minutes: 162, wage: 10_030, amount: 27_081 } },
     { key: "total", kind: "summary", date: "", weekday: "", label: "급여 소계", note: null, hours: "17.2 h", wage: "10,030 원", amount: "173,519 원" },
   ]);
 });
@@ -207,7 +207,7 @@ test("0분 출근 날은 0 h · 0 원 줄로 남는다", () => {
   assert.deepEqual({ date: zero.date, weekday: zero.weekday, hours: zero.hours, amount: zero.amount }, { date: "2026-12-03", weekday: "목", hours: "0 h", amount: "0 원" });
 });
 
-test("근무 날 없이 앞 · 다음 달 명세서가 맡는 주는 빼고, 결근한 주는 둔다", () => {
+test("급여월을 주지 않으면 근무 날 없이 앞 · 다음 달 명세서가 맡는 주는 빼고, 결근한 주는 둔다", () => {
   const rows = workBreakdownRows(
     breakdown([
       week({ weekStartDate: "2026-10-26", weeklyHolidayStatus: "PAID_IN_PREVIOUS_MONTH" }),
@@ -222,7 +222,7 @@ test("근무 날 없이 앞 · 다음 달 명세서가 맡는 주는 빼고, 결
   );
 });
 
-test("급여월을 주면 1일 ~ 말일 모든 날짜 — 근무하지 않은 날은 「-」, 맡지 않은 주는 소계 없이 날짜 줄만", () => {
+test("급여월을 주면 1일 ~ 말일 모든 날짜 — 근무하지 않은 날은 「-」, 맡지 않은 주는 날짜 줄과 「주간 소계 -」 한 줄", () => {
   const rows = workBreakdownRows(
     breakdown([
       week({ weekStartDate: "2026-10-26", weeklyHolidayStatus: "PAID_IN_PREVIOUS_MONTH" }),
@@ -244,3 +244,17 @@ test("급여월을 주면 1일 ~ 말일 모든 날짜 — 근무하지 않은 �
   );
 });
 
+
+test("계산 방법 식 — 시간은 「13시간 20분」, 시간 × 시급(× 배율)이 금액과 꼭 같을 때만(날마다 반올림해 어긋나면 null)", () => {
+  assert.equal(exactHoursText(800), "13시간 20분");
+  assert.equal(exactHoursText(480), "8시간");
+  assert.equal(exactHoursText(30), "30분");
+  assert.equal(exactHoursText(470.4), "7시간 50.4분");
+  assert.equal(exactFormula(800, 10_320, 137_600), "13시간 20분 × 10,320 원");
+  assert.equal(exactFormula(180, 10_320, 46_440, 1.5), "3시간 × 10,320 원 × 1.5배");
+  // 7시간 50분 × 10,030 = 78,568.3 — 날마다 반올림한 합 78,569 와 다르면 식을 두지 않는다
+  assert.equal(exactFormula(470, 10_030, 78_569), null);
+  // 시급이 하나가 아니면(null) · 시간이 없으면 식이 없다
+  assert.equal(exactFormula(800, null, 137_600), null);
+  assert.equal(exactFormula(0, 10_320, 0), null);
+});
