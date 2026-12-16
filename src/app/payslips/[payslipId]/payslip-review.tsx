@@ -1167,7 +1167,7 @@ export function PayslipReview({
       // 비과세 상한을 넘는 지난 값(상한 전에 넣은 식대 · 자가운전보조금)은 칸이 받지 않는 값이라 채우지 않는다(WHALEERP-817)
       const next = applyPrevious(
         items,
-        texts,
+        rawTexts,
         {
           ...result.previous,
           items: result.previous.items.filter((p) => !hidden.has(p.payslipItemMasterId) && !overLimit(p.itemCode, p.amount)),
