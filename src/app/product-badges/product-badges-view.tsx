@@ -83,7 +83,7 @@ export function ProductBadgesView({ query, items, total, empty }: { query: Produ
         </FilterPanel>
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-[12px] overflow-y-auto rounded-[4px] border border-erp-panel-line bg-white p-[25px] [&>:not([data-table-scroll])]:shrink-0">
-          <GuideNote>등록한 활성 뱃지는 상품 등록 · 수정의 「상품 뱃지」에서 최대 3개까지 고르고, 고른 색으로 보입니다.</GuideNote>
+          <GuideNote>등록한 활성 뱃지는 상품 등록 · 수정의 「상품 뱃지」에서 최대 3개(이미 단 비활성 뱃지 포함)까지 고르고, 고른 색으로 보입니다.</GuideNote>
           <ListBody query={current} total={total} navigate={navigate}>
             <DataTable columns={columns} rows={items} rowKey={(item) => item.productBadgeId} empty={empty} scroll fillEmpty minWidth="min-w-[580px]" />
           </ListBody>

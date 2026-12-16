@@ -11,7 +11,7 @@ sources:
   - { id: option-products-screen, resource: ../src/app/option-products, title: 옵션 상품 관리 화면 코드 }
   - { id: product-badges-screen, resource: ../src/app/product-badges, title: 상품 뱃지 관리 화면 코드 }
   - { id: base-info-parts, resource: ../src/components/base-info, title: 기초정보관리 목록 · 팝업 공통 조각 }
-generated: { by: claude-code/opus-5.5, at: 2026-12-16T05:30:00Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-16T05:42:00Z }
 ---
 
 근거: 정책서 `docs/raw/2026-11-26-기초정보-정책서.md`(원본은 Notion 「기초정보(상품 · 카테고리 · 가격) 정책서」, 문의는 「기초정보 정책서 문의」) · 목업 `docs/mockup/master/`(2차, 정책서 기준으로 그림). 상태는 초안(쟁점 미확정)이다. 화면 코드는 옵션 상품 관리 · 상품 뱃지 관리 둘이 있고(2026-12-16, [Whale ERP Frontend](/whale-erp-front.md)) 나머지는 구현 전이다.

@@ -291,7 +291,7 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
           fieldBox(
             label(
               "상품 뱃지",
-              infoTip("상품 뱃지", "최대 3개까지 고를 수 있습니다.\n고른 뱃지는 주문 화면의 상품 이미지 또는 상품명에 그 색으로 보입니다.\n뱃지는 상품 뱃지 관리에서 등록합니다.") +
+              infoTip("상품 뱃지", "최대 3개(이미 단 비활성 뱃지 포함)까지 고를 수 있습니다.\n고른 뱃지는 주문 화면의 상품 이미지 또는 상품명에 그 색으로 보입니다.\n뱃지는 상품 뱃지 관리에서 등록합니다.") +
                 `<span data-badge-n class="text-[13px] font-normal text-erp-muted">${(s.badges ?? []).length} / ${BADGE_MAX}</span>` +
                 `<a class="ml-auto text-[13px] font-normal text-erp-link hover:underline" href="${href(R, "product-badges.html")}">상품 뱃지 관리 ›</a>`,
             ) + badgeRow(s.badges ?? []),
