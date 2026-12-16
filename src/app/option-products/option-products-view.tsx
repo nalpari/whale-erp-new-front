@@ -44,7 +44,8 @@ export function OptionProductsView({
   const { current, navigate } = useListNavigation(query, optionProductsHref);
   const [resets, setResets] = useState(0);
   const add = useDialog<true>();
-  const edit = useDialog<number>();
+  // refreshOnClose - 등록 팝업의 [열기 ›]로 연 옵션은 이 목록에 아직 없을 수 있다
+  const edit = useDialog<{ optionProductId: number; refreshOnClose?: boolean }>();
   const changeActive = useAction(changeOptionProductActiveAction, { overlay: false });
   const { favorites, saving, whileLocked, toggle, reorder } = useFavorites(serverFavorites);
 
@@ -79,7 +80,7 @@ export function OptionProductsView({
       align: "left",
       cell: (item) => (
         <span className="flex min-w-0 flex-col gap-[2px] leading-[1.3]">
-          <button type="button" onClick={() => edit.show(item.optionProductId)} className="w-fit max-w-full truncate text-left text-erp-link hover:underline">
+          <button type="button" onClick={() => edit.show({ optionProductId: item.optionProductId })} className="w-fit max-w-full truncate text-left text-erp-link hover:underline">
             {item.name}
           </button>
           <span className="truncate text-[12px] text-erp-label">{item.optionProductCode}</span>
@@ -97,7 +98,7 @@ export function OptionProductsView({
       width: "w-[130px]",
       cell: (item) =>
         item.productCount ? (
-          <RowButton onClick={() => edit.show(item.optionProductId)}>{item.productCount.toLocaleString("ko-KR")}개 상품</RowButton>
+          <RowButton onClick={() => edit.show({ optionProductId: item.optionProductId })}>{item.productCount.toLocaleString("ko-KR")}개 상품</RowButton>
         ) : (
           <span className="text-erp-muted">안 씀</span>
         ),
@@ -170,7 +171,7 @@ export function OptionProductsView({
           onClose={add.hide}
           onOpenExisting={(id) => {
             add.hide();
-            edit.show(id);
+            edit.show({ optionProductId: id, refreshOnClose: true });
           }}
         />
       )}
@@ -178,8 +179,9 @@ export function OptionProductsView({
         <OptionProductEditDialog
           key={`edit-${edit.key}`}
           open={edit.open}
-          optionProductId={edit.target}
-          favoriteOrder={favorites.findIndex((f) => f.optionProductId === edit.target) + 1}
+          optionProductId={edit.target.optionProductId}
+          refreshOnClose={edit.target.refreshOnClose}
+          favoriteOrder={favorites.findIndex((f) => f.optionProductId === edit.target?.optionProductId) + 1}
           canUpdate={can.update}
           canDelete={can.delete}
           onToggleFavorite={toggle}

@@ -22,6 +22,7 @@ const USAGE_SEARCH_FROM = 10;
 export function OptionProductEditDialog({
   open,
   optionProductId,
+  refreshOnClose = false,
   favoriteOrder,
   canUpdate,
   canDelete,
@@ -30,6 +31,8 @@ export function OptionProductEditDialog({
 }: {
   open: boolean;
   optionProductId: number;
+  /** 닫을 때 목록을 새로 받는다 - 목록이 옛 값일 수 있는 곳(등록 팝업의 중복 안내)에서 열었다 */
+  refreshOnClose?: boolean;
   /** 즐겨찾기 몇 번째인지. 0 이면 즐겨찾기가 아니다 */
   favoriteOrder: number;
   canUpdate: boolean;
@@ -40,7 +43,7 @@ export function OptionProductEditDialog({
   const formId = useId();
   const toast = useToast();
   const { detail, failed: loadFailed, gone } = useDetail<OptionProductDetail>(`/option-products/${optionProductId}`);
-  const { markStale, close } = useRefreshOnClose(onClose, gone);
+  const { markStale, close } = useRefreshOnClose(onClose, gone || refreshOnClose);
   const update = useAction(updateOptionProductAction, { kind: "update" });
   const remove = useAction(deleteOptionProductAction, { kind: "delete" });
   const [busy, setBusy] = useState(false);

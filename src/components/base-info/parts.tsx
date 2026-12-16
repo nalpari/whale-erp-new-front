@@ -107,8 +107,9 @@ export const unknownResult = (what: string) => (error: unknown): ActionFailure &
 /**
  * 저장에 실패한 적이 있으면 팝업을 닫을 때 목록을 새로 받는다 - 실제로는 처리됐거나(api 5xx) 다른 관리자가 먼저 바꿨을 수 있다. 닫을 때라 잃을 입력이 없다.
  * 브라우저가 끊긴 실패(unknownResult)는 빼고 문구로만 알린다 - 끊긴 채 새로 받으면 화면을 떠난다.
+ * always - 실패가 없어도 새로 받는다(이미 지워진 것을 열었음 · 목록에 없을 수 있는 것을 열었음).
  */
-export function useRefreshOnClose(onClose: () => void, gone = false) {
+export function useRefreshOnClose(onClose: () => void, always = false) {
   const router = useRouter();
   const [stale, setStale] = useState(false);
   return {
@@ -117,7 +118,7 @@ export function useRefreshOnClose(onClose: () => void, gone = false) {
     },
     close: () => {
       onClose();
-      if (stale || gone) router.refresh();
+      if (stale || always) router.refresh();
     },
   };
 }
