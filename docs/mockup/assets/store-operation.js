@@ -1,6 +1,7 @@
 /* 점포 운영정보 — 점포 등록 · 수정 목업이 같이 쓴다(2026-11-27 · 11-30 사용자 지정, spec-store S-STRINF · 1팀 확인 필요).
    빌드 데모 docs/demo/src/store-parts.mjs 와 같은 동작이다. 자리 표시에 그린다:
      <div data-store-intro [data-filled]>          점포 소개(500자) — 대표 이미지 위
+     <div data-store-sns [data-filled]>            SNS URL — 점포 소개 위(2026-12-16 사용자 지정)
      <div data-store-subimages data-count="3">     서브 이미지(최대 9장) — 대표 이미지 아래
      <div data-store-operation [data-filled]>      점포 운영정보 묶음(정기 휴무 · 영업시간 · 편의시설) — 사업자정보 아래
    app.js 보다 먼저 불러야 data-icon 이 그려진다. */
@@ -23,6 +24,7 @@
     // 평일은 금 18:00 ~ 익일 02:00 과 월~목 07:30 ~ 21:00 이 겹치는 시간이 짧아 비우고, 주말(토 24시간 · 일 12:00 ~ 18:30)에 둔다
     breaks: { weekday: ["", ""], weekend: ["15:00", "16:00"] },
     intro: "신촌역 3번 출구 앞, 아침 7시 반부터 문을 여는 동네 커피집입니다.\n원두는 매주 직접 볶아 씁니다.",
+    sns: "https://www.instagram.com/moricoffee.example",
     amenities: ["WIFI", "RESTROOM", "HIGH_CHAIR"],
   };
   var EMPTY = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", amenities: [] };
@@ -54,6 +56,18 @@
     m.textContent = msg;
     m.hidden = !msg;
   };
+
+  // SNS URL — 선택, 1개. http(s) 로 시작하지 않으면 칸을 떠날 때 아래에 알린다
+  document.querySelectorAll("[data-store-sns]").forEach(function (box) {
+    box.className = "field";
+    box.innerHTML =
+      '<label>SNS URL</label><input class="input" type="url" aria-label="SNS URL" placeholder="예: https://www.instagram.com/계정이름" value="' + (box.hasAttribute("data-filled") ? esc(SAMPLE.sns) : "") + '" />' +
+      '<span class="err" hidden><span data-icon="alert" data-icon-size="13"></span>http:// 또는 https://로 시작하는 주소를 입력해 주세요.</span>';
+    box.querySelector("input").addEventListener("change", function () {
+      var u = this.value.trim();
+      box.querySelector(".err").hidden = !u || /^https?:\/\/\S+$/i.test(u);
+    });
+  });
 
   // 점포 소개
   document.querySelectorAll("[data-store-intro]").forEach(function (box) {
