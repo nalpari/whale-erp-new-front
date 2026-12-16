@@ -6,6 +6,8 @@
 * **Update**: [급여명세서](/screens/payslips.md) — PR 리뷰: 이름 약어 `calc` → `calculation`(naming 원칙 3), 연장근로수당 「계산값 N」 · [되돌리기] 뒤 금액을 미리 셈과 같은 식으로, [출퇴근 기록 보기] 미니창은 이 직원만 받는다(`staffMemberId`).
 * **Update**: [직원 관리](/screens/staff-members.md) — 공통 표 `data-table.tsx` 출처 설명에 급여명세서 일자별 근무 내역이 쓰는 `dense`(36px) · 합계 줄 상태(`groupStrong` · `grandTotal*`)를 더함(12-11 통합테스트 작업 리뷰). 직원 상세 화면은 바뀌지 않았다.
 * **Update**: [급여명세서](/screens/payslips.md) — 12-11 통합테스트 작업 리뷰 반영: 가산 스위치 미리 셈을 api(repriceOvertime)와 같은 식으로(앞 달 근무 연장 가산이 있으면 틀렸다), 「※ 계산 방법」 식은 시간을 「13시간 20분」으로 · 시간 × 시급이 금액과 꼭 같을 때만(아니면 「일자별 근무 내역 합계」, `exactFormula`), 편집 화면 기본급 · 주휴수당 줄 금액은 고친 값 반영, 3.3% 다시 셈 표시는 그 명세서에만, 3.3% 명세서 미리보기에 「(비과세)」 없음, 주간 소계 줄 시급 비움. 옛 묶음 · 합계 띠 · 3.3% 「관리자가 넣는다」 설명을 지금 화면으로 고침. api · 요청 모양 변경 없음.
+* **Update**: [Whale ERP Frontend](/whale-erp-front.md) - 옵션 상품 · 상품 뱃지 화면 리뷰 반영: 저장에 실패한 팝업을 닫으면 목록을 새로 받고, api 가 불안정할 때(5xx · 끊김)는 화면을 다시 그리지 않아 열린 팝업의 입력을 지킨다. 상태를 바꾸는 동안에도 즐겨찾기 순서를 잠근다. api 는 main 에 병합됐다(api #362).
+* **Update**: [기초정보관리](/master.md) · [Whale ERP Frontend](/whale-erp-front.md) - 옵션 상품 관리(`/option-products`) · 상품 뱃지 관리(`/product-badges`) 화면 코드를 더했다. api 는 altaria 브랜치 계약 기준이고 공용 DB 적용 전이다.
 * **Update**: [기초정보관리](/master.md) - BP 가 생길 때 기본 상품 뱃지 다섯(NEW · BEST · EVENT · HOT · ICED)을 미리 등록하고 색을 정했다(사용자 지정 - HOT 빨강 · ICED 파랑, 나머지 제안). 「상품 뱃지」 절이 상품 규칙 줄 사이에 끼어 있던 것도 제자리로 옮겼다.
 * **Update**: [기초정보관리](/master.md) - 상품 뱃지 관리 목록의 「쓰는 상품」 열과 수정 팝업의 「이 뱃지를 단 상품」 칸을 뺐다(사용자 지정, 목업 · 데모). 단 상품이 있으면 삭제를 막는 규칙은 그대로다.
 * **Update**: [기초정보관리](/master.md) - 1팀 ERD 에 상품 뱃지 `product_badges` · 단위 상품 뱃지 매핑 `product_badge_mappings` 를 더하고 상품의 마케팅 · 온도 코드 칸을 뺐다(사용자 지정, 논리 모델).
