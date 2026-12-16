@@ -29,7 +29,7 @@ export type Column<T> = {
  * group 은 플랫폼 메뉴 관리 트리가 권한별 메뉴설정 팝업과 같게 1단계를 가르려고 더했다(2026-10-26 사용자 지정).
  * current = 고른 줄을 더 또렷이 — group 줄이 있는 표(메뉴 트리)와 공통코드 그룹 목록이 쓴다(2026-10-27). group 줄이 있는 표에서는 바탕(#f8f9fb)만으로는 1단계 줄과 갈리지 않아 한 단계 어두운 erp-subtle 에 왼쪽 브랜드색 3px 선을
  * 더한다(그림자가 아니라 안쪽 선, 2026-10-26 사용자 지정 · 1팀 동의 2026-10-27). */
-export type RowState = "selected" | "added" | "group" | "current";
+export type RowState = "selected" | "added" | "group" | "current" | "groupStrong" | "grandTotalStart" | "grandTotalMid" | "grandTotal";
 
 /** 한 줄에서 그릴 칸 — 앞 칸이 합친(span) 만큼 뒤 열을 건너뛴다 */
 function cellsOf<T>(columns: Column<T>[], row: T): { c: Column<T>; i: number; span: number }[] {
@@ -45,10 +45,21 @@ function cellsOf<T>(columns: Column<T>[], row: T): { c: Column<T>; i: number; sp
 /** 묶음 사이 세로줄 — 표 줄과 같은 선 색 */
 const DIVIDER = "border-l border-erp-thead-line";
 
+const TOTAL_SIDES = "[&>td:first-child]:border-l [&>td:first-child]:border-l-[#c9d1de] [&>td:last-child]:border-r [&>td:last-child]:border-r-[#c9d1de]";
+
 const ROW_STATE: Record<RowState, string> = {
   selected: "bg-erp-thead-bg",
   added: "bg-erp-thead-bg",
   group: "bg-erp-thead-bg",
+  // 묶음 끝 합계 줄 — group 줄보다 한 단계 짙게(급여명세서 일자별 근무 내역의 주간 소계(주휴 포함), 2026-12-11 통합테스트 사용자 지정)
+  groupStrong: "bg-erp-subtle",
+  // 표 맨 아래 합계 묶음(급여명세서 일자별 근무 내역의 기본급 · 연장근로수당 · 주휴수당 · 급여 소계) — 항목 줄은 옅은 표 머리 바탕, 맨 아래 급여 소계만
+  // 표 선 색 바탕으로 한 단계 짙게 해 결과 줄이 눈에 띄게 한다(전엔 묶음 전체가 같은 짙은 바탕이라 한 덩어리였다). 묶음 바깥에만
+  // 진한 선(#c9d1de, 플랫폼 메뉴 트리 1단계 묶음 선과 같은 값)을 두른다. 같은 굵기면 칸 선이 줄 · 표 선보다 앞선다(border-collapse)(2026-12-11 통합테스트 사용자 지정)
+  grandTotalStart: `bg-erp-thead-bg [&>td]:border-t [&>td]:border-t-[#c9d1de] ${TOTAL_SIDES}`,
+  grandTotalMid: `bg-erp-thead-bg ${TOTAL_SIDES}`,
+  // 맨 아래 합계 줄 — 위에도 진한 선(#c9d1de)을 그어 위 항목 줄들과 가른다(급여명세서 일자별 근무 내역 급여 소계, 2026-12-11 통합테스트 사용자 지정)
+  grandTotal: `bg-erp-thead-line [&>td]:border-y [&>td]:border-y-[#c9d1de] ${TOTAL_SIDES}`,
   current: "bg-erp-subtle [&>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-brand)]",
 };
 
@@ -86,6 +97,7 @@ export function DataTable<T>({
   scroll = false,
   fillEmpty = false,
   minWidth,
+  dense = false,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -105,6 +117,8 @@ export function DataTable<T>({
    * 다른 클래스가 들어오지 않게 모양을 막는다(공통 컴포넌트에 className 을 넘기지 않는다 — 리뷰 반영)
    */
   minWidth?: `min-w-[${number}px]`;
+  /** 줄이 많은 표(급여명세서 일자별 근무 내역 — 한 달 30줄 넘게)는 열 이름 줄 · 본문 줄을 36px 로 줄인다(2026-12-11 통합테스트 사용자 지정) */
+  dense?: boolean;
 }) {
   // 고정 머리 표(scroll)는 좌우 선 · 머리 위아래 선을 표가 아니라 머리 · 본문 상자(ScrollHeadSync)가 긋는다 — 세로 스크롤바가 선 안쪽에
   // 들어가 표 오른쪽 선이 카드 안쪽 여백에 닿는다. 표가 그으면 스크롤바 자리만큼 오른쪽 선이 안으로 들어와 좌우 여백이 달랐다(2026-11-18 사용자 지정)
@@ -133,7 +147,7 @@ export function DataTable<T>({
       </thead>
     ) : (
       <thead>
-        <tr className={`h-[42px] ${framed ? "" : "border-y border-erp-thead-line"} ${HEAD_ROW[headVariant]}`}>
+        <tr className={`${dense ? "h-[36px]" : "h-[42px]"} ${framed ? "" : "border-y border-erp-thead-line"} ${HEAD_ROW[headVariant]}`}>
           {/* 열 이름은 늘 가운데 — 팝업(dialog)처럼 글자 정렬을 물려주는 곳에서는 브라우저 기본 가운데가 풀려 왼쪽으로 붙었다(변경이력 팝업, 2026-11-09 사용자 지정) */}
           {columns.map((c, i) => (
             <th key={i} scope="col" className={`px-[10px] text-center ${HEAD_CELL[headVariant]}${c.divider ? " " + DIVIDER : ""}`}>
@@ -158,7 +172,7 @@ export function DataTable<T>({
             <tr
               key={rowKey(row)}
               {...rowProps?.(row)}
-              className={`h-[46px] border-b border-erp-thead-line ${state ? ROW_STATE[state] : ""}`}
+              className={`${dense ? "h-[36px]" : "h-[46px]"} border-b border-erp-thead-line ${state ? ROW_STATE[state] : ""}`}
             >
               {cellsOf(columns, row).map(({ c, i, span }) => (
                 <td key={i} colSpan={span > 1 ? span : undefined} className={`truncate ${c.align === "right" ? "pr-[18px] pl-[10px] text-right" : `px-[10px] ${c.align === "left" ? "text-left" : "text-center"}`}${c.divider ? " " + DIVIDER : ""}`}>
