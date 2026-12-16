@@ -2,13 +2,13 @@
 
 import { useId, useState } from "react";
 import { Button, ConfirmDialog, DataTable, FailedBand, FieldMessage, SearchField, TextField, useAction, useToast } from "@/components/common";
-import { ActiveToggle, DeleteButton, FieldBox, focusOnOpen, InfoBox, unknownResult, useDetail } from "@/components/base-info/parts";
+import { ActiveToggle, DeleteButton, FieldBox, focusOnOpen, InfoBox, saveFailedText, unknownResult, useDetail, useRefreshOnClose } from "@/components/base-info/parts";
 import { WideDialog } from "@/components/site/wide-dialog";
 import { formatDate, wasUpdated } from "@/lib/format";
 import type { OptionProductDetail } from "@/lib/option-products";
 import { deleteOptionProductAction, updateOptionProductAction } from "./actions";
 import { StarButton } from "./favorites";
-import { formatPriceInput, NAME_MAX, priceOf, usagesMatching } from "./option-products-query";
+import { formatPriceInput, NAME_DUPLICATED, NAME_MAX, priceOf, usagesMatching } from "./option-products-query";
 import { PriceInput } from "./price-input";
 
 /** 쓰는 단위 상품이 이보다 많으면 찾기 칸을 둔다 */
@@ -17,7 +17,7 @@ const USAGE_SEARCH_FROM = 10;
 /**
  * 수정 팝업 - 열 때 상세를 받는다. 머리의 별은 누르는 즉시 저장하고(즐겨찾기), 나머지는 [저장]으로 저장한다.
  * 저장은 상세의 updatedAt 을 함께 보낸다 - 그 사이 다른 관리자가 고쳤으면 api 가 409 로 알리고, 닫았다 다시 열면 최신 값을 받는다.
- * 수정 권한이 없으면 칸을 읽기 전용으로 두고 [닫기]만 보인다.
+ * 수정 권한이 없으면 칸을 읽기 전용으로 두고 [저장] 없이 [닫기]를 둔다. [삭제]는 삭제 권한을 따로 본다.
  */
 export function OptionProductEditDialog({
   open,
@@ -39,7 +39,8 @@ export function OptionProductEditDialog({
 }) {
   const formId = useId();
   const toast = useToast();
-  const { detail, failed: loadFailed } = useDetail<OptionProductDetail>(`/option-products/${optionProductId}`);
+  const { detail, failed: loadFailed, gone } = useDetail<OptionProductDetail>(`/option-products/${optionProductId}`);
+  const { markStale, close } = useRefreshOnClose(onClose, gone);
   const update = useAction(updateOptionProductAction, { kind: "update" });
   const remove = useAction(deleteOptionProductAction, { kind: "delete" });
   const [busy, setBusy] = useState(false);
@@ -58,10 +59,11 @@ export function OptionProductEditDialog({
       toast(`「${input.name}」을 저장했습니다.`);
       return onClose();
     }
-    if ("nameTaken" in result && result.nameTaken) {
+    markStale(result);
+    if (result.code === NAME_DUPLICATED) {
       setNameError(result.message);
       document.getElementById(`${formId}-name`)?.focus();
-    } else setFailed(result.message);
+    } else setFailed(saveFailedText(result));
   };
 
   const handleDelete = async () => {
@@ -70,7 +72,10 @@ export function OptionProductEditDialog({
     const result = await remove(optionProductId).catch(unknownResult("삭제"));
     setBusy(false);
     setConfirming(false);
-    if (!result.ok) return setFailed(result.message);
+    if (!result.ok) {
+      markStale(result);
+      return setFailed(result.message);
+    }
     toast(`「${detail.name}」을 삭제했습니다.`);
     onClose();
   };
@@ -95,7 +100,7 @@ export function OptionProductEditDialog({
             </span>
           )
         }
-        onClose={() => !busy && onClose()}
+        onClose={() => !busy && close()}
         footer={
           <>
             {detail && canDelete && (
@@ -105,7 +110,7 @@ export function OptionProductEditDialog({
                 onClick={() => setConfirming(true)}
               />
             )}
-            <Button variant="off" onClick={onClose} disabled={busy}>
+            <Button variant="off" onClick={close} disabled={busy}>
               {canUpdate ? "취소" : "닫기"}
             </Button>
             {canUpdate && (

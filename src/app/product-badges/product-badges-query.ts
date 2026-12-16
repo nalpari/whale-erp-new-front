@@ -32,7 +32,10 @@ export const productBadgesHref = (q: ProductBadgesQuery) => baseInfoHref(PATH, q
 
 /** 분류 · 상태 중 하나라도 모두 껐으면 null - api 에 그 조건이 없어 부르지 않고 빈 목록으로 둔다 */
 export const productBadgesApiSearch = (q: ProductBadgesQuery): string | null =>
-  q.status === "NONE" || q.badgeClass === "NONE" ? null : baseInfoApiSearch(q, { badgeClass: q.badgeClass });
+  q.status === "NONE" || q.badgeClass === "NONE" ? null : baseInfoApiSearch({ ...q, status: q.status }, { badgeClass: q.badgeClass });
+
+/** 명칭 중복 409 인가 - 「다른 관리자가 먼저 수정」과 같은 409 이고 업무 code 가 없어 api 문구로 가른다 */
+export const isNameTaken = (failure: { status?: number; message: string }) => failure.status === 409 && failure.message.startsWith("이미 있는 명칭");
 
 /** 조건이 하나도 없는가 - 0건일 때 「등록된 …」과 「조건에 맞는 …」을 가른다 */
 export const isUnfiltered = (q: ProductBadgesQuery) => !q.keyword && !q.status && !q.badgeClass;

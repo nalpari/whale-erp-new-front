@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useId, useState } from "react";
 import { Button, Checkbox, FailedBand, FieldMessage, TextField, useAction, useToast } from "@/components/common";
-import { ActiveToggle, FieldBox, focusOnOpen, unknownResult } from "@/components/base-info/parts";
+import { ActiveToggle, FieldBox, focusOnOpen, unknownResult, useRefreshOnClose } from "@/components/base-info/parts";
 import { WideDialog } from "@/components/site/wide-dialog";
 import { bff } from "@/lib/bff";
 import type { OptionProductDuplicate, OptionProductNameAvailability } from "@/lib/option-products";
@@ -31,6 +31,7 @@ export function OptionProductAddDialog({
 }) {
   const id = useId();
   const toast = useToast();
+  const { markStale, close } = useRefreshOnClose(onClose);
   const create = useAction(createOptionProductAction, { kind: "create" });
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -54,14 +55,15 @@ export function OptionProductAddDialog({
     }
   });
   useEffect(() => {
-    if (!open || !trimmed) return;
+    // 등록하는 동안은 확인하지 않는다 - 방금 만든 자기 자신이 겹치는 이름으로 잡힌다
+    if (!open || busy || !trimmed) return;
     let alive = true;
     const timer = setTimeout(() => void check(trimmed, () => alive), CHECK_DELAY_MS);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [open, trimmed]);
+  }, [open, busy, trimmed]);
 
   const focusName = () => document.getElementById(`${id}-name`)?.focus();
 
@@ -80,6 +82,7 @@ export function OptionProductAddDialog({
       toast(`「${trimmed}」 ${result.optionProductCode} 을 등록${result.favoriteOrder ? `하고 즐겨찾기 ${result.favoriteOrder}번째에 넣었` : "했"}습니다.`);
       return onClose();
     }
+    markStale(result);
     if ("duplicate" in result && result.duplicate) {
       setDuplicate(result.duplicate);
       return focusName();
@@ -92,10 +95,10 @@ export function OptionProductAddDialog({
       open={open}
       width="narrow"
       title="옵션 상품 등록"
-      onClose={() => !busy && onClose()}
+      onClose={() => !busy && close()}
       footer={
         <>
-          <Button variant="off" onClick={onClose} disabled={busy}>
+          <Button variant="off" onClick={close} disabled={busy}>
             취소
           </Button>
           <Button type="submit" form={id} disabled={busy}>
@@ -147,12 +150,18 @@ export function OptionProductAddDialog({
           <PriceInput id={`${id}-price`} value={price} onChange={setPrice} />
         </FieldBox>
         <FieldBox label="상태">
-          <ActiveToggle label="상태" checked={isActive} onChange={setIsActive} />
+          <ActiveToggle label="상태" checked={isActive} onChange={(next) => {
+              setIsActive(next);
+              setFailed("");
+            }} />
         </FieldBox>
         {canFavorite && (
           <FieldBox label="즐겨찾기">
             <div className="flex items-center gap-[8px]">
-              <Checkbox label="즐겨찾기에도 넣기" checked={wantFavorite && !favoriteBlocked} disabled={!!favoriteBlocked} onChange={(e) => setWantFavorite(e.target.checked)} />
+              <Checkbox label="즐겨찾기에도 넣기" checked={wantFavorite && !favoriteBlocked} disabled={!!favoriteBlocked} onChange={(e) => {
+                  setWantFavorite(e.target.checked);
+                  setFailed("");
+                }} />
               <span className="text-[13px] text-erp-label">{favoriteBlocked}</span>
             </div>
           </FieldBox>

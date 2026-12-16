@@ -46,13 +46,13 @@ export function OptionProductsView({
   const add = useDialog<true>();
   const edit = useDialog<number>();
   const changeActive = useAction(changeOptionProductActiveAction, { overlay: false });
-  const { favorites, saving, toggle, reorder } = useFavorites(serverFavorites);
+  const { favorites, saving, whileLocked, toggle, reorder } = useFavorites(serverFavorites);
 
   const filter = (next: Partial<OptionProductsQuery>) => navigate({ ...current, ...next, page: 1 });
   const stat = statOf(current);
 
   const saveActive = async (item: OptionProductItem, isActive: boolean) => {
-    const result = await changeActive(item.optionProductId, isActive).catch(unknownResult("상태 변경"));
+    const result = await whileLocked(() => changeActive(item.optionProductId, isActive).catch(unknownResult("상태 변경")));
     if (!result.ok) return toast(result.message);
     toast(
       `「${item.name}」을 ${isActive ? "활성으로" : "비활성으로"} 바꿨습니다.${!isActive && item.productCount ? ` 단위 상품 ${item.productCount}개의 부가서비스에서 보이지 않습니다.` : ""}`,
@@ -62,6 +62,7 @@ export function OptionProductsView({
   const columns: Column<OptionProductItem>[] = [
     {
       header: "★",
+      srHeader: "즐겨찾기",
       width: "w-[64px]",
       cell: (item) => (
         <StarButton

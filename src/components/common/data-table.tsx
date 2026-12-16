@@ -4,6 +4,8 @@ import { ScrollHeadSync } from "./scroll-head-sync";
 
 export type Column<T> = {
   header: string;
+  /** 화면 낭독기용 열 이름 - 보이는 이름이 기호일 때(옵션 상품 「★」 → 즐겨찾기). 고정 머리 표(scroll · none)에서만 읽힌다 */
+  srHeader?: string;
   /**
    * 열 이름 옆 i 도움말 문구 — 마우스를 올리면 뜬다(BP 공통코드 관리주체, 2026-10-27). 화면 낭독기는 고정 머리 표(scroll · none)에서는
    * 본문 표의 sr-only 열 이름에 붙여, 그 밖에는 i 버튼의 설명(aria-describedby)으로 읽는다.
@@ -265,5 +267,5 @@ const srLabel = <T,>(c: Column<T>): ReactNode =>
       {c.header} ({c.help})
     </>
   ) : (
-    c.header
+    (c.srHeader ?? c.header)
   );

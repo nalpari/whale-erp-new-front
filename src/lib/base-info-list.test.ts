@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIVE_STATES, baseInfoApiSearch, baseInfoHref, DEFAULT_BASE_INFO_QUERY, isChecked, lastPageOf, parseBaseInfoQuery, withChecked } from "./base-info-list.ts";
+import { ACTIVE_STATES, baseInfoApiSearch, baseInfoHref, DEFAULT_BASE_INFO_QUERY, isChecked, isValidId, lastPageOf, parseBaseInfoQuery, withChecked } from "./base-info-list.ts";
 
 test("이상한 값은 그 칸만 기본값으로 돌린다", () => {
   assert.deepEqual(parseBaseInfoQuery({ keyword: "  샷 ", status: "X", page: "-1", pageSize: "20" }), { ...DEFAULT_BASE_INFO_QUERY, keyword: "샷" });
   assert.equal(parseBaseInfoQuery({ keyword: "가".repeat(60) }).keyword.length, 50);
+  assert.equal(parseBaseInfoQuery({ keyword: ["a", "b"] }).keyword, "a");
+  for (const page of ["1.5", "1000001", "abc"]) assert.equal(parseBaseInfoQuery({ page }).page, 1);
   assert.equal(parseBaseInfoQuery({ status: "NONE" }).status, "NONE");
 });
 
@@ -13,6 +15,18 @@ test("주소는 기본값을 빼고, 다시 읽으면 같은 조건이다", () =
   const q = { keyword: "a b", status: "INACTIVE", page: 2, pageSize: 100 } as const;
   const href = baseInfoHref("/x", q);
   assert.deepEqual(parseBaseInfoQuery(Object.fromEntries(new URL(href, "http://a").searchParams)), q);
+});
+
+test("api 쿼리에 검색어 · 상태 · 화면별 조건 · 쪽 · 한 쪽 건수를 모두 싣는다", () => {
+  assert.equal(
+    baseInfoApiSearch({ keyword: "샷", status: "INACTIVE", page: 2, pageSize: 100 }, { favoriteOnly: "true", unusedOnly: undefined }),
+    "keyword=%EC%83%B7&isActive=false&favoriteOnly=true&page=2&pageSize=100",
+  );
+});
+
+test("서버 액션의 id 는 int4 양의 정수만", () => {
+  for (const id of [1, 2_147_483_647]) assert.equal(isValidId(id), true);
+  for (const id of [0, -1, 1.5, NaN, 2_147_483_648]) assert.equal(isValidId(id), false);
 });
 
 test("상태 체크 - 하나만이면 isActive, 둘 다면 싣지 않고, 모두 끄면 NONE", () => {

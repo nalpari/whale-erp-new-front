@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Button, ConfirmDialog, FailedBand, FieldMessage, Radio, TextField, useAction, useToast } from "@/components/common";
-import { ActiveToggle, DeleteButton, FieldBox, focusOnOpen, InfoBox, unknownResult, useDetail } from "@/components/base-info/parts";
+import { ActiveToggle, DeleteButton, FieldBox, focusOnOpen, InfoBox, saveFailedText, unknownResult, useDetail, useRefreshOnClose } from "@/components/base-info/parts";
 import { WideDialog } from "@/components/site/wide-dialog";
 import { BADGE_PALETTE, isLightColor } from "@/lib/badge-colors";
 import { labelOf, type EnumValue } from "@/lib/enums";
@@ -11,7 +11,7 @@ import type { ProductBadgeClass, ProductBadgeDetail } from "@/lib/product-badges
 import { createProductBadgeAction, deleteProductBadgeAction, updateProductBadgeAction } from "./actions";
 import { BadgePill } from "./badge-pill";
 import { ColorPalette } from "./color-palette";
-import { BADGE_CLASSES, NAME_MAX } from "./product-badges-query";
+import { BADGE_CLASSES, isNameTaken, NAME_MAX } from "./product-badges-query";
 
 type Props = {
   open: boolean;
@@ -25,23 +25,24 @@ type BadgeInput = { badgeClass: ProductBadgeClass; name: string; color: string; 
 
 /** 등록(0) · 수정 팝업. 수정은 열 때 상세를 받는다 */
 export function ProductBadgeDialog({ productBadgeId, ...props }: Props & { productBadgeId: number }) {
-  return productBadgeId ? <EditDialog productBadgeId={productBadgeId} {...props} /> : <BadgeDialog {...props} canUpdate canDelete={false} />;
+  return productBadgeId ? <EditDialog productBadgeId={productBadgeId} {...props} /> : <BadgeDialog {...props} detail={undefined} canUpdate canDelete={false} />;
 }
 
 function EditDialog({ productBadgeId, ...props }: Props & { productBadgeId: number }) {
-  const { detail, failed } = useDetail<ProductBadgeDetail>(`/product-badges/${productBadgeId}`);
-  return <BadgeDialog {...props} detail={detail} loadFailed={failed} />;
+  const { detail, failed, gone } = useDetail<ProductBadgeDetail>(`/product-badges/${productBadgeId}`);
+  return <BadgeDialog {...props} detail={detail} loadFailed={failed} gone={gone} />;
 }
 
 /**
  * 명칭은 분류가 달라도 BP 안에서 겹치지 않는다 - 판정은 api 가 하고(409), 문구를 명칭 칸 아래에 보인다.
  * 수정은 상세의 updatedAt 을 함께 보낸다. 다른 관리자가 먼저 고친 409 는 위 띠로 알린다.
- * 수정 권한이 없으면 칸을 읽기 전용으로 두고 [닫기]만 보인다.
+ * 수정 권한이 없으면 칸을 읽기 전용으로 두고 [저장] 없이 [닫기]를 둔다. [삭제]는 삭제 권한을 따로 본다.
  * detail - 등록이면 없고(undefined), 수정에서 아직 받는 중이면 null 이다. 받는 동안에도 같은 창을 둔다 - 창을 바꿔 끼우면 닫을 때 포커스가 연 버튼으로 돌아가지 않는다.
  */
-function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail, loadFailed }: Props & { detail?: ProductBadgeDetail | null; loadFailed?: string | null }) {
+function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail, loadFailed, gone }: Props & { detail: ProductBadgeDetail | null | undefined; loadFailed?: string | null; gone?: boolean }) {
   const id = useId();
   const toast = useToast();
+  const { markStale, close } = useRefreshOnClose(onClose, gone);
   const create = useAction(createProductBadgeAction, { kind: "create" });
   const update = useAction(updateProductBadgeAction, { kind: "update" });
   const remove = useAction(deleteProductBadgeAction, { kind: "delete" });
@@ -63,11 +64,11 @@ function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail
       toast(`「${input.name}」 뱃지를 ${detail ? "저장" : "등록"}했습니다.`);
       return onClose();
     }
-    // 명칭 중복과 「다른 관리자가 먼저 수정」이 같은 409 이고 업무 code 가 없어 문구로 가른다
-    if (result.status === 409 && result.message.startsWith("이미 있는 명칭")) {
+    markStale(result);
+    if (isNameTaken(result)) {
       setNameError(result.message);
       document.getElementById(`${id}-name`)?.focus();
-    } else setFailed(result.message);
+    } else setFailed(saveFailedText(result));
   };
 
   const handleDelete = async () => {
@@ -76,7 +77,10 @@ function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail
     const result = await remove(detail.productBadgeId).catch(unknownResult("삭제"));
     setBusy(false);
     setConfirming(false);
-    if (!result.ok) return setFailed(result.message);
+    if (!result.ok) {
+      markStale(result);
+      return setFailed(result.message);
+    }
     toast(`「${detail.name}」 뱃지를 삭제했습니다.`);
     onClose();
   };
@@ -87,7 +91,7 @@ function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail
         open={open}
         width="form"
         title={isNew ? "상품 뱃지 등록" : readOnly ? "상품 뱃지 상세" : "상품 뱃지 수정"}
-        onClose={() => !busy && onClose()}
+        onClose={() => !busy && close()}
         footer={
           <>
             {detail && canDelete && (
@@ -97,7 +101,7 @@ function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail
                 onClick={() => setConfirming(true)}
               />
             )}
-            <Button variant="off" onClick={onClose} disabled={busy}>
+            <Button variant="off" onClick={close} disabled={busy}>
               {readOnly ? "닫기" : "취소"}
             </Button>
             {!readOnly && (

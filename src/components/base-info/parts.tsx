@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { Button, Checkbox, FilterSection, GuideNote, ListToolbar, Pagination, RequiredMark, Select, Toggle } from "@/components/common";
 import { useCurrentBp } from "@/components/site/session-gate";
-import { ACTIVE_LABEL, ACTIVE_STATES, BASE_INFO_PAGE_SIZES, isChecked, withChecked, type ActiveState, type BaseInfoListQuery, type BaseInfoPageSize, type CheckFilter } from "@/lib/base-info-list";
-import { bff, isSessionExpired } from "@/lib/bff";
+import { ACTIVE_LABEL, ACTIVE_STATES, BASE_INFO_PAGE_SIZES, isChecked, unsureMessage, withChecked, type ActiveState, type BaseInfoListQuery, type BaseInfoPageSize, type CheckFilter } from "@/lib/base-info-list";
+import type { ActionFailure } from "@/lib/action-failure";
+import { bff, BffError, isSessionExpired } from "@/lib/bff";
 import { bpPath } from "@/lib/bp-path";
 
 // 기초정보관리 목록 화면(옵션 상품 · 상품 뱃지)이 함께 쓰는 조각. 두 화면의 틀은 같다 - 왼쪽 필터 · 총 N 건 · 표 · 쪽 이동, 등록 · 수정은 팝업.
@@ -97,10 +98,32 @@ export function RowActive({ name, isActive, disabled, onSave }: { name: string; 
  * 서버 액션 호출 자체가 실패했을 때(연결 끊김 · 재배포로 action 을 못 찾음)의 결과. 요청은 서버에 닿았을 수도 있어 처리됐는지 확인하라고 말한다.
  * 화면을 새로 받지는 않는다 - 끊긴 채 router.refresh() 를 부르면 브라우저 이동으로 넘어가 팝업에 적은 값을 잃을 수 있다.
  */
-export const unknownResult = (what: string) => (error: unknown) => {
+export const unknownResult = (what: string) => (error: unknown): ActionFailure & { unreached: true } => {
   console.error(`기초정보 ${what} 호출 실패`, error);
-  return { ok: false as const, status: undefined, message: `${what} 결과를 확인하지 못했습니다. 화면을 새로고침해 처리됐는지 확인한 뒤 다시 시도해 주세요.` };
+  const message = unsureMessage(what);
+  return { ok: false, message, messages: [message], unreached: true };
 };
+
+/**
+ * 저장에 실패한 적이 있으면 팝업을 닫을 때 목록을 새로 받는다 - 실제로는 처리됐거나(api 5xx) 다른 관리자가 먼저 바꿨을 수 있다. 닫을 때라 잃을 입력이 없다.
+ * 브라우저가 끊긴 실패(unknownResult)는 빼고 문구로만 알린다 - 끊긴 채 새로 받으면 화면을 떠난다.
+ */
+export function useRefreshOnClose(onClose: () => void, gone = false) {
+  const router = useRouter();
+  const [stale, setStale] = useState(false);
+  return {
+    markStale: (failure: ActionFailure) => {
+      if (!("unreached" in failure)) setStale(true);
+    },
+    close: () => {
+      onClose();
+      if (stale || gone) router.refresh();
+    },
+  };
+}
+
+/** 저장 실패 문구. 다른 관리자가 먼저 고친 409 는 팝업이 옛 값을 든 채라 다시 저장해도 막힌다 - 최신 값을 받는 방법을 덧붙인다 */
+export const saveFailedText = (failure: ActionFailure) => (failure.status === 409 ? `${failure.message} 팝업을 닫았다 다시 열면 최신 내용이 보입니다.` : failure.message);
 
 /** 팝업 안 칸 - 라벨 위 · 칸 아래 · 그 아래 안내나 오류(8px) */
 export function FieldBox({ id, label, required, aside, children }: { id?: string; label: ReactNode; required?: boolean; aside?: ReactNode; children: ReactNode }) {
@@ -158,23 +181,28 @@ export function focusOnOpen(el: HTMLInputElement | null) {
   el?.focus();
 }
 
-/** 수정 팝업이 열릴 때 상세를 받는다. 로그인 만료면 만료 팝업이 떠 있으니 실패 문구를 그리지 않는다 */
-export function useDetail<T>(path: string): { detail: T | null; failed: string | null } {
+/** 수정 팝업이 열릴 때 상세를 받는다. 로그인 만료면 만료 팝업이 떠 있으니 실패 문구를 그리지 않는다. gone - 다른 관리자가 먼저 지웠다(404) */
+export function useDetail<T>(path: string): { detail: T | null; failed: string | null; gone: boolean } {
   const [detail, setDetail] = useState<T | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
   useEffect(() => {
     let alive = true;
     bff<T>(path).then(
       (next) => alive && setDetail(next),
       (e: unknown) => {
-        if (alive && !isSessionExpired(e)) setFailed(e instanceof Error ? e.message : "불러오지 못했습니다.");
+        if (!alive || isSessionExpired(e)) return;
+        // BffError 가 아니면 본문을 받다 끊긴 것 등이라 브라우저의 영문 문구가 온다
+        if (!(e instanceof BffError)) console.error("상세 조회 실패", path, e);
+        setFailed(e instanceof BffError ? e.message : "상세를 불러오지 못했습니다. 닫았다 다시 열어 주세요.");
+        setGone(e instanceof BffError && e.status === 404);
       },
     );
     return () => {
       alive = false;
     };
   }, [path]);
-  return { detail, failed };
+  return { detail, failed, gone };
 }
 
 /**

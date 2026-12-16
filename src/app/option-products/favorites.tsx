@@ -7,7 +7,7 @@ import type { FavoriteOptionProduct } from "@/lib/option-products";
 import { reorderFavoritesAction, setFavoriteAction } from "./actions";
 import { FAVORITE_MAX, moveFavorite } from "./option-products-query";
 
-// 즐겨찾기 - BP 공통이고 10개까지, 활성 옵션만(정책서 PL-12). 넣기 · 빼기 · 순서는 누르는 즉시 저장한다.
+// 즐겨찾기 - 10개까지, 활성 옵션만(데모 option-products.mjs, 정책서에는 없다). BP 공통으로 두었고 계정마다 둘지는 1팀 확인 필요(목업 Q1). 넣기 · 빼기 · 순서는 누르는 즉시 저장한다.
 
 const STAR_PATH = "M12 2.8l2.84 5.76 6.36.92-4.6 4.49 1.09 6.33L12 17.31l-5.69 2.99 1.09-6.33-4.6-4.49 6.36-.92z";
 type Target = Pick<FavoriteOptionProduct, "optionProductId" | "name">;
@@ -18,19 +18,23 @@ export function useFavorites(server: FavoriteOptionProduct[]) {
   const setFavorite = useAction(setFavoriteAction, { overlay: false });
   const saveOrder = useAction(reorderFavoritesAction, { overlay: false });
   const [, startTransition] = useTransition();
-  // 넣기 · 빼기가 도는 동안은 순서를 잠근다 - 옛 구성으로 순서를 보내면 409 「다른 관리자가 먼저 바꿨습니다」가 된다
+  // 넣기 · 빼기 · 상태 변경(끄면 api 가 즐겨찾기에서 뺀다)이 도는 동안은 순서를 잠근다 - 옛 구성으로 순서를 보내면 409 「다른 관리자가 먼저 바꿨습니다」가 된다
   const [saving, startSaving] = useTransition();
   const [favorites, setFavorites] = useOptimistic(server);
 
+  /** 즐겨찾기 구성이 바뀔 수 있는 저장을 순서가 잠긴 채 돌린다 */
+  const whileLocked = <T,>(save: () => Promise<T>) =>
+    new Promise<T>((resolve) => {
+      startSaving(async () => resolve(await save()));
+    });
+
   /** 실패하면 문구를 돌려준다 - 목록에서는 토스트로, 수정 팝업에서는 팝업 안에 보인다(토스트는 팝업 뒤에 깔린다) */
   const toggle = (target: Target, want: boolean) =>
-    new Promise<string | null>((resolve) => {
-      startSaving(async () => {
-        const result = await setFavorite(target.optionProductId, want).catch(unknownResult("즐겨찾기 저장"));
-        if (!result.ok) return resolve(result.message);
-        toast(want ? `「${target.name}」을 즐겨찾기 ${result.order}번째에 넣었습니다.` : `「${target.name}」을 즐겨찾기에서 뺐습니다.`);
-        resolve(null);
-      });
+    whileLocked<string | null>(async () => {
+      const result = await setFavorite(target.optionProductId, want).catch(unknownResult("즐겨찾기 저장"));
+      if (!result.ok) return result.message;
+      toast(want ? `「${target.name}」을 즐겨찾기 ${result.order}번째에 넣었습니다.` : `「${target.name}」을 즐겨찾기에서 뺐습니다.`);
+      return null;
     });
 
   const reorder = (from: number, to: number) => {
@@ -43,7 +47,7 @@ export function useFavorites(server: FavoriteOptionProduct[]) {
     });
   };
 
-  return { favorites, saving, toggle, reorder };
+  return { favorites, saving, whileLocked, toggle, reorder };
 }
 
 /** 별 - 누르면 즐겨찾기에 넣고 뺀다. 비활성 옵션은 넣을 수 없어 흐리게 두고, 누르면 api 가 이유를 알린다. #f5b301 은 별에만 쓰는 색이라 토큰이 없다 */
@@ -75,7 +79,7 @@ export function FavoritesPanel({
 }: {
   favorites: FavoriteOptionProduct[];
   readOnly: boolean;
-  /** 넣기 · 빼기를 저장하는 중 - 끌어 옮기지 못한다 */
+  /** 넣기 · 빼기 · 상태를 저장하는 중 - 끌어 옮기지 못한다 */
   locked: boolean;
   onReorder: (from: number, to: number) => void;
   onRemove: (item: FavoriteOptionProduct) => void;

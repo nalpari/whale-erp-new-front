@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { actionFailure, type ActionResult } from "@/lib/api";
-import { isValidId } from "@/lib/base-info-list";
+import { actionFailure, type ActionFailure, type ActionResult } from "@/lib/api";
+import { isValidId, unsureMessage } from "@/lib/base-info-list";
 import { changeProductBadgeActive, createProductBadge, deleteProductBadge, updateProductBadge, type CreateProductBadgeInput, type UpdateProductBadgeInput } from "@/lib/product-badges";
 
 // 상품 뱃지 등록 · 수정 · 삭제 · 상태. 메뉴 권한과 값 검사(색판 · 명칭 중복)는 api 가 한다 - server action 은 공개 엔드포인트라 id 범위만 다시 본다.
@@ -17,6 +17,15 @@ function refresh() {
   } catch (error) {
     console.error("상품 뱃지 화면 갱신 실패", error);
   }
+}
+
+/** 목록에서 바로 저장하는 상태의 실패 - api 가 거절했으면 다른 관리자가 먼저 지운 것일 수 있어 지금 값을 다시 받는다 */
+function failAndRefresh(failure: ActionFailure, what: string): ActionFailure {
+  if (failure.expired) return failure;
+  // status 가 없으면 api 가 불안정하다(5xx · 끊김) - 그때 다시 그리면 화면이 오류 화면으로 바뀌어 열린 팝업의 입력을 잃는다
+  if (failure.status === undefined) return { ...failure, message: unsureMessage(what) };
+  refresh();
+  return failure;
 }
 
 export async function createProductBadgeAction(input: CreateProductBadgeInput): Promise<ActionResult> {
@@ -47,10 +56,7 @@ export async function changeProductBadgeActiveAction(id: number, isActive: boole
     refresh();
     return { ok: true };
   } catch (error) {
-    const failure = actionFailure(error, "저장", { ...FEATURE, productBadgeId: id });
-    // 다른 관리자가 먼저 지웠거나 결과를 모르는 것이라 지금 값을 다시 받는다
-    if (!failure.expired) refresh();
-    return failure;
+    return failAndRefresh(actionFailure(error, "상태 변경", { ...FEATURE, productBadgeId: id }), "상태 변경");
   }
 }
 

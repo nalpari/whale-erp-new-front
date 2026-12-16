@@ -11,6 +11,8 @@ import {
 
 export const PATH = "/option-products";
 export const NAME_MAX = 30;
+/** 이름이 겹친 409 의 업무 code - 다른 409(먼저 수정 · 즐겨찾기 10개 초과)에는 없다 */
+export const NAME_DUPLICATED = "OPTION_PRODUCT_NAME_DUPLICATED";
 /** 즐겨찾기 한도 - api 가 10개까지 받는다 */
 export const FAVORITE_MAX = 10;
 
@@ -31,7 +33,8 @@ export const optionProductsHref = (q: OptionProductsQuery) =>
   baseInfoHref(PATH, q, { unused: q.unusedOnly ? "1" : undefined, favorite: q.favoriteOnly ? "1" : undefined });
 
 export const optionProductsApiSearch = (q: OptionProductsQuery) =>
-  baseInfoApiSearch(q, { unusedOnly: q.unusedOnly ? "true" : undefined, favoriteOnly: q.favoriteOnly ? "true" : undefined });
+  // 상태를 모두 꺼도 숫자 카드 때문에 조회한다 - 줄은 page.tsx 가 비운다
+  baseInfoApiSearch({ ...q, status: q.status === "NONE" ? undefined : q.status }, { unusedOnly: q.unusedOnly ? "true" : undefined, favoriteOnly: q.favoriteOnly ? "true" : undefined });
 
 /** 숫자 카드 - 누르면 그 조건으로 거른다. 활성 · 비활성은 왼쪽 「상태」 체크와 같이 움직인다 */
 export type StatKey = "all" | "active" | "inactive" | "unused";
@@ -59,7 +62,7 @@ export function formatPriceInput(value: string): string {
 /** 추가 가격 칸의 값 - 비우면 0원 */
 export const priceOf = (value: string) => Number(value.replace(/\D/g, "") || 0);
 
-/** 즐겨찾기 순서를 옮긴다 - from 을 빼서 target 자리에 넣는다. 옮길 수 없으면 받은 배열 그대로 */
+/** 즐겨찾기 순서를 옮긴다 - from 번째를 빼서 to 번째에 넣는다. 옮길 수 없으면 받은 배열 그대로 */
 export function moveFavorite<T extends { optionProductId: number }>(list: T[], from: number, to: number): T[] {
   if (from === to || !list[from] || !list[to]) return list;
   const next = [...list];
