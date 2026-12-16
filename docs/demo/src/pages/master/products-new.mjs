@@ -50,7 +50,7 @@ const SAMPLES = {
     ],
     links: [],
   },
-  // 저장을 눌러 걸린 견본 — 2단계를 안 고른 카테고리 · 빈 표준가격 · 빈 설명 · 이름 없는 옵션 묶음
+  // 저장을 눌러 걸린 견본 — 2단계를 안 고른 카테고리 · 빈 표준가격 · 빈 상품소개 · 이름 없는 옵션 묶음
   error: {
     type: "single",
     name: "바닐라 크림 콜드브루",
@@ -244,7 +244,7 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
   // ① 상품 종류
   const kind = section("pf-s1", "상품 종류", `<div role="radiogroup" aria-label="상품 종류" class="grid grid-cols-2 gap-[12px]">${typeCard("single", "단일 상품", !isSet)}${typeCard("set", "세트 상품", isSet)}</div>`);
 
-  // ② 기본 정보 - 필수 셋(상품명 · 표준가격 · 설명)과 카테고리 · 과세 구분, 나머지는 「더 입력하기」에 접는다.
+  // ② 기본 정보 - 필수 셋(상품명 · 표준가격 · 상품소개 - 최대 50자, 2026-12-16 사용자 지정, 전 「설명」 200자)과 카테고리 · 과세 구분, 나머지는 「더 입력하기」에 접는다.
   //   표준 카테고리는 필수가 아니다 - 비워도 저장된다. 1단계만 고르고 2단계를 비운 채면 막는다(2026-12-10 회의)
   const [c1, c2] = s.cat;
   const catErr = errors ? (c1 ? "카테고리 2단계를 선택해 주세요." : "카테고리를 선택해 주세요.") : "";
@@ -280,9 +280,9 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
       fieldBox(label(f.req("과세 구분")) + c.radios("pf-tax", ["과세", "면세", "비과세"], 0).replace('role="radiogroup"', 'role="radiogroup" aria-label="과세 구분"')) +
       `</div>` +
       fieldBox(
-        label(f.req("설명"), counter("pf-desc", s.desc, 200)) +
-          ui.textarea({ id: "pf-desc", rows: 3, maxlength: 200, placeholder: "설명", "aria-label": "설명", value: s.desc, "data-req": "설명을 입력해 주세요." }) +
-          ERR("설명을 입력해 주세요.", errors && !s.desc),
+        label(f.req("상품소개"), counter("pf-desc", s.desc, 50)) +
+          ui.textarea({ id: "pf-desc", rows: 3, maxlength: 50, placeholder: "상품소개", "aria-label": "상품소개", value: s.desc, "data-req": "상품소개를 입력해 주세요." }) +
+          ERR("상품소개를 입력해 주세요.", errors && !s.desc),
       ) +
       fold(
         "더 입력하기",
@@ -796,7 +796,7 @@ const SCRIPT = String.raw`<script>
     if (half()) bad($("#pf-c2"), "카테고리 2단계를 선택해 주세요.");
     else if (picked()) addCat(true);
     if (!$("#pf-price").value.trim()) bad($("#pf-price"), "표준가격을 입력해 주세요.");
-    if (!$("#pf-desc").value.trim()) bad($("#pf-desc"), "설명을 입력해 주세요.");
+    if (!$("#pf-desc").value.trim()) bad($("#pf-desc"), "상품소개를 입력해 주세요.");
     if (isSet() && !$$("[data-link]").length) { $("[data-links-err]").hidden = false; if (!first) first = $("[data-ac=link] input"); }
     $$("[data-set]").forEach((card) => {
       const nm = $("[data-set-name]", card);

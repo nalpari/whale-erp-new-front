@@ -804,7 +804,7 @@ DIAGRAMS.append(Diagram(
            "|상품명|text|name|1~50자",
            "|영어 이름|text|name_en|", "|중국어 간체 이름|text|name_zh_hans|",
            "|중국어 번체 이름|text|name_zh_hant|", "|일본어 이름|text|name_ja|",
-           "|설명|text|description|1~200자",
+           "|상품소개|text|description|1~50자",
            "|과세 구분|enum|tax_type|과세 · 면세 · 비과세",
            "|표준가격|int|standard_price_amount|0 이상, 필수",
            "|활성 여부|bool|is_active|처음 false",

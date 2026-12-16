@@ -125,7 +125,7 @@
   </head>
   <body data-root="../" data-page="master" data-sub="master/products.html">
     <!-- 상품 등록 · 1팀 · 2차 (2026-11-27 사용자 지정)
-         기능은 단위 상품 등록(products-new.html)과 같다 — 상품 유형 · 상품명 · 분류 · 표준가격 · 과세 · 설명 · 상품 뱃지 · 다국어 · 이미지 · 비활성 저장 ·
+         기능은 단위 상품 등록(products-new.html)과 같다 — 상품 유형 · 상품명 · 분류 · 표준가격 · 과세 · 상품소개(최대 50자, 2026-12-16 사용자 지정, 전 「설명」 200자) · 상품 뱃지 · 다국어 · 이미지 · 비활성 저장 ·
          세트 연결 상품(옵션 가져오기) · 옵션 SET(자동완성 옵션 · 추가 가격 · 수량입력 · 기본선택 · 사용) · 주문 화면 미리보기 · 대상 점포. 정책 근거도 같다(PL-10 ~ 15 · 44 ~ 48).
          바꾼 것은 입력 방식뿐이다.
          ① 위에서 아래로 번호 붙은 단계(상품 종류 → 기본 정보 → 세트 구성 → 옵션). 대상 점포는 비우면 전체 점포라 비워 둘 수 있어 번호 없이 맨 아래에 접어 둔다. 꼭 넣을 것만 펼쳐 두고 선택 항목은 「더 입력하기」로 접는다.
@@ -216,8 +216,8 @@
                     </div>
                   </div>
                   <div class="field">
-                    <label for="ez-desc">설명 <span class="req">*</span><span class="ez-count" data-count="ez-desc">0 / 200</span></label>
-                    <textarea class="textarea" id="ez-desc" rows="3" maxlength="200" placeholder="설명" data-req="설명을 입력해 주세요."></textarea>
+                    <label for="ez-desc">상품소개 <span class="req">*</span><span class="ez-count" data-count="ez-desc">0 / 50</span></label>
+                    <textarea class="textarea" id="ez-desc" rows="3" maxlength="50" placeholder="상품소개" data-req="상품소개를 입력해 주세요."></textarea>
                     <span class="err" hidden></span>
                   </div>
 
@@ -705,7 +705,7 @@
           var name = $("#ez-name").value.trim() || "상품명", price = num($("#ez-price").value), out = [];
           /* 고른 뱃지는 상품명 위에 그 색으로(2026-12-15 사용자 지정) */
           var bd = $$('[data-pick-many] .ez-bdg[aria-pressed="true"]').map(function (b) { return '<span class="ez-pvbdg" style="' + bstyle(b.dataset.color) + '">' + esc(b.dataset.name) + '</span>'; }).join('');
-          var head = '<div class="ez-pv__item" style="background: #f8f9fb">' + (bd ? '<span style="display: flex; flex-wrap: wrap; gap: 4px">' + bd + '</span>' : '') + '<b style="font-size: 15px">' + esc(name) + '</b><span class="subtle" style="font-size: 12.5px">' + esc($("#ez-desc").value.trim() || "설명이 여기에 보입니다.") + '</span><b class="mono">' + won(price) + "</b></div>";
+          var head = '<div class="ez-pv__item" style="background: #f8f9fb">' + (bd ? '<span style="display: flex; flex-wrap: wrap; gap: 4px">' + bd + '</span>' : '') + '<b style="font-size: 15px">' + esc(name) + '</b><span class="subtle" style="font-size: 12.5px">' + esc($("#ez-desc").value.trim() || "상품소개가 여기에 보입니다.") + '</span><b class="mono">' + won(price) + "</b></div>";
           var common = readSets(bundleEl("common") || document.createElement("div")).filter(function (s) { return s.use && (s.name || s.opts.length); });
           var links = isSet() ? $$("[data-link]") : [];
           if (common.length) out.push('<div class="ez-pv__item"><b>' + (links.length ? "세트 공통" : "옵션") + "</b>" + common.map(pvSet).join("") + "</div>");
