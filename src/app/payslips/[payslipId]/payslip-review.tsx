@@ -710,6 +710,10 @@ export function PayslipReview({
   // 저장된 값 기준 — 3.3% 칸을 화면이 새로 셈해 채웠으면 저장하지 않은 바뀜으로 본다
   const [saved] = useState(() => snapshot(items, rawTexts, premium, withholding, hours));
   const dirty = snapshot(items, texts, premium, withholding, hours) !== saved;
+  // [출퇴근 다시 불러오기] 바로 뒤에 다시 그린 화면인지 — 그렇다면 셈한 3.3% 두 칸을 곧바로 임시저장한다(아래 save 뒤 effect).
+  // api 는 다시 계산할 때 3.3% 줄을 셈하지 않아 옛 세액이 남는다 — 저장하지 않고 나갔다 다시 열면 그 옛 세액이 직접 고친 값으로 보이고
+  // 바뀐 것이 없어 [확정]이 열려 틀린 세액으로 확정될 수 있었다(2026-12-16 통합테스트 리뷰)
+  const taxSavePending = useRef(taxRecalculatedFor === payslip.payslipId && payslip.isWithholdingApplied);
   // [확정]이 막혀 있으면 확정 가능일이 된 뒤 화면을 새로 받아 서버가 새 날짜(today)로 다시 판정하게 한다 — 열어 둔 채 그날이 와도 풀리게(WHALEERP-690).
   // 브라우저의 한국 날짜가 확정 가능일에 닿았을 때만 새로 받는다(그 전 자정에는 받지 않는다, blockedRecheck). 받았는데도 막혀 있으면(PC 시계가 빠름)
   // 1분에서 두 배씩 늘려 30분 간격까지 다시 본다 — 시계가 며칠 빨라도 자주 받지 않게. 풀리면 blockedUntil 이 null 이 되어 멈춘다.
@@ -1060,7 +1064,7 @@ export function PayslipReview({
       setTimeout(() => (keptScroll = null), 3000);
       router.refresh();
     });
-  const save = () => {
+  const save = (done = "임시저장했습니다.") => {
     const { items: amounts, invalid } = saveItems(
       items,
       // 미리 셈한 연장근로수당은 빈 값(null)으로 보낸다 — api 는 null 을 「계산값을 따른다」로 받아 고친 값을 비우고 새 배율로 셈한다.
@@ -1084,7 +1088,7 @@ export function PayslipReview({
           isWithholdingApplied: isPartTime && withholding,
           items: amounts,
         }),
-      "임시저장했습니다.",
+      done,
       // 실패하면 받아 둔 상여 종류 목록을 비워, 다음 [지급 항목 추가] · 불러오기가 다시 받아 사용 중지된 종류를 다시 붙이지 않게 한다 — 이미 붙인 줄은 빼야 저장된다(WHALEERP-796)
       () => setBonusTypes(null),
     );
@@ -1096,6 +1100,12 @@ export function PayslipReview({
   const [bonusAdding, setBonusAdding] = useState<string[]>([]);
   // [지급 항목 추가] 팝업에서 체크한 수당 줄(payslipItemId)
   const [earningAdding, setEarningAdding] = useState<number[]>([]);
+  useEffect(() => {
+    if (!taxSavePending.current) return;
+    taxSavePending.current = false;
+    // 그린 뒤 한 박자 미뤄 부른다 — 저장 검사가 실패하면 상태를 바꾸므로 effect 안에서 바로 부르지 않는다
+    if (dirty) setTimeout(() => save("출퇴근 기록으로 다시 계산하고 3.3% 세액을 저장했습니다."));
+  });
   const addableEarnings = ADDABLE_EARNINGS.flatMap((code) => shown.filter((i) => i.itemCategory === "EARNING" && i.itemCode === code));
   const isBonusAdded = (code: string) => items.some((i) => isBonusLine(i) && i.bonusTypeCode === code);
   // 받아 둔 목록을 다시 쓸지 — 비었거나 없으면 다시 받는다(상여 추가 · 불러오기 같은 기준)
@@ -1502,7 +1512,7 @@ export function PayslipReview({
       {/* 맨 아래에도 위 제목 줄과 같은 버튼 묶음(2026-12-02 사용자 지정) */}
       <div className="mt-[24px] flex justify-end">{actionGroup}</div>
 
-      <ConfirmDialog open={dialog === "save"} title="급여명세서를 임시저장하시겠습니까?" confirmLabel="임시저장" busy={busy} onConfirm={save} onCancel={close}>
+      <ConfirmDialog open={dialog === "save"} title="급여명세서를 임시저장하시겠습니까?" confirmLabel="임시저장" busy={busy} onConfirm={() => save()} onCancel={close}>
         급여명세서의 상태는 변경되지 않으며, 수정한 내용은 처리내역에 기록됩니다.
         {failureText}
       </ConfirmDialog>
