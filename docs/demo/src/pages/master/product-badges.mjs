@@ -2,9 +2,10 @@
 // 상품 등록의 「마케팅 표시」 · 「온도」를 「뱃지 표시」 한 칸으로 합치고, 값은 공통코드가 아니라 이 화면에서 BP 가 등록한 뱃지에서 받는다.
 // 뱃지 한 건은 분류(마케팅 · 속성) · 명칭 · 색상(256색 중 하나) · 활성 여부다. 마케팅은 NEW · BEST 처럼 파는 쪽이 붙이는 표시,
 // 속성은 HOT · ICED · 디카페인처럼 상품 자체의 성질이다(온도 대신 업종과 상관없이 쓰는 이름 — 2026-12-16 사용자 확정).
-// 뱃지는 고른 색으로 글자 · 테두리를 칠하고 바탕은 같은 색을 옅게(12%) 깐다 — 상품 등록 · 상세에서도 같은 모양이다(master-parts badgeTag).
+// 뱃지는 고른 색을 바탕 · 테두리에 칠하고 글자는 흰색, 알약형이다 — 상품 등록 · 상세에서도 같은 모양이다(master-parts badgeTag).
 // 목록은 다른 목록과 같은 공통 틀(왼쪽 필터 · 총 N 건 · 표 · 쪽 이동). 상태는 줄 안 스위치로도 바꾼다. 비활성 뱃지는 상품 등록에서 새로 고를 수 없고 이미 단 상품에는 남는다.
 // 등록 · 수정은 레이어 팝업 하나(옵션 상품 관리와 같은 모양). 명칭은 BP 안에서 겹치지 않는다(공백 · 대소문자 무시). 단 상품이 있으면 [삭제]를 막는다.
+// 어느 상품이 쓰는지(목록 「쓰는 상품」 열 · 수정 팝업 「이 뱃지를 단 상품」)는 보이지 않는다(2026-12-16 사용자 지정).
 // render 의 sample: "base" · "empty"(등록 없음). open: 열어 둘 팝업 — "add"(등록) · 뱃지 코드(수정).
 import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
@@ -25,7 +26,7 @@ export const PALETTE = [
 ];
 
 // 목록 줄 — 서버(처음 그림)와 화면 스크립트(등록 · 수정 · 삭제 뒤 다시 그림)가 같은 함수를 쓴다
-const ROW_JS = `function row(b, uses) {
+const ROW_JS = `function row(b) {
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var st = "color:#fff;border-color:" + b.color + ";background-color:" + b.color;
   var sw = '<label class="flex items-center gap-[8px] text-[14px] text-erp-ink"><span class="relative inline-flex h-[20px] w-[36px] shrink-0"><input type="checkbox" role="switch" aria-label="' + esc(b.name) + ' 상태" data-row-toggle class="peer absolute inset-0 appearance-none rounded-full bg-erp-field-line transition-colors duration-150 ease-out checked:bg-erp-brand"' + (b.on ? " checked" : "") + '><span class="pointer-events-none absolute top-[2px] left-[2px] size-[16px] rounded-full bg-white transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] peer-checked:translate-x-[16px] motion-reduce:transition-none"></span></span><span data-state-text class="w-[42px] text-left">' + (b.on ? "활성" : "비활성") + "</span></label>";
@@ -34,7 +35,6 @@ const ROW_JS = `function row(b, uses) {
     '<td class="px-[10px] text-left"><button type="button" data-open-edit="' + b.code + '" aria-label="' + esc(b.name) + ' 수정" class="inline-flex h-[22px] max-w-full items-center truncate rounded-full border px-[8px] text-[12px] font-semibold transition-opacity duration-150 hover:opacity-80" style="' + st + '">' + esc(b.name) + "</button></td>" +
     '<td class="px-[10px] text-center"><span class="inline-flex items-center gap-[6px]"><span aria-hidden="true" class="size-[14px] rounded-[2px] border border-erp-button-line" style="background:' + b.color + '"></span><span class="font-mono text-[13px] text-erp-label">' + b.color + "</span></span></td>" +
     '<td class="px-[10px]"><div class="flex justify-center">' + sw + "</div></td>" +
-    '<td class="px-[10px] text-center">' + (uses ? '<button type="button" data-open-edit="' + b.code + '" class="text-erp-link hover:underline">' + uses + "개 상품</button>" : '<span class="text-erp-muted">안 씀</span>') + "</td>" +
     '<td class="px-[10px] text-center">' + b.mod + "</td></tr>";
 }`;
 const row = new Function(`${ROW_JS}; return row;`)();
@@ -64,7 +64,6 @@ function formDialog() {
       hiddenErr("data-f-color-err"),
     ) +
     fieldBox("상태", x.toggle(`<span data-state-text class="w-[42px] text-left">활성</span>`, true).replace('role="switch"', 'role="switch" aria-label="상태" data-f-on'), `<p class="text-[13px] leading-[1.5] text-erp-label">비활성 뱃지는 상품 등록에서 새로 고를 수 없습니다. 이미 단 상품에는 그대로 보입니다.</p>`) +
-    `<div data-f-uses-box hidden class="flex flex-col gap-[8px]"><p class="text-[14px] font-medium text-erp-label">이 뱃지를 단 상품 <span data-f-uses-n class="text-erp-ink"></span></p><p data-f-uses class="rounded-[2px] border border-erp-thead-line bg-erp-thead-bg px-[12px] py-[10px] text-[14px] leading-[1.6] text-erp-ink"></p></div>` +
     `</div>`;
   const foot =
     `<div data-f-del-box class="mr-auto flex items-center gap-[10px]">${ui.button("삭제", { variant: "soft", "data-f-del": true })}<span data-f-del-why hidden class="flex items-center gap-[6px] text-[13px] font-medium text-erp-ink">${GUIDE}뱃지를 단 상품이 있어 삭제할 수 없습니다. 비활성으로 바꿔 주세요.</span></div>` +
@@ -75,7 +74,7 @@ function formDialog() {
 }
 
 export const render = ({ A, R }, { sample = "base", open } = {}) => {
-  const list = sample === "empty" ? [] : BADGES.map(([code, cls, name, color, on, mod]) => ({ code, cls, clsName: BADGE_CLASSES.find((c) => c[0] === cls)[1], name, color, on, mod, reg: mod, uses: badgeUses(code) }));
+  const list = sample === "empty" ? [] : BADGES.map(([code, cls, name, color, on, mod]) => ({ code, cls, clsName: BADGE_CLASSES.find((c) => c[0] === cls)[1], name, color, on, mod, reg: mod, used: badgeUses(code).length > 0 }));
 
   // 필터 이름이 표 머리와 같으면 공통 거르기(erp.js)가 그 열로 거른다 — 명칭 · 분류 · 상태
   const filter = ui.filterPanel(A, [
@@ -88,13 +87,12 @@ export const render = ({ A, R }, { sample = "base", open } = {}) => {
     { header: "명칭", align: "left" },
     { header: "색상", width: "w-[150px]" },
     { header: "상태", width: "w-[140px]" },
-    { header: "쓰는 상품", width: "w-[130px]" },
     { header: "최종수정", width: "w-[130px]" },
   ];
   // 표 줄은 row() 로 그린 것으로 바꾼다 — 칸 모양은 dataTable 과 같게 맞췄다
   const table = ui.fillTable(cols, list.map(() => cols.map(() => "")), list.length ? "조건에 맞는 상품 뱃지가 없습니다." : "등록된 상품 뱃지가 없습니다.");
   let i = 0;
-  const tableHtml = list.length ? table.replace(/<tr class="h-\[46px\][^"]*">(?:(?!<\/tr>)[\s\S])*<\/tr>/g, () => row(list[i], list[i++].uses.length)) : table;
+  const tableHtml = list.length ? table.replace(/<tr class="h-\[46px\][^"]*">(?:(?!<\/tr>)[\s\S])*<\/tr>/g, () => row(list[i++])) : table;
 
   const main =
     `<main class="flex min-h-0 flex-1 flex-col gap-[12px] overflow-y-auto rounded-[4px] border border-erp-panel-line bg-white p-[25px]">` +
@@ -104,14 +102,13 @@ export const render = ({ A, R }, { sample = "base", open } = {}) => {
     `<div class="pt-[14px]">${ui.pagination(A, 1, 1)}</div>` +
     `</main>`;
   const body = `<div class="flex min-h-0 flex-1 gap-[12px] p-[24px]">${filter}${main}</div>`;
-  const data = list.map(({ uses, ...b }) => ({ ...b, uses }));
 
   return {
     title: sample === "empty" ? "상품 뱃지 관리 · 등록 없음" : "상품 뱃지 관리",
     html:
       ui.erpFrame({ header: erpHeader(A, R), title: "상품 뱃지 관리", titleRight: ui.button("등록", { "data-open-add": true }), body }) +
       formDialog() +
-      script(data, open, list.length),
+      script(list, open, list.length),
   };
 };
 
@@ -128,7 +125,7 @@ const script = (data, open, seq) => `<script>
   const norm = (s) => String(s).replace(/\\s+/g, "").toLowerCase();
   const byCode = (c) => B.find((b) => b.code === c);
   const dlg = $("#bd-form");
-  // 밝은 색인지(상대 밝기) — 흰 바탕에서 글자가 흐린 색을 알린다
+  // 밝은 색인지(상대 밝기) — 흰 글자가 흐린 색을 알린다
   const light = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2] > 0.75; };
   const style = (h) => "color:#fff;border-color:" + h + ";background-color:" + h;
 
@@ -138,7 +135,7 @@ const script = (data, open, seq) => `<script>
     if (!tbody) return location.reload();
     $$("tr[data-code]", tbody).forEach((tr) => tr.remove());
     const empty = $("tr[data-empty]", tbody);
-    [...B].sort((a, b) => (a.code < b.code ? 1 : -1)).forEach((b) => empty.insertAdjacentHTML("beforebegin", row(b, b.uses.length)));
+    [...B].sort((a, b) => (a.code < b.code ? 1 : -1)).forEach((b) => empty.insertAdjacentHTML("beforebegin", row(b)));
     const total = $$("main p").find((p) => /^총\\s/.test(p.textContent.trim()));
     if (total) total.querySelector("b").textContent = B.length.toLocaleString("ko-KR");
     $('[data-status-box="활성"]').dispatchEvent(new Event("change", { bubbles: true }));
@@ -168,15 +165,12 @@ const script = (data, open, seq) => `<script>
     $("[data-f-on]", dlg).checked = b ? b.on : true;
     $$("[data-f-name-err], [data-f-color-err]", dlg).forEach((e) => (e.hidden = true));
     $("[data-f-info]", dlg).hidden = !b;
-    $("[data-f-uses-box]", dlg).hidden = !b;
     $("[data-f-del-box]", dlg).hidden = !b;
     if (b) {
       $("[data-f-reg]", dlg).textContent = b.reg;
       $("[data-f-mod]", dlg).textContent = b.mod;
-      $("[data-f-uses-n]", dlg).textContent = b.uses.length + "개";
-      $("[data-f-uses]", dlg).textContent = b.uses.length ? b.uses.join(", ") : "이 뱃지를 단 상품이 없습니다.";
-      $("[data-f-del]", dlg).disabled = !!b.uses.length;
-      $("[data-f-del-why]", dlg).hidden = !b.uses.length;
+      $("[data-f-del]", dlg).disabled = b.used;
+      $("[data-f-del-why]", dlg).hidden = !b.used;
     }
     pickColor(b ? b.color : "");
     dlg.showModal();
@@ -194,7 +188,7 @@ const script = (data, open, seq) => `<script>
     if (!h) return $("[data-color]", dlg).focus();
     const cls = $("[data-f-cls]:checked", dlg).value, on = $("[data-f-on]", dlg).checked;
     if (cur) Object.assign(cur, { cls, clsName: CLS[cls], name: v, color: h, on, mod: TODAY });
-    else B.push({ code: "BG" + String(++seq).padStart(6, "0"), cls, clsName: CLS[cls], name: v, color: h, on, mod: TODAY, reg: TODAY, uses: [] });
+    else B.push({ code: "BG" + String(++seq).padStart(6, "0"), cls, clsName: CLS[cls], name: v, color: h, on, mod: TODAY, reg: TODAY, used: false });
     dlg.close();
     toast("「" + v + "」 뱃지를 " + (cur ? "저장" : "등록") + "했습니다.");
     draw();
@@ -207,7 +201,7 @@ const script = (data, open, seq) => `<script>
     if ((b = t.closest("[data-open-edit]"))) return openForm(byCode(b.dataset.openEdit));
     if ((b = t.closest("[data-color]"))) { pickColor(b.dataset.color); $("[data-f-color-err]", dlg).hidden = true; return; }
     if (t.closest("[data-f-save]")) return save();
-    if (t.closest("[data-f-del]") && cur && !cur.uses.length) { $("[data-del-text]").textContent = "「" + cur.name + "」 뱃지를 삭제할까요?"; return $("#bd-del").showModal(); }
+    if (t.closest("[data-f-del]") && cur && !cur.used) { $("[data-del-text]").textContent = "「" + cur.name + "」 뱃지를 삭제할까요?"; return $("#bd-del").showModal(); }
     if (t.closest("[data-del-confirm]")) {
       const name = cur.name;
       B = B.filter((x) => x !== cur);
@@ -228,7 +222,7 @@ const script = (data, open, seq) => `<script>
       const tr = t.closest("tr");
       $("[data-state-text]", tr).textContent = b.on ? "활성" : "비활성";
       tr.lastElementChild.textContent = TODAY;
-      toast("「" + b.name + "」 뱃지를 " + (b.on ? "활성" : "비활성") + "으로 바꿨습니다." + (!b.on && b.uses.length ? " 상품 등록에서 새로 고를 수 없습니다." : ""));
+      toast("「" + b.name + "」 뱃지를 " + (b.on ? "활성" : "비활성") + "으로 바꿨습니다." + (!b.on ? " 상품 등록에서 새로 고를 수 없습니다." : ""));
     }
   });
   // 색판은 화살표로도 옮긴다(가로 1칸 · 세로 16칸)
