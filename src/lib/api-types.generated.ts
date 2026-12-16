@@ -5081,7 +5081,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 즐겨찾기 — 순서대로 10개까지. BP 공통이다. `:id` 보다 먼저 둔다. */
+        /** 즐겨찾기 — 순서대로 10개까지. BP 공통이다. */
         get: operations["OptionProductsController_favorites"];
         /** 즐겨찾기 순서 바꾸기 — 지금 즐겨찾기 전부의 ID 를 새 순서로 보낸다. */
         put: operations["OptionProductsController_reorderFavorites"];
@@ -5099,7 +5099,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 이름 중복 확인 — 공백 · 대소문자를 빼고 같은 옵션이 있으면 그 옵션을 준다(비활성 포함). */
+        /** 이름 중복 확인 — 공백 · 대소문자를 빼고 같은 옵션이 있으면 그 옵션을 준다(비활성 포함). 고치는 중인 옵션을 빼지 않으므로, 수정 화면에서 쓰면 `duplicate.optionProductId` 가 자기 것인지 본다. */
         get: operations["OptionProductsController_nameAvailability"];
         put?: never;
         post?: never;
@@ -13283,7 +13283,7 @@ export interface components {
             total: number;
         };
         ReorderFavoritesDto: {
-            /** @description 지금 즐겨찾기에 있는 옵션 상품 ID 전부를 새 순서로 — 빠지거나 더 있으면 409 */
+            /** @description 지금 즐겨찾기에 있는 옵션 상품 ID 전부를 새 순서로 — 구성이 다르면 409, 10개를 넘거나 같은 ID 가 두 번이면 400 */
             optionProductIds: number[];
         };
         OptionProductDuplicateDto: {
@@ -13329,6 +13329,8 @@ export interface components {
             isDeletable: boolean;
         };
         CreateOptionProductDto: {
+            /** @description 옵션 상품명 — 앞뒤 공백을 뗀 1~30자. 공백 · 대소문자를 뺀 이름이 BP 안에서 겹치면 409 */
+            name: string;
             /**
              * @description 추가 가격(원) — 빼면 0
              * @default 0
@@ -13344,8 +13346,6 @@ export interface components {
              * @default false
              */
             isFavorite: boolean;
-            /** @description 옵션 상품명 — 앞뒤 공백을 뗀 1~30자. 공백 · 대소문자를 뺀 이름이 BP 안에서 겹치면 409 */
-            name: string;
         };
         CreateOptionProductResponseDto: {
             optionProductId: number;
@@ -13353,19 +13353,23 @@ export interface components {
             /** @description 즐겨찾기에 넣었으면 그 순서, 아니면 null */
             favoriteOrder: number | null;
         };
-        OptionProductNameConflictResponseDto: {
+        OptionProductConflictResponseDto: {
             statusCode: number;
             error: string;
             message: string;
-            /** @example OPTION_PRODUCT_NAME_DUPLICATED */
-            code: string;
-            duplicate: components["schemas"]["OptionProductDuplicateDto"];
+            /**
+             * @description 이름이 겹쳤을 때만
+             * @example OPTION_PRODUCT_NAME_DUPLICATED
+             */
+            code?: string;
+            /** @description 겹친 옵션 상품 — 이름이 겹쳤을 때만 */
+            duplicate?: components["schemas"]["OptionProductDuplicateDto"];
         };
         UpdateOptionProductDto: {
-            /** @description 상세에서 받은 updatedAt 그대로 — 그 사이 다른 관리자가 고쳤으면 409 */
-            updatedAt: string;
             /** @description 옵션 상품명 — 앞뒤 공백을 뗀 1~30자 */
             name: string;
+            /** @description 상세에서 받은 updatedAt 그대로 — 그 사이 다른 관리자가 고쳤으면 409 */
+            updatedAt: string;
             /** @description 추가 가격(원) */
             extraPriceAmount: number;
             /** @description 활성 여부 — 비활성으로 바꾸면 즐겨찾기에서도 빠진다 */
@@ -13419,6 +13423,8 @@ export interface components {
         CreateProductBadgeDto: {
             /** @description 분류 — 마케팅 · 속성 */
             badgeClass: components["schemas"]["ProductBadgeClass"];
+            /** @description 명칭 — 앞뒤 공백을 뗀 1~10자. 공백 · 대소문자를 뺀 이름이 분류와 상관없이 BP 안에서 겹치면 409 */
+            name: string;
             /**
              * @description 색상 — 화면 색판(xterm 256색)의 값 `#rrggbb`. 대문자로 보내도 소문자로 저장한다
              * @example #00875f
@@ -13429,8 +13435,6 @@ export interface components {
              * @default true
              */
             isActive: boolean;
-            /** @description 명칭 — 앞뒤 공백을 뗀 1~10자. 공백 · 대소문자를 뺀 이름이 분류와 상관없이 BP 안에서 겹치면 409 */
-            name: string;
         };
         CreateProductBadgeResponseDto: {
             productBadgeId: number;
@@ -13438,6 +13442,8 @@ export interface components {
         UpdateProductBadgeDto: {
             /** @description 분류 — 마케팅 · 속성 */
             badgeClass: components["schemas"]["ProductBadgeClass"];
+            /** @description 명칭 — 앞뒤 공백을 뗀 1~10자. 공백 · 대소문자를 뺀 이름이 분류와 상관없이 BP 안에서 겹치면 409 */
+            name: string;
             /**
              * @description 색상 — 화면 색판(xterm 256색)의 값 `#rrggbb`. 대문자로 보내도 소문자로 저장한다
              * @example #00875f
@@ -13447,8 +13453,6 @@ export interface components {
             updatedAt: string;
             /** @description 활성 여부 */
             isActive: boolean;
-            /** @description 명칭 — 앞뒤 공백을 뗀 1~10자. 공백 · 대소문자를 뺀 이름이 분류와 상관없이 BP 안에서 겹치면 409 */
-            name: string;
         };
         UpdateProductBadgeResponseDto: {
             /** Format: date-time */
@@ -29385,7 +29389,7 @@ export interface operations {
     OptionProductsController_list: {
         parameters: {
             query: {
-                /** @description true 면 어느 단위 상품에도 쓰지 않는 옵션만 */
+                /** @description true 면 어느 단위 상품에도 쓰지 않는 옵션만 — 단위 상품 API 가 아직 없어 지금은 거르지 않는다 */
                 unusedOnly?: boolean;
                 /** @description true 면 즐겨찾기에 넣은 옵션만 */
                 favoriteOnly?: boolean;
@@ -29489,7 +29493,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OptionProductNameConflictResponseDto"];
+                    "application/json": components["schemas"]["OptionProductConflictResponseDto"];
                 };
             };
         };
@@ -29735,7 +29739,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OptionProductNameConflictResponseDto"];
+                    "application/json": components["schemas"]["OptionProductConflictResponseDto"];
                 };
             };
         };
