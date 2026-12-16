@@ -13,7 +13,7 @@
          기능은 단위 상품 상세(products-detail.html)와 같다 — 상태 전환, 삭제(한 번도 활성화하지 않은 상품만, PL-14 · 쟁점 4 추천안 A), 수정, 기본 정보 · 가격 리스트 · 카테고리 · 연결 상품 · 옵션 구성 · 상품 리스트 · 대상 점포(대상 점포 설정).
          바꾼 것: ① 이름 줄 아래 요약 띠(표준가격 · 카테고리 · 옵션 · 상품 리스트 · 대상 점포 · 최종수정)를 누르면 그 칸으로 간다. ② 기본 정보는 두 칸 이름 · 값.
          ③ 옵션은 표 대신 묶음마다 칩(기본 선택은 진하게, 수량은 「최대 N개」). 세트는 세트 공통 · 연결 상품마다 묶는다. ④ 오른쪽에 주문 화면 미리보기가 스크롤을 따라온다.
-         2026-12-09 기초정보 회의 반영 — 노출 순서 줄을 뺐다(카테고리 정보 관리에서 정한다). 「마케팅」은 「마케팅 표시」(2026-12-15 「뱃지 표시」로 합침), 「적용 점포」는 「대상 점포」 — 점포를 고르지 않으면 「전체」(표준 상품 리스트를 건 점포 모두)이고 고르면 그중 고른 점포에만 보인다(2026-12-11 사용자 결정 - 상품 방식을 없앴다).
+         2026-12-09 기초정보 회의 반영 — 노출 순서 줄을 뺐다(카테고리 정보 관리에서 정한다). 「마케팅」은 「마케팅 표시」(2026-12-15 한 칸으로 합침, 이름은 2026-12-16 「상품 뱃지」로 확정), 「적용 점포」는 「대상 점포」 — 점포를 고르지 않으면 「전체」(표준 상품 리스트를 건 점포 모두)이고 고르면 그중 고른 점포에만 보인다(2026-12-11 사용자 결정 - 상품 방식을 없앴다).
          표준 카테고리 분류가 미사용이거나 삭제되었으면 「미배정」이다(미사용 · 미배정 배지, 빈 분류는 「미배정 분류 삭제」).
          목업 상태는 ?state=act|off|never|was|set. 화면 내용은 목업 전용 스크립트가 그린다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -169,7 +169,7 @@
       var AM = {
         name: "아메리카노", code: "PD000001", on: true, type: "단일 상품", price: 3000, cat: "커피 › 에스프레소", cats: ["커피 › 에스프레소", "논커피 › 시즌"],
         lcat: [["기본 카테고리", "커피 › 아메리카노"], ["여름 카테고리", "아이스 커피 › 아메리카노"]],
-        badges: [["BEST", "#d78700"], ["HOT", "#d70000"], ["ICED", "#0087d7"]], tax: "과세 (부가세 포함)", img: "americano.jpg · 120KB",
+        badges: [["BEST", "#d78700"], ["ICED", "#0087d7"], ["HOT", "#d70000"]], tax: "과세 (부가세 포함)", img: "americano.jpg · 120KB",
         desc: "에스프레소에 물을 더한 깔끔한 기본 커피입니다.", ml: "영어 Americano · 중국어 간체 美式咖啡 · 중국어 번체 美式咖啡 · 일본어 アメリカーノ",
         created: "2026-10-02 10:00 · 정하윤", updated: "2026-11-05 15:40 · 정하윤",
         prices: [["기본가", "일반", "3,200원", ""], ["역세권가", "일반", "3,300원", ""], ["상권 일반가", "일반", "3,000원", ""], ["11월 감사제", "프로모션", "2,500원", "전 부가서비스"], ["겨울 시즌 할인", "프로모션", "-", "빈 칸"], ["연말 감사 할인", "프로모션", "2,900원", ""], ["연말 단위 상품 할인", "프로모션", "2,700원", ""], ["8월 할인", "프로모션", "2,800원", "종료"]],
@@ -238,8 +238,8 @@
 
         /* 기본 정보 */
         var kv = [["상품 유형", P.type], ["과세", P.tax], 
-          /* 뱃지 표시 — 상품 뱃지 관리에서 등록한 뱃지를 그 색으로(2026-12-15 사용자 지정, 전엔 마케팅 표시 · 온도 두 줄) */
-          ["뱃지 표시", P.badges && P.badges.length ? '<span style="display: inline-flex; flex-wrap: wrap; gap: 4px">' + P.badges.map(function (b) { return '<span style="display: inline-flex; height: 22px; align-items: center; padding: 0 8px; border: 1px solid ' + b[1] + '; border-radius: 100px; font-size: 12px; font-weight: 600; color: #fff; background: ' + b[1] + '">' + esc(b[0]) + "</span>"; }).join("") + "</span>" : nil],
+          /* 상품 뱃지 — 상품 뱃지 관리에서 등록한 뱃지를 그 색으로(2026-12-15 사용자 지정, 전엔 마케팅 표시 · 온도 두 줄) */
+          ["상품 뱃지", P.badges && P.badges.length ? '<span style="display: inline-flex; flex-wrap: wrap; gap: 4px">' + P.badges.map(function (b) { return '<span style="display: inline-flex; height: 22px; align-items: center; padding: 0 8px; border: 1px solid ' + b[1] + '; border-radius: 100px; font-size: 12px; font-weight: 600; color: #fff; background: ' + b[1] + '">' + esc(b[0]) + "</span>"; }).join("") + "</span>" : nil],
           ["목록 이미지", P.img ? '<a class="tlink" href="#">' + esc(P.img) + "</a>" : nil]];
         $("[data-info]").innerHTML = kv.map(function (k) { return "<dt>" + k[0] + "</dt><dd>" + k[1] + "</dd>"; }).join("") +
           '<dt>설명</dt><dd class="full">' + esc(P.desc) + "</dd>" +

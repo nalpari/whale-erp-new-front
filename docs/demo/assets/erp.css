@@ -4980,6 +4980,9 @@
   .aria-disabled\:cursor-default[aria-disabled="true"] {
     cursor: default;
   }
+  .aria-disabled\:cursor-not-allowed[aria-disabled="true"] {
+    cursor: not-allowed;
+  }
   .aria-disabled\:opacity-40[aria-disabled="true"] {
     opacity: 40%;
   }

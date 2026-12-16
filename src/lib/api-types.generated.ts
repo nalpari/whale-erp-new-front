@@ -13383,10 +13383,7 @@ export interface components {
             /** @description true 활성 · false 비활성 */
             isActive: boolean;
         };
-        /** @enum {string} */
-        ProductBadgeClass: "MARKETING" | "ATTRIBUTE";
         ProductBadgeItemDto: {
-            badgeClass: components["schemas"]["ProductBadgeClass"];
             productBadgeId: number;
             name: string;
             /**
@@ -13404,7 +13401,6 @@ export interface components {
             total: number;
         };
         ProductBadgeDetailResponseDto: {
-            badgeClass: components["schemas"]["ProductBadgeClass"];
             productBadgeId: number;
             name: string;
             /**
@@ -13421,9 +13417,7 @@ export interface components {
             isDeletable: boolean;
         };
         CreateProductBadgeDto: {
-            /** @description 분류 — 마케팅 · 속성 */
-            badgeClass: components["schemas"]["ProductBadgeClass"];
-            /** @description 명칭 — 앞뒤 공백을 뗀 1~10자. 공백 · 대소문자를 뺀 이름이 분류와 상관없이 BP 안에서 겹치면 409 */
+            /** @description 명칭 — 앞뒤 공백을 뗀 1~10자. 공백 · 대소문자를 뺀 이름이 BP 안에서 겹치면 409 */
             name: string;
             /**
              * @description 색상 — 화면 색판(xterm 256색)의 값 `#rrggbb`. 대문자로 보내도 소문자로 저장한다
@@ -13439,10 +13433,18 @@ export interface components {
         CreateProductBadgeResponseDto: {
             productBadgeId: number;
         };
+        ProductBadgeConflictResponseDto: {
+            statusCode: number;
+            error: string;
+            message: string;
+            /**
+             * @description 명칭이 겹쳤을 때만
+             * @example PRODUCT_BADGE_NAME_DUPLICATE
+             */
+            code?: string;
+        };
         UpdateProductBadgeDto: {
-            /** @description 분류 — 마케팅 · 속성 */
-            badgeClass: components["schemas"]["ProductBadgeClass"];
-            /** @description 명칭 — 앞뒤 공백을 뗀 1~10자. 공백 · 대소문자를 뺀 이름이 분류와 상관없이 BP 안에서 겹치면 409 */
+            /** @description 명칭 — 앞뒤 공백을 뗀 1~10자. 공백 · 대소문자를 뺀 이름이 BP 안에서 겹치면 409 */
             name: string;
             /**
              * @description 색상 — 화면 색판(xterm 256색)의 값 `#rrggbb`. 대문자로 보내도 소문자로 저장한다
@@ -29936,8 +29938,6 @@ export interface operations {
     ProductBadgesController_list: {
         parameters: {
             query: {
-                /** @description 분류 — 주지 않으면 전체 */
-                badgeClass?: components["schemas"]["ProductBadgeClass"];
                 /** @description 찾는 글자 — 공백 · 대소문자를 무시하고 들어 있으면 나온다 */
                 keyword?: string;
                 /** @description 상태 — true 활성 · false 비활성, 주지 않으면 전체 */
@@ -30032,12 +30032,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 명칭이 겹침(분류와 상관없이) */
+            /** @description 명칭이 겹침(`code: PRODUCT_BADGE_NAME_DUPLICATE`) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProductBadgeConflictResponseDto"];
+                };
             };
         };
     };
@@ -30133,12 +30135,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 명칭이 겹침 · 그 사이 다른 관리자가 고침 */
+            /** @description 명칭이 겹침(`code: PRODUCT_BADGE_NAME_DUPLICATE`) · 그 사이 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ProductBadgeConflictResponseDto"];
+                };
             };
         };
     };
