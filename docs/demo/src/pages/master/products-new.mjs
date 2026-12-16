@@ -4,15 +4,16 @@
 // render 의 mode: "create"(등록) · "edit"(수정 — ?edit=act|set), sample: "single"(바닐라 크림 콜드브루 입력 중) · "act"(아메리카노 PD000001) · "set"(세트 PD000012),
 // errors: [저장]을 눌러 필수 칸이 걸린 견본(products-new-error.mjs) — 걸린 칸 바로 아래 빨간 문구만, 알럿 · 띠 없음.
 // 근거: PL-10 ~ 15(상품 · 과세 · 새 상품 비활성), PL-20 ~ 22(표준 카테고리 배정), PL-44 ~ 47(옵션 SET · 세트 연결 상품).
-// 목업과 다른 점: 미사용 2단계 카테고리는 고를 수 없다(사용자 지정). 도움말 · 설명 문구와 단계 번호는 두지 않는다(사용자 지정) — 마케팅 표시 도움말 · 대상 점포 안내만 둔다.
-// 2026-12-09 기초정보 회의: 노출 순서 칸을 없앴다(카테고리 정보 관리의 배정 상품 순서로 정한다). 마케팅 표시 · 온도 값은 공통코드(플랫폼제공 —
-// 플랫폼 마스터가 등록하고 BP 마스터가 BP 공통코드에서 고쳐 쓴다)에서 받는다. 판매 점포는 「대상 점포」로 — 기본은 전체, 고르면 고른 점포에만 보인다.
+// 목업과 다른 점: 미사용 2단계 카테고리는 고를 수 없다(사용자 지정). 도움말 · 설명 문구와 단계 번호는 두지 않는다(사용자 지정) — 뱃지 표시 도움말 · 대상 점포 안내만 둔다.
+// 2026-12-09 기초정보 회의: 노출 순서 칸을 없앴다(카테고리 정보 관리의 배정 상품 순서로 정한다).
+// 2026-12-15 사용자 지정: 「마케팅 표시」 · 「온도」를 「뱃지 표시」 한 칸으로 합쳤다. 값은 공통코드가 아니라 상품 뱃지 관리(product-badges)에서 BP 가 등록한
+// 활성 뱃지이고, 분류(마케팅 · 속성)마다 한 줄에 그 뱃지 색으로 보인다. 비활성 뱃지는 새로 고를 수 없고 이미 단 것만 남는다. 판매 점포는 「대상 점포」로 — 기본은 전체, 고르면 고른 점포에만 보인다.
 import * as ui from "../../ui.mjs";
 import * as f from "../../biz-form.mjs";
 import * as c from "../../config-parts.mjs";
 import { erpHeader, STORES, link } from "../../site.mjs";
 import { infoTip } from "../../staff-parts.mjs";
-import { CATEGORIES, PRODUCTS, categoriesOf, href, productOf, thumb, OPTION_PRODUCTS, PRODUCT_OPTIONS, SET_OPTIONS, optionOf } from "../../master-parts.mjs";
+import { CATEGORIES, PRODUCTS, categoriesOf, href, productOf, thumb, OPTION_PRODUCTS, PRODUCT_OPTIONS, SET_OPTIONS, optionOf, BADGES, BADGE_CLASSES, PRODUCT_BADGES, badgeStyle } from "../../master-parts.mjs";
 
 // 옵션 상품(옵션 상품 관리의 예시와 같다) [이름, 코드, 추가 가격]
 // 넷째 값은 활성 여부 — 비활성 옵션은 자동완성 후보에서 빼고(새로 고를 수 없다), 이미 고른 줄의 값 찾기에는 그대로 쓴다
@@ -70,8 +71,7 @@ const fromProduct = (code, extra) => {
 };
 SAMPLES.act = fromProduct("PD000001", {
   desc: "에스프레소에 물을 더한 깔끔한 기본 커피입니다.",
-  marketing: ["BEST"],
-  temp: ["HOT", "ICED"],
+  badges: PRODUCT_BADGES.PD000001,
   en: "Americano",
   common: SETS_OF.PD000001,
   links: [],
@@ -99,9 +99,6 @@ const CHIP_DEL_CLS = "grid size-[20px] place-items-center rounded-[2px] text-erp
 const catChip = (a, b) =>
   `<li data-cat-chip="${a}|${b || ""}" class="${CHIP_CLS}">${b ? `${a} › ${b}` : a}<button type="button" data-cat-del aria-label="${b ? `${a} › ${b}` : a} 빼기" class="${CHIP_DEL_CLS}">×</button></li>`;
 const ERR = (t, on) => `<p data-err role="alert" class="text-[13px] leading-[1.5] text-erp-off"${on ? "" : " hidden"}>${t}</p>`;
-// 값의 출처 「공통코드 그룹 [코드]」(DESIGN GuideNote 의 출처 표기) — BP 공통코드 화면으로 간다
-const codeSrc = (R, code) =>
-  `<a href="${link(R, "config/codes.html")}" class="ml-auto flex items-center gap-[6px] text-[13px] font-normal text-erp-label hover:underline">공통코드 그룹 <span class="rounded-[2px] border border-erp-thead-line bg-erp-thead-bg px-[4px] text-[12px] font-medium text-erp-sub">${code}</span></a>`;
 const label = (t, right = "") => `<span class="flex items-center gap-[6px] text-[14px] font-medium text-erp-label"><span class="truncate">${t}</span>${right}</span>`;
 const counter = (id, value, max) => `<span class="ml-auto text-[13px] font-normal text-erp-muted" data-count="${id}">${String(value).length} / ${max}</span>`;
 const fieldBox = (html) => `<div data-field class="flex min-w-px flex-1 flex-col gap-[8px]">${html}</div>`;
@@ -214,9 +211,17 @@ const fold = (title, hint, body, { attr = "", inner = "" } = {}) =>
   `<span class="h-[11px] w-px shrink-0 bg-[#d9d9d9]"></span><span class="min-w-0 truncate text-[13px] text-erp-label"${inner}>${hint}</span>` +
   `<span class="ml-auto shrink-0 text-[13px] font-medium text-erp-label group-open/fold:hidden">펼치기</span><span class="ml-auto hidden shrink-0 text-[13px] font-medium text-erp-label group-open/fold:inline">접기</span>${chevron}</summary>` +
   `<div class="mt-[10px] flex flex-col gap-[18px] rounded-[2px] border border-erp-panel-line bg-white px-[16px] py-[20px]">${body}</div></details>`;
-// 여러 개 고르는 버튼(마케팅 표시 · 온도)
-const pick = (t, on) =>
-  `<button type="button" aria-pressed="${on}" class="inline-flex h-[34px] items-center rounded-[2px] border border-erp-field-line bg-white px-[14px] text-[14px] text-erp-label transition-colors duration-150 ease-out hover:border-erp-brand aria-pressed:border-erp-brand aria-pressed:bg-erp-thead-bg aria-pressed:font-semibold aria-pressed:text-erp-ink">${t}</button>`;
+// 뱃지 고르기 버튼 — 늘 그 뱃지 색(글자 · 테두리 · 옅은 바탕)이고, 고르지 않으면 흐리게(40%), 고르면 또렷하게 앞에 체크를 붙인다(2026-12-15 사용자 지정)
+const CHECK = `<svg viewBox="0 0 12 12" aria-hidden="true" class="hidden size-[11px] shrink-0 group-aria-pressed:block"><path d="M2.5 6.2l2.3 2.3 4.7-4.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const badgePick = ([code, , name, color, on], picked) =>
+  `<button type="button" aria-pressed="${picked}" data-badge="${code}" data-name="${name}" data-color="${color}"${on ? "" : ' title="비활성 뱃지 - 새로 고를 수 없습니다"'} class="group inline-flex h-[28px] items-center gap-[4px] rounded-full border px-[12px] text-[13px] font-semibold opacity-40 transition-opacity duration-150 ease-out hover:opacity-75 aria-pressed:opacity-100" style="${badgeStyle(color)}">${CHECK}${name}${on ? "" : ' <span class="text-[12px] font-normal">(비활성)</span>'}</button>`;
+// 분류마다 한 줄 — 활성 뱃지와, 비활성이어도 이미 단 뱃지
+const badgeRows = (picked) =>
+  BADGE_CLASSES.map(([cls, t]) => {
+    const list = BADGES.filter((b) => b[1] === cls && (b[4] || picked.includes(b[0])));
+    const btns = list.length ? list.map((b) => badgePick(b, picked.includes(b[0]))).join("") : `<span class="flex h-[30px] items-center text-[13px] text-erp-muted">등록된 활성 뱃지가 없습니다.</span>`;
+    return `<div class="flex items-start gap-[12px]"><span class="flex h-[30px] w-[44px] shrink-0 items-center text-[13px] font-medium text-erp-label">${t}</span><div data-pick-many class="flex flex-wrap gap-[6px]">${btns}</div></div>`;
+  }).join("");
 // 상품 종류 카드(라디오)
 const typeCard = (type, t, on) =>
   `<button type="button" role="radio" aria-checked="${on}" data-type="${type}" class="group flex h-[56px] items-center gap-[10px] rounded-[4px] border border-erp-panel-line bg-white px-[18px] text-left transition-colors duration-150 ease-out hover:border-erp-brand aria-checked:border-erp-brand aria-checked:bg-erp-thead-bg"><span class="grid size-[20px] shrink-0 place-items-center rounded-full border border-erp-field-line bg-white group-aria-checked:border-erp-brand"><span class="size-[8px] rounded-full bg-erp-brand opacity-0 transition-opacity duration-150 group-aria-checked:opacity-100"></span></span><b class="text-[16px] font-semibold text-erp-ink">${t}</b></button>`;
@@ -236,7 +241,6 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
   const edit = mode === "edit";
   const s = SAMPLES[errors ? "error" : sample];
   const isSet = s.type === "set";
-  const has = (k, v) => (s[k] ?? []).includes(v);
 
   // ① 상품 종류
   const kind = section("pf-s1", "상품 종류", `<div role="radiogroup" aria-label="상품 종류" class="grid grid-cols-2 gap-[12px]">${typeCard("single", "단일 상품", !isSet)}${typeCard("set", "세트 상품", isSet)}</div>`);
@@ -283,15 +287,15 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
       ) +
       fold(
         "더 입력하기",
-        "이미지 · 마케팅 표시 · 온도 · 다국어 이름",
+        "이미지 · 뱃지 표시 · 다국어 이름",
         fieldBox(label("목록 이미지") + `<div class="flex items-end gap-[12px]">${thumb(80)}${ui.button("이미지 올리기", { variant: "soft" })}</div>`) +
-          `<div class="grid grid-cols-2 items-start gap-[24px]">` +
           fieldBox(
-            label("마케팅 표시", infoTip("마케팅 표시", "고른 표시는 주문 화면의 상품 이미지 또는 상품명에 뱃지로 보입니다.\n값은 공통코드 PRODUCT_MARKETING(플랫폼제공)에서 받습니다.") + codeSrc(R, "PRODUCT_MARKETING")) +
-              `<div data-pick-many class="flex flex-wrap gap-[6px]">${["NEW", "BEST", "EVENT"].map((t) => pick(t, has("marketing", t))).join("")}</div>`,
+            label(
+              "뱃지 표시",
+              infoTip("뱃지 표시", "고른 뱃지는 주문 화면의 상품 이미지 또는 상품명에 그 색으로 보입니다.\n뱃지는 상품 뱃지 관리에서 등록합니다.") +
+                `<a class="ml-auto text-[13px] font-normal text-erp-link hover:underline" href="${href(R, "product-badges.html")}">상품 뱃지 관리 ›</a>`,
+            ) + `<div class="flex flex-col gap-[8px]">${badgeRows(s.badges ?? [])}</div>`,
           ) +
-          fieldBox(label("온도", codeSrc(R, "PRODUCT_TEMPERATURE")) + `<div data-pick-many class="flex flex-wrap gap-[6px]">${["HOT", "ICED"].map((t) => pick(t, has("temp", t))).join("")}</div>`) +
-          `</div>` +
           fieldBox(
             label("다국어 이름") +
               `<div class="grid grid-cols-2 gap-[6px]">${[
@@ -633,7 +637,11 @@ const SCRIPT = String.raw`<script>
       $$("[data-type]").forEach((cd) => cd.setAttribute("aria-checked", cd === x));
       syncType(); return;
     }
-    if ((x = t.closest("[data-pick-many] button"))) { x.setAttribute("aria-pressed", x.getAttribute("aria-pressed") !== "true"); return; }
+    if ((x = t.closest("[data-pick-many] button"))) {
+      // 비활성 뱃지는 이미 단 것을 뺄 수만 있다 — 다시 고르지 못한다
+      if (x.getAttribute("aria-pressed") !== "true" && x.title) { toast("비활성 뱃지는 새로 고를 수 없습니다. 상품 뱃지 관리에서 활성으로 바꿔 주세요."); return; }
+      x.setAttribute("aria-pressed", x.getAttribute("aria-pressed") !== "true"); update(); return;
+    }
     if ((x = t.closest("[data-set-add]"))) { const card = addSet(cur, {}); drawTabs(); $("[data-set-name]", card).focus(); update(); return; }
     if ((x = t.closest("[data-set-del]"))) { const b = x.closest("[data-bundle]"); x.closest("[data-set]").remove(); syncBundle(b); drawTabs(); update(); return; }
     if ((x = t.closest("[data-opt-add]"))) { const cd = x.closest("[data-set]"); $("[data-opts]", cd).insertAdjacentHTML("beforeend", optRow({})); $("[data-opts] > :last-child [data-opt-name]", cd).focus(); update(); return; }
@@ -705,7 +713,9 @@ const SCRIPT = String.raw`<script>
   const ITEM = "flex flex-col gap-[10px] rounded-[4px] border border-erp-panel-line px-[12px] py-[10px]";
   function drawPreview() {
     const name = $("#pf-name").value.trim() || "상품명", price = num($("#pf-price").value), desc = $("#pf-desc").value.trim();
-    const out = ['<div class="flex flex-col gap-[4px] rounded-[4px] bg-erp-thead-bg px-[12px] py-[10px]"><b class="text-[15px] font-semibold text-erp-ink">' + esc(name) + "</b>" + (desc ? '<span class="text-[13px] leading-[1.5] text-erp-label">' + esc(desc) + "</span>" : "") + '<b class="text-[14px] font-semibold text-erp-ink">' + won(price) + "</b></div>"];
+    // 고른 뱃지는 상품명 위에 그 색으로(2026-12-15 사용자 지정)
+    const badges = $$('[data-pick-many] [aria-pressed="true"]').map((b) => '<span class="inline-flex h-[22px] items-center rounded-full border px-[8px] text-[12px] font-semibold" style="color:#fff;border-color:' + b.dataset.color + ";background-color:" + b.dataset.color + '">' + esc(b.dataset.name) + "</span>").join("");
+    const out = ['<div class="flex flex-col gap-[4px] rounded-[4px] bg-erp-thead-bg px-[12px] py-[10px]">' + (badges ? '<span class="flex flex-wrap gap-[4px]">' + badges + "</span>" : "") + '<b class="text-[15px] font-semibold text-erp-ink">' + esc(name) + "</b>" + (desc ? '<span class="text-[13px] leading-[1.5] text-erp-label">' + esc(desc) + "</span>" : "") + '<b class="text-[14px] font-semibold text-erp-ink">' + won(price) + "</b></div>"];
     const common = readSets(bundleEl("common")).filter((s) => s.use && (s.name || s.opts.length));
     const links = isSet() ? $$("[data-link]") : [];
     if (common.length) out.push('<div class="' + ITEM + '"><b class="text-[14px] font-semibold text-erp-ink">' + (links.length ? "세트 공통" : "옵션") + "</b>" + common.map(pvSet).join("") + "</div>");

@@ -207,6 +207,7 @@
           { text: "카테고리 정보 관리", phase: "2", href: "master/categories.html" },
           { text: "가격 정보 관리", phase: "2", href: "master/prices.html" },
           { text: "옵션 상품 관리", phase: "2", href: "master/option-products.html" },
+          { text: "상품 뱃지 관리", phase: "2", href: "master/product-badges.html" },
           { text: "점포 상품 관리", phase: "2", href: "master/store-products.html" },
           { text: "자재 정보 관리", phase: "1.5" }
         ]},

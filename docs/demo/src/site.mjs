@@ -26,6 +26,7 @@ const ERP_MENUS = [
       ["카테고리 정보 관리", "master/categories.html"],
       ["가격 정보 관리", "master/prices.html"],
       ["옵션 상품 관리", "master/option-products.html"],
+      ["상품 뱃지 관리", "master/product-badges.html"],
       ["점포 상품 관리", "master/store-products.html"],
       ["자재 정보 관리"],
     ],
