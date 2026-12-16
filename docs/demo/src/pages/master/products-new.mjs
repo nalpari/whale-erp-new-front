@@ -4,16 +4,16 @@
 // render 의 mode: "create"(등록) · "edit"(수정 — ?edit=act|set), sample: "single"(바닐라 크림 콜드브루 입력 중) · "act"(아메리카노 PD000001) · "set"(세트 PD000012),
 // errors: [저장]을 눌러 필수 칸이 걸린 견본(products-new-error.mjs) — 걸린 칸 바로 아래 빨간 문구만, 알럿 · 띠 없음.
 // 근거: PL-10 ~ 15(상품 · 과세 · 새 상품 비활성), PL-20 ~ 22(표준 카테고리 배정), PL-44 ~ 47(옵션 SET · 세트 연결 상품).
-// 목업과 다른 점: 미사용 2단계 카테고리는 고를 수 없다(사용자 지정). 도움말 · 설명 문구와 단계 번호는 두지 않는다(사용자 지정) — 뱃지 표시 도움말 · 대상 점포 안내만 둔다.
+// 목업과 다른 점: 미사용 2단계 카테고리는 고를 수 없다(사용자 지정). 도움말 · 설명 문구와 단계 번호는 두지 않는다(사용자 지정) — 상품 뱃지 도움말 · 대상 점포 안내만 둔다.
 // 2026-12-09 기초정보 회의: 노출 순서 칸을 없앴다(카테고리 정보 관리의 배정 상품 순서로 정한다).
-// 2026-12-15 사용자 지정: 「마케팅 표시」 · 「온도」를 「뱃지 표시」 한 칸으로 합쳤다. 값은 공통코드가 아니라 상품 뱃지 관리(product-badges)에서 BP 가 등록한
-// 활성 뱃지이고, 분류(마케팅 · 속성)마다 한 줄에 그 뱃지 색으로 보인다. 비활성 뱃지는 새로 고를 수 없고 이미 단 것만 남는다. 판매 점포는 「대상 점포」로 — 기본은 전체, 고르면 고른 점포에만 보인다.
+// 2026-12-15 사용자 지정: 「마케팅 표시」 · 「온도」를 「상품 뱃지」(2026-12-16 이름 확정, 전 「뱃지 표시」) 한 칸으로 합쳤다. 값은 공통코드가 아니라 상품 뱃지 관리(product-badges)에서 BP 가 등록한
+// 활성 뱃지이고, 등록한 순서로 한 줄에 그 뱃지 색으로 보인다(분류는 2026-12-16 사용자 지정으로 없앴다). 상품 하나에 최대 3개 - 다 고르면 나머지는 흐린 채 금지 커서로 막고, 누르면 토스트로 알린다. 비활성 뱃지는 새로 고를 수 없고 이미 단 것만 남는다. 판매 점포는 「대상 점포」로 — 기본은 전체, 고르면 고른 점포에만 보인다.
 import * as ui from "../../ui.mjs";
 import * as f from "../../biz-form.mjs";
 import * as c from "../../config-parts.mjs";
 import { erpHeader, STORES, link } from "../../site.mjs";
 import { infoTip } from "../../staff-parts.mjs";
-import { CATEGORIES, PRODUCTS, categoriesOf, href, productOf, thumb, OPTION_PRODUCTS, PRODUCT_OPTIONS, SET_OPTIONS, optionOf, BADGES, BADGE_CLASSES, PRODUCT_BADGES, badgeStyle } from "../../master-parts.mjs";
+import { CATEGORIES, PRODUCTS, categoriesOf, href, productOf, thumb, OPTION_PRODUCTS, PRODUCT_OPTIONS, SET_OPTIONS, optionOf, BADGES, BADGE_MAX, PRODUCT_BADGES, badgeStyle } from "../../master-parts.mjs";
 
 // 옵션 상품(옵션 상품 관리의 예시와 같다) [이름, 코드, 추가 가격]
 // 넷째 값은 활성 여부 — 비활성 옵션은 자동완성 후보에서 빼고(새로 고를 수 없다), 이미 고른 줄의 값 찾기에는 그대로 쓴다
@@ -213,15 +213,14 @@ const fold = (title, hint, body, { attr = "", inner = "" } = {}) =>
   `<div class="mt-[10px] flex flex-col gap-[18px] rounded-[2px] border border-erp-panel-line bg-white px-[16px] py-[20px]">${body}</div></details>`;
 // 뱃지 고르기 버튼 — 늘 그 뱃지 색(글자 · 테두리 · 옅은 바탕)이고, 고르지 않으면 흐리게(40%), 고르면 또렷하게 앞에 체크를 붙인다(2026-12-15 사용자 지정)
 const CHECK = `<svg viewBox="0 0 12 12" aria-hidden="true" class="hidden size-[11px] shrink-0 group-aria-pressed:block"><path d="M2.5 6.2l2.3 2.3 4.7-4.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const badgePick = ([code, , name, color, on], picked) =>
-  `<button type="button" aria-pressed="${picked}" data-badge="${code}" data-name="${name}" data-color="${color}"${on ? "" : ' title="비활성 뱃지 - 새로 고를 수 없습니다"'} class="group inline-flex h-[28px] items-center gap-[4px] rounded-full border px-[12px] text-[13px] font-semibold opacity-40 transition-opacity duration-150 ease-out hover:opacity-75 aria-pressed:opacity-100" style="${badgeStyle(color)}">${CHECK}${name}${on ? "" : ' <span class="text-[12px] font-normal">(비활성)</span>'}</button>`;
-// 분류마다 한 줄 — 활성 뱃지와, 비활성이어도 이미 단 뱃지
-const badgeRows = (picked) =>
-  BADGE_CLASSES.map(([cls, t]) => {
-    const list = BADGES.filter((b) => b[1] === cls && (b[4] || picked.includes(b[0])));
-    const btns = list.length ? list.map((b) => badgePick(b, picked.includes(b[0]))).join("") : `<span class="flex h-[30px] items-center text-[13px] text-erp-muted">등록된 활성 뱃지가 없습니다.</span>`;
-    return `<div class="flex items-start gap-[12px]"><span class="flex h-[30px] w-[44px] shrink-0 items-center text-[13px] font-medium text-erp-label">${t}</span><div data-pick-many class="flex flex-wrap gap-[6px]">${btns}</div></div>`;
-  }).join("");
+const badgePick = ([code, name, color, on], picked, full) =>
+  `<button type="button" aria-pressed="${picked}" data-badge="${code}" data-name="${name}" data-color="${color}"${on ? "" : ' title="비활성 뱃지 - 새로 고를 수 없습니다"'}${full && !picked ? ' aria-disabled="true"' : ""} class="group inline-flex h-[28px] items-center gap-[4px] rounded-full border px-[12px] text-[13px] font-semibold opacity-40 transition-opacity duration-150 ease-out hover:opacity-75 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-pressed:opacity-100" style="${badgeStyle(color)}">${CHECK}${name}${on ? "" : ' <span class="text-[12px] font-normal">(비활성)</span>'}</button>`;
+// 등록한 순서로 — 활성 뱃지와, 비활성이어도 이미 단 뱃지
+const badgeRow = (picked) => {
+  const list = BADGES.filter((b) => b[3] || picked.includes(b[0]));
+  const btns = list.length ? list.map((b) => badgePick(b, picked.includes(b[0]), picked.length >= BADGE_MAX)).join("") : `<span class="flex h-[30px] items-center text-[13px] text-erp-muted">등록된 활성 뱃지가 없습니다.</span>`;
+  return `<div data-pick-many role="group" aria-label="상품 뱃지 · 최대 ${BADGE_MAX}개" class="flex flex-wrap gap-[6px]">${btns}</div>`;
+};
 // 상품 종류 카드(라디오)
 const typeCard = (type, t, on) =>
   `<button type="button" role="radio" aria-checked="${on}" data-type="${type}" class="group flex h-[56px] items-center gap-[10px] rounded-[4px] border border-erp-panel-line bg-white px-[18px] text-left transition-colors duration-150 ease-out hover:border-erp-brand aria-checked:border-erp-brand aria-checked:bg-erp-thead-bg"><span class="grid size-[20px] shrink-0 place-items-center rounded-full border border-erp-field-line bg-white group-aria-checked:border-erp-brand"><span class="size-[8px] rounded-full bg-erp-brand opacity-0 transition-opacity duration-150 group-aria-checked:opacity-100"></span></span><b class="text-[16px] font-semibold text-erp-ink">${t}</b></button>`;
@@ -287,14 +286,15 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
       ) +
       fold(
         "더 입력하기",
-        "이미지 · 뱃지 표시 · 다국어 이름",
+        "이미지 · 상품 뱃지 · 다국어 이름",
         fieldBox(label("목록 이미지") + `<div class="flex items-end gap-[12px]">${thumb(80)}${ui.button("이미지 올리기", { variant: "soft" })}</div>`) +
           fieldBox(
             label(
-              "뱃지 표시",
-              infoTip("뱃지 표시", "고른 뱃지는 주문 화면의 상품 이미지 또는 상품명에 그 색으로 보입니다.\n뱃지는 상품 뱃지 관리에서 등록합니다.") +
+              "상품 뱃지",
+              infoTip("상품 뱃지", "최대 3개까지 고를 수 있습니다.\n고른 뱃지는 주문 화면의 상품 이미지 또는 상품명에 그 색으로 보입니다.\n뱃지는 상품 뱃지 관리에서 등록합니다.") +
+                `<span data-badge-n class="text-[13px] font-normal text-erp-muted">${(s.badges ?? []).length} / ${BADGE_MAX}</span>` +
                 `<a class="ml-auto text-[13px] font-normal text-erp-link hover:underline" href="${href(R, "product-badges.html")}">상품 뱃지 관리 ›</a>`,
-            ) + `<div class="flex flex-col gap-[8px]">${badgeRows(s.badges ?? [])}</div>`,
+            ) + badgeRow(s.badges ?? []),
           ) +
           fieldBox(
             label("다국어 이름") +
@@ -627,6 +627,12 @@ const SCRIPT = String.raw`<script>
   }
 
   // ---------- 누르는 동작 ----------
+  // 뱃지를 다 골랐으면 나머지를 잠근다
+  function syncBadges() {
+    const all = $$("[data-pick-many] button"), n = all.filter((b) => b.getAttribute("aria-pressed") === "true").length;
+    $("[data-badge-n]").textContent = n + " / ${BADGE_MAX}";
+    all.forEach((b) => (n >= ${BADGE_MAX} && b.getAttribute("aria-pressed") !== "true" ? b.setAttribute("aria-disabled", "true") : b.removeAttribute("aria-disabled")));
+  }
   document.addEventListener("click", (e) => {
     const t = e.target;
     let x;
@@ -640,7 +646,8 @@ const SCRIPT = String.raw`<script>
     if ((x = t.closest("[data-pick-many] button"))) {
       // 비활성 뱃지는 이미 단 것을 뺄 수만 있다 — 다시 고르지 못한다
       if (x.getAttribute("aria-pressed") !== "true" && x.title) { toast("비활성 뱃지는 새로 고를 수 없습니다. 상품 뱃지 관리에서 활성으로 바꿔 주세요."); return; }
-      x.setAttribute("aria-pressed", x.getAttribute("aria-pressed") !== "true"); update(); return;
+      if (x.getAttribute("aria-disabled") === "true") { toast("상품 뱃지는 ${BADGE_MAX}개까지 고를 수 있습니다."); return; }
+      x.setAttribute("aria-pressed", x.getAttribute("aria-pressed") !== "true"); syncBadges(); update(); return;
     }
     if ((x = t.closest("[data-set-add]"))) { const card = addSet(cur, {}); drawTabs(); $("[data-set-name]", card).focus(); update(); return; }
     if ((x = t.closest("[data-set-del]"))) { const b = x.closest("[data-bundle]"); x.closest("[data-set]").remove(); syncBundle(b); drawTabs(); update(); return; }
