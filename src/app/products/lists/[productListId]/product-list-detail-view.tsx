@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button, ConfirmDialog, DataTable, FailedBand, GuideNote, NoticeBand, RoundLink, RowButton, SummaryStrip, Tag, useAction, useToast, type Column } from "@/components/common";
 import { unknownResult, useDetail, useDialog } from "@/components/base-info/parts";
-import { useCanOpen, usePagePermission } from "@/components/site/session-gate";
+import { useCanOpen, useMenuPermission, usePagePermission } from "@/components/site/session-gate";
 import { StoreMappingPicker, type MappingStore } from "@/components/site/store-mapping-picker";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { formatDate } from "@/lib/format";
+import { MENU_CODE } from "@/lib/menus";
 import type { ProductInProductList, ProductListDetail } from "@/lib/product-lists";
 import type { ProductChoices } from "@/lib/products";
 import { listHref, LISTS_PATH as CATEGORY_LISTS_PATH } from "../../../categories/category-model";
@@ -18,12 +20,16 @@ import { ListNameDialog } from "../list-name-dialog";
 
 type PriceList = ProductListDetail["priceLists"][number];
 
-/** 상품 리스트 상세 - 담은 상품 · 적용 점포는 여기서 바로 고친다. 카테고리 리스트는 카테고리 정보 관리에서 고치고, 가격 리스트는 그 화면이 생기기 전이라 보기만 한다 */
+/** 상품 리스트 상세 - 담은 상품 · 적용 점포는 여기서 바로 고친다. 카테고리 리스트는 카테고리 정보 관리에서 고치고, 가격 리스트는 가격 정보 관리에서 고친다 */
 export function ProductListDetailView({ list, enums, backHref }: { list: ProductListDetail; enums: Record<"priceListTypes" | "promotionStatuses", EnumValue[]>; backHref: string }) {
   const at = useBpPath();
   const toast = useToast();
   const can = usePagePermission();
   const canOpenCategories = useCanOpen("/categories");
+  const canOpenPrices = useCanOpen("/prices");
+  // [가격 리스트 등록]은 가격 정보 관리의 등록 권한이 있을 때만 - 열 수만 있으면 눌러도 「권한이 없습니다」만 보인다
+  const priceMenu = useMenuPermission(MENU_CODE.prices);
+  const canCreatePrice = canOpenPrices && priceMenu.create;
   const rename = useDialog<true>();
   const removing = useDialog<ProductInProductList>();
   const changeActive = useAction(changeProductListActiveAction, { overlay: false });
@@ -60,7 +66,18 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
       ),
     });
   const priceColumns: Column<PriceList>[] = [
-    { header: "가격 리스트", align: "left", cell: (p) => p.name },
+    {
+      header: "가격 리스트",
+      align: "left",
+      cell: (p) =>
+        canOpenPrices ? (
+          <Link href={at(`/prices/${p.priceListId}`)} className="truncate text-erp-link hover:underline">
+            {p.name}
+          </Link>
+        ) : (
+          p.name
+        ),
+    },
     { header: "유형", width: "w-[90px]", cell: (p) => <Tag>{labelOf(enums.priceListTypes, p.priceListType)}</Tag> },
     { header: "기간", width: "w-[230px]", cell: (p) => <PromotionText statuses={enums.promotionStatuses} status={p.promotionStatus} startDate={p.startDate} endDate={p.endDate} /> },
   ];
@@ -149,7 +166,12 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
               )}
             </div>
           </GrayBox>
-          <GrayBox title="가격 리스트" count={list.priceLists.length} flush>
+          <GrayBox
+            title="가격 리스트"
+            count={list.priceLists.length}
+            flush
+            action={canCreatePrice && <RoundLink href={at(`/prices/new?list=${list.productListId}`)}>가격 리스트 등록</RoundLink>}
+          >
             <DataTable columns={priceColumns} rows={list.priceLists} rowKey={(p) => p.priceListId} empty="묶인 가격 리스트가 없습니다." headVariant="plain" />
           </GrayBox>
         </div>

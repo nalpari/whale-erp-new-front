@@ -5590,6 +5590,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 목록 — 탭(유형)마다 부른다. 최근 등록이 위, 한 쪽 50 · 100건. */
+        get: operations["PricesController_list"];
+        put?: never;
+        /** 등록 — 이름 · 유형 · 상품 리스트 · (프로모션) 기간 · 기준가격 · 가격을 한 번에. */
+        post: operations["PricesController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prices/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 선택칸 — 등록 · 목록 필터의 상품 리스트와 이력 필터의 가격 리스트. */
+        get: operations["PricesController_choices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prices/choices/{productListId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 등록 화면의 가격 표 — 고른 상품 리스트의 상품과 기준가격으로 고를 일반 가격 리스트. */
+        get: operations["PricesController_table"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prices/histories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 가격 변경 이력 — 바꾼 칸 하나가 한 줄. 최근 것이 위, 한 쪽 50 · 100건. */
+        get: operations["PricesController_histories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PricesController_detail"];
+        put?: never;
+        post?: never;
+        /** 삭제 — 고른 점포의 선택이 풀려 다음 순위 가격이 적용된다. 변경 이력은 남는다. */
+        delete: operations["PricesController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prices/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 가격 저장 — 바꾼 상품과 (프로모션) 기준가격. 고른 점포에 바로 적용되고 바뀐 칸마다 이력이 남는다. */
+        put: operations["PricesController_saveItems"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/prices/{id}/period": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 프로모션 기간 저장. 종료일을 지난 날로 저장하면 곧바로 종료되어 다시 고칠 수 없다. */
+        put: operations["PricesController_savePeriod"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14606,6 +14726,226 @@ export interface components {
             updatedAt: string;
             /** @description 남길 상품 전부를 노출 순서로 — 빠진 상품은 배정이 풀린다 */
             productIds: number[];
+        };
+        PriceProductListRefDto: {
+            productListId: number;
+            name: string;
+            /** @description 표준 상품 리스트 — 상세 화면이 없어 링크를 달지 않는다 */
+            isStandard: boolean;
+        };
+        PriceListItemDto: {
+            priceListType: components["schemas"]["PriceListType"];
+            /** @description SCHEDULED 대기 · ONGOING 진행 중 · ENDED 종료. 일반은 null */
+            promotionStatus: components["schemas"]["PromotionStatus"] | null;
+            /** @description 상품 리스트에 담은 상품 수 */
+            productCount: number;
+            /** @description 이 리스트를 건 점포 수 — 기본 줄과 기간 줄(지난 기간 포함)을 점포당 한 번, 폐점한 점포도 센다. 지운 점포는 뺀다 */
+            storeCount: number;
+            priceListId: number;
+            name: string;
+            /** @description 프로모션 기간 YYYY-MM-DD — 일반은 null */
+            startDate: string | null;
+            endDate: string | null;
+            productList: components["schemas"]["PriceProductListRefDto"];
+            /** Format: date-time */
+            updatedAt: string;
+            updatedByName: string | null;
+        };
+        PriceTabCountsDto: {
+            general: number;
+            promotion: number;
+        };
+        PriceListPageResponseDto: {
+            items: components["schemas"]["PriceListItemDto"][];
+            total: number;
+            /** @description 탭 건수 — 검색 조건과 상관없이 */
+            counts: components["schemas"]["PriceTabCountsDto"];
+        };
+        PriceProductListChoiceDto: {
+            productListId: number;
+            name: string;
+            /** @description 표준 상품 리스트 — 상세 화면이 없어 링크를 달지 않는다 */
+            isStandard: boolean;
+            isActive: boolean;
+            productCount: number;
+        };
+        PriceListChoiceDto: {
+            priceListType: components["schemas"]["PriceListType"];
+            priceListId: number;
+            name: string;
+            isDeleted: boolean;
+        };
+        PriceChoicesResponseDto: {
+            /** @description 등록 화면 · 목록 필터의 상품 리스트 — 표준 상품 리스트가 맨 위, 나머지는 이름순 */
+            productLists: components["schemas"]["PriceProductListChoiceDto"][];
+            /** @description 변경 이력 필터의 가격 리스트 — 지운 것도 나온다. 최근 등록이 위 */
+            priceLists: components["schemas"]["PriceListChoiceDto"][];
+        };
+        PriceProductDto: {
+            productId: number;
+            productCode: string;
+            name: string;
+            isActive: boolean;
+            standardPriceAmount: number;
+        };
+        GeneralPriceDto: {
+            productId: number;
+            basePriceAmount: number;
+        };
+        GeneralPriceListDto: {
+            priceListId: number;
+            name: string;
+            /** @description 적용 가격을 적은 상품만 — 여기 없는 상품의 기준가격은 표준가격이다 */
+            prices: components["schemas"]["GeneralPriceDto"][];
+        };
+        PriceTableResponseDto: {
+            /** @description 먼저 등록한 상품이 위 */
+            products: components["schemas"]["PriceProductDto"][];
+            generalPriceLists: components["schemas"]["GeneralPriceListDto"][];
+        };
+        /** @enum {string} */
+        PriceKind: "STANDARD" | "GENERAL" | "PROMOTION";
+        /**
+         * @description 부가서비스 칸 — null 은 적용 가격(STANDARD 면 표준가격, 그 밖에는 그 가격 리스트의 적용 가격)
+         * @enum {string}
+         */
+        SalesService: "POS" | "KIOSK" | "TABLE_ORDER" | "PICK_UP_ORDER" | "QR_ORDER";
+        PriceHistoryProductDto: {
+            productId: number;
+            productCode: string;
+            name: string;
+        };
+        PriceHistoryListDto: {
+            priceListId: number;
+            name: string;
+            /** @description 지운 리스트 — 상세로 갈 수 없다 */
+            isDeleted: boolean;
+        };
+        PriceHistoryDto: {
+            /** @description STANDARD 표준가격 · GENERAL 일반 가격 리스트 · PROMOTION 프로모션 가격 리스트 */
+            priceKind: components["schemas"]["PriceKind"];
+            /** @description 부가서비스 칸 — null 은 적용 가격(STANDARD 면 표준가격, 그 밖에는 그 가격 리스트의 적용 가격) */
+            serviceCode: components["schemas"]["SalesService"] | null;
+            priceChangeHistoryId: number;
+            /** Format: date-time */
+            changedAt: string;
+            product: components["schemas"]["PriceHistoryProductDto"];
+            /** @description 표준가격 변경이면 null */
+            priceList: components["schemas"]["PriceHistoryListDto"] | null;
+            /** @description 이전 가격 — null 은 빈 칸 */
+            beforeAmount: number | null;
+            /** @description 바꾼 가격 — null 은 빈 칸으로 바꾸었거나, 상품을 상품 리스트에서 빼 가격 줄이 지워진 것 */
+            afterAmount: number | null;
+            changedByName: string | null;
+        };
+        PriceHistoryPageResponseDto: {
+            items: components["schemas"]["PriceHistoryDto"][];
+            total: number;
+        };
+        PriceStoreDto: {
+            storeId: number;
+            name: string;
+            isClosed: boolean;
+        };
+        ServicePriceDto: {
+            serviceCode: components["schemas"]["SalesService"];
+            priceAmount: number;
+        };
+        PriceItemDto: {
+            productId: number;
+            productCode: string;
+            name: string;
+            isActive: boolean;
+            standardPriceAmount: number;
+            /** @description 적용 가격 — 0 은 무료, null 은 빈 칸 */
+            basePriceAmount: number | null;
+            /** @description 값이 있는 부가서비스 칸만 — 일반은 늘 빈 배열 */
+            servicePrices: components["schemas"]["ServicePriceDto"][];
+            /**
+             * Format: date-time
+             * @description 이 줄의 최종수정 — 가격을 적은 적이 없으면 null
+             */
+            updatedAt: string | null;
+            updatedByName: string | null;
+        };
+        PriceListDetailResponseDto: {
+            priceListType: components["schemas"]["PriceListType"];
+            /** @description SCHEDULED 대기 · ONGOING 진행 중 · ENDED 종료. 일반은 null */
+            promotionStatus: components["schemas"]["PromotionStatus"] | null;
+            /** @description 기준가격으로 고른 일반 가격 리스트 — null 은 표준가격, 일반은 늘 null */
+            referencePriceListId: number | null;
+            /** @description 가격 · 기간을 고칠 수 있는가 — 기간이 끝난 프로모션이면 false. 삭제는 된다 */
+            isEditable: boolean;
+            /** @description 이 리스트를 건 점포 — 기본 줄과 기간 줄(지난 기간 포함)을 점포당 한 번, 폐점 포함 · 지운 점포 제외, 이름순 */
+            stores: components["schemas"]["PriceStoreDto"][];
+            /** @description 상품 리스트에 담은 상품 전부 — 먼저 등록한 상품이 위 */
+            items: components["schemas"]["PriceItemDto"][];
+            /** @description 기준가격 선택지 — 일반이면 늘 빈 배열 */
+            generalPriceLists: components["schemas"]["GeneralPriceListDto"][];
+            priceListId: number;
+            name: string;
+            /** @description 프로모션 기간 YYYY-MM-DD — 일반은 null */
+            startDate: string | null;
+            endDate: string | null;
+            productList: components["schemas"]["PriceProductListRefDto"];
+            /** Format: date-time */
+            updatedAt: string;
+            updatedByName: string | null;
+        };
+        SaveServicePriceDto: {
+            serviceCode: components["schemas"]["SalesService"];
+            /** @description 0 이상, 0 은 무료 — 빈 칸은 보내지 않는다 */
+            priceAmount: number;
+        };
+        SavePriceItemDto: {
+            /** @description 적용 가격 — 0 은 무료, null 은 빈 칸(다음 순위 가격으로 판다). 빼면 400 */
+            basePriceAmount: number | null;
+            productId: number;
+            /** @description 부가서비스별 가격 — 프로모션만. 값이 있는 칸을 모두 보낸다: 빠진 칸은 비운다. 칸 자체를 빼면 저장된 값 그대로다 */
+            servicePrices?: components["schemas"]["SaveServicePriceDto"][];
+        };
+        CreatePriceListDto: {
+            /** @description 가격 리스트 이름 1~30자 — 겹쳐도 된다 */
+            name: string;
+            /** @description 등록한 뒤 바꿀 수 없다 */
+            priceListType: components["schemas"]["PriceListType"];
+            /** @description 상품 리스트 — 등록한 뒤 바꿀 수 없다. 표준 상품 리스트는 프로모션만 */
+            productListId: number;
+            /** @description 시작일 YYYY-MM-DD — 프로모션은 필수, 일반은 보내지 않는다 */
+            startDate?: string | null;
+            /** @description 종료일 YYYY-MM-DD — 시작일과 같은 날도 된다 */
+            endDate?: string | null;
+            /** @description 기준가격 — 프로모션만. 같은 상품 리스트의 일반 가격 리스트 ID, 비우면 표준가격 */
+            referencePriceListId?: number | null;
+            /** @description 가격을 적은 상품만 — 최대 1,000개. 나머지는 등록한 뒤 가격 저장으로 넣는다 */
+            items: components["schemas"]["SavePriceItemDto"][];
+        };
+        CreatePriceListResponseDto: {
+            priceListId: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SavePriceItemsDto: {
+            /** @description 상세에서 받은 updatedAt 그대로 — 그 사이 다른 관리자가 고쳤으면 409 */
+            updatedAt: string;
+            /** @description 기준가격 — 프로모션만. null 은 표준가격, 빼면 그대로 */
+            referencePriceListId?: number | null;
+            /** @description 바꾼 상품만, 최대 1,000개 — 보내지 않은 상품은 그대로다 */
+            items: components["schemas"]["SavePriceItemDto"][];
+        };
+        SavePriceListResponseDto: {
+            /**
+             * Format: date-time
+             * @description 새 updatedAt — 다음 저장에 이 값을 보낸다
+             */
+            updatedAt: string;
+        };
+        SavePricePeriodDto: {
+            /** @description 상세에서 받은 updatedAt 그대로 — 그 사이 다른 관리자가 고쳤으면 409 */
+            updatedAt: string;
+            startDate: string;
+            /** @description 시작일과 같은 날도 된다 */
+            endDate: string;
         };
     };
     responses: never;
@@ -33478,6 +33818,535 @@ export interface operations {
                 content?: never;
             };
             /** @description 2단계가 있는 1단계에 배정 · 그 사이 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PricesController_list: {
+        parameters: {
+            query: {
+                /** @description 찾는 글자 — 공백 · 대소문자를 무시하고 들어 있으면 나온다 */
+                keyword?: string;
+                /** @description 쪽 번호 — 1부터 */
+                page: number;
+                /** @description 한 쪽 건수 — 50 · 100, 기본 50 */
+                pageSize: 50 | 100;
+                /** @description 탭 — GENERAL 일반 · PROMOTION 프로모션 */
+                priceListType: components["schemas"]["PriceListType"];
+                /** @description 프로모션 상태(여럿) — 빼면 전체. 일반 탭에서는 보지 않는다 */
+                promotionStatuses?: components["schemas"]["PromotionStatus"][];
+                /** @description 상품 리스트 — 표준 상품 리스트도 된다 */
+                productListId?: number;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListPageResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 유형에 맞지 않는 값(일반에 기간 · 기준가격 · 부가서비스별 가격, 표준 상품 리스트에 일반) · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 가격 리스트 · 상품 리스트 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PricesController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePriceListDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatePriceListResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 유형에 맞지 않는 값(일반에 기간 · 기준가격 · 부가서비스별 가격, 표준 상품 리스트에 일반) · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 가격 리스트 · 상품 리스트 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 상품 리스트에 담겨 있지 않은 상품 · 쓸 수 없는 기준 가격 리스트 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PricesController_choices: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceChoicesResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 유형에 맞지 않는 값(일반에 기간 · 기준가격 · 부가서비스별 가격, 표준 상품 리스트에 일반) · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 가격 리스트 · 상품 리스트 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PricesController_table: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                productListId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceTableResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 유형에 맞지 않는 값(일반에 기간 · 기준가격 · 부가서비스별 가격, 표준 상품 리스트에 일반) · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 가격 리스트 · 상품 리스트 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PricesController_histories: {
+        parameters: {
+            query: {
+                /** @description 찾는 글자 — 공백 · 대소문자를 무시하고 들어 있으면 나온다 */
+                keyword?: string;
+                /** @description 쪽 번호 — 1부터 */
+                page: number;
+                /** @description 한 쪽 건수 — 50 · 100, 기본 50 */
+                pageSize: 50 | 100;
+                /** @description 가격 종류(여럿) — 빼면 전체 */
+                priceKinds?: components["schemas"]["PriceKind"][];
+                /** @description 변경일 시작(한국 날짜, 그날 포함) */
+                from?: string;
+                /** @description 변경일 끝(한국 날짜, 그날 포함) */
+                to?: string;
+                /** @description 가격 리스트 — 지운 리스트도 된다 */
+                priceListId?: number;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceHistoryPageResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 유형에 맞지 않는 값(일반에 기간 · 기준가격 · 부가서비스별 가격, 표준 상품 리스트에 일반) · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 가격 리스트 · 상품 리스트 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PricesController_detail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListDetailResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 유형에 맞지 않는 값(일반에 기간 · 기준가격 · 부가서비스별 가격, 표준 상품 리스트에 일반) · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 가격 리스트 · 상품 리스트 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PricesController_remove: {
+        parameters: {
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 빼면 검사하지 않는다 — 목록 줄의 스위치처럼 화면에 updatedAt 이 없는 곳만 뺀다 */
+                updatedAt?: string;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 입력 형식 · 유형에 맞지 않는 값(일반에 기간 · 기준가격 · 부가서비스별 가격, 표준 상품 리스트에 일반) · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 가격 리스트 · 상품 리스트 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PricesController_saveItems: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePriceItemsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavePriceListResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 유형에 맞지 않는 값(일반에 기간 · 기준가격 · 부가서비스별 가격, 표준 상품 리스트에 일반) · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 가격 리스트 · 상품 리스트 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 그 사이 다른 관리자가 고침 · 기간이 끝난 프로모션 · 상품 리스트에 담겨 있지 않은 상품 · 쓸 수 없는 기준 가격 리스트 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PricesController_savePeriod: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePricePeriodDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavePriceListResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 유형에 맞지 않는 값(일반에 기간 · 기준가격 · 부가서비스별 가격, 표준 상품 리스트에 일반) · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 가격 리스트 · 상품 리스트 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 그 사이 다른 관리자가 고침 · 기간이 끝난 프로모션 */
             409: {
                 headers: {
                     [name: string]: unknown;
