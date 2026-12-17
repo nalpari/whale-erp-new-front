@@ -20,6 +20,8 @@ export function CategoryListsView({ items, tree, missing }: { items: CategoryLis
   const can = usePagePermission();
   // 방금 지운 리스트 - 주소가 바뀔 때까지 잠깐 없는 리스트를 가리키지만, 스스로 지운 것이라 알리지 않는다
   const [isDeleted, setIsDeleted] = useState(false);
+  // 주소가 바뀌어 없는 리스트를 가리키지 않게 되면 되돌린다 - 다음에 고른 리스트가 그새 지워졌으면 알린다
+  if (isDeleted && !missing) setIsDeleted(false);
   const dialog = useDialog<{ source?: CategoryTree }>();
   const register = can.create && <Button onClick={() => dialog.show({})}>카테고리 리스트 등록</Button>;
   return (

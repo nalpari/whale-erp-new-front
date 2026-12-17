@@ -188,7 +188,7 @@ export function CategoryTreePanel({
   );
 }
 
-/** 새 분류 이름 칸 - Enter 로 추가하고 Esc 로 닫는다. 추가에 실패하면 적은 이름이 남는다 */
+/** 새 분류 이름 칸 - Enter 로 추가하고 Esc 로 닫는다. 추가에 실패하면 적은 이름이 남는다. 저장 중엔 닫지 않는다 - 닫히면 순서 바꾸기가 열려 새 분류가 빠진 순서를 보낸다 */
 function AddForm({ level, busy, onAdd, onCancel }: { level: 1 | 2; busy: boolean; onAdd: (name: string) => void; onCancel: () => void }) {
   const [name, setName] = useState("");
   return (
@@ -199,7 +199,7 @@ function AddForm({ level, busy, onAdd, onCancel }: { level: 1 | 2; busy: boolean
         if (name.trim() && !busy) onAdd(name.trim());
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && !e.nativeEvent.isComposing) onCancel();
+        if (e.key === "Escape" && !e.nativeEvent.isComposing && !busy) onCancel();
       }}
       className="flex items-center gap-[6px]"
     >
@@ -207,7 +207,7 @@ function AddForm({ level, busy, onAdd, onCancel }: { level: 1 | 2; busy: boolean
       <Button type="submit" disabled={busy || !name.trim()}>
         추가
       </Button>
-      <Button variant="off" onClick={onCancel}>
+      <Button variant="off" disabled={busy} onClick={onCancel}>
         취소
       </Button>
     </form>
