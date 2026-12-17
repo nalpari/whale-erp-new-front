@@ -76,6 +76,7 @@ export function ProductFormView({
   const can = usePagePermission();
   const canOpenBadges = useCanOpen("/product-badges");
   const canOpenOptions = useCanOpen("/option-products");
+  const canOpenCategories = useCanOpen("/categories");
   const create = useAction(createProductAction, { kind: "create" });
   const update = useAction(updateProductAction, { kind: "update" });
   const putImage = useAction(putProductImageAction, { text: "목록 이미지를 저장하는 중입니다." });
@@ -138,7 +139,8 @@ export function ProductFormView({
   };
   const isUnused = (id: number) => !categories.some((c) => c.categoryId === id || c.children.some((x) => x.categoryId === id));
   /** 지금 고른 분류. 고르다 말았으면 null */
-  const pickedCategory = parent ? (parent.isLeaf ? parent.categoryId : Number(picking.child) || null) : null;
+  // 새 탭에서 지우거나 미사용으로 바꾼 2단계는 고른 것으로 보지 않는다 - 칸은 비어 보이는데 옛 id 가 나간다
+  const pickedCategory = parent ? (parent.isLeaf ? parent.categoryId : (parent.children.find((c) => String(c.categoryId) === picking.child)?.categoryId ?? null)) : null;
   const withPicked = (ids: number[]) => (pickedCategory === null || ids.includes(pickedCategory) ? ids : [...ids, pickedCategory]);
   const handlePicking = (next: typeof picking) => {
     setPicking(next);
@@ -169,7 +171,7 @@ export function ProductFormView({
       saving.current = false;
       setBusy(false);
       if (isFresh) setQueued((n) => n + 1);
-      else setFailure({ title: "바뀐 뱃지 · 옵션을 불러오지 못해 저장하지 않았습니다. 잠시 뒤 다시 저장해 주세요." });
+      else setFailure({ title: "바뀐 카테고리 · 뱃지 · 옵션을 불러오지 못해 저장하지 않았습니다. 잠시 뒤 다시 저장해 주세요." });
       return;
     }
     // [추가]를 누르지 않은 카테고리 - 다 골랐으면 함께 저장하고, 2단계를 안 골랐으면 막는다
@@ -308,7 +310,17 @@ export function ProductFormView({
               <TextField {...describe("name")} placeholder="상품명" maxLength={NAME_MAX} autoComplete="off" value={form.name} onChange={(e) => change({ name: e.target.value }, "name")} />
               {message("name")}
             </FieldBox>
-            <FieldBox id="field-category" label="카테고리">
+            <FieldBox
+              id="field-category"
+              label="카테고리"
+              aside={
+                canOpenCategories && (
+                  <Link href={at("/categories")} target="_blank" rel="noopener" className={SIDE_LINK}>
+                    카테고리 정보 관리 ›
+                  </Link>
+                )
+              }
+            >
               <div className="grid grid-cols-[1fr_1fr_auto] gap-[6px]">
                 <Select {...describe("category")} aria-label="카테고리 1단계" disabled={!categories.length} value={picking.parent} onChange={(e) => handlePicking({ parent: e.target.value, child: "" })}>
                   <option value="">{categories.length ? "1단계 선택" : "등록된 카테고리가 없습니다."}</option>
@@ -524,13 +536,13 @@ export function ProductFormView({
 }
 
 /**
- * 상품 뱃지 관리 · 옵션 상품 관리는 새 탭으로 연다 - 같은 탭으로 옮기면 쓰던 값을 모두 잃는다. 다른 탭 · 창에서 돌아오면(그 링크로 연 탭이 아니어도) 뱃지 · 옵션 선택지를 새로 받고,
+ * 카테고리 정보 · 상품 뱃지 · 옵션 상품 관리는 새 탭으로 연다 - 같은 탭으로 옮기면 쓰던 값을 모두 잃는다. 다른 탭 · 창에서 돌아오면(그 링크로 연 탭이 아니어도) 카테고리 · 뱃지 · 옵션 선택지를 새로 받고,
  * 이미 넣은 옵션 줄도 새 값에 맞춘다(onOptions). 수정이면 상세도 받아, 이 폼이 저장하는 값이 그대로일 때 새 updatedAt 으로 저장한다
  * (isSameToSave). 받는 중이거나 받지 못했으면 isStale 이고, settle 은 다 받을 때까지 기다린다(못 받았으면 다시 받는다).
  * router.refresh() 는 쓰지 않는다 - 다른 관리자가 먼저 고친 것을 모르고 덮어쓰게 된다.
  */
 function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, onOptions: (optionProducts: ProductChoices["optionProducts"]) => void) {
-  const [fresh, setFresh] = useState<Pick<ProductChoices, "badges" | "optionProducts"> | null>(null);
+  const [fresh, setFresh] = useState<Pick<ProductChoices, "badges" | "categories" | "optionProducts"> | null>(null);
   // 한 번이라도 받은 뱃지 - 고른 뒤 비활성 · 삭제돼 선택지에서 빠져도 폼에서 뺄 수 있게 남긴다
   const [seenBadges, setSeenBadges] = useState(loaded.badges);
   const [updatedAt, setUpdatedAt] = useState(product?.updatedAt);
@@ -547,9 +559,9 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
       try {
         // 상세를 먼저 받는다 - 나중에 받으면 선택지를 받은 뒤 바뀐 가격을 화면이 모른 채 저장한다
         const detail = productId === undefined ? undefined : await bff<ProductDetail>(`/products/${productId}`);
-        const { badges, optionProducts } = await bff<ProductChoices>("/products/choices");
+        const { badges, categories, optionProducts } = await bff<ProductChoices>("/products/choices");
         if (turn.current !== mine) return loading.current ?? !stale.current;
-        setFresh({ badges, optionProducts });
+        setFresh({ badges, categories, optionProducts });
         setSeenBadges((prev) => [...badges, ...prev.filter((b) => !badges.some((x) => x.productBadgeId === b.productBadgeId))]);
         onOptions(optionProducts);
         if (product && detail && isSameToSave(product, detail)) setUpdatedAt(detail.updatedAt);
@@ -566,7 +578,7 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
           return true;
         }
         console.error("상품 선택지 다시 받기 실패", e);
-        toast("바뀐 뱃지 · 옵션을 불러오지 못했습니다. 다른 창에 다녀오면 다시 불러옵니다.");
+        toast("바뀐 카테고리 · 뱃지 · 옵션을 불러오지 못했습니다. 다른 창에 다녀오면 다시 불러옵니다.");
         return false;
       }
     })();

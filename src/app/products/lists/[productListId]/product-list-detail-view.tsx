@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Button, ConfirmDialog, DataTable, FailedBand, GuideNote, NoticeBand, RowButton, SummaryStrip, Tag, useAction, useToast, type Column } from "@/components/common";
+import { Button, ConfirmDialog, DataTable, FailedBand, GuideNote, NoticeBand, RoundLink, RowButton, SummaryStrip, Tag, useAction, useToast, type Column } from "@/components/common";
 import { unknownResult, useDetail, useDialog } from "@/components/base-info/parts";
-import { usePagePermission } from "@/components/site/session-gate";
+import { useCanOpen, usePagePermission } from "@/components/site/session-gate";
 import { StoreMappingPicker, type MappingStore } from "@/components/site/store-mapping-picker";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { formatDate } from "@/lib/format";
 import type { ProductInProductList, ProductListDetail } from "@/lib/product-lists";
 import type { ProductChoices } from "@/lib/products";
+import { listHref, LISTS_PATH as CATEGORY_LISTS_PATH } from "../../../categories/category-model";
 import { CLOSED, isClosedOnly } from "../../product-form-model";
 import { ActiveBadge, ActiveControl, CategoryText, Chips, ClosedStores, DeleteControl, DetailHead, GrayBox, NameWithCode, Nil, ProductFrame, PromotionText, StoreChip, useBpPath, won } from "../../product-parts";
 import { ProductFinder } from "../../search-combo";
@@ -17,11 +18,12 @@ import { ListNameDialog } from "../list-name-dialog";
 
 type PriceList = ProductListDetail["priceLists"][number];
 
-/** 상품 리스트 상세 - 담은 상품 · 적용 점포는 여기서 바로 고친다. 카테고리 리스트 · 가격 리스트는 그 화면이 생기면 고치고 여기서는 보기만 한다 */
+/** 상품 리스트 상세 - 담은 상품 · 적용 점포는 여기서 바로 고친다. 카테고리 리스트는 카테고리 정보 관리에서 고치고, 가격 리스트는 그 화면이 생기기 전이라 보기만 한다 */
 export function ProductListDetailView({ list, enums, backHref }: { list: ProductListDetail; enums: Record<"priceListTypes" | "promotionStatuses", EnumValue[]>; backHref: string }) {
   const at = useBpPath();
   const toast = useToast();
   const can = usePagePermission();
+  const canOpenCategories = useCanOpen("/categories");
   const rename = useDialog<true>();
   const removing = useDialog<ProductInProductList>();
   const changeActive = useAction(changeProductListActiveAction, { overlay: false });
@@ -140,7 +142,12 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
         </div>
         <div className="flex min-w-0 flex-col gap-[24px]">
           <GrayBox title="카테고리 리스트">
-            {list.categoryList ? <p className="text-[14px] text-erp-ink">{list.categoryList.name}</p> : <p className="text-[14px] text-erp-muted">연결된 카테고리 리스트가 없습니다.</p>}
+            <div className="flex items-center gap-[10px] text-[14px]">
+              <p className={`min-w-0 flex-1 truncate ${list.categoryList ? "text-erp-ink" : "text-erp-muted"}`}>{list.categoryList?.name ?? "연결된 카테고리 리스트가 없습니다."}</p>
+              {canOpenCategories && (
+                <RoundLink href={at(list.categoryList ? listHref(list.categoryList.categoryListId) : CATEGORY_LISTS_PATH)}>{list.categoryList ? "카테고리 리스트 보기" : "카테고리 리스트 등록"}</RoundLink>
+              )}
+            </div>
           </GrayBox>
           <GrayBox title="가격 리스트" count={list.priceLists.length} flush>
             <DataTable columns={priceColumns} rows={list.priceLists} rowKey={(p) => p.priceListId} empty="묶인 가격 리스트가 없습니다." headVariant="plain" />
