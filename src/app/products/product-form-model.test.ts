@@ -8,7 +8,12 @@ import {
   COMMON,
   bodyOf,
   bundleOfError,
+  blockedCategoryIds,
+  categoryNamesOf,
   categoryOptionsOf,
+  categoryStateOf,
+  mergeCategoryIds,
+  pickedCategoryOf,
   changeDefault,
   changeDefaultQuantity,
   changePrice,
@@ -212,6 +217,15 @@ test("폼이 저장하는 값이 같은 상세인가 - 다르면 다른 관리�
   assert.equal(isSameToSave({ ...before, badges: [badge] }, { ...after, badges: [{ ...badge, name: "신상", isActive: false }] }), true);
   assert.equal(isSameToSave(before, { ...after, badges: [badge] }), false);
   assert.equal(isSameToSave(detail(), detail({ optionSets: [setDto(20, [optionDto({ extraPriceAmount: 800 })])] })), false);
+  // 카테고리 배정은 카테고리 정보 관리에서도 바뀐다 - 폼에 합치므로 같은 것으로 본다
+  const coffee = { categoryId: 3, parentName: "커피", childName: null, isUsed: true };
+  assert.equal(isSameToSave(before, { ...after, categories: [coffee] }), true);
+});
+
+test("카테고리 정보 관리에서 바뀐 배정을 폼에 합친다 - 폼에서 넣고 뺀 것은 지킨다", () => {
+  assert.deepEqual(mergeCategoryIds([1, 5], [1, 2], [2, 3]), [5, 3]);
+  // 폼에서 뺀 2는 되살리지 않고, 폼에 이미 넣은 3은 두 번 넣지 않는다
+  assert.deepEqual(mergeCategoryIds([3], [1, 2], [1, 2, 3]), [3]);
 });
 
 test("새 탭에서 비활성으로 바꾼 옵션 - 저장돼 있던 줄도 방금 고른 줄도 비활성으로 보인다", () => {
@@ -354,6 +368,29 @@ test("고를 수 있는 카테고리 - 미사용은 빼고, 2단계가 있는 1�
     { categoryId: 4, name: "시즌", isActive: true, children: [child(41, false)] },
   ]);
   assert.deepEqual(options.map((o) => [o.categoryId, o.isLeaf, o.children.length]), [[1, false, 1], [2, true, 0], [4, false, 0]]);
+});
+
+test("고르던 분류 - 새 탭에서 지우거나 미사용으로 바꿨으면 고르지 않은 것으로 보고 그렇다고 알린다", () => {
+  const options = categoryOptionsOf([
+    { categoryId: 1, name: "커피", isActive: true, children: [{ categoryId: 11, name: "라떼", isActive: true }] },
+    { categoryId: 2, name: "디저트", isActive: true, children: [] },
+  ]);
+  const pick = (parent: string, child = "") => pickedCategoryOf(options, { parent, child });
+  assert.deepEqual([pick(""), pick("2"), pick("1"), pick("1", "11")], [{ categoryId: null, isGone: false }, { categoryId: 2, isGone: false }, { categoryId: null, isGone: false }, { categoryId: 11, isGone: false }]);
+  assert.deepEqual([pick("9"), pick("1", "12")], [{ categoryId: null, isGone: true }, { categoryId: null, isGone: true }]);
+});
+
+test("넣은 분류의 상태와 이름 - 저장하면 api 가 거절할 것만 막는다", () => {
+  const categories = [
+    { categoryId: 1, name: "커피", isActive: true, children: [{ categoryId: 11, name: "라떼", isActive: true }] },
+    { categoryId: 2, name: "단종", isActive: false, children: [{ categoryId: 21, name: "옛 메뉴", isActive: true }] },
+    { categoryId: 3, name: "디저트", isActive: true, children: [] },
+  ];
+  assert.deepEqual([11, 21, 1, 3, 9].map((id) => categoryStateOf(categories, id)), ["ok", "unused", "needsChild", "ok", "deleted"]);
+  assert.deepEqual(blockedCategoryIds(categories, [11, 21, 1, 9], []), [21, 1, 9]);
+  // 저장돼 있던 미사용 분류는 둘 수 있고, 지워진 것은 늘 막는다
+  assert.deepEqual(blockedCategoryIds(categories, [21, 9], [21, 9]), [9]);
+  assert.deepEqual(categoryNamesOf(categories)[11], "커피 › 라떼");
 });
 
 test("미리보기 금액 - 기본 수량을 넘긴 만큼만, 없으면 한 번", () => {
