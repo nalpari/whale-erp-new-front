@@ -61,7 +61,7 @@ export const plainTable = (cols, rows, empty) =>
     .replace('class="h-[42px] border-y border-erp-thead-line bg-erp-thead-bg"', 'class="h-[42px] border-b border-erp-thead-line bg-white"')
     .replaceAll('class="px-[10px] font-medium text-erp-thead-text"', 'class="px-[10px] font-semibold text-erp-ink"');
 
-// 이름 · 값 두 칸 표(기본 정보). pairs: [label, value, full?] — full 은 한 줄을 다 쓴다(설명 · 다국어 이름)
+// 이름 · 값 두 칸 표(기본 정보). pairs: [label, value, full?] — full 은 한 줄을 다 쓴다(상품소개 · 다국어 이름)
 export const kvGrid = (title, pairs, id = "") =>
   `<section${id ? ` id="${id}"` : ""} class="min-w-0 scroll-mt-[24px]"><h3 class="flex h-[42px] items-center rounded-t-[2px] border border-erp-thead-line bg-erp-thead-bg px-[10px] text-[15px] font-semibold text-erp-ink">${title}</h3><dl class="grid grid-cols-2 border-l border-erp-thead-line">${pairs
     .map(

@@ -1,5 +1,5 @@
 // 상품 뱃지 관리 데이터 접근(/product-badges). 근거 okf/master.md 「상품 뱃지」. 탭 BP 는 옵션 상품(option-products.ts)과 같다.
-// 단위 상품 API 가 생기기 전까지 isDeletable 은 늘 true 다.
+// 뱃지를 단 상품이 있으면 상세의 isDeletable 이 false 이고, 그래도 지우면 409 다.
 import type { components } from "./api-types.generated";
 import { authHeaders, request, send } from "./api";
 

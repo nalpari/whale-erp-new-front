@@ -1,7 +1,7 @@
 // 옵션 상품 관리 데이터 접근(/option-products). 근거 okf/master.md · 정책서 PL-12 · PL-44 · PL-45.
 // 메뉴 권한 · BP 는 api 가 요청마다 본다. 플랫폼 계정은 X-Bp-Code-Id 가 꼭 있어야 한다(없으면 400) - 화면이 탭 BP 주소(/bp/{id}/option-products)라
 // proxy 가 싣고 authHeaders() 가 넘긴다(BP_PATH_SCREENS). 타입은 api 의 openapi.json 에서 만든 것이다.
-// 단위 상품 API 가 생기기 전까지 api 는 productCount 0 · usages [] · isDeletable true · counts.unused = all 로 답한다.
+// 쓰는 단위 상품이 있으면 상세의 isDeletable 이 false 이고, 그래도 지우면 409 다.
 import type { components } from "./api-types.generated";
 import { authHeaders, request, send } from "./api";
 

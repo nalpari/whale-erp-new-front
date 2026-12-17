@@ -99,7 +99,7 @@ export const render = ({ A, R }, { sample = "act" } = {}) => {
     // 상품 뱃지 - 상품 뱃지 관리에서 등록한 뱃지를 그 색으로(2026-12-15 사용자 지정, 전엔 마케팅 표시 · 온도 두 줄)
     ["상품 뱃지", (PRODUCT_BADGES[d.code] ?? []).length ? `<span class="flex flex-wrap gap-[4px]">${PRODUCT_BADGES[d.code].map((b) => badgeTag(badgeOf(b)[1], badgeOf(b)[2])).join("")}</span>` : nil],
     ["목록 이미지", d.img ? `${ui.link(d.img[0], "#")}${m.sub(d.img[1])}` : nil],
-    ["설명", d.desc, true],
+    ["상품소개", d.desc || nil, true],
     ["다국어 이름", d.ml || nil, true],
     ["등록", d.created],
     ["최종수정", d.updated || nil],

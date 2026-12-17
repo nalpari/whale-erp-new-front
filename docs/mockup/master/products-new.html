@@ -125,7 +125,7 @@
   </head>
   <body data-root="../" data-page="master" data-sub="master/products.html">
     <!-- 상품 등록 · 1팀 · 2차 (2026-11-27 사용자 지정)
-         기능은 단위 상품 등록(products-new.html)과 같다 — 상품 유형 · 상품명 · 분류 · 표준가격 · 과세 · 설명 · 상품 뱃지 · 다국어 · 이미지 · 비활성 저장 ·
+         기능은 단위 상품 등록(products-new.html)과 같다 — 상품 유형 · 상품명 · 분류 · 표준가격 · 과세 · 상품소개(선택, 최대 50자, 2026-12-16 사용자 지정, 전 「설명」 필수 200자) · 상품 뱃지 · 다국어 · 이미지 · 비활성 저장 ·
          세트 연결 상품(옵션 가져오기) · 옵션 SET(자동완성 옵션 · 추가 가격 · 수량입력 · 기본선택 · 사용) · 주문 화면 미리보기 · 대상 점포. 정책 근거도 같다(PL-10 ~ 15 · 44 ~ 48).
          바꾼 것은 입력 방식뿐이다.
          ① 위에서 아래로 번호 붙은 단계(상품 종류 → 기본 정보 → 세트 구성 → 옵션). 대상 점포는 비우면 전체 점포라 비워 둘 수 있어 번호 없이 맨 아래에 접어 둔다. 꼭 넣을 것만 펼쳐 두고 선택 항목은 「더 입력하기」로 접는다.
@@ -216,9 +216,8 @@
                     </div>
                   </div>
                   <div class="field">
-                    <label for="ez-desc">설명 <span class="req">*</span><span class="ez-count" data-count="ez-desc">0 / 200</span></label>
-                    <textarea class="textarea" id="ez-desc" rows="3" maxlength="200" placeholder="설명" data-req="설명을 입력해 주세요."></textarea>
-                    <span class="err" hidden></span>
+                    <label for="ez-desc">상품소개 <span class="ez-count" data-count="ez-desc">0 / 50</span></label>
+                    <textarea class="textarea" id="ez-desc" rows="3" maxlength="50" placeholder="상품소개"></textarea>
                   </div>
 
                   <details class="fold">
@@ -313,7 +312,7 @@
             <!-- 오른쪽 · 입력 진행 · 미리보기 · 저장 -->
             <aside class="ez__aside">
               <section class="panel">
-                <div class="panel__head"><h2 class="t-h2">입력 진행</h2><span class="badge badge--quiet" data-progress>0 / 3</span></div>
+                <div class="panel__head"><h2 class="t-h2">입력 진행</h2><span class="badge badge--quiet" data-progress>0 / 2</span></div>
                 <div class="panel__body" style="padding-top: 4px; padding-bottom: 8px">
                   <ul class="ez-check" data-check></ul>
                 </div>
@@ -467,7 +466,8 @@
             '<div class="ez-oh"><span>옵션 이름</span><span>추가 가격</span><span>수량</span><span>기본 선택</span><span>사용</span><span></span></div>' +
             '<div data-opts>' + (s.opts && s.opts.length ? s.opts : [{}]).map(optRow).join("") + "</div>" +
             '<div class="ez-chips" data-quickbox style="align-items: center"></div>' +
-            '<div><button class="btn btn--secondary btn--sm" type="button" data-opt-add>+ 옵션 직접 추가</button></div></div>';
+            '<div><button class="btn btn--secondary btn--sm" type="button" data-opt-add>+ 옵션 직접 추가</button></div>' +
+            '<span class="err" data-opts-err hidden>' + ic("alert", 13) + "필수 묶음에는 옵션을 1개 이상 넣어 주세요.</span></div>";
         }
         function refreshQuick(card) { $("[data-quickbox]", card).innerHTML = quickChips(card); }
 
@@ -705,7 +705,7 @@
           var name = $("#ez-name").value.trim() || "상품명", price = num($("#ez-price").value), out = [];
           /* 고른 뱃지는 상품명 위에 그 색으로(2026-12-15 사용자 지정) */
           var bd = $$('[data-pick-many] .ez-bdg[aria-pressed="true"]').map(function (b) { return '<span class="ez-pvbdg" style="' + bstyle(b.dataset.color) + '">' + esc(b.dataset.name) + '</span>'; }).join('');
-          var head = '<div class="ez-pv__item" style="background: #f8f9fb">' + (bd ? '<span style="display: flex; flex-wrap: wrap; gap: 4px">' + bd + '</span>' : '') + '<b style="font-size: 15px">' + esc(name) + '</b><span class="subtle" style="font-size: 12.5px">' + esc($("#ez-desc").value.trim() || "설명이 여기에 보입니다.") + '</span><b class="mono">' + won(price) + "</b></div>";
+          var head = '<div class="ez-pv__item" style="background: #f8f9fb">' + (bd ? '<span style="display: flex; flex-wrap: wrap; gap: 4px">' + bd + '</span>' : '') + '<b style="font-size: 15px">' + esc(name) + '</b><span class="subtle" style="font-size: 12.5px">' + esc($("#ez-desc").value.trim() || "상품소개가 여기에 보입니다.") + '</span><b class="mono">' + won(price) + "</b></div>";
           var common = readSets(bundleEl("common") || document.createElement("div")).filter(function (s) { return s.use && (s.name || s.opts.length); });
           var links = isSet() ? $$("[data-link]") : [];
           if (common.length) out.push('<div class="ez-pv__item"><b>' + (links.length ? "세트 공통" : "옵션") + "</b>" + common.map(pvSet).join("") + "</div>");
@@ -746,19 +746,19 @@
           total();
         });
         function drawCheck() {
-          var req = ["#ez-name", "#ez-price", "#ez-desc"], done = req.filter(filled).length, ok2 = done === 3 && !($("#ez-c1").value && !catPicked()); /* 카테고리는 필수에서 뺐다(2026-12-10 회의) */
+          var req = ["#ez-name", "#ez-price"], done = req.filter(filled).length, ok2 = done === 2 && !($("#ez-c1").value && !catPicked()); /* 카테고리는 필수에서 뺐다(2026-12-10 회의) */
           var links = $$("[data-link]").length, sets = $$("[data-set]").length, opts = $$("[data-opt-name]").filter(function (i) { return i.value.trim(); }).length;
           var stores = ($("[data-spick-count]") || {}).textContent || "0개점";
           var rows = [
             ["#ez-s1", "상품 종류", '<em class="ok">' + (isSet() ? "세트 상품" : "단일 상품") + "</em>"],
-            ["#ez-s2", "기본 정보", '<em class="' + (ok2 ? "ok" : "bad") + '">' + (ok2 ? "완료" : "필수 " + done + " / 3") + "</em>"]
+            ["#ez-s2", "기본 정보", '<em class="' + (ok2 ? "ok" : "bad") + '">' + (ok2 ? "완료" : "필수 " + done + " / 2") + "</em>"]
           ];
           if (isSet()) rows.push(["#ez-s3", "세트 구성", '<em class="' + (links ? "ok" : "bad") + '">' + (links ? "상품 " + links + "개" : "1개 이상 필요") + "</em>"]);
           rows.push(["#ez-s4", "옵션", "<em" + (sets ? ' class="ok"' : "") + ">" + (sets ? "묶음 " + sets + " · 옵션 " + opts : "없음 (선택)") + "</em>"]);
           rows.push(["#ez-s5", "대상 점포", "<em" + (stores !== "0개점" ? ' class="ok"' : "") + ">" + (stores !== "0개점" ? stores : "전체") + "</em>"]);
           var sh = $("[data-store-hint]"); if (sh) sh.textContent = stores !== "0개점" ? stores + "에만 보임" : "전체 점포";
           $("[data-check]").innerHTML = rows.map(function (r) { return '<li><a href="' + r[0] + '"><b style="font-weight: 500">' + r[1] + "</b>" + r[2] + "</a></li>"; }).join("");
-          var need = isSet() ? 4 : 3, got = done + (isSet() && links ? 1 : 0);
+          var need = isSet() ? 3 : 2, got = done + (isSet() && links ? 1 : 0);
           $("[data-progress]").textContent = "필수 " + got + " / " + need;
           $('[data-step="2"]').classList.toggle("ez-step--done", ok2);
           $('[data-step="3"]').classList.toggle("ez-step--done", links > 0);
@@ -768,6 +768,11 @@
         var raf = 0;
         function update() { cancelAnimationFrame(raf); raf = requestAnimationFrame(function () { drawCheck(); drawPreview(); drawTabs(); }); }
         new MutationObserver(update).observe($("[data-spick-list]"), { childList: true });
+
+        /* 고를 것이 없는 필수 묶음(PL-12) - 옵션을 넣거나 「필수」를 끄면 문구를 내린다 */
+        function noOpts(card) { return $("[data-rule-req]", card).getAttribute("aria-pressed") === "true" && !$$("[data-opt-name]", card).some(function (i) { return i.value.trim(); }); }
+        function hideOptsErr() { $$("[data-set]").forEach(function (card) { if (!noOpts(card)) $("[data-opts-err]", card).hidden = true; }); }
+        ["input", "click", "keydown"].forEach(function (type) { document.addEventListener(type, function () { setTimeout(hideOptsErr, 0); }); });
 
         /* ---------- 저장 — 빠진 칸 아래에 빨간 문구, 첫 칸으로 옮긴다 ---------- */
         function save() {
@@ -780,10 +785,11 @@
           });
           if (isSet() && !$$("[data-link]").length) { var le = $("[data-links-err]"); le.hidden = false; if (!first) first = $("#ez-s3"); }
           $$("[data-set]").forEach(function (card) {
-            var nm = $("[data-set-name]", card);
-            if (!nm.value.trim()) {
-              $("[data-set-err]", card).innerHTML = ic("alert", 13) + "옵션 묶음 이름을 입력해 주세요."; $("[data-set-err]", card).hidden = false;
-              if (!first) { first = nm; var bd = card.closest("[data-bundle]"); if (bd && bd.hidden) { curBundle = bd.dataset.bundle; drawTabs(); } }
+            var nm = $("[data-set-name]", card), named = !!nm.value.trim(), empty = noOpts(card);
+            $("[data-opts-err]", card).hidden = !empty;
+            if (!named || empty) {
+              if (!named) { $("[data-set-err]", card).innerHTML = ic("alert", 13) + "옵션 묶음 이름을 입력해 주세요."; $("[data-set-err]", card).hidden = false; }
+              if (!first) { first = named ? $("[data-opt-add]", card) : nm; var bd = card.closest("[data-bundle]"); if (bd && bd.hidden) { curBundle = bd.dataset.bundle; drawTabs(); } }
             }
           });
           if (first) { first.scrollIntoView({ block: "center", behavior: "smooth" }); if (first.focus) first.focus({ preventScroll: true }); toast("빨간 글씨로 표시한 칸을 채워 주세요."); return; }

@@ -50,6 +50,8 @@ export function OptionProductEditDialog({
   const [failed, setFailed] = useState("");
   const [nameError, setNameError] = useState("");
   const [confirming, setConfirming] = useState(false);
+  // 팝업을 연 뒤 상품에 쓰여 지울 수 없게 됐다(삭제 409) - 다시 누르지 않게 막는다
+  const [refused, setRefused] = useState(false);
 
   const handleSave = async (input: { name: string; extraPriceAmount: number; isActive: boolean }) => {
     if (!detail || busy) return;
@@ -77,6 +79,7 @@ export function OptionProductEditDialog({
     setConfirming(false);
     if (!result.ok) {
       markStale(result);
+      setRefused(result.status === 409);
       return setFailed(result.message);
     }
     toast(`「${detail.name}」을 삭제했습니다.`);
@@ -109,7 +112,7 @@ export function OptionProductEditDialog({
             {detail && canDelete && (
               <DeleteButton
                 disabled={busy}
-                blockedReason={detail.isDeletable ? undefined : "쓰는 단위 상품이 있어 삭제할 수 없습니다. 비활성으로 바꿔 주세요."}
+                blockedReason={detail.isDeletable && !refused ? undefined : "쓰는 단위 상품이 있어 삭제할 수 없습니다. 비활성으로 바꿔 주세요."}
                 onClick={() => setConfirming(true)}
               />
             )}
