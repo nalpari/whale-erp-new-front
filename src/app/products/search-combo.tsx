@@ -205,7 +205,8 @@ export function ProductFinder({
                 </>
               ),
               aside: asideOf(p),
-              disabled: isDisabled?.(p),
+              // 새 검색어의 결과를 받기 전에는 옛 결과를 고르지 못한다
+              disabled: loading || isDisabled?.(p),
               onPick: () => {
                 onPick(p);
                 setKeyword("");

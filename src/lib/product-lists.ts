@@ -30,9 +30,10 @@ export async function changeProductListActive(id: number, isActive: boolean): Pr
   await send(`/products/lists/${id}/active`, "PATCH", { isActive });
 }
 
-/** PUT · DELETE /products/lists/:id/products/:productId - 하나씩 넣고 뺀다(본문 없음). 빼면 그 리스트의 가격 · 카테고리 배정도 지워진다 */
-export async function setProductInList(id: number, productId: number, isIncluded: boolean): Promise<void> {
-  await send(`/products/lists/${id}/products/${productId}`, isIncluded ? "PUT" : "DELETE");
+/** PUT · DELETE /products/lists/:id/products/:productId - 하나씩 넣고 뺀다(본문 없음). 빼면 그 리스트의 가격 · 카테고리 배정도 지워지므로 뺄 때만 updatedAt 을 보내 그 사이 다른 관리자가 고쳤으면 409 */
+export async function setProductInList(id: number, productId: number, isIncluded: boolean, updatedAt: string): Promise<void> {
+  const path = `/products/lists/${id}/products/${productId}`;
+  await (isIncluded ? send(path, "PUT") : send(`${path}?${new URLSearchParams({ updatedAt })}`, "DELETE"));
 }
 
 /** PUT /products/lists/:id/stores - 적용 점포 전체. 폐점한 점포의 적용은 보내지 않아도 남는다 */

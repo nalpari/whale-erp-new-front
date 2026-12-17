@@ -175,9 +175,14 @@ export function changeDefaultQuantity(options: readonly OptionForm[], key: strin
 /** 아무것도 쓰지 않은 줄 - 저장할 때 뺀다. 저장돼 있던 줄의 이름만 지웠거나 기본 선택을 켰으면 빈 줄이 아니다 - 말없이 사라지지 않게 이름을 묻는다 */
 export const isBlank = (o: OptionForm) => !o.origin && !o.name.trim() && !o.price && !o.max && !o.isDefault;
 
+/** 즐겨찾기가 채울 빈 줄 - 기본 선택만 켠 줄도 채운다. 없으면 -1 */
+const blankIndexOf = (options: readonly OptionForm[]) => options.findIndex((o) => isBlank({ ...o, isDefault: false }));
+/** 즐겨찾기를 더 넣을 수 있는가 - 옵션이 다 찼어도 빈 줄이 있으면 그 줄에 들어간다 */
+export const canAddFavorite = (options: readonly OptionForm[]) => options.length < OPTION_MAX || blankIndexOf(options) >= 0;
+
 /** 즐겨찾기 옵션을 묶음에 넣는다 - 빈 줄이 있으면 그 줄에, 없으면 맨 뒤에 */
 export function addFavorite(options: readonly OptionForm[], choice: OptionRef): OptionForm[] {
-  const blank = options.findIndex((o) => isBlank({ ...o, isDefault: false }));
+  const blank = blankIndexOf(options);
   if (blank < 0) return [...options, pickOption(emptyOption(), choice)];
   return options.map((o, i) => (i === blank ? pickOption(o, choice) : o));
 }
@@ -234,22 +239,6 @@ export const syncOptions = (form: ProductForm, choices: readonly OptionRef[]): P
   optionSets: syncSets(form.optionSets, choices),
   components: form.components.map((c) => ({ ...c, optionSets: syncSets(c.optionSets, choices) })),
 });
-
-/**
- * 두 상세가 옵션 상품에서 온 값(이름 · 기본 추가 가격 · 활성)만 다른가. 옵션 상품의 가격을 바꾸면 api 가 그 가격을 따르는 상품의 updatedAt 도 올려,
- * 혼자 쓰는데도 저장이 409 로 막힌다 - 이때만 새 updatedAt 으로 저장한다. 다른 값도 바뀌었으면 다른 관리자가 고친 것이라 409 로 둔다.
- */
-export function isSameButOptionProducts(a: ProductDetail, b: ProductDetail): boolean {
-  const own = (sets: ProductOptionSet[]) =>
-    sets.map((s) => ({
-      ...s,
-      options: s.options.map((o) => ({ ...o, name: "", baseExtraPriceAmount: 0, isOptionProductActive: true, extraPriceAmount: o.isPriceOverridden ? o.extraPriceAmount : 0 })),
-    }));
-  // 이미지 주소는 받을 때마다 다른 서명 주소다
-  const shape = (d: ProductDetail) =>
-    JSON.stringify({ ...d, updatedAt: "", updatedByName: "", image: d.image && { ...d.image, url: "" }, optionSets: own(d.optionSets), components: d.components.map((c) => ({ ...c, optionSets: own(c.optionSets) })) });
-  return shape(a) === shape(b);
-}
 
 // ---------- 세트 구성 ----------
 /** 연결 상품 이름 - 같은 상품이 여럿이면 「아메리카노 1 · 아메리카노 2」 */
@@ -422,6 +411,15 @@ export const categoryLabel = (c: { parentName: string; childName: string | null 
 
 // ---------- 이미지 저장 실패 ----------
 /**
+ * 두 상세에서 이 폼이 저장하는 값이 같은가. 옵션 상품의 가격을 바꾸면 api 가 그 가격을 따르는 상품의 updatedAt 도 올려 혼자 쓰는데도 저장이 409 로
+ * 막힌다 - 같을 때만 새 updatedAt 으로 저장한다. 다르면 다른 관리자가 고친 것이라 409 로 둔다. 뱃지 · 옵션의 이름처럼 다른 화면의 값은 보지 않는다.
+ */
+export function isSameToSave(a: ProductDetail, b: ProductDetail): boolean {
+  const saved = (d: ProductDetail) => JSON.stringify([bodyOf(formOf(d)), d.image?.productImageFileId]);
+  return saved(a) === saved(b);
+}
+
+/**
  * 상품은 저장했는데 목록 이미지만 실패했을 때 상세에 띄울 문구. 주소에는 한 일(put 올리기 · delete 빼기)과 HTTP 상태(모르면 error)만 싣는다 - put-503.
  * 503 은 이미지 저장소 장애와 저장이 몰린 것 둘 다라 원인을 말하지 않는다.
  */
@@ -429,9 +427,12 @@ export function imageFailureText(code: string | string[] | undefined): string | 
   const [, work, status] = (typeof code === "string" && /^(put|delete)-(\d{3}|error)$/.exec(code)) || [];
   if (!work) return null;
   if (work === "delete")
-    return status === "error"
+    return status === "409"
+      ? "그 사이 다른 관리자가 이 상품을 고쳐 목록 이미지는 빼지 않았습니다. 지금 이미지를 확인한 뒤 수정에서 다시 빼 주세요."
+      : status === "error"
       ? "목록 이미지를 뺀 결과를 확인하지 못했습니다. 상품은 저장되었으니, 이 화면에 이미지가 남아 있으면 수정에서 다시 빼 주세요."
       : "목록 이미지를 빼지 못했습니다. 상품은 저장되었으니 잠시 뒤 수정에서 다시 빼 주세요.";
+  if (status === "409") return "그 사이 다른 관리자가 이 상품을 고쳐 목록 이미지는 저장하지 않았습니다. 지금 이미지를 확인한 뒤 바꾸려면 수정에서 다시 올려 주세요.";
   if (status === "error") return "목록 이미지 저장 결과를 확인하지 못했습니다. 상품은 저장되었으니, 이 화면의 이미지가 방금 올린 것과 다르면 수정에서 이미지만 다시 올려 주세요.";
   if (status === "400") return "목록 이미지 파일을 받을 수 없었습니다(깨진 파일 · 형식 · 크기). 상품은 저장되었으니 수정에서 다른 파일로 올려 주세요.";
   return "목록 이미지를 저장하지 못했습니다. 상품은 저장되었으니 잠시 뒤 수정에서 이미지만 다시 올려 주세요.";

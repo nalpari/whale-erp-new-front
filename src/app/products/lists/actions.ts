@@ -55,9 +55,9 @@ export async function changeProductListActiveAction(id: number, isActive: boolea
   return saveInPlace(id, "상태 변경", () => changeProductListActive(id, isActive));
 }
 
-export async function setProductInListAction(id: number, productId: number, isIncluded: boolean): Promise<ActionResult> {
+export async function setProductInListAction(id: number, productId: number, isIncluded: boolean, updatedAt: string): Promise<ActionResult> {
   if (!isValidId(productId)) return { ok: false, status: 404, message: "상품을 찾을 수 없습니다.", messages: ["상품을 찾을 수 없습니다."] };
-  return saveInPlace(id, isIncluded ? "상품 넣기" : "상품 빼기", () => setProductInList(id, productId, isIncluded));
+  return saveInPlace(id, isIncluded ? "상품 넣기" : "상품 빼기", () => setProductInList(id, productId, isIncluded, updatedAt));
 }
 
 export async function updateProductListStoresAction(id: number, storeIds: number[], updatedAt: string): Promise<ActionResult> {

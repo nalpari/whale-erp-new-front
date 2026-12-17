@@ -5,6 +5,7 @@ import { Button, Checkbox, FieldMessage, RowButton, Tag, TextField, Toggle } fro
 import type { ProductChoices } from "@/lib/products";
 import {
   addFavorite,
+  canAddFavorite,
   changeDefault,
   changeDefaultQuantity,
   changePrice,
@@ -117,7 +118,7 @@ function SetCard({ set, choices, errors, onChange, onRemove }: { set: OptionSetF
               <button
                 key={c.optionProductId}
                 type="button"
-                disabled={isFull && set.options.every((o) => o.name.trim())}
+                disabled={!canAddFavorite(set.options)}
                 onClick={() => onChange({ options: addFavorite(set.options, c) })}
                 className="inline-flex h-[26px] max-w-full items-center gap-[6px] rounded-[2px] border border-dashed border-erp-brand-soft bg-white px-[10px] text-[13px] text-erp-ink transition-colors duration-150 ease-out hover:bg-erp-subtle disabled:opacity-40"
               >

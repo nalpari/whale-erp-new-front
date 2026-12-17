@@ -32,7 +32,7 @@ function refresh() {
 }
 
 /** 상품 하나에 하는 저장 - 성공하면 화면을 새로 받는다 */
-async function save(id: number, what: string, work: () => Promise<void>): Promise<ActionResult> {
+async function save(id: number, what: string, work: () => Promise<unknown>): Promise<ActionResult> {
   if (!isValidId(id)) return NOT_FOUND;
   try {
     await work();
@@ -49,18 +49,21 @@ async function saveInPlace(id: number, what: string, work: () => Promise<void>):
   return result.ok ? result : failAndRefresh(result, what, refresh);
 }
 
-export async function createProductAction(input: SaveProductInput): Promise<ActionResult<{ productId: number }>> {
+export async function createProductAction(input: SaveProductInput): Promise<ActionResult<{ productId: number; updatedAt: string }>> {
   try {
-    const { productId } = await createProduct(input);
+    const { productId, updatedAt } = await createProduct(input);
     refresh();
-    return { ok: true, productId };
+    return { ok: true, productId, updatedAt };
   } catch (error) {
     return baseInfoFailure(error, "등록", FEATURE);
   }
 }
 
-export async function updateProductAction(id: number, input: UpdateProductInput): Promise<ActionResult> {
-  return save(id, "저장", () => updateProduct(id, input));
+export async function updateProductAction(id: number, input: UpdateProductInput): Promise<ActionResult<{ updatedAt: string }>> {
+  // 이어서 이미지를 저장할 때 보낼 새 updatedAt 을 함께 돌려준다
+  let updatedAt = input.updatedAt;
+  const result = await save(id, "저장", async () => ({ updatedAt } = await updateProduct(id, input)));
+  return result.ok ? { ok: true, updatedAt } : result;
 }
 
 export async function changeProductActiveAction(id: number, isActive: boolean): Promise<ActionResult> {
@@ -72,14 +75,14 @@ export async function updateProductStoresAction(id: number, input: UpdateProduct
 }
 
 /** 목록 이미지 올리기 - 브라우저가 FormData(`file`)로 보낸다(5MB 까지, next.config 의 서버 액션 본문 한도 6MB) */
-export async function putProductImageAction(id: number, data: FormData): Promise<ActionResult> {
+export async function putProductImageAction(id: number, data: FormData, updatedAt: string): Promise<ActionResult> {
   const file = data instanceof FormData ? data.get("file") : null;
   if (!(file instanceof File) || file.size === 0) return { ok: false, status: 400, message: "이미지 파일을 골라 주세요.", messages: ["이미지 파일을 골라 주세요."] };
-  return save(id, "목록 이미지 저장", () => putProductImage(id, file));
+  return save(id, "목록 이미지 저장", () => putProductImage(id, file, updatedAt));
 }
 
-export async function deleteProductImageAction(id: number): Promise<ActionResult> {
-  return save(id, "목록 이미지 삭제", () => deleteProductImage(id));
+export async function deleteProductImageAction(id: number, updatedAt: string): Promise<ActionResult> {
+  return save(id, "목록 이미지 삭제", () => deleteProductImage(id, updatedAt));
 }
 
 /** 삭제 - 화면은 새로 받지 않는다. 지운 상세가 다시 그려지면 찾을 수 없음이 되므로 부르는 쪽이 목록으로 옮긴다 */

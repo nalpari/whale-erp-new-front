@@ -33,7 +33,7 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
   const handleProduct = async (product: { productId: number; name: string }, isIncluded: boolean) => {
     if (busy) return;
     setBusy(true);
-    const result = await setProduct(id, product.productId, isIncluded).catch(unknownResult(isIncluded ? "상품 넣기" : "상품 빼기"));
+    const result = await setProduct(id, product.productId, isIncluded, list.updatedAt).catch(unknownResult(isIncluded ? "상품 넣기" : "상품 빼기"));
     setBusy(false);
     removing.hide();
     // 실패하면 서버 액션이 최신 내용을 다시 받는다

@@ -4,6 +4,7 @@ import type { ProductDetail } from "../../lib/products.ts";
 import { changeCount, previewOf, startCountOf, totalOf } from "./order-preview-model.ts";
 import {
   addFavorite,
+  canAddFavorite,
   bodyOf,
   bundleOfError,
   categoryOptionsOf,
@@ -23,7 +24,7 @@ import {
   problemsOf,
   renameOption,
   isClosedOnly,
-  isSameButOptionProducts,
+  isSameToSave,
   retiredCountOf,
   setsOf,
   settleMax,
@@ -198,13 +199,17 @@ test("새 탭에서 바꾼 옵션 상품 - 따르는 가격만 새 값으로, �
   assert.deepEqual(next.map((o) => [o.optionProductId, o.price, isRetired(o)]), [[1, "700", false], [1, "900", false], [5, "500", false], [5, "100", false], [77, "700", false]]);
 });
 
-test("옵션 상품에서 온 값만 바뀐 상세인가 - 아니면 다른 관리자가 고친 것이라 새 updatedAt 을 쓰지 않는다", () => {
+test("폼이 저장하는 값이 같은 상세인가 - 다르면 다른 관리자가 고친 것이라 새 updatedAt 을 쓰지 않는다", () => {
   const followed = optionDto({ isPriceOverridden: false, extraPriceAmount: 500 });
   const before = detail({ optionSets: [setDto(20, [followed])], image: { url: "a?sign=1" } as ProductDetail["image"] });
   const after = { ...before, updatedAt: "2026-12-17T00:00:00.000Z", updatedByName: "나", image: { url: "a?sign=2" } as ProductDetail["image"], optionSets: [setDto(20, [{ ...followed, name: "샷", baseExtraPriceAmount: 700, extraPriceAmount: 700 }])] };
-  assert.equal(isSameButOptionProducts(before, after), true);
-  assert.equal(isSameButOptionProducts(before, { ...after, name: "다른 이름" }), false);
-  assert.equal(isSameButOptionProducts(detail(), detail({ optionSets: [setDto(20, [optionDto({ extraPriceAmount: 800 })])] })), false);
+  assert.equal(isSameToSave(before, after), true);
+  assert.equal(isSameToSave(before, { ...after, name: "다른 이름" }), false);
+  // 뱃지의 이름 · 색은 상품 뱃지 관리의 값이고, 어느 뱃지를 달았는지는 이 폼의 값이다
+  const badge = { productBadgeId: 1, name: "NEW", color: "#00875f", isActive: true };
+  assert.equal(isSameToSave({ ...before, badges: [badge] }, { ...after, badges: [{ ...badge, name: "신상", isActive: false }] }), true);
+  assert.equal(isSameToSave(before, { ...after, badges: [badge] }), false);
+  assert.equal(isSameToSave(detail(), detail({ optionSets: [setDto(20, [optionDto({ extraPriceAmount: 800 })])] })), false);
 });
 
 test("세트 - 옵션을 가져올지 답하기 전에는 저장하지 않는다", () => {
@@ -346,8 +351,17 @@ test("미리보기 - 세트 공통과 연결 상품을 모두 더하고, 끈 묶
   assert.equal(totalOf(product, { x: 1 }), 5000);
 });
 
+test("옵션이 다 찼을 때 즐겨찾기는 빈 줄이 있어야 넣는다 - 이름만 지운 줄은 빈 줄이 아니다", () => {
+  const full = Array.from({ length: 50 }, (_, i) => option({ key: String(i), name: `옵션 ${i}` }));
+  assert.equal(canAddFavorite(full), false);
+  assert.equal(canAddFavorite([...full.slice(1), option({ key: "price", price: "500" })]), false);
+  assert.equal(canAddFavorite([...full.slice(1), option({ key: "blank" })]), true);
+});
+
 test("이미지만 실패한 안내", () => {
   assert.match(imageFailureText("put-503") ?? "", /저장하지 못했습니다.*이미지만 다시/);
+  assert.match(imageFailureText("put-409") ?? "", /다른 관리자/);
+  assert.match(imageFailureText("delete-409") ?? "", /다른 관리자/);
   assert.match(imageFailureText("put-400") ?? "", /다른 파일/);
   assert.match(imageFailureText("put-error") ?? "", /확인하지 못했습니다.*다르면/);
   // 빼기가 실패했는데 다시 올리라고 하지 않는다

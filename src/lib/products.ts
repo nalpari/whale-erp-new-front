@@ -41,9 +41,9 @@ export async function createProduct(input: SaveProductInput): Promise<CreateProd
   return send("/products", "POST", input);
 }
 
-/** PUT /products/:id - 화면 전체를 보낸다(빠진 묶음 · 옵션 · 연결 상품은 지워진다). 상세의 updatedAt 과 다르면 409 */
-export async function updateProduct(id: number, input: UpdateProductInput): Promise<void> {
-  await send(`/products/${id}`, "PUT", input);
+/** PUT /products/:id - 화면 전체를 보낸다(빠진 묶음 · 옵션 · 연결 상품은 지워진다). 상세의 updatedAt 과 다르면 409. 저장한 새 updatedAt 을 돌려준다 */
+export async function updateProduct(id: number, input: UpdateProductInput): Promise<Schemas["UpdateProductResponseDto"]> {
+  return send(`/products/${id}`, "PUT", input);
 }
 
 export async function changeProductActive(id: number, isActive: boolean): Promise<void> {
@@ -54,15 +54,15 @@ export async function updateProductStores(id: number, input: UpdateProductStores
   await send(`/products/${id}/stores`, "PUT", input);
 }
 
-/** PUT /products/:id/image - 목록 이미지 한 장(`file`, JPG · PNG 5MB). 있던 이미지는 바뀐다 */
-export async function putProductImage(id: number, file: File): Promise<void> {
+/** PUT /products/:id/image - 목록 이미지 한 장(`file`, JPG · PNG 5MB). 있던 이미지는 바뀐다. updatedAt 뒤에 다른 관리자가 고쳤으면 409 */
+export async function putProductImage(id: number, file: File, updatedAt: string): Promise<void> {
   const body = new FormData();
   body.append("file", file, file.name);
-  await request(`/products/${id}/image`, { method: "PUT", headers: await authHeaders(), body });
+  await request(`/products/${id}/image?${new URLSearchParams({ updatedAt })}`, { method: "PUT", headers: await authHeaders(), body });
 }
 
-export async function deleteProductImage(id: number): Promise<void> {
-  await send(`/products/${id}/image`, "DELETE");
+export async function deleteProductImage(id: number, updatedAt: string): Promise<void> {
+  await send(`/products/${id}/image?${new URLSearchParams({ updatedAt })}`, "DELETE");
 }
 
 /** DELETE /products/:id - 활성화한 적이 있거나 세트에 들어 있으면 409 */

@@ -33,8 +33,8 @@ import {
   formOf,
   isBlank,
   isClosedOnly,
-  isSameButOptionProducts,
   NAME_MAX,
+  isSameToSave,
   problemsOf,
   syncOptions,
   TRANSLATED_NAME_MAX,
@@ -189,6 +189,7 @@ export function ProductFormView({
       setFailure(failed);
     };
     let id: number;
+    let saved: string;
     if (product) {
       const result = await update(product.productId, { ...bodyOf(next), updatedAt: updatedAt ?? product.updatedAt }).catch(unknownResult("저장"));
       if (!result.ok && result.status === 404 && isGoneMessage(result.message)) {
@@ -202,24 +203,26 @@ export function ProductFormView({
           detail: result.message.startsWith("다른 관리자가 먼저") ? "입력한 값은 그대로 두었습니다. 상세 화면에서 바뀐 내용을 확인한 뒤 다시 수정해 주세요." : undefined,
         });
       id = product.productId;
+      saved = result.updatedAt;
     } else {
       const result = await create(bodyOf(next)).catch(unknownResult("등록"));
       if (!result.ok) return stop({ title: result.message });
       id = result.productId;
+      saved = result.updatedAt;
     }
     // 상품은 저장됐다 - 이미지가 실패해도 다시 등록하지 않고, 상세로 가서 이미지만 다시 올리게 안내한다
     // 저장됐다는 것은 먼저 알린다 - 이미지를 올리다 로그인이 만료되면 여기서 멈춰, 저장되지 않은 줄 알고 또 등록할 수 있다
     toast("saved");
-    const failed = await saveImage(id);
+    const failed = await saveImage(id, saved);
     router.push(at(withBack(`/products/${id}${failed ? `?imageFailed=${failed}` : ""}`, backHref)));
   };
 
-  /** 목록 이미지 저장. 실패하면 한 일과 HTTP 상태(모르면 error)를 돌려준다(imageFailureText) */
-  const saveImage = async (id: number): Promise<string | null> => {
+  /** 목록 이미지 저장. savedAt 은 방금 저장한 상품의 updatedAt - 그 사이 다른 관리자가 바꾼 이미지를 덮어쓰지 않게 보낸다. 실패하면 한 일과 HTTP 상태(모르면 error)를 돌려준다(imageFailureText) */
+  const saveImage = async (id: number, savedAt: string): Promise<string | null> => {
     if (!image.file && !(image.removed && product?.image)) return null;
     const data = new FormData();
     if (image.file) data.append("file", image.file, image.file.name);
-    const result = await (image.file ? putImage(id, data) : deleteImage(id)).catch(unknownResult("목록 이미지 저장"));
+    const result = await (image.file ? putImage(id, data, savedAt) : deleteImage(id, savedAt)).catch(unknownResult("목록 이미지 저장"));
     if (result.ok) return null;
     return `${image.file ? "put" : "delete"}-${result.status ?? "error"}`;
   };
@@ -500,8 +503,8 @@ export function ProductFormView({
 
 /**
  * 상품 뱃지 관리 · 옵션 상품 관리는 새 탭으로 연다 - 같은 탭으로 옮기면 쓰던 값을 모두 잃는다. 그 탭에서 돌아오면 뱃지 · 옵션 선택지를 새로 받고,
- * 이미 넣은 옵션 줄도 새 값에 맞춘다(onOptions). 수정이면 상세도 받아, 옵션 상품에서 온 값만 바뀌었을 때 새 updatedAt 으로 저장한다
- * (isSameButOptionProducts). router.refresh() 는 쓰지 않는다 - 다른 관리자가 먼저 고친 것을 모르고 덮어쓰게 된다.
+ * 이미 넣은 옵션 줄도 새 값에 맞춘다(onOptions). 수정이면 상세도 받아, 이 폼이 저장하는 값이 그대로일 때 새 updatedAt 으로 저장한다
+ * (isSameToSave). router.refresh() 는 쓰지 않는다 - 다른 관리자가 먼저 고친 것을 모르고 덮어쓰게 된다.
  */
 function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, onOptions: (optionProducts: ProductChoices["optionProducts"]) => void) {
   const [fresh, setFresh] = useState<Pick<ProductChoices, "badges" | "optionProducts"> | null>(null);
@@ -514,7 +517,7 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
     setFresh({ badges, optionProducts });
     setSeenBadges((prev) => [...badges, ...prev.filter((b) => !badges.some((x) => x.productBadgeId === b.productBadgeId))]);
     onOptions(optionProducts);
-    if (product && detail && isSameButOptionProducts(product, detail)) setUpdatedAt(detail.updatedAt);
+    if (product && detail && isSameToSave(product, detail)) setUpdatedAt(detail.updatedAt);
   });
   const productId = product?.productId;
   useEffect(() => {
