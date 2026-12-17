@@ -16,7 +16,8 @@ export const isGoneMessage = (message: string) => message.startsWith("가격 리
 
 /**
  * 셋 이상인 체크박스 묶음의 조건. undefined 는 모두 켬(조건 없음 - 주소에서 뺀다), [] 은 모두 끔 - api 에 「아무것도」 조건이 없어(빼면 전체가 나온다)
- * 화면이 부르지 않고 0건으로 둔다(목록 필터 체크박스 공통 정책). 그 밖에는 켠 값만, 늘 values 순서로 둔다.
+ * 결과를 0건으로 둔다(목록 필터 체크박스 공통 정책 - 이력 탭은 부르지 않고, 목록 탭은 탭 건수 때문에 상태 조건 없이 부른 뒤 줄을 비운다).
+ * api 쿼리 함수는 [] 을 받으면 멈춘다(거르기를 잊으면 0건 대신 전체가 보인다). 그 밖에는 켠 값만, 늘 values 순서로 둔다.
  */
 export type MultiCheck<T extends string> = T[] | undefined;
 
@@ -88,7 +89,7 @@ export const listPathOf = (type: PriceListType) => (type === "PROMOTION" ? PROMO
 export const listsHref = (type: PriceListType, q: PriceListsQuery) =>
   hrefOf(listPathOf(type), q, { keyword: q.keyword, productList: q.productListId?.toString(), status: type === "PROMOTION" ? multiCheckParam(q.statuses) : undefined });
 
-/** 상태 체크를 모두 껐는가 - 부르지 않고 0건이다(탭 건수 때문에 첫 쪽 한 줄로는 부른다) */
+/** 상태 체크를 모두 껐는가 - 줄은 0건으로 비운다. 탭 건수(counts)를 받으려고 상태 조건 없이 첫 쪽(지금 쪽 크기)은 부른다 */
 export const isListsEmptied = (type: PriceListType, q: PriceListsQuery) => type === "PROMOTION" && q.statuses?.length === 0;
 
 /** GET /prices 쿼리 - 여러 값은 ?a=1&a=2 로 보낸다 */
@@ -96,6 +97,8 @@ export function listsApiSearch(type: PriceListType, q: PriceListsQuery): string 
   const params = new URLSearchParams({ priceListType: type });
   if (q.keyword) params.set("keyword", q.keyword);
   if (q.productListId !== undefined) params.set("productListId", String(q.productListId));
+  // 모두 끈 상태([])는 조건이 빠져 전체가 나오므로 부르기 전에 걸러야 한다(isListsEmptied) - 잊으면 0건 대신 전체가 보이니 여기서 멈춘다
+  if (type === "PROMOTION" && q.statuses?.length === 0) throw new Error("프로모션 상태를 모두 끈 조건으로 목록을 부를 수 없습니다(isListsEmptied 로 거른다)");
   if (type === "PROMOTION") for (const s of q.statuses ?? []) params.append("promotionStatuses", s);
   params.set("page", String(q.page));
   params.set("pageSize", String(q.pageSize));
@@ -141,11 +144,18 @@ export const historiesHref = (q: HistoriesQuery) =>
 export const PERIOD_REVERSED = "변경일 끝은 시작일 이후로 선택해 주세요.";
 export const isPeriodReversed = (q: Pick<HistoriesQuery, "from" | "to">) => !!q.from && !!q.to && q.from > q.to;
 
+/** 이력을 부르지 않고 0건으로 둘 조건 - 가격 종류를 모두 껐거나(조건이 빠져 전체가 나온다) 기간이 거꾸로다(api 가 400) */
+export const isHistoriesSkipped = (q: HistoriesQuery) => q.priceKinds?.length === 0 || isPeriodReversed(q);
+
+/** 처음과 다른 조건이 걸렸는가 - 쪽 · 쪽 크기는 조건이 아니다 */
+export const isHistoriesFiltered = (q: HistoriesQuery) => !!(q.from || q.to || q.keyword) || q.priceKinds !== undefined || q.priceListId !== undefined;
+
 export function historiesApiSearch(q: HistoriesQuery): string {
   const params = new URLSearchParams();
   if (q.from) params.set("from", q.from);
   if (q.to) params.set("to", q.to);
   if (q.keyword) params.set("keyword", q.keyword);
+  if (q.priceKinds?.length === 0) throw new Error("가격 종류를 모두 끈 조건으로 이력을 부를 수 없습니다(isHistoriesSkipped 로 거른다)");
   for (const k of q.priceKinds ?? []) params.append("priceKinds", k);
   if (q.priceListId !== undefined) params.set("priceListId", String(q.priceListId));
   params.set("page", String(q.page));
