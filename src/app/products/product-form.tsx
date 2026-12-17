@@ -56,7 +56,7 @@ type Failure = { title: string; detail?: string };
 
 /** 단위 상품 등록 · 수정 폼. product 가 없으면 등록이다 */
 export function ProductFormView({
-  product,
+  product: loadedProduct,
   choices: loaded,
   enums,
   imageTypes,
@@ -68,6 +68,8 @@ export function ProductFormView({
   imageTypes: StoreImageFileType[];
   backHref: string;
 }) {
+  // 폼을 연 때의 상세로 고정한다 - 알림 종의 router.refresh() 로 화면이 다시 그려져 새 상세가 와도 폼은 옛 값이라, 새 상세와 비교하면 다른 관리자가 고친 것을 모르고 덮어쓴다
+  const [product] = useState(loadedProduct);
   const router = useRouter();
   const at = useBpPath();
   const toast = useToast();
