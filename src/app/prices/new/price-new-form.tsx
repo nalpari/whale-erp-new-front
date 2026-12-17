@@ -6,7 +6,7 @@ import { Button, ConfirmDialog, DateField, FailedBand, FieldMessage, FormGroup, 
 import { unknownResult } from "@/components/base-info/parts";
 import { bff, BffError, isSessionExpired } from "@/lib/bff";
 import { labelOf, type EnumValue } from "@/lib/enums";
-import type { PriceChoices, PriceTable as PriceTableResponse } from "@/lib/prices";
+import type { PriceChoices, PriceListDetail, PriceTable as PriceTableResponse } from "@/lib/prices";
 import { useBpPath } from "../../products/product-parts";
 import { createPriceListAction, savePriceItemsAction } from "../actions";
 import { chunksOf, createItemsOf, daysOf, isSameCells, ITEMS_MAX, kstToday, rowOf, saveItemOf, type PriceCells, type SaveItem } from "../price-model";
@@ -47,9 +47,10 @@ function usePriceTable(listId: number | null, attempt: number): { table: PriceTa
 
 /**
  * 등록한 리스트 - 나머지 묶음을 저장하다 실패하면 폼에 남아 [남은 가격 저장]으로 이것에 이어 저장한다.
- * saved 는 api 에 저장한 상품의 그때 값, reference 는 저장한 기준가격 - 잠긴 뒤 고친 값(저장한 상품 · 기준가격)도 이것과 견줘 함께 보낸다
+ * saved 는 api 에 저장한 상품의 그때 값, reference 는 저장한 기준가격 - 잠긴 뒤 고친 값(저장한 상품 · 기준가격)도 이것과 견줘 함께 보낸다.
+ * listed 면 saved 가 409 뒤 다시 받은 상세의 상품 전부다 - saved 에 없는 상품은 상품 리스트에서 빠진 것이라 보내지 않는다
  */
-type Created = { priceListId: number; updatedAt: string; saved: ReadonlyMap<number, PriceCells>; reference: number | null };
+type Created = { priceListId: number; updatedAt: string; saved: ReadonlyMap<number, PriceCells>; reference: number | null; listed: boolean };
 
 /**
  * 가격 리스트 등록. 데모 docs/demo/src/pages/master/prices-new.mjs. 정책서 PL-30 ~ 35.
@@ -147,11 +148,25 @@ export function PriceNewForm({
           return router.push(at(backHref));
         }
         if (result.status === 409) {
-          // 다른 관리자가 고쳤거나, 결과를 모르던 묶음이 실은 저장됐다 - 지금 가격은 상세에서 본다
-          toast(`가격 리스트는 등록했습니다. 남은 가격은 상세에서 확인해 주세요. ${result.message}`);
-          return router.push(detailHref(base.priceListId));
+          // 그 사이 상품 리스트가 바뀌었거나, 결과를 모르던 묶음이 실은 저장됐다 - 지금 저장된 가격을 다시 받아 폼에 남긴다(상세로 옮기면 남은 입력이 사라졌다)
+          const fresh = await bff<PriceListDetail>(`/prices/${base.priceListId}`).catch((e: unknown) => (isSessionExpired(e) ? undefined : null));
+          if (fresh === undefined) return; // 로그인 만료 - 만료 팝업이 떠 있다
+          if (fresh === null) {
+            toast(`가격 리스트는 등록했습니다. 남은 가격은 상세에서 확인해 주세요. ${result.message}`);
+            return router.push(detailHref(base.priceListId));
+          }
+          setCreated({
+            priceListId: base.priceListId,
+            updatedAt: fresh.updatedAt,
+            saved: new Map(fresh.items.map((item) => [item.productId, rowOf(item)])),
+            reference: fresh.referencePriceListId,
+            listed: true,
+          });
+          return setFailed(
+            `가격 리스트는 등록했지만 남은 가격을 저장하지 못했습니다. ${result.message} 지금 저장된 가격을 다시 받았으니 [남은 가격 저장]을 누르면 저장된 가격과 다른 가격만 저장합니다. 상품 리스트에서 빠진 상품은 저장하지 않습니다.`,
+          );
         }
-        setCreated({ priceListId: base.priceListId, updatedAt, saved, reference: savedReference });
+        setCreated({ priceListId: base.priceListId, updatedAt, saved, reference: savedReference, listed: base.listed });
         const reason = result.status === undefined ? "그 뒤 가격 저장 결과를 확인하지 못했습니다." : result.message;
         return setFailed(`가격 리스트는 등록했고 상품 ${saved.size.toLocaleString("ko-KR")}개의 가격을 저장했습니다. ${reason} [남은 가격 저장]을 누르면 저장하지 못한 가격과 그 뒤 고친 가격을 저장합니다.`);
       }
@@ -170,7 +185,7 @@ export function PriceNewForm({
       // 아직 저장하지 못한 상품 중 가격을 적은 것 + 저장한 뒤 다시 고친 상품(비웠으면 비운 값으로) + 바꾼 기준가격
       const rest = [
         ...createItemsOf(
-          rows.filter((r) => !created.saved.has(r.productId)),
+          created.listed ? [] : rows.filter((r) => !created.saved.has(r.productId)),
           edits,
           isPromotion,
         ),
@@ -209,7 +224,7 @@ export function PriceNewForm({
         return setFailed(created.status === undefined ? "등록 결과를 확인하지 못했습니다. 가격 리스트 목록에서 등록됐는지 확인한 뒤 다시 등록해 주세요." : created.message);
       }
       const saved = new Map(head.map((item) => [item.productId, sent.get(item.productId) ?? { base: null, services: {} }]));
-      await saveRest({ priceListId: created.priceListId, updatedAt: created.updatedAt, saved, reference: isPromotion ? referenceId : null }, rest.flat(), sent);
+      await saveRest({ priceListId: created.priceListId, updatedAt: created.updatedAt, saved, reference: isPromotion ? referenceId : null, listed: false }, rest.flat(), sent);
     });
   };
 
