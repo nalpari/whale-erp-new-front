@@ -70,6 +70,7 @@ export function DetailTable({
                 {help ? (
                   <span className="flex min-w-0 items-center gap-[4px]">
                     <span className="truncate">{label}</span>
+                    {required && <RequiredMark />}
                     <HelpTip text={help} label={`${label} 도움말`} floating sticky={helpSticky} />
                   </span>
                 ) : (

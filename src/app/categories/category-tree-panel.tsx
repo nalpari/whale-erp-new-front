@@ -56,7 +56,8 @@ export function CategoryTreePanel({
     return moved;
   };
   const { rowProps, grip, wrap, dragging } = useReorder({
-    enabled: can.update,
+    // 분류를 추가하는 동안은 막는다 - 새 분류가 빠진 차례를 보내게 되어 api 가 거절한다
+    enabled: can.update && !(saving && adding),
     canDrop: (id, target) => parentOf(id) === parentOf(target),
     onMove: (id, target, after) => void order(id, (ids) => moveNextTo(ids, id, target, after)),
     onStep: (id, step) => {
@@ -169,7 +170,8 @@ export function CategoryTreePanel({
             return [row(node)];
           })}
           {adding?.parentCategoryId === null && addRow(null)}
-          {!nodes.length && !adding && <li className="flex h-[92px] items-center justify-center border-b border-erp-thead-line text-[14px] text-erp-muted">등록된 분류가 없습니다.</li>}
+          {/* 2단계 이름 칸을 연 채 그 1단계가 지워졌으면 이름 칸이 설 자리가 없다 */}
+          {!nodes.length && adding?.parentCategoryId !== null && <li className="flex h-[92px] items-center justify-center border-b border-erp-thead-line text-[14px] text-erp-muted">등록된 분류가 없습니다.</li>}
         </ul>,
       )}
       {can.create && (

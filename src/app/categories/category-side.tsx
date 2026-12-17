@@ -3,19 +3,15 @@
 import { useState, type ReactNode } from "react";
 import { Button, DataTable, DetailTable, FieldMessage, RowButton, Tag, TextField, type Column } from "@/components/common";
 import type { CategoryPoolProduct, CategoryTree } from "@/lib/categories";
+import { useCanOpen } from "@/components/site/session-gate";
 import { ActiveBadge, NameWithCode, Nil, useBpPath } from "../products/product-parts";
 import { SearchCombo } from "../products/search-combo";
-import { categoryNamesByProduct, inRegisteredOrder, moveNextTo, moveStep, NAME_MAX, productCountOf, type CategoryNode } from "./category-model";
+import { categoryNamesByProduct, inRegisteredOrder, moveNextTo, moveStep, NAME_MAX, productCountOf, settleForm, type CategoryNode, type NameAndUse } from "./category-model";
 import { UseToggle } from "./category-parts";
 import { useReorder } from "./use-reorder";
 
 /** 상품 찾기에서 한 번에 보이는 수 - 상품이 많으면 더 쳐서 좁힌다 */
 const FIND_MAX = 50;
-
-export interface NameAndUse {
-  name: string;
-  isActive: boolean;
-}
 
 /**
  * 이름 · 사용 여부를 고치는 값(분류 설정 · 리스트 정보). 저장된 값이 바뀌면(내 저장 · 다른 관리자) 새 값으로 다시 시작한다 -
@@ -27,12 +23,11 @@ export function useNameAndUse(saved: NameAndUse, emptyMessage: string) {
   const [value, setValue] = useState(saved);
   const [sent, setSent] = useState<NameAndUse | null>(null);
   const [error, setError] = useState("");
-  if (base.name !== saved.name || base.isActive !== saved.isActive) {
-    const isMine = sent?.name === saved.name && sent.isActive === saved.isActive;
-    const isEdited = value.name.trim() !== saved.name || value.isActive !== saved.isActive;
+  const settled = settleForm({ base, value, sent }, saved);
+  if (settled !== "same") {
     setBase(saved);
     setSent(null);
-    if (!isMine || !isEdited) {
+    if (settled === "reset") {
       setValue(saved);
       setError("");
     }
@@ -183,6 +178,7 @@ export function AssignedProducts({
   onOrder: (productIds: number[], done?: string) => void;
 }) {
   const at = useBpPath();
+  const canOpenProducts = useCanOpen("/products");
   const ids = node.productIds;
   const byId = new Map(tree.products.map((p) => [p.productId, p]));
   const rows = ids.flatMap((id) => byId.get(id) ?? []);
@@ -211,7 +207,7 @@ export function AssignedProducts({
         </span>
       ),
     },
-    { header: "상품", align: "left", cell: (p) => <NameWithCode name={p.name} code={p.productCode} href={at(`/products/${p.productId}`)} /> },
+    { header: "상품", align: "left", cell: (p) => <NameWithCode name={p.name} code={p.productCode} href={canOpenProducts ? at(`/products/${p.productId}`) : undefined} /> },
     { header: "분류", width: "w-[160px]", cell: () => node.name },
     { header: "상태", width: "w-[90px]", cell: (p) => <ActiveBadge isActive={p.isActive} /> },
   ];

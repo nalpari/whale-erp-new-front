@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
-import { Badge, Button, ConfirmDialog, RequiredMark, useAction, useToast } from "@/components/common";
+import { Badge, Button, ConfirmDialog, NoticeBand, RequiredMark, useAction, useToast } from "@/components/common";
 import { useDialog } from "@/components/base-info/parts";
-import { usePagePermission } from "@/components/site/session-gate";
+import { useCanOpen, usePagePermission } from "@/components/site/session-gate";
 import type { CategoryListItem, CategoryTree } from "@/lib/categories";
 import { useBpPath } from "../../products/product-parts";
 import { deleteCategoryListAction, updateCategoryListAction } from "../actions";
@@ -15,9 +15,11 @@ import { NameField, useNameAndUse } from "../category-side";
 import type { SaveTree } from "../use-tree-save";
 import { CategoryListDialog } from "./category-list-dialog";
 
-/** 「카테고리 리스트」 탭 - 고른 리스트 하나를 고친다. 고른 리스트는 주소(?list=)에 둔다 */
-export function CategoryListsView({ items, tree }: { items: CategoryListItem[]; tree: CategoryTree | null }) {
+/** 「카테고리 리스트」 탭 - 고른 리스트 하나를 고친다. 고른 리스트는 주소(?list=)에 둔다. missing 은 주소가 가리키지만 없는 리스트 - 대신 다른 리스트를 보인다고 알린다 */
+export function CategoryListsView({ items, tree, missing }: { items: CategoryListItem[]; tree: CategoryTree | null; missing: boolean }) {
   const can = usePagePermission();
+  // 방금 지운 리스트 - 주소가 바뀔 때까지 잠깐 없는 리스트를 가리키지만, 스스로 지운 것이라 알리지 않는다
+  const [isDeleted, setIsDeleted] = useState(false);
   const dialog = useDialog<{ source?: CategoryTree }>();
   const register = can.create && <Button onClick={() => dialog.show({})}>카테고리 리스트 등록</Button>;
   return (
@@ -25,11 +27,12 @@ export function CategoryListsView({ items, tree }: { items: CategoryListItem[]; 
       <CategoryFrame tab="lists" listCount={items.length} actions={register}>
         {tree ? (
           <>
+            {missing && !isDeleted && <NoticeBand tone="info" title={`찾던 카테고리 리스트가 없어 「${tree.name}」를 보입니다.`} detail="다른 관리자가 지웠거나 주소가 바르지 않습니다." />}
             <ListPicker items={items} tree={tree} />
             <CategoryEditor
               key={tree.categoryListId}
               tree={tree}
-              header={(props) => <ListInfo {...props} taken={items.filter((l) => l.categoryListId !== tree.categoryListId).map((l) => l.name)} onCopy={() => dialog.show({ source: props.tree })} />}
+              header={(props) => <ListInfo {...props} taken={items.filter((l) => l.categoryListId !== tree.categoryListId).map((l) => l.name)} onCopy={() => dialog.show({ source: props.tree })} onDeleted={() => setIsDeleted(true)} />}
             />
           </>
         ) : (
@@ -121,11 +124,12 @@ function ListPicker({ items, tree }: { items: CategoryListItem[]; tree: Category
 const FIELD_ID = "category-list-name";
 
 /** 「리스트 정보」 - 리스트명 · 상태를 [저장]으로 저장한다. 상품 리스트는 등록한 뒤 바꿀 수 없다(PL-25) */
-function ListInfo({ tree, saving, save, taken, onCopy }: { tree: CategoryTree; saving: boolean; save: SaveTree; taken: string[]; onCopy: () => void }) {
+function ListInfo({ tree, saving, save, taken, onCopy, onDeleted }: { tree: CategoryTree; saving: boolean; save: SaveTree; taken: string[]; onCopy: () => void; onDeleted: () => void }) {
   const router = useRouter();
   const at = useBpPath();
   const toast = useToast();
   const can = usePagePermission();
+  const canOpenProducts = useCanOpen("/products");
   const update = useAction(updateCategoryListAction, { overlay: false });
   const remove = useAction(deleteCategoryListAction, { overlay: false });
   const form = useNameAndUse(tree, "리스트명을 입력해 주세요.");
@@ -155,6 +159,7 @@ function ListInfo({ tree, saving, save, taken, onCopy }: { tree: CategoryTree; s
       call: (updatedAt) => remove(categoryListId, updatedAt),
       onOk: () => {
         setAsking(false);
+        onDeleted();
         toast(`「${tree.name}」를 삭제했습니다.`);
         router.replace(at(LISTS_PATH));
       },
@@ -198,7 +203,7 @@ function ListInfo({ tree, saving, save, taken, onCopy }: { tree: CategoryTree; s
         <Cell label="상태">
           <UseToggle label="카테고리 리스트 상태" checked={form.value.isActive} disabled={!can.update} onChange={(isActive) => form.change({ isActive })} />
         </Cell>
-        <Cell label="상품 리스트">{productList && <TextLink href={at(`/products/lists/${productList.productListId}`)}>{productList.name}</TextLink>}</Cell>
+        <Cell label="상품 리스트">{productList && (canOpenProducts ? <TextLink href={at(`/products/lists/${productList.productListId}`)}>{productList.name}</TextLink> : productList.name)}</Cell>
         <Cell label="리스트 코드">{tree.categoryListCode}</Cell>
       </dl>
       <ConfirmDialog open={asking} title={`「${tree.name}」를 삭제하시겠습니까?`} confirmLabel="삭제" busy={saving} onConfirm={handleDelete} onCancel={() => setAsking(false)}>

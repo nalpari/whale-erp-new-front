@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ConfirmDialog, GuideIcon, RowButton, useAction, useToast } from "@/components/common";
+import { ConfirmDialog, GuideIcon, NoticeBand, RowButton, useAction, useToast } from "@/components/common";
 import { useDialog } from "@/components/base-info/parts";
-import { usePagePermission } from "@/components/site/session-gate";
+import { useCanOpen, usePagePermission } from "@/components/site/session-gate";
 import type { CategoryPoolProduct, CategoryTree } from "@/lib/categories";
 import { useBpPath } from "../products/product-parts";
 import { DEFAULT_QUERY, LISTS_PATH as PRODUCT_LISTS_PATH, productsHref } from "../products/products-query";
 import { createCategoryAction, deleteCategoryAction, reorderCategoriesAction, updateCategoryAction, updateCategoryProductsAction } from "./actions";
-import { isGroup, productCountOf, selectedNode, unassignedOf, unassignedText, withCategoryOrder, withProducts, type CategoryNode } from "./category-model";
+import { isGroup, nodesOf, productCountOf, selectedNode, unassignedOf, unassignedText, withCategoryOrder, withProducts, type CategoryNode } from "./category-model";
 import { TextLink } from "./category-parts";
 import { AssignedProducts, CategorySetting } from "./category-side";
 import { CategoryTreePanel, type Adding } from "./category-tree-panel";
@@ -23,7 +23,7 @@ const BAND_MAX = 3;
 export function CategoryEditor({ tree, header }: { tree: CategoryTree; header?: (props: { tree: CategoryTree; saving: boolean; save: SaveTree }) => ReactNode }) {
   const toast = useToast();
   const can = usePagePermission();
-  const { shown, saving, save } = useTreeSave(tree);
+  const { shown, saving, save, unsure } = useTreeSave(tree);
   const createCategory = useAction(createCategoryAction, { overlay: false });
   const reorder = useAction(reorderCategoriesAction, { overlay: false });
   const updateCategory = useAction(updateCategoryAction, { overlay: false });
@@ -31,13 +31,18 @@ export function CategoryEditor({ tree, header }: { tree: CategoryTree; header?: 
   const deleteCategory = useAction(deleteCategoryAction, { overlay: false });
   // 첫 분류도 id 로 들고 있는다 - 비워 두면 순서를 바꿀 때 고른 분류가 새 첫 분류로 바뀐다
   const [selectedId, setSelectedId] = useState<number | null>(tree.categories[0]?.categoryId ?? null);
-  // 새로 만든 리스트는 1단계 이름 칸부터 연다(데모). 표준 카테고리는 늘 있던 것이라 「등록된 분류가 없습니다.」로 둔다
+  // 분류가 없는 리스트는(방금 만든 것 포함) 1단계 이름 칸부터 연다. 표준 카테고리는 늘 있던 것이라 「등록된 분류가 없습니다.」로 둔다
   const [adding, setAdding] = useState<Adding>(tree.productList && !tree.categories.length && can.create ? { parentCategoryId: null } : null);
   const removing = useDialog<CategoryNode>();
   const emptying = useDialog<CategoryNode>();
   const blocked = useDialog<CategoryNode>();
   const { categoryListId, productList } = tree;
   const node = selectedNode(shown, selectedId);
+  /** 확인창이 다루는 분류의 지금 값 - 연 때의 값을 쓰면 그 사이 다른 관리자가 배정한 상품까지 알리지 않고 뺀다. 닫히는 동안은 연 때의 값으로 둔다 */
+  const liveOf = ({ open, target }: { open: boolean; target: CategoryNode | null }) => (open && nodesOf(shown).find((n) => n.categoryId === target?.categoryId)) || target;
+  const removingNode = liveOf(removing);
+  const emptyingNode = liveOf(emptying);
+  const blockedNode = liveOf(blocked);
 
   const saveProducts = (target: CategoryNode, productIds: number[], done?: () => void) =>
     save({
@@ -79,6 +84,7 @@ export function CategoryEditor({ tree, header }: { tree: CategoryTree; header?: 
       call: (updatedAt) => deleteCategory(target.categoryId, updatedAt),
       onOk: () => {
         removing.hide();
+        setAdding(null);
         setSelectedId(target.parent?.categoryId ?? tree.categories.find((c) => c.categoryId !== target.categoryId)?.categoryId ?? null);
         toast(`「${target.name}」 분류를 삭제했습니다.`);
       },
@@ -90,6 +96,7 @@ export function CategoryEditor({ tree, header }: { tree: CategoryTree; header?: 
 
   return (
     <>
+      {unsure && <NoticeBand title={unsure} />}
       {header?.({ tree: shown, saving, save })}
       <UnassignedBand tree={shown} editable={can.update} onAssign={handleAssign} />
       <div className="flex items-start gap-[24px]">
@@ -158,26 +165,27 @@ export function CategoryEditor({ tree, header }: { tree: CategoryTree; header?: 
 
       <ConfirmDialog
         open={removing.open}
-        title={`「${removing.target?.name ?? ""}」 분류를 삭제하시겠습니까?`}
+        title={`「${removingNode?.name ?? ""}」 분류를 삭제하시겠습니까?`}
         confirmLabel="삭제"
         busy={saving}
-        onConfirm={() => removing.target && handleDelete(removing.target)}
+        onConfirm={() => removingNode && handleDelete(removingNode)}
         onCancel={removing.hide}
       >
-        {removing.target && <DeleteEffect node={removing.target} />}
+        {removingNode && <DeleteEffect node={removingNode} />}
       </ConfirmDialog>
       <ConfirmDialog
         open={emptying.open}
-        title={`「${emptying.target?.name ?? ""}」의 상품을 모두 빼시겠습니까?`}
+        title={`「${emptyingNode?.name ?? ""}」의 상품을 모두 빼시겠습니까?`}
         confirmLabel="모두 빼기"
+        busy={saving}
         onConfirm={() => {
-          const target = emptying.target;
+          const target = emptyingNode;
           emptying.hide();
           if (target) saveProducts(target, [], () => toast(`「${target.name}」에서 상품 ${target.productIds.length}개를 뺐습니다.`));
         }}
         onCancel={emptying.hide}
       >
-        이 분류에 배정된 상품 {emptying.target?.productIds.length ?? 0}개가 빠집니다.
+        이 분류에 배정된 상품 {emptyingNode?.productIds.length ?? 0}개가 빠집니다.
         <Sub>상품 자체는 지워지지 않습니다.</Sub>
       </ConfirmDialog>
       <ConfirmDialog
@@ -187,8 +195,9 @@ export function CategoryEditor({ tree, header }: { tree: CategoryTree; header?: 
         // 상품을 빼는 것은 수정 권한이다 - 없으면 알리기만 한다
         confirmLabel={can.update ? "상품 모두 빼고 2단계 추가" : "확인"}
         cancelLabel={can.update ? undefined : null}
+        busy={saving}
         onConfirm={() => {
-          const target = blocked.target;
+          const target = blockedNode;
           blocked.hide();
           if (!target || !can.update) return;
           saveProducts(target, [], () => {
@@ -198,7 +207,7 @@ export function CategoryEditor({ tree, header }: { tree: CategoryTree; header?: 
         }}
         onCancel={blocked.hide}
       >
-        「{blocked.target?.name}」에 배정된 상품 {blocked.target?.productIds.length ?? 0}개를 모두 빼야 2단계 분류를 만들 수 있습니다.
+        「{blockedNode?.name}」에 배정된 상품 {blockedNode?.productIds.length ?? 0}개를 모두 빼야 2단계 분류를 만들 수 있습니다.
         <Sub>뺀 상품은 2단계 분류를 만든 뒤 다시 배정해 주세요.</Sub>
       </ConfirmDialog>
     </>
@@ -225,6 +234,7 @@ function DeleteEffect({ node }: { node: CategoryNode }) {
 /** 미배정 띠 - 셋까지 [배정]으로 고른 분류에 바로 넣고, 나머지는 상품 화면에서 본다. 없으면 띠를 두지 않는다 */
 function UnassignedBand({ tree, editable, onAssign }: { tree: CategoryTree; editable: boolean; onAssign: (product: CategoryPoolProduct) => void }) {
   const at = useBpPath();
+  const canOpenProducts = useCanOpen("/products");
   const missing = unassignedOf(tree);
   if (!missing.length) return null;
   const { before, after } = unassignedText(tree);
@@ -248,9 +258,13 @@ function UnassignedBand({ tree, editable, onAssign }: { tree: CategoryTree; edit
           )}
         </span>
       ))}
-      <TextLink href={at(tree.productList ? `${PRODUCT_LISTS_PATH}/${tree.productList.productListId}` : productsHref({ ...DEFAULT_QUERY, unassignedOnly: true }))}>
-        {rest > 0 && `외 ${rest.toLocaleString("ko-KR")}개 · `}모두 보기
-      </TextLink>
+      {canOpenProducts ? (
+        <TextLink href={at(tree.productList ? `${PRODUCT_LISTS_PATH}/${tree.productList.productListId}` : productsHref({ ...DEFAULT_QUERY, unassignedOnly: true }))}>
+          {rest > 0 && `외 ${rest.toLocaleString("ko-KR")}개 · `}모두 보기
+        </TextLink>
+      ) : (
+        rest > 0 && <span>외 {rest.toLocaleString("ko-KR")}개</span>
+      )}
     </div>
   );
 }

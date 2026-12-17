@@ -105,7 +105,27 @@ export function unassignedText(tree: CategoryTree): { before: string; after: str
   };
 }
 
+// ---------- 이름 · 사용 여부 ----------
+export interface NameAndUse {
+  name: string;
+  isActive: boolean;
+}
+const isSame = (a: NameAndUse, b: NameAndUse) => a.name === b.name && a.isActive === b.isActive;
+
+/**
+ * 저장된 값(saved)을 새로 받았을 때 쓰던 값을 어떻게 할지. 이름 · 상태가 그대로면(순서 · 배정만 바뀜) same - 쓰던 값을 지킨다.
+ * 바뀌었으면 reset - 새 값으로 다시 시작한다. 내가 보낸 값이 저장된 것이고 그 사이 더 고쳤으면 keep - 쓰던 값을 남긴다.
+ */
+export function settleForm({ base, value, sent }: { base: NameAndUse; value: NameAndUse; sent: NameAndUse | null }, saved: NameAndUse): "same" | "keep" | "reset" {
+  if (isSame(base, saved)) return "same";
+  const isMine = !!sent && isSame(sent, saved);
+  return isMine && !isSame({ ...value, name: value.name.trim() }, saved) ? "keep" : "reset";
+}
+
 // ---------- 카테고리 리스트 ----------
+/** 주소의 ?list= 가 목록에 없는 리스트를 가리키는가 - 다른 리스트를 대신 보인다고 알린다 */
+export const isMissingList = (items: CategoryListItem[], raw: string | string[] | undefined) => !!firstOf(raw) && !items.some((l) => l.categoryListId === Number(firstOf(raw)));
+
 /** 주소의 ?list= 로 고른 리스트. 없거나 지워졌으면 맨 위(최근 등록) */
 export function pickedList(items: CategoryListItem[], raw: string | string[] | undefined): CategoryListItem | null {
   const id = Number(firstOf(raw));
