@@ -445,13 +445,55 @@ export const categoryOptionsOf = (categories: ProductChoices["categories"]): Cat
 /** 분류 이름 - 「커피 › 에스프레소」 */
 export const categoryLabel = (c: { parentName: string; childName: string | null }) => (c.childName ? `${c.parentName} › ${c.childName}` : c.parentName);
 
+/** 분류마다 이름(「커피 › 에스프레소」) - 새 탭에서 지워도 넣어 둔 꼬리표의 이름을 잃지 않게 한 번 받은 것을 남긴다 */
+export const categoryNamesOf = (categories: ProductChoices["categories"]): Record<number, string> =>
+  Object.fromEntries(categories.flatMap((c) => [[c.categoryId, c.name], ...c.children.map((x) => [x.categoryId, categoryLabel({ parentName: c.name, childName: x.name })])]));
+
+export const CATEGORY_GONE = "고른 카테고리가 지워졌거나 미사용으로 바뀌었습니다. 다시 선택해 주세요.";
+
+/** 1 · 2단계 칸에서 고르던 분류. 새 탭에서 지우거나 미사용으로 바꿔 선택지에 없으면 isGone - 칸은 비어 보여 사용자는 고른 줄 모른다 */
+export function pickedCategoryOf(options: CategoryOption[], picking: { parent: string; child: string }): { categoryId: number | null; isGone: boolean } {
+  if (!picking.parent) return { categoryId: null, isGone: false };
+  const parent = options.find((c) => String(c.categoryId) === picking.parent);
+  if (!parent) return { categoryId: null, isGone: true };
+  if (parent.isLeaf) return { categoryId: parent.categoryId, isGone: false };
+  if (!picking.child) return { categoryId: null, isGone: false };
+  const child = parent.children.find((c) => String(c.categoryId) === picking.child);
+  return { categoryId: child?.categoryId ?? null, isGone: !child };
+}
+
+/** 넣은 분류의 지금 상태 - 지워짐 · 미사용(자신이나 상위) · 그 사이 2단계가 생긴 1단계(2단계를 골라야 한다) */
+export function categoryStateOf(categories: ProductChoices["categories"], id: number): "ok" | "deleted" | "unused" | "needsChild" {
+  for (const c of categories) {
+    if (c.categoryId === id) return c.children.length ? "needsChild" : c.isActive ? "ok" : "unused";
+    const child = c.children.find((x) => x.categoryId === id);
+    if (child) return child.isActive && c.isActive ? "ok" : "unused";
+  }
+  return "deleted";
+}
+
+/** 저장하면 api 가 거절할 분류. 지워진 것은 늘, 미사용 · 2단계가 생긴 것은 새로 넣은 것만 - 저장돼 있던 미사용 분류는 그대로 둘 수 있다 */
+export const blockedCategoryIds = (categories: ProductChoices["categories"], ids: number[], savedIds: number[]) =>
+  ids.filter((id) => {
+    const state = categoryStateOf(categories, id);
+    return state === "deleted" || (state !== "ok" && !savedIds.includes(id));
+  });
+
+/** 카테고리 정보 관리에서 바뀐 이 상품의 배정(before → after)을 폼에 합친다 - 폼에서 넣고 뺀 것은 그대로 둔다 */
+export function mergeCategoryIds(ids: number[], before: number[], after: number[]): number[] {
+  const dropped = before.filter((id) => !after.includes(id));
+  const added = after.filter((id) => !before.includes(id) && !ids.includes(id));
+  return [...ids.filter((id) => !dropped.includes(id)), ...added];
+}
+
 // ---------- 이미지 저장 실패 ----------
 /**
- * 두 상세에서 이 폼이 저장하는 값이 같은가. 옵션 상품의 가격을 바꾸면 api 가 그 가격을 따르는 상품의 updatedAt 도 올려 혼자 쓰는데도 저장이 409 로
- * 막힌다 - 같을 때만 새 updatedAt 으로 저장한다. 다르면 다른 관리자가 고친 것이라 409 로 둔다. 뱃지 · 옵션의 이름처럼 다른 화면의 값은 보지 않는다.
+ * 두 상세에서 이 폼이 저장하는 값이 카테고리 말고 같은가. 옵션 상품의 가격을 바꾸거나 카테고리 정보 관리에서 이 상품의 배정을 바꾸면 api 가 상품의
+ * updatedAt 도 올려 혼자 쓰는데도 저장이 409 로 막힌다 - 같을 때만 새 updatedAt 으로 저장하고, 바뀐 배정은 폼에 합친다(mergeCategoryIds).
+ * 그 밖의 값이 다르면 다른 관리자가 고친 것이라 409 로 둔다. 뱃지 · 옵션의 이름처럼 다른 화면의 값은 보지 않는다.
  */
 export function isSameToSave(a: ProductDetail, b: ProductDetail): boolean {
-  const saved = (d: ProductDetail) => JSON.stringify([bodyOf(formOf(d)), d.image?.productImageFileId]);
+  const saved = (d: ProductDetail) => JSON.stringify([bodyOf(formOf({ ...d, categories: [] })), d.image?.productImageFileId]);
   return saved(a) === saved(b);
 }
 

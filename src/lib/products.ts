@@ -1,5 +1,5 @@
 // 단위 상품 데이터 접근(/products). 근거 okf/master.md 「단위 상품」 · 정책서 PL-10 ~ 15 · 44 ~ 48. 탭 BP 는 옵션 상품(option-products.ts)과 같다.
-// 카테고리 · 가격 리스트 API 는 아직 없다 - 그때까지 choices.categories · categoryLists · priceLists 는 비고 모든 상품이 미배정으로 온다.
+// 가격 리스트 API 는 아직 없다 - 그때까지 priceLists 는 빈다.
 import { unstable_rethrow } from "next/navigation";
 import type { components } from "./api-types.generated";
 import { authHeaders, getEnum, request, send } from "./api";

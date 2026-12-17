@@ -20,10 +20,14 @@ import { previewOf } from "./order-preview-model";
 import { Fold, ImageField, Section, type ImageValue } from "./product-form-parts";
 import {
   BADGE_MAX,
+  blockedCategoryIds,
   bodyOf,
   bundleOfError,
+  CATEGORY_GONE,
   categoryLabel,
+  categoryNamesOf,
   categoryOptionsOf,
+  categoryStateOf,
   CLOSED,
   COMMON,
   componentLabels,
@@ -35,6 +39,8 @@ import {
   isClosedOnly,
   NAME_MAX,
   isSameToSave,
+  mergeCategoryIds,
+  pickedCategoryOf,
   problemsOf,
   syncOptions,
   TRANSLATED_NAME_MAX,
@@ -76,13 +82,20 @@ export function ProductFormView({
   const can = usePagePermission();
   const canOpenBadges = useCanOpen("/product-badges");
   const canOpenOptions = useCanOpen("/option-products");
+  const canOpenCategories = useCanOpen("/categories");
   const create = useAction(createProductAction, { kind: "create" });
   const update = useAction(updateProductAction, { kind: "update" });
   const putImage = useAction(putProductImageAction, { text: "목록 이미지를 저장하는 중입니다." });
   const deleteImage = useAction(deleteProductImageAction, { text: "목록 이미지를 저장하는 중입니다." });
 
   const [form, setForm] = useState<ProductForm>(() => (product ? formOf(product) : emptyForm()));
-  const { choices, seenBadges, updatedAt, isStale, settle } = useFresh(loaded, product, (optionProducts) => setForm((prev) => syncOptions(prev, optionProducts)));
+  const { choices, seenBadges, seenCategoryNames, savedCategoryIds, updatedAt, isStale, settle } = useFresh(loaded, product, {
+    onOptions: (optionProducts) => setForm((prev) => syncOptions(prev, optionProducts)),
+    onCategories: (before, after) => {
+      setForm((prev) => ({ ...prev, categoryIds: mergeCategoryIds(prev.categoryIds, before, after) }));
+      toast("카테고리 정보 관리에서 바뀐 이 상품의 카테고리를 반영했습니다.");
+    },
+  });
   const [errors, setErrors] = useState<ProductErrors>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
@@ -127,24 +140,22 @@ export function ProductFormView({
   };
 
   // ---------- 카테고리 ----------
-  const categoryNameOf = (id: number) => {
-    for (const c of choices.categories) {
-      if (c.categoryId === id) return c.name;
-      const child = c.children.find((x) => x.categoryId === id);
-      if (child) return categoryLabel({ parentName: c.name, childName: child.name });
-    }
-    const kept = product?.categories.find((c) => c.categoryId === id);
-    return kept ? categoryLabel(kept) : "(이름을 알 수 없는 카테고리)";
-  };
-  const isUnused = (id: number) => !categories.some((c) => c.categoryId === id || c.children.some((x) => x.categoryId === id));
-  /** 지금 고른 분류. 고르다 말았으면 null */
-  const pickedCategory = parent ? (parent.isLeaf ? parent.categoryId : Number(picking.child) || null) : null;
+  const categoryNameOf = (id: number) => seenCategoryNames[id] ?? "(이름을 알 수 없는 카테고리)";
+  // 저장돼 있던 미사용 분류는 꼬리표만 「미사용」이고 막지 않는다 - 새로 넣은 것 · 지워진 것만 저장 전에 막는다(blockedCategoryIds)
+  const CATEGORY_STATE = { deleted: "삭제됨", unused: "미사용", needsChild: "2단계 선택 필요" } as const;
+  /** 지금 고른 분류. 고르다 말았거나 그 사이 지워졌으면 null */
+  const picked = pickedCategoryOf(categories, picking);
+  const pickedCategory = picked.categoryId;
   const withPicked = (ids: number[]) => (pickedCategory === null || ids.includes(pickedCategory) ? ids : [...ids, pickedCategory]);
   const handlePicking = (next: typeof picking) => {
     setPicking(next);
     change({}, "category");
   };
   const handleAddCategory = () => {
+    if (picked.isGone) {
+      setPicking({ parent: "", child: "" });
+      return setErrors((prev) => ({ ...prev, category: CATEGORY_GONE }));
+    }
     if (pickedCategory === null) return setErrors((prev) => ({ ...prev, category: picking.parent ? "카테고리 2단계를 선택해 주세요." : "카테고리를 선택해 주세요." }));
     change((prev) => ({ categoryIds: withPicked(prev.categoryIds) }), "category");
     setPicking({ parent: "", child: "" });
@@ -169,15 +180,25 @@ export function ProductFormView({
       saving.current = false;
       setBusy(false);
       if (isFresh) setQueued((n) => n + 1);
-      else setFailure({ title: "바뀐 뱃지 · 옵션을 불러오지 못해 저장하지 않았습니다. 잠시 뒤 다시 저장해 주세요." });
+      else setFailure({ title: "바뀐 카테고리 · 뱃지 · 옵션을 불러오지 못해 저장하지 않았습니다. 잠시 뒤 다시 저장해 주세요." });
       return;
     }
     // [추가]를 누르지 않은 카테고리 - 다 골랐으면 함께 저장하고, 2단계를 안 골랐으면 막는다
     const next = { ...form, categoryIds: withPicked(form.categoryIds) };
     const { name, ...rest } = problemsOf(next, { canEmptyStores: isClosedOnly(product?.stores ?? []) });
+    const blocked = blockedCategoryIds(choices.categories, next.categoryIds, savedCategoryIds);
+    const category = picked.isGone
+      ? CATEGORY_GONE
+      : picking.parent && pickedCategory === null
+        ? "카테고리 2단계를 선택해 주세요."
+        : blocked.length
+          ? `${blocked.map((id) => `「${categoryNameOf(id)}」`).join(", ")}을(를) 빼고 저장해 주세요. 지워졌거나 새로 넣을 수 없는 카테고리입니다.`
+          : null;
+    // 사라진 선택은 비운다 - 칸은 이미 비어 보여 다시 골라도 바뀌지 않는다
+    if (picked.isGone) setPicking({ parent: "", child: "" });
     const found: ProductErrors = {
       ...(name ? { name } : {}),
-      ...(picking.parent && pickedCategory === null ? { category: "카테고리 2단계를 선택해 주세요." } : {}),
+      ...(category ? { category } : {}),
       ...rest,
     };
     const [first] = Object.keys(found);
@@ -308,7 +329,17 @@ export function ProductFormView({
               <TextField {...describe("name")} placeholder="상품명" maxLength={NAME_MAX} autoComplete="off" value={form.name} onChange={(e) => change({ name: e.target.value }, "name")} />
               {message("name")}
             </FieldBox>
-            <FieldBox id="field-category" label="카테고리">
+            <FieldBox
+              id="field-category"
+              label="카테고리"
+              aside={
+                canOpenCategories && (
+                  <Link href={at("/categories")} target="_blank" rel="noopener" className={SIDE_LINK}>
+                    카테고리 정보 관리 ›
+                  </Link>
+                )
+              }
+            >
               <div className="grid grid-cols-[1fr_1fr_auto] gap-[6px]">
                 <Select {...describe("category")} aria-label="카테고리 1단계" disabled={!categories.length} value={picking.parent} onChange={(e) => handlePicking({ parent: e.target.value, child: "" })}>
                   <option value="">{categories.length ? "1단계 선택" : "등록된 카테고리가 없습니다."}</option>
@@ -336,11 +367,11 @@ export function ProductFormView({
                   {form.categoryIds.map((id) => (
                     <li key={id} className="inline-flex h-[28px] items-center gap-[6px] rounded-[2px] border border-erp-thead-line bg-erp-thead-bg pr-[4px] pl-[8px] text-[14px] text-erp-ink">
                       {categoryNameOf(id)}
-                      {isUnused(id) && <span className="text-[13px] text-erp-label">미사용</span>}
+                      {categoryStateOf(choices.categories, id) !== "ok" && <span className="text-[13px] text-erp-label">{CATEGORY_STATE[categoryStateOf(choices.categories, id) as keyof typeof CATEGORY_STATE]}</span>}
                       <button
                         type="button"
                         aria-label={`${categoryNameOf(id)} 빼기`}
-                        onClick={() => change({ categoryIds: form.categoryIds.filter((x) => x !== id) })}
+                        onClick={() => change({ categoryIds: form.categoryIds.filter((x) => x !== id) }, "category")}
                         className="grid size-[20px] place-items-center rounded-[2px] text-erp-label transition-colors duration-150 hover:bg-white hover:text-erp-ink"
                       >
                         ×
@@ -524,15 +555,23 @@ export function ProductFormView({
 }
 
 /**
- * 상품 뱃지 관리 · 옵션 상품 관리는 새 탭으로 연다 - 같은 탭으로 옮기면 쓰던 값을 모두 잃는다. 다른 탭 · 창에서 돌아오면(그 링크로 연 탭이 아니어도) 뱃지 · 옵션 선택지를 새로 받고,
- * 이미 넣은 옵션 줄도 새 값에 맞춘다(onOptions). 수정이면 상세도 받아, 이 폼이 저장하는 값이 그대로일 때 새 updatedAt 으로 저장한다
- * (isSameToSave). 받는 중이거나 받지 못했으면 isStale 이고, settle 은 다 받을 때까지 기다린다(못 받았으면 다시 받는다).
+ * 카테고리 정보 · 상품 뱃지 · 옵션 상품 관리는 새 탭으로 연다 - 같은 탭으로 옮기면 쓰던 값을 모두 잃는다. 다른 탭 · 창에서 돌아오면(그 링크로 연 탭이 아니어도) 카테고리 · 뱃지 · 옵션 선택지를 새로 받고,
+ * 이미 넣은 옵션 줄도 새 값에 맞춘다(onOptions). 수정이면 상세도 받아, 이 폼이 저장하는 값이 카테고리 말고 그대로일 때 새 updatedAt 으로 저장하고
+ * 카테고리 정보 관리에서 바뀐 배정을 폼에 합친다(isSameToSave · onCategories). 비교 기준(saved)도 그 상세로 바꾼다. 받는 중이거나 받지 못했으면 isStale 이고, settle 은 다 받을 때까지 기다린다(못 받았으면 다시 받는다).
  * router.refresh() 는 쓰지 않는다 - 다른 관리자가 먼저 고친 것을 모르고 덮어쓰게 된다.
  */
-function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, onOptions: (optionProducts: ProductChoices["optionProducts"]) => void) {
-  const [fresh, setFresh] = useState<Pick<ProductChoices, "badges" | "optionProducts"> | null>(null);
+function useFresh(
+  loaded: ProductChoices,
+  product: ProductDetail | undefined,
+  { onOptions, onCategories }: { onOptions: (optionProducts: ProductChoices["optionProducts"]) => void; onCategories: (before: number[], after: number[]) => void },
+) {
+  const [fresh, setFresh] = useState<Pick<ProductChoices, "badges" | "categories" | "optionProducts"> | null>(null);
   // 한 번이라도 받은 뱃지 - 고른 뒤 비활성 · 삭제돼 선택지에서 빠져도 폼에서 뺄 수 있게 남긴다
   const [seenBadges, setSeenBadges] = useState(loaded.badges);
+  // 한 번이라도 본 분류 이름 - 새 탭에서 지운 분류도 넣어 둔 꼬리표는 이름을 보인다
+  const [seenCategoryNames, setSeenCategoryNames] = useState(() => ({ ...namesOf(product), ...categoryNamesOf(loaded.categories) }));
+  // 저장된 상세 - 새 상세와 견줄 기준이고, 저장돼 있던 분류는 미사용이어도 그대로 둘 수 있다
+  const [saved, setSaved] = useState(product);
   const [updatedAt, setUpdatedAt] = useState(product?.updatedAt);
   const toast = useToast();
   // 창에 돌아온 뒤 새 값을 다 받아 폼에 맞추기 전까지 true
@@ -547,12 +586,18 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
       try {
         // 상세를 먼저 받는다 - 나중에 받으면 선택지를 받은 뒤 바뀐 가격을 화면이 모른 채 저장한다
         const detail = productId === undefined ? undefined : await bff<ProductDetail>(`/products/${productId}`);
-        const { badges, optionProducts } = await bff<ProductChoices>("/products/choices");
+        const { badges, categories, optionProducts } = await bff<ProductChoices>("/products/choices");
         if (turn.current !== mine) return loading.current ?? !stale.current;
-        setFresh({ badges, optionProducts });
+        setFresh({ badges, categories, optionProducts });
         setSeenBadges((prev) => [...badges, ...prev.filter((b) => !badges.some((x) => x.productBadgeId === b.productBadgeId))]);
         onOptions(optionProducts);
-        if (product && detail && isSameToSave(product, detail)) setUpdatedAt(detail.updatedAt);
+        setSeenCategoryNames((prev) => ({ ...prev, ...namesOf(detail), ...categoryNamesOf(categories) }));
+        if (saved && detail && isSameToSave(saved, detail)) {
+          const [before, after] = [saved, detail].map((d) => d.categories.map((c) => c.categoryId).sort((a, b) => a - b)); // 순서는 api 가 카테고리 화면 순서로 다시 정렬해 내려오므로 집합으로 견준다
+          if (before.join() !== after.join()) onCategories(before, after);
+          setUpdatedAt(detail.updatedAt);
+          setSaved(detail);
+        }
         loading.current = null;
         stale.current = false;
         return true;
@@ -566,7 +611,7 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
           return true;
         }
         console.error("상품 선택지 다시 받기 실패", e);
-        toast("바뀐 뱃지 · 옵션을 불러오지 못했습니다. 다른 창에 다녀오면 다시 불러옵니다.");
+        toast("바뀐 카테고리 · 뱃지 · 옵션을 불러오지 못했습니다. 다른 창에 다녀오면 다시 불러옵니다.");
         return false;
       }
     })();
@@ -590,8 +635,18 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
       window.removeEventListener("focus", listen);
     };
   }, []);
-  return { choices: fresh ? { ...loaded, ...fresh } : loaded, seenBadges, updatedAt, isStale: () => stale.current, settle: () => loading.current ?? load() };
+  return {
+    choices: fresh ? { ...loaded, ...fresh } : loaded,
+    seenBadges,
+    seenCategoryNames,
+    savedCategoryIds: saved?.categories.map((c) => c.categoryId) ?? [],
+    updatedAt,
+    isStale: () => stale.current,
+    settle: () => loading.current ?? load(),
+  };
 }
+
+const namesOf = (detail: ProductDetail | undefined): Record<number, string> => Object.fromEntries(detail?.categories.map((c) => [c.categoryId, categoryLabel(c)]) ?? []);
 
 const Count = ({ length, max }: { length: number; max: number }) => (
   <span className="ml-auto text-[13px] font-normal text-erp-muted">

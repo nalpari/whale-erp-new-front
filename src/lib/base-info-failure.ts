@@ -2,7 +2,7 @@ import { actionFailure, ApiError, type ActionFailure } from "@/lib/api";
 import { isApiSendRefusal } from "@/lib/api-error";
 import { unsureMessage } from "@/lib/base-info-list";
 
-// 기초정보관리(상품 · 상품 리스트 · 옵션 상품 · 상품 뱃지) 서버 액션의 실패 결과
+// 기초정보관리(상품 · 상품 리스트 · 카테고리 · 옵션 상품 · 상품 뱃지) 서버 액션의 실패 결과
 
 /**
  * 공통 actionFailure 는 5xx 를 모두 「결과 모름」으로 바꾸는데, 기초정보 api 가 직접 답한 503 은 저장하지 않은 것이 확실하다(저장이 몰려

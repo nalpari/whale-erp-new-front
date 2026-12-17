@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { Badge, Blocked, Button, ConfirmDialog, FailedBand, NoticeBand, PageBar, useToast } from "@/components/common";
-import { ActiveToggle, unknownResult } from "@/components/base-info/parts";
+import { ActiveToggle, LinkTabs, unknownResult } from "@/components/base-info/parts";
 import { StoreImagePicture } from "@/app/stores/store-image-picture";
 import { useCurrentBp, usePagePermission } from "@/components/site/session-gate";
 import { StoreTypeTag } from "@/components/site/store-type-tag";
@@ -38,25 +38,17 @@ export function ProductFrame({ actions, children }: { actions?: ReactNode; child
   );
 }
 
-/** 목록 위 탭 - 두 탭은 필터가 달라 화면이 따로이고, 탭은 그 화면으로 가는 링크다 */
+/** 목록 위 탭 - 두 탭은 필터가 달라 화면이 따로다 */
 export function ProductTabs({ active, counts }: { active: "products" | "productLists"; counts: ProductTabCounts }) {
   const at = useBpPath();
   return (
-    <nav aria-label="보기" className="flex shrink-0 border-b border-erp-bar-line">
-      {([["products", "단위 상품", PATH], ["productLists", "상품 리스트", LISTS_PATH]] as const).map(([key, label, path]) => (
-        <Link
-          key={key}
-          href={at(path)}
-          aria-current={key === active ? "page" : undefined}
-          className={`-mb-px flex h-[42px] items-center gap-[6px] border-b-2 px-[18px] text-[15px] transition-colors duration-150 ease-out ${
-            key === active ? "border-erp-brand font-semibold text-erp-ink" : "border-transparent font-medium text-erp-label hover:text-erp-ink"
-          }`}
-        >
-          {label}
-          <span className="text-[13px] font-medium text-erp-label">{counts[key].toLocaleString("ko-KR")}</span>
-        </Link>
-      ))}
-    </nav>
+    <LinkTabs
+      active={active}
+      tabs={[
+        { key: "products", label: "단위 상품", href: at(PATH), count: counts.products },
+        { key: "productLists", label: "상품 리스트", href: at(LISTS_PATH), count: counts.productLists },
+      ]}
+    />
   );
 }
 
