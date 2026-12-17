@@ -12,6 +12,8 @@ export function createSaveLine(updatedAt: string) {
   let last: Promise<boolean> = idle;
   let waiting = 0;
   return {
+    /** 다음 저장이 보낼 값 - 마지막으로 받은 updatedAt */
+    current: () => updatedAt,
     /** 새로 받은 트리의 값. 저장이 줄 서 있으면 마지막 저장이 받은 값이 더 새 값이라 쓰지 않는다 */
     sync(next: string) {
       if (!waiting) updatedAt = next;

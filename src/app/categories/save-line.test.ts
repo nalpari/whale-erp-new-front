@@ -60,6 +60,7 @@ test("새로 받은 트리의 값은 줄 선 저장이 없을 때만 쓴다. 삭
   void line.run(call);
   await tick();
   assert.deepEqual(sent, ["v2", "v3", "v3"]);
+  assert.equal(line.current(), "v3");
 });
 
 test("저장이 던져도 줄이 막히지 않는다", async () => {
