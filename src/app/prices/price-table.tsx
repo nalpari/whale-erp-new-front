@@ -399,7 +399,7 @@ export function PriceTable({
  * 가격 한 칸 - 고칠 수 있으면 오른쪽 정렬 입력칸(콤마), 아니면 글자. 바뀐 칸은 파랑 테두리 · 옅은 파랑 바탕.
  * 콤마를 다시 붙이면 브라우저가 커서를 끝으로 보내므로, 친 자리 앞의 숫자 개수를 세어 두었다가 다시 그린 직후(useLayoutEffect) 같은 숫자 뒤로 커서를 되돌린다.
  * 다음 프레임에 되돌리면 빠르게 이어 친 글자가 그 사이 끝에 붙었다.
- * 칸에 들어갈 때 값을 바꾸지 않는다 - 바꾸면 Tab 으로 들어와 전체 선택된 것이 풀려 바로 고쳐 칠 수 없었다.
+ * onFocus 에서 값을 바꾸지 않는다(콤마를 떼면 Tab 으로 들어올 때의 전체 선택이 풀려 바로 고쳐 칠 수 없었다).
  */
 function AmountCell({ label, value, changed, editable, onChange }: { label: string; value: number | null; changed: boolean; editable: boolean; onChange: (value: number | null) => void }) {
   const ref = useRef<HTMLInputElement>(null);

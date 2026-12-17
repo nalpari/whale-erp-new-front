@@ -21,7 +21,7 @@ function refresh() {
   }
 }
 
-/** 등록 - 화면을 새로 받지 않는다(부르는 쪽이 상세로 옮긴다). 실패해도 입력을 잃지 않게 다시 받지 않는다 */
+/** 등록 - 성공하면 목록을 새로 받는다(부르는 쪽이 나머지 묶음을 저장하고 상세로 옮긴다). 실패하면 입력을 잃지 않게 다시 받지 않는다 */
 export async function createPriceListAction(input: CreatePriceListInput): Promise<ActionResult<{ priceListId: number; updatedAt: string }>> {
   try {
     const created = await createPriceList(input);

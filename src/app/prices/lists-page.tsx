@@ -9,7 +9,7 @@ import { isListsEmptied, lastPageOf, listsApiSearch, listsHref, parseListsQuery,
 
 const SUBJECT: Record<PriceListType, string> = { GENERAL: "일반 가격 리스트", PROMOTION: "프로모션 가격 리스트" };
 
-/** 일반 · 프로모션 탭이 같이 쓰는 서버 화면. 정책서 PL-30 ~ 37. 상태 체크를 모두 끄면 api 에 「아무것도」 조건이 없어(빼면 전체가 나온다) 상태 조건 없이 첫 쪽을 받아 탭 건수(counts)만 쓰고 줄은 비운다 */
+/** 일반 · 프로모션 탭이 같이 쓰는 서버 화면. 정책서 PL-30 ~ 37. 상태 체크를 모두 끄면 api 에 「아무것도」 조건이 없어(빼면 전체가 나온다) 상태 조건 없이 첫 쪽(지금 쪽 크기)을 받아 탭 건수(counts)만 쓰고 줄은 비운다 */
 export async function PriceListsPage({ type, searchParams }: { type: PriceListType; searchParams: Promise<RawSearch> }) {
   const query = parseListsQuery(await searchParams);
   const emptied = isListsEmptied(type, query);
