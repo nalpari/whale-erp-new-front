@@ -25,7 +25,7 @@ const periodText = (start: string | null, end: string | null) => {
   return start.slice(0, 4) === end.slice(0, 4) ? `${start.slice(5)} ~ ${end.slice(5)}` : `${start} ~ ${end}`;
 };
 
-/** 가격 저장 · 기간 저장이 함께 쓰는 진행 상태 - 같은 updatedAt 을 쓰므로 하나가 도는 동안 다른 하나를 막는다(동시에 보내면 하나는 409) */
+/** 가격 저장 · 기간 저장 · 삭제가 함께 쓰는 진행 상태 - 같은 updatedAt 을 쓰므로 하나가 도는 동안 다른 것을 막는다(동시에 보내면 하나는 409) */
 type Saving = { busy: boolean; start: TransitionStartFunction };
 
 /**
@@ -50,7 +50,7 @@ export function PriceDetailView({ detail, enums, backHref }: { detail: PriceList
     <PriceFrame
       actions={
         <>
-          {can.delete && <DeleteControl detail={detail} updatedAt={updatedAt} listHref={at(backHref)} />}
+          {can.delete && <DeleteControl detail={detail} updatedAt={updatedAt} saving={saving} listHref={at(backHref)} />}
           <Button href={at(backHref)}>목록</Button>
         </>
       }
@@ -147,13 +147,16 @@ function PeriodSection({
   const { busy, start: startTransition } = saving;
   const [startDate, setStartDate] = useState(detail.startDate ?? "");
   const [endDate, setEndDate] = useState(detail.endDate ?? "");
+  /** 칸 오류(검사 · api 400)는 날짜 칸 아래, 칸에 묶이지 않는 서버 실패 · 결과 모름은 띠(DESIGN.md 「오류 문구 자리」) */
   const [error, setError] = useState("");
+  const [failedBand, setFailedBand] = useState("");
   const [asking, setAsking] = useState(false);
   const days = startDate && endDate ? daysOf(startDate, endDate) : null;
   const changed = startDate !== (detail.startDate ?? "") || endDate !== (detail.endDate ?? "");
 
-  const submit = () => {
+  const handleConfirm = () => {
     setAsking(false);
+    setFailedBand("");
     startTransition(async () => {
       const result = await save(detail.priceListId, { updatedAt, startDate, endDate }).catch(unknownResult("기간 저장"));
       if (!result.ok) return failed(result);
@@ -163,19 +166,22 @@ function PeriodSection({
   };
   const failed = (result: Exclude<ActionResult, { ok: true }>) => {
     if (result.status === 409) toast(result.message);
-    else setError(result.message);
+    else if (result.status === 400) setError(result.message);
+    else setFailedBand(result.message);
   };
   const handleSave = () => {
     setError("");
+    setFailedBand("");
     if (!startDate || !endDate) return setError("시작일과 종료일을 모두 입력해 주세요.");
     if (endDate < startDate) return setError("종료일은 시작일 이후로 선택해 주세요.");
     if (endDate < kstToday()) return setAsking(true);
-    submit();
+    handleConfirm();
   };
 
   return (
     <section className="flex flex-col gap-[8px]">
       <h3 className="text-[18px] font-semibold text-erp-ink">기간</h3>
+      {failedBand && <FailedBand message={failedBand} />}
       <div className="flex items-center gap-[6px]">
         {editable ? (
           <>
@@ -207,7 +213,7 @@ function PeriodSection({
         {days !== null && <span className="text-[14px] text-erp-label">{days}일 동안</span>}
       </div>
       <FieldMessage id="price-period" message={error} />
-      <ConfirmDialog open={asking} title="기간을 저장하시겠습니까?" confirmLabel="저장" busy={busy} onConfirm={submit} onCancel={() => setAsking(false)}>
+      <ConfirmDialog open={asking} title="기간을 저장하시겠습니까?" confirmLabel="저장" busy={busy} onConfirm={handleConfirm} onCancel={() => setAsking(false)}>
         <p>
           종료일({endDate})이 지나 저장하면 이 프로모션은 바로 끝나고, 고른 점포에 더는 적용되지 않습니다.
           <br />
@@ -243,8 +249,8 @@ function PriceSection({
   const save = useAction(savePriceItemsAction, { text: "가격을 저장하는 중입니다." });
   const { busy, start: startTransition } = saving;
   const [edits, setEdits] = useState<Map<number, PriceCells>>(new Map());
-  // 새로 받은 가격과 같아진 상품은 고친 목록에서 뺀다 - 저장한 묶음이 화면에 들어오면 비워지고, 아직 보내지 않은 상품 · 409 로 못 보낸 상품은 남는다.
-  // 화면을 다시 그려 모두 비우지 않는 것은 나눠 보내다 중간에 실패해도 남은 입력을 지키려는 것이다(렌더 중 상태 맞추기 - useEffect 를 쓰지 않는다)
+  // 새로 받은 가격과 같아졌거나 상품 리스트에서 빠진 상품은 고친 목록에서 뺀다 - 저장한 묶음이 화면에 들어오면 비워지고, 아직 보내지 않은 상품 · 409 로 못 보낸 상품은 남는다.
+  // 화면을 다시 그려 모두 비우지 않는 것은 나눠 보내다 api 가 거절해 새로 받아도 남은 입력을 지키려는 것이다(렌더 중 상태 맞추기 - useEffect 를 쓰지 않는다)
   const [seenRows, setSeenRows] = useState(rows);
   if (seenRows !== rows) {
     setSeenRows(rows);
@@ -255,6 +261,14 @@ function PriceSection({
     if (kept.size !== edits.size) setEdits(kept);
   }
   const [referenceId, setReferenceId] = useState<number | null>(detail.referencePriceListId);
+  // 새로 받은 상세의 기준가격이 바뀌면(다른 관리자가 바꿨거나, 기준 리스트를 지워 api 가 비웠음) 손대지 않은 기준가격 · 이제 없는 리스트를 고른 기준가격은 따라간다 -
+  // 안 따라가면 지운 id 를 계속 보내 409 가 되풀이되고, 확인창은 「표준가격으로 바꿉니다」라고 틀리게 말했다. 사장님이 다른 리스트로 바꿔 둔 것은 둔다
+  const [seenReference, setSeenReference] = useState(detail.referencePriceListId);
+  if (seenReference !== detail.referencePriceListId) {
+    setSeenReference(detail.referencePriceListId);
+    const gone = referenceId !== null && !detail.generalPriceLists.some((l) => l.priceListId === referenceId);
+    if (referenceId === seenReference || gone) setReferenceId(detail.referencePriceListId);
+  }
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState("");
   const isPromotion = detail.priceListType === "PROMOTION";
@@ -281,8 +295,13 @@ function PriceSection({
             return router.refresh();
           }
           if (i > 0) {
-            // 앞 묶음은 저장됐다 - 새로 받으면 저장한 상품은 고친 목록에서 빠지고 남은 상품만 고친 값으로 남는다(위 seenRows)
-            toast(`상품 ${(i * ITEMS_MAX).toLocaleString("ko-KR")}개까지 저장했습니다. 남은 가격은 그대로 두었으니 다시 저장해 주세요. ${result.message}`);
+            const saved = `상품 ${(i * ITEMS_MAX).toLocaleString("ko-KR")}개는 저장했습니다.`;
+            // 결과 모름(끊김 · 5xx)이면 새로 받지 않는다 - 끊긴 채 새로 받으면 화면을 떠나고, api 가 불안정하면 오류 화면이 되어 남은 입력을 잃는다.
+            // 고친 값은 모두 남고, 다시 저장하면 앞 묶음이 남긴 updatedAt 으로 나간다(그 묶음이 실은 저장됐으면 409 로 새로 받아 정리된다)
+            if (result.status === undefined) return setFailed(`${saved} 그 뒤 가격 저장 결과를 확인하지 못했습니다. 바꾼 가격은 그대로 두었으니 다시 저장해 주세요.`);
+            if (result.status === 503) return setFailed(`${saved} 바꾼 가격은 그대로 두었으니 잠시 뒤 다시 저장해 주세요. ${result.message}`);
+            // api 가 거절했다 - 새로 받으면 저장한 상품은 고친 목록에서 빠지고 남은 상품만 고친 값으로 남는다(위 seenRows)
+            setFailed(`${saved} 남은 가격은 그대로 두었으니 다시 저장해 주세요. ${result.message}`);
             return router.refresh();
           }
           if (result.status === 409) toast(result.message);
@@ -354,13 +373,13 @@ function PriceSection({
 }
 
 /** [삭제] - 확인창을 거쳐 지우고 목록으로 간다. 끝난 프로모션도 지울 수 있다. 고른 점포는 선택이 풀린다 */
-function DeleteControl({ detail, updatedAt, listHref }: { detail: PriceListDetail; updatedAt: string; listHref: string }) {
+function DeleteControl({ detail, updatedAt, saving, listHref }: { detail: PriceListDetail; updatedAt: string; saving: Saving; listHref: string }) {
   const router = useRouter();
   const toast = useToast();
   const remove = useAction(deletePriceListAction, { kind: "delete" });
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState("");
-  const [busy, startTransition] = useTransition();
+  const { busy, start: startTransition } = saving;
   const stores = detail.stores.length;
   const fallback = detail.priceListType === "PROMOTION" ? "일반 가격" : "표준가격";
   const handleConfirm = () =>
@@ -382,6 +401,7 @@ function DeleteControl({ detail, updatedAt, listHref }: { detail: PriceListDetai
     <>
       <Button
         variant="soft"
+        disabled={busy && !asking}
         onClick={() => {
           setFailed("");
           setAsking(true);
