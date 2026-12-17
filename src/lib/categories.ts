@@ -1,5 +1,5 @@
 // 카테고리 정보 데이터 접근(/categories). 근거 okf/master.md 「카테고리」 · 정책서 PL-20 ~ 27. 탭 BP 는 다른 기초정보 화면과 같다.
-// 표준 카테고리와 카테고리 리스트는 같은 모양(CategoryTree)이고, 트리의 모든 저장은 updatedAt 을 주고받는다 - 늘 마지막으로 받은 값을 보낸다.
+// 표준 카테고리와 카테고리 리스트는 같은 모양(CategoryTree)이고, 트리의 모든 저장은 updatedAt 을 보내고 삭제가 아니면 새 값을 돌려받는다 - 늘 마지막으로 받은 값을 보낸다.
 import type { components } from "./api-types.generated";
 import { authHeaders, request, send } from "./api";
 
