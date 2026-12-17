@@ -51,6 +51,22 @@ export const MASKED_TEXT = "본사에 정보제공 미동의";
 export const periodText = (item: Pick<PayslipListItem, "periodStartDate" | "periodEndDate">) => `${item.periodStartDate} ~ ${item.periodEndDate}`;
 
 /**
+ * 앞 줄과 같은 직원의 같은 달 나눈 장이 이어지는가(WHALEERP-821) — 목록이 두 번째 줄부터 직원명을 회색으로 낮춰 한 묶음으로 보인다. api 가 직원명 →
+ * 직원 → 기간 순으로 붙여 주고, 목록 줄에 직원 id 가 없어 같은 이름 · 같은 근무지의 나눈 장이 기간이 바로 이어질 때(앞 장 종료 다음 날 = 이 장
+ * 시작)로 가른다. 가린 줄은 묶지 않는다.
+ */
+export function continuesPrevious(
+  previous: Pick<PayslipListItem, "isMasked" | "isSplit" | "staffName" | "storeId" | "periodEndDate"> | undefined,
+  item: Pick<PayslipListItem, "isMasked" | "isSplit" | "staffName" | "storeId" | "periodStartDate">,
+): boolean {
+  if (!previous || previous.isMasked || item.isMasked || !previous.isSplit || !item.isSplit) return false;
+  if (previous.staffName !== item.staffName || previous.storeId !== item.storeId) return false;
+  const next = new Date(`${previous.periodEndDate}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10) === item.periodStartDate;
+}
+
+/**
  * 「출퇴근 확인 여부」 칸. 검토 사유 출퇴근 누락(MISSING_ATTENDANCE)이 없거나 모두 확인했으면 「확인」, 확인 전이면 「누락」.
  * api 에 누락 일수 칸이 없어 일수는 보이지 않는다(사유 상세 글자는 상세 화면에 있다). 누락은 확인한 뒤에도 확정할 수 있어
  * (검토 사유는 경고) 상태와 따로 보인다. 가린 줄은 null(「-」).

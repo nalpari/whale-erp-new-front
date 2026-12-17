@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PayslipReviewReason } from "../../lib/payslips.ts";
-import { attendanceCell, attendanceHref, deductionAnchor, detailReviewReasons, earningFormula, earningHelp, hoursLabel, periodText, retirementCell, reviewBand, reviewDetailText, sentDateText, sortDeductions } from "./payslip-row.ts";
+import { attendanceCell, attendanceHref, continuesPrevious, deductionAnchor, detailReviewReasons, earningFormula, earningHelp, hoursLabel, periodText, retirementCell, reviewBand, reviewDetailText, sentDateText, sortDeductions } from "./payslip-row.ts";
 
 test("목록 칸 — 급여 기간, 출퇴근 확인 전은 「누락」 · 확인은 「확인」 · 가린 줄은 null", () => {
   assert.equal(periodText({ periodStartDate: "2026-09-01", periodEndDate: "2026-09-30" }), "2026-09-01 ~ 2026-09-30");
@@ -316,4 +316,27 @@ test("퇴직 꼬리표 짧은 표기 — 작성 팝업은 「퇴직 M/D」 · �
   assert.deepEqual(retirementCell("2026-11-15", today, short), { text: "퇴직 11/15", style: "muted" });
   assert.deepEqual(retirementCell("2026-11-24", today, short), { text: "예정 11/24", style: "badge-off" });
   assert.deepEqual(retirementCell("2027-01-05", today, short), { text: "예정 1/5", style: "badge-off" });
+});
+
+test("목록 묶음 — 같은 이름 · 근무지의 나눈 장이 기간이 바로 이어지면 앞 줄에 붙인다(WHALEERP-821)", () => {
+  const row = (over: Partial<{ isMasked: boolean; isSplit: boolean; staffName: string | null; storeId: number; periodStartDate: string; periodEndDate: string }> = {}) => ({
+    isMasked: false,
+    isSplit: true,
+    staffName: "김알바",
+    storeId: 3,
+    periodStartDate: "2026-12-01",
+    periodEndDate: "2026-12-06",
+    ...over,
+  });
+  const second = row({ periodStartDate: "2026-12-07", periodEndDate: "2026-12-31" });
+  assert.equal(continuesPrevious(row(), second), true);
+  assert.equal(continuesPrevious(undefined, row()), false);
+  // 나누지 않은 줄 · 다른 직원 · 다른 근무지 · 기간이 이어지지 않음 · 가린 줄은 묶지 않는다
+  assert.equal(continuesPrevious(row({ isSplit: false }), second), false);
+  assert.equal(continuesPrevious(row({ staffName: "이알바" }), second), false);
+  assert.equal(continuesPrevious(row({ storeId: 4 }), second), false);
+  assert.equal(continuesPrevious(row({ periodEndDate: "2026-12-05" }), second), false);
+  assert.equal(continuesPrevious(row({ isMasked: true, staffName: null }), second), false);
+  // 다음 날은 달을 넘겨 셈한다(목록은 한 달만 보이므로 실제로 붙는 일은 없다)
+  assert.equal(continuesPrevious(row({ periodStartDate: "2026-12-07", periodEndDate: "2026-12-31" }), row({ periodStartDate: "2027-01-01", periodEndDate: "2027-01-31" })), true);
 });

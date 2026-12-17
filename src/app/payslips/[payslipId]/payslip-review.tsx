@@ -8,14 +8,26 @@ import { usePagePermission } from "@/components/site/session-gate";
 import { FloatingCard } from "@/components/site/floating-card";
 import {
   BONUS_ITEM_CODE,
+  confirmBlockOf,
   formatAmount,
+  hasLockedSibling,
   isBonusLine,
   isItemShown,
+  isWithholdingLocked,
   monthLabel,
   itemAmount,
+  NEEDS_SPLIT_CONFIRM_TEXT,
+  NEEDS_SPLIT_RECALC_TEXT,
+  NEEDS_SPLIT_TEXT,
   parseAmount,
   payslipTotals,
-  withholdingNeedsCheck,
+  recalcToastText,
+  sendTogetherText,
+  splitLabel,
+  splitShareText,
+  WITHHOLDING_CONFIRM_TEXT,
+  WITHHOLDING_LOCKED_TEXT,
+  withholdingToggleDisabled,
   type PayslipAdditionalItem,
   type PayslipBonusTypes,
   type PayslipDetail,
@@ -23,6 +35,7 @@ import {
 } from "@/lib/payslips";
 import { earningFormula, earningHelp, retirementCell, sortDeductions, STATUS_STYLE } from "../payslip-row";
 import type { TaxFreeLimits } from "@/app/contracts/new/contract-form-model";
+import type { EnumValue } from "@/lib/enums";
 import {
   cancelPayslipConfirmation,
   recalculatePayslip,
@@ -62,6 +75,7 @@ import {
   saveItems,
 } from "./payslip-edit";
 import { exactFormula, WORK_TABLE_SUM, workHoursText, type WorkBreakdownRow } from "./work-breakdown";
+import { SplitDeductionsDialog } from "./split-deductions-dialog";
 import { StoreNameWithType } from "@/components/site/store-type-tag";
 import { CellView } from "../../staff-members/staff-table";
 
@@ -70,13 +84,13 @@ import { CellView } from "../../staff-members/staff-table";
 // 데이터는 GET /payslips/:id 이고, 임시저장 · 지난 명세서 불러오기 · 항목 추가(WHALEERP-228)와 확정 · 확정 취소(WHALEERP-230)는
 // server action(actions.ts)으로 api 를 부른다. 확정이면 「발송」, 발송 완료면 「재발송」(확인창을 거친다, WHALEERP-231 · 237). 금액 칸 · 두 스위치 · 붙인 추가 공제는 임시저장해야 남고, 합계와 빨간 띠가 따라 바뀐다.
 // 성공하면 router.refresh() 로 상세를 다시 받는다 — page 가 updatedAt 을 key 로 줘 화면 상태도 새 값으로 다시 선다.
-// 기본급 · 주휴수당 · 연장근로수당은 api 가 근로계약 · 출퇴근 기록으로 계산한다(WHALEERP-227). 「출퇴근 다시 불러오기」는 확인창을 거쳐
+// 기본급 · 주휴수당 · 연장근로수당은 api 가 근로계약 · 출퇴근 기록으로 계산한다(WHALEERP-227). 「출퇴근으로 다시 계산」은 확인창을 거쳐
 // POST /payslips/:id/recalculate 를 부르고(고친 값은 버린다), 가산 스위치는 임시저장 때 api 가 그 값으로 다시 계산한다.
 // 경고 띠의 「출퇴근 기록 확인」은 출·퇴근 현황 조회(보정이 필요한 기록)를 그 점포 · 직원 · 급여 기간으로 연다.
 // 고칠 수 있는 것은 작성 중 · 검토 중이고 수정 권한이 있을 때뿐이다 — 확정 · 발송 완료는 읽기만 하고 「확정 취소」와 「발송」 · 「재발송」만 둔다(okf/staff.md 급여).
 // 상여는 「지급 항목」의 [지급 항목 추가]로 명세서 BP 의 상여 종류를 골라 종류마다 한 줄씩 붙이고 [빼기]로 뗀다 — 빈 종류 있는 상여 줄은 빈 공제 칸처럼 확정을 막는다(옛 「상여」 줄은 세지 않음, D9)(WHALEERP-796).
 
-type Dialog = "save" | "confirm" | "cancel" | "send" | "resend" | "load" | "add" | "bonus" | "recalc";
+type Dialog = "save" | "confirm" | "cancel" | "send" | "resend" | "load" | "add" | "bonus" | "recalc" | "split";
 
 const HELP = "text-[12px] leading-[1.5] text-erp-muted";
 /** 가산 스위치 도움말 — 근로계약서 툴팁(TipBody)과 같은 모양: 굵은 제목 · 아래 옅은 선, 가운뎃점 항목, 맨 아래 근거(2026-12-07 사용자 지정) */
@@ -559,7 +573,7 @@ export function SectionHead({ title, children }: { title: ReactNode; children?: 
  * 스크롤 상자는 레이아웃 쪽이라 다시 그려도 같은 요소다.
  */
 let keptScroll: [HTMLElement, number][] | null = null;
-// [출퇴근 다시 불러오기] 뒤 다시 그릴 때 3.3% 두 칸을 모두 셈한 값으로 — api 는 3.3% 를 다시 셈하지 않아 저장된 값이 바뀌기 전 지급액계로 남아 있다.
+// [출퇴근으로 다시 계산] 뒤 다시 그릴 때 3.3% 두 칸을 모두 셈한 값으로 — api 는 3.3% 를 다시 셈하지 않아 저장된 값이 바뀌기 전 지급액계로 남아 있다.
 // 다시 불러온 명세서 id 로 둔다 — 다시 그려지기 전에 다른 명세서로 옮기면 그 명세서의 직접 고친 값을 덮지 않게(2026-12-11 통합테스트 리뷰)
 let taxRecalculatedFor: number | null = null;
 
@@ -590,9 +604,11 @@ export function PayslipReview({
   today,
   statusLabel,
   employmentTypeLabel,
+  employmentTypeLabels,
   workBreakdown,
   payDate,
   taxFreeLimits,
+  siblingsCard,
   aside,
 }: {
   payslip: PayslipDetail;
@@ -605,6 +621,10 @@ export function PayslipReview({
   statusLabel: string;
   /** 고용형태 한글(GET /enums EmploymentType) — 제목 아래 줄 */
   employmentTypeLabel: string;
+  /** 고용형태 한글 목록 — [합계로 나눠 넣기] 창의 장 이름(WHALEERP-821) */
+  employmentTypeLabels: EnumValue[];
+  /** 나눈 장이면 「같은 달 명세서」 상자(page 가 다른 장 링크와 함께 그린다, WHALEERP-821), 아니면 null */
+  siblingsCard: ReactNode;
   /**
    * 일자별 근무 내역 표 줄과 아래 안내(WHALEERP-794) — page 가 상세의 workBreakdown 과 GET /enums 로 만든다. null 이면 표가 없다(정직원 · 미계산 · 옛 명세서).
    * 가산 스위치 저장 · 다시 계산 뒤에는 router.refresh() 로 받은 새 상세의 값이 온다 — 화면에서 다시 셈하지 않는다
@@ -635,6 +655,16 @@ export function PayslipReview({
   // 급여 기간이 끝나기 전(퇴직 · 계약 종료면 그다음 날 전)에는 [확정]을 막고 그날을 알린다(WHALEERP-690)
   const blockedUntil = confirmBlockedUntil(payslip.confirmableFrom, today);
   const retirement = retirementCell(payslip.retiredDate, today);
+  // 나누지 않은 섞인 명세서(needsSplit) · 3.3% 를 켤 수 없는 장에 켜진 채 저장된 옛 명세서는 [확정]을 끈다(WHALEERP-821, api 422 와 같은 판정)
+  const confirmBlock = confirmBlockOf(payslip);
+  // 4대보험 가입 근로계약의 파트타이머 장은 3.3% 를 켤 수 없다 — 꺼진 채 잠그고, 켜진 채 남은 옛 명세서는 끌 수만 있다(WHALEERP-821, PAY-03)
+  const withholdingLocked = isWithholdingLocked(payslip);
+  // 나눈 장의 이름 「12월 · 파트타이머(12/1 ~ 12/6)」(WHALEERP-821)
+  const sheetLabel = payslip.isSplit ? splitLabel(payslip.periodStartDate, payslip.periodEndDate, employmentTypeLabel) : null;
+  const { deductionSplit } = payslip;
+  const splitLocked = deductionSplit ? hasLockedSibling(payslip.siblings) : false;
+  // [발송] 확인 창 「같은 달 N장을 함께 보냅니다」 — api 상세 sendTogetherCount(결정 기록 18)가 2 이상일 때만, siblings 상태로 세지 않는다
+  const sendTogether = sendTogetherText(payslip.sendTogetherCount);
 
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [failure, setFailure] = useState<EditFailure | null>(null);
@@ -656,7 +686,7 @@ export function PayslipReview({
   // 열 때는 모두 셈한 값으로 채운다 — 저장된 값이 지급액이 바뀌기 전 값이면 그대로 남아 지급액을 고쳐도 따라 바뀌지 않았다(2026-12-11 통합테스트 사용자 지정)
   const amountsOf = (m: ReadonlyMap<number, string>) => new Map(items.map((i) => [i.payslipItemId, parseAmount(m.get(i.payslipItemId) ?? "")]));
   // 저장된 3.3% 값이 저장된 지급액계로 셈한 값과 다르면 사장님이 직접 고쳐 저장한 칸이다 — 열 때 그 칸은 그대로 둔다. 전엔 열 때 모두 셈한 값으로 채워
-  // 직접 고쳐 저장한 값이 다시 열면 사라졌다(2026-12-11 통합테스트 사용자 지정). [출퇴근 다시 불러오기] 바로 뒤에는 모두 셈한 값으로(taxRecalculated)
+  // 직접 고쳐 저장한 값이 다시 열면 사라졌다(2026-12-11 통합테스트 사용자 지정). [출퇴근으로 다시 계산] 바로 뒤에는 모두 셈한 값으로(taxRecalculated)
   const [manualTax, setManualTax] = useState<ReadonlySet<number>>(() => {
     if (taxRecalculatedFor === payslip.payslipId || !payslip.isWithholdingApplied) return new Set();
     const saved = new Map(payslip.items.map((i) => [i.payslipItemId, itemAmount(i)]));
@@ -710,7 +740,7 @@ export function PayslipReview({
   // 저장된 값 기준 — 3.3% 칸을 화면이 새로 셈해 채웠으면 저장하지 않은 바뀜으로 본다
   const [saved] = useState(() => snapshot(items, rawTexts, premium, withholding, hours));
   const dirty = snapshot(items, texts, premium, withholding, hours) !== saved;
-  // [출퇴근 다시 불러오기] 바로 뒤에 다시 그린 화면인지 — 그렇다면 셈한 3.3% 두 칸을 곧바로 임시저장한다(아래 save 뒤 effect).
+  // [출퇴근으로 다시 계산] 바로 뒤에 다시 그린 화면인지 — 그렇다면 셈한 3.3% 두 칸을 곧바로 임시저장한다(아래 save 뒤 effect).
   // api 는 다시 계산할 때 3.3% 줄을 셈하지 않아 옛 세액이 남는다 — 저장하지 않고 나갔다 다시 열면 그 옛 세액이 직접 고친 값으로 보이고
   // 바뀐 것이 없어 [확정]이 열려 틀린 세액으로 확정될 수 있었다(2026-12-16 통합테스트 리뷰)
   const taxSavePending = useRef(taxRecalculatedFor === payslip.payslipId && payslip.isWithholdingApplied);
@@ -1045,7 +1075,8 @@ export function PayslipReview({
   };
 
   /** api 를 부르고, 성공하면 확인창을 닫고 알린 뒤 상세를 다시 받는다. 실패하면 확인창에 남기고(onFail 이 있으면 부르고), 결과를 모르면 상세도 다시 받는다. */
-  const run = (call: () => Promise<{ ok: true } | EditFailure>, done: string, onFail?: () => void) =>
+  // done 은 토스트 글자 — 성공 결과로 정하는 경우(다시 계산)는 함수로 받는다
+  const run = <R extends { ok: true }>(call: () => Promise<R | EditFailure>, done: string | ((result: R) => string), onFail?: () => void) =>
     startBusy(async () => {
       const result = await callAction(call);
       if (!result.ok) {
@@ -1057,7 +1088,7 @@ export function PayslipReview({
       keptScroll = scrollBoxesOf(rootRef.current).map((box) => [box, box.scrollTop]);
       setDialog(null);
       setNotice(null);
-      toast(done);
+      toast(typeof done === "string" ? done : done(result));
       // 확인창이 닫힌 뒤(포커스가 돌아가며 튄 자리) 바로 되돌린다 — 다시 그린 뒤에도 아래 useLayoutEffect 가 한 번 더 돌린다
       requestAnimationFrame(restoreScroll);
       // 바뀐 것이 없어 다시 그리지 않으면 남은 자리를 버린다 — 다른 명세서를 열 때 엉뚱하게 돌리지 않게
@@ -1237,7 +1268,7 @@ export function PayslipReview({
             <Button variant="soft" onClick={() => open("save")}>
               임시저장
             </Button>
-            <Button disabled={blockedUntil !== null} onClick={() => open("confirm")}>
+            <Button disabled={blockedUntil !== null || confirmBlock !== null} onClick={() => open("confirm")}>
               확정
             </Button>
           </>
@@ -1266,7 +1297,7 @@ export function PayslipReview({
         {/* 제목 줄은 「급여명세서 상세」와 버튼만. 직원 · 고용형태 · 급여월 · 근무지 · 상태는 아래 둥근 띠(8px · #c9d1de, 오른쪽 상자와 같은 테두리)에
             칸마다 이름(13px 회색) 위 · 값(15px 600) 아래로 나란히 둔다 — 한 줄 글자로는 강조가 약했다(2026-11-19 사용자 지정) */}
         <SectionHead
-          title="급여명세서 상세"
+          title={sheetLabel ? `급여명세서 상세 · ${sheetLabel}` : "급여명세서 상세"}
         >
           {/* 버튼은 한 덩어리로 모은다 — 전엔 임시저장과 확정 사이에 회색 글자가 끼어 버튼이 떨어져 보였다(2026-11-19 사용자 지정). 확정을 막는 이유는
               요약 띠 「상태」 칸에 둔다 — 버튼 묶음 안에 두니 제목이 버튼보다 내려앉고 글자가 요약 띠에 겹쳤다 */}
@@ -1319,6 +1350,9 @@ export function PayslipReview({
                       <span className="flex items-center gap-[8px]">
                         <CellView cell={{ text: statusLabel, style: STATUS_STYLE[payslip.status] }} />
                         {editable && blockedUntil && <span className="text-[13px] font-medium text-erp-off">{blockedUntil}부터 확정할 수 있습니다.</span>}
+                        {/* 나누지 않은 섞인 명세서는 [확정]을 끄는 까닭도 여기에(WHALEERP-821, 2026-12-11 사용자 결정) — 제목 줄 버튼 옆에 두면 제목이 내려앉는다 */}
+                        {editable && confirmBlock === "needsSplit" && <span className="text-[13px] font-medium text-erp-off">{NEEDS_SPLIT_CONFIRM_TEXT}</span>}
+                        {editable && confirmBlock === "withholding" && <span className="text-[13px] font-medium text-erp-off">{WITHHOLDING_CONFIRM_TEXT}</span>}
                       </span>
                     ),
                   },
@@ -1334,7 +1368,10 @@ export function PayslipReview({
             // [출퇴근 기록 확인]은 뺐다 — 오른쪽 「검토 사유」 줄마다 할 일 링크(출퇴근 기록 보기 등)가 있다(2026-11-19 사용자 지정)
           />
         )}
+        {/* 근로계약과 고용 형태가 맞지 않는 명세서(섞였는데 아직 나누지 않음 · 유일 구간의 형태가 다름) — 다시 계산이 나누거나 맞춘다(WHALEERP-821) */}
+        {payslip.needsSplit && <Band risk title={NEEDS_SPLIT_TEXT} />}
         {notice && <Band title={notice} />}
+        {siblingsCard}
       </div>
 
       <div className="grid grid-cols-[7fr_5fr] items-start gap-[24px]">
@@ -1364,14 +1401,20 @@ export function PayslipReview({
             <div className="-my-[12px] flex justify-end gap-[6px]">
               <RowButton onClick={openBonus}>지급 항목 추가</RowButton>
               <RowButton onClick={openAdd}>공제 항목 추가</RowButton>
-              <RowButton onClick={() => open("recalc")}>출퇴근 다시 불러오기</RowButton>
+              {/* 나눈 장이면 같은 달 장들의 공제를 그달 합계로 나눠 넣는다(WHALEERP-821). 나눌 항목이 없거나 묶음에 확정 · 발송 장이 있으면 끈다 */}
+              {deductionSplit && (
+                <RowButton disabled={deductionSplit.items.length === 0 || splitLocked} onClick={() => open("split")}>
+                  합계로 나눠 넣기
+                </RowButton>
+              )}
+              <RowButton onClick={() => open("recalc")}>출퇴근으로 다시 계산</RowButton>
               <RowButton onClick={() => open("load")}>지난 명세서에서 불러오기</RowButton>
             </div>
           )}
           <div className="flex flex-col overflow-hidden rounded-[4px] border border-erp-brand-soft bg-white">
           <div className="grid grid-cols-2">
           <div className="flex min-w-0 flex-col">
-          {/* 「지급」 상자 도구 줄에 가산수당 스위치와 오른쪽 끝 [출퇴근 다시 불러오기]를 모은다 — 위에 따로 도구 줄을 두니
+          {/* 「지급」 상자 도구 줄에 가산수당 스위치와 오른쪽 끝 [출퇴근으로 다시 계산]을 모은다 — 위에 따로 도구 줄을 두니
               왼쪽 첫 상자가 오른쪽 「검토 대상 항목」보다 아래에서 시작했다(2026-11-19 사용자 지정, 두 칸 첫 상자 시작선을 맞춤) */}
           <GroupBox
             // 「금액 미입력」이 상여 줄뿐일 때 [금액 칸으로 이동]이 오는 자리(WHALEERP-796)
@@ -1408,7 +1451,7 @@ export function PayslipReview({
             {/* 5인 미만 · 기본급 안내는 두지 않는다 — 스위치 이름과 위 「일자별 근무 내역」이 같은 말을 하고, 안내가 너무 많았다(2026-12-11 통합테스트 사용자 지정) */}
             {/* 수당 줄과 상여 줄은 줄을 바꿔 가른다 — 한 줄에 섞이면 어느 것이 상여인지 몰랐다(2026-12-11 통합테스트 사용자 지정) */}
             {(() => {
-              // 일자별 근무 내역이 있는 명세서(파트타이머)는 기본급 · 주휴수당 칸을 두지 않는다 — 출퇴근 기록으로만 정한다(틀리면 출퇴근 보정 → [출퇴근 다시 불러오기]).
+              // 일자별 근무 내역이 있는 명세서(파트타이머)는 기본급 · 주휴수당 칸을 두지 않는다 — 출퇴근 기록으로만 정한다(틀리면 출퇴근 보정 → [출퇴근으로 다시 계산]).
               // 대신 일자별 근무 내역의 달 합계(기본급 · 주휴수당)를 맨 위에 읽기 전용 줄로 둬 지급 합계가 어디서 왔는지 이 묶음 안에서 보인다(급여 소계는 둘을 더한 값이라 두지 않는다).
               // 수당 다음에 상여를 한 목록으로 — 「상여」 머리 줄은 두지 않는다(항목 이름으로 갈린다)(2026-12-11 통합테스트 사용자 지정)
               const shownEarnings = earnings.filter((i) => !i.isTaxFree && !(workBreakdown && WORK_BREAKDOWN_ITEMS.has(i.itemCode)) && isEarningShown(i));
@@ -1464,7 +1507,7 @@ export function PayslipReview({
               isPartTime && (
                 // 안내는 가산 스위치처럼 옆 도움말 i 툴팁 — 좁은 카드에서 스위치 아래 두 줄이 길었다(2026-12-11 통합테스트 사용자 지정, 전엔 스위치 아래 둥근 꺾은선 글자)
                 <span role="group" aria-label="3.3% 원천징수" className="flex items-center gap-[6px]">
-                  <Toggle label="3.3% 원천징수 적용" checked={withholding} disabled={!editable} onChange={(e) => {
+                  <Toggle label="3.3% 원천징수 적용" checked={withholding} disabled={withholdingToggleDisabled(editable, withholdingLocked, withholding)} onChange={(e) => {
                       // 껐다 다시 켜도 직접 고친 칸은 그대로 — 전엔 다시 켜면 모두 셈한 값으로 채워 저장한 값이 사라졌다(2026-12-11 통합테스트 사용자 지정). 셈한 값은 [되돌리기]로
                       setWithholding(e.target.checked);
                     }}
@@ -1473,11 +1516,21 @@ export function PayslipReview({
                 </span>
               )
             }
-            // 3.3% 를 켰는데 4대보험에 가입한 직원이면 버튼 줄 아래 느낌표 안내 — 확정은 막지 않는다(WHALEERP-756, 2026-11-20 김지영)
+            // 4대보험 가입 근로계약이면 3.3% 를 켤 수 없다 — 꺼져 있으면 스위치를 잠그고, 켜진 채 남은 옛 명세서는 끌 수만 있고 [확정]도 꺼진다(WHALEERP-821, PAY-03).
+            // 나눈 장의 공제 안내 — 비율(이 장 / 합계 과세 지급액), 버튼이 꺼진 까닭, 나눈 뒤 지급액이 바뀌어 어긋남(막지 않음)(WHALEERP-821)
             notice={
-              isPartTime &&
-              withholdingNeedsCheck(withholding, payslip) && (
-                <GuideNote>4대보험에 가입한 직원은 근로소득자라 보통 3.3% 원천징수 대상이 아닙니다. 세무 담당자와 확인해 주세요.</GuideNote>
+              ((isPartTime && withholdingLocked) || (deductionSplit && payslip.splitTotals)) && (
+                <div className="flex flex-col gap-[6px]">
+                  {isPartTime && withholdingLocked && <GuideNote risk={withholding}>{WITHHOLDING_LOCKED_TEXT}</GuideNote>}
+                  {deductionSplit && payslip.splitTotals && (
+                    <>
+                      <GuideNote>{splitShareText(payslip.taxableGrossAmount, payslip.splitTotals.taxableGrossAmount)}</GuideNote>
+                      {editable && splitLocked && <GuideNote>같은 달 명세서 가운데 확정 · 발송한 장이 있습니다. 확정 취소 뒤 다시 나눠 넣어 주세요.</GuideNote>}
+                      {editable && !splitLocked && deductionSplit.items.length === 0 && <GuideNote>나눠 넣을 공제가 없습니다.</GuideNote>}
+                      {deductionSplit.isStale && <GuideNote risk>과세 지급액 비율과 공제가 어긋났습니다. [합계로 나눠 넣기]로 다시 나눠 주세요.</GuideNote>}
+                    </>
+                  )}
+                </div>
               )
             }
           >
@@ -1541,15 +1594,19 @@ export function PayslipReview({
       </ConfirmDialog>
       <ConfirmDialog
         open={dialog === "recalc"}
-        title="출퇴근 기록으로 다시 계산하시겠습니까?"
+        title="출퇴근으로 다시 계산하시겠습니까?"
         confirmLabel="다시 계산"
         busy={busy}
+        // needsSplit 장은 다시 계산이 나누거나 형태를 계약에 맞춘다 — 응답의 같은 달 장 수가 늘었는지로 토스트를 가른다(WHALEERP-821)
         onConfirm={() =>
-          run(async () => {
-            const result = await recalculate(payslip.payslipId, payslip.updatedAt);
-            if (result.ok) taxRecalculatedFor = payslip.payslipId;
-            return result;
-          }, "출퇴근 기록으로 다시 계산했습니다.")
+          run(
+            async () => {
+              const result = await recalculate(payslip.payslipId, payslip.updatedAt);
+              if (result.ok) taxRecalculatedFor = payslip.payslipId;
+              return result;
+            },
+            (result) => recalcToastText(payslip.needsSplit, payslip.siblings?.length ?? 0, result.siblingCount),
+          )
         }
         onCancel={close}
       >
@@ -1558,6 +1615,7 @@ export function PayslipReview({
           {payslip.periodStartDate} ~ {payslip.periodEndDate.slice(5)} 출퇴근 기록으로 기본급 · 주휴수당 · 연장근로수당을 다시 계산합니다.
         </p>
         <p>직접 수정한 금액과 저장하지 않은 내용은 사라집니다.</p>
+        {payslip.needsSplit && <p>{NEEDS_SPLIT_RECALC_TEXT}</p>}
         {failureText}
       </ConfirmDialog>
       <ConfirmDialog
@@ -1591,6 +1649,8 @@ export function PayslipReview({
         {/* 누구에게 · 어디서 받는지를 나눠 말한다 — 「직원 근무 앱 계정 이메일로」는 무엇을 가리키는지 읽기 어려웠다(2026-12-11 통합테스트 사용자 지정). 실제 앱 푸시는 아직 없다(api #261) */}
         <p><strong className="font-semibold">{payslip.staffName}</strong> 님에게 급여명세서를 발송합니다.</p>
         <p><strong className="font-semibold">{payslip.staffName}</strong> 님은 직원 근무 앱과 이메일로 급여명세서를 확인할 수 있습니다.</p>
+        {/* 함께 보낼 장 수는 api 상세 sendTogetherCount(결정 기록 18) — 덜 확정이면 api 422 문장이 아래 뜬다(WHALEERP-821) */}
+        {sendTogether !== null && <p className="font-semibold">{sendTogether}</p>}
         {failureText}
       </ConfirmDialog>
       <ConfirmDialog
@@ -1711,6 +1771,16 @@ export function PayslipReview({
           </div>
         {failureText}
       </ConfirmDialog>
+      {deductionSplit && (
+        <SplitDeductionsDialog
+          open={dialog === "split"}
+          payslip={payslip}
+          deductionSplit={deductionSplit}
+          dirty={dirty}
+          employmentTypeLabels={employmentTypeLabels}
+          onClose={close}
+        />
+      )}
       {/* 미리보기는 바탕을 막지 않는 떠 있는 카드 — 근로계약 보기와 같은 FloatingCard. 끌어 옮기고 [작게 보기]로 접으며, 띄운 채 칸을 고치면 바로 따라 바뀐다
           (2026-12-11 통합테스트 사용자 지정 — 전엔 바탕을 막는 확인창이라 칸과 나란히 볼 수 없었다) */}
       <FloatingCard
@@ -1722,7 +1792,8 @@ export function PayslipReview({
         onClose={() => setPreviewOpen(false)}
       >
         <PayslipPreview
-          title={`${payslip.staffName} · ${Number(month.slice(0, 4))}년 ${Number(month.slice(5, 7))}월 급여명세서`}
+          // 나눈 장은 제목에 형태 · 기간(PAY-25) — PDF 제목과 같다
+          title={`${payslip.staffName} · ${Number(month.slice(0, 4))}년 ${sheetLabel ?? `${Number(month.slice(5, 7))}월`} 급여명세서`}
           sub={`${payslip.storeName} · 산정 기간 ${payslip.periodStartDate} ~ ${payslip.periodEndDate}`}
           earnings={previewLines(earnings)}
           deductions={previewLines([...basicDeductions, ...shown.filter((i) => i.itemCategory === "ADDITIONAL")])}
