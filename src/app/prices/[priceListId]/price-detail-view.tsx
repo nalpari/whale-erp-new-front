@@ -11,7 +11,7 @@ import { formatDate } from "@/lib/format";
 import type { PriceListDetail } from "@/lib/prices";
 import { useBpPath } from "../../products/product-parts";
 import { deletePriceListAction, savePriceItemsAction, savePricePeriodAction } from "../actions";
-import { changedCellCount, changedItemsOf, chunksOf, daysOf, directionParticle, hasAnyPrice, isSameCells, ITEMS_MAX, kstToday, objectParticle, promotionStatusOf, rowOf, type PriceCells, type PriceRow } from "../price-model";
+import { changedCellCount, changedItemsOf, chunksOf, daysOf, directionParticle, hasAnyPrice, isSameCells, ITEMS_MAX, kstToday, objectParticle, promotionStatusOf, rebaseCells, rowOf, type PriceCells, type PriceRow } from "../price-model";
 import { PriceFrame, ProductListName, PromotionBadge } from "../price-parts";
 import { cellsOf, PriceTable } from "../price-table";
 import { isGoneMessage } from "../prices-query";
@@ -250,15 +250,20 @@ function PriceSection({
   const { busy, start: startTransition } = saving;
   const [edits, setEdits] = useState<Map<number, PriceCells>>(new Map());
   // 새로 받은 가격과 같아졌거나 상품 리스트에서 빠진 상품은 고친 목록에서 뺀다 - 저장한 묶음이 화면에 들어오면 비워지고, 아직 보내지 않은 상품 · 409 로 못 보낸 상품은 남는다.
-  // 화면을 다시 그려 모두 비우지 않는 것은 나눠 보내다 api 가 거절해 새로 받아도 남은 입력을 지키려는 것이다(렌더 중 상태 맞추기 - useEffect 를 쓰지 않는다)
+  // 화면을 다시 그려 모두 비우지 않는 것은 나눠 보내다 api 가 거절해 새로 받아도 남은 입력을 지키려는 것이다(렌더 중 상태 맞추기 - useEffect 를 쓰지 않는다).
+  // 남기는 줄도 손대지 않은 칸은 새로 받은 값을 따른다(rebaseCells) - 줄 전체를 옛 값으로 들고 있으면 409 뒤 다시 저장할 때 그 사이 다른 관리자가 바꾼 칸을 되돌렸다
   const [seenRows, setSeenRows] = useState(rows);
   if (seenRows !== rows) {
     setSeenRows(rows);
-    const kept = new Map([...edits].filter(([id, cells]) => {
-      const row = rows.find((r) => r.productId === id);
-      return row !== undefined && !isSameCells(row, cells);
-    }));
-    if (kept.size !== edits.size) setEdits(kept);
+    const kept = new Map<number, PriceCells>();
+    for (const [id, cells] of edits) {
+      const before = seenRows.find((r) => r.productId === id);
+      const after = rows.find((r) => r.productId === id);
+      if (!after) continue;
+      const next = before ? rebaseCells(cells, before, after) : cells;
+      if (!isSameCells(after, next)) kept.set(id, next);
+    }
+    setEdits(kept);
   }
   const [referenceId, setReferenceId] = useState<number | null>(detail.referencePriceListId);
   // 새로 받은 상세의 기준가격이 바뀌면(다른 관리자가 바꿨거나, 기준 리스트를 지워 api 가 비웠음) 손대지 않은 기준가격 · 이제 없는 리스트를 고른 기준가격은 따라간다 -

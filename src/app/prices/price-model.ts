@@ -109,6 +109,19 @@ export function withBulk(cells: PriceCells, target: BulkTarget, amount: number, 
 const codesOf = (a: PriceCells, b: PriceCells) => [...new Set([...Object.keys(a.services), ...Object.keys(b.services)])];
 
 /** 두 줄의 값이 같은가 */
+/**
+ * 고친 칸 맞추기 - 고칠 때의 줄(before)과 같은 칸은 손대지 않은 칸이라 새로 받은 줄(after) 값을 따른다.
+ * 고친 줄은 줄 전체를 담으므로, 이것 없이 다시 저장하면 그 사이 다른 관리자가 바꾼 칸을 옛 값으로 되돌렸다
+ */
+export function rebaseCells(cells: PriceCells, before: PriceCells, after: PriceCells): PriceCells {
+  const services: PriceCells["services"] = {};
+  for (const c of new Set([...codesOf(cells, before), ...Object.keys(after.services)])) {
+    const v = cells.services[c] === before.services[c] ? after.services[c] : cells.services[c];
+    if (v !== undefined) services[c] = v;
+  }
+  return { base: cells.base === before.base ? after.base : cells.base, services };
+}
+
 export function isSameCells(a: PriceCells, b: PriceCells): boolean {
   return a.base === b.base && codesOf(a, b).every((c) => a.services[c] === b.services[c]);
 }
