@@ -15,7 +15,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   // 카테고리 필터의 선택지를 못 받아도 목록은 보인다
   const choices = getProductChoices().catch((error: unknown) => {
     unstable_rethrow(error);
-    console.warn("상품 목록의 카테고리 선택지 조회 실패", error);
+    console.error("상품 목록의 카테고리 선택지 조회 실패", error);
     return null;
   });
   const list = await getProducts(productsApiSearch(query)).catch((e: unknown) => {
@@ -52,6 +52,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         { categoryId: c.categoryId, label: c.name },
         ...c.children.map((x) => ({ categoryId: x.categoryId, label: categoryLabel({ parentName: c.name, childName: x.name }) })),
       ])}
+      categoriesFailed={loaded === null}
       empty={list.counts.products === 0 ? "등록된 단위 상품이 없습니다." : "조건에 맞는 단위 상품이 없습니다."}
     />
   );

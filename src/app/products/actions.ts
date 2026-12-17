@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionFailure, ActionResult } from "@/lib/api";
+import { baseInfoFailure, failAndRefresh } from "@/lib/base-info-failure";
 import { isValidId } from "@/lib/base-info-list";
 import {
   changeProductActive,
@@ -15,7 +16,6 @@ import {
   type UpdateProductInput,
   type UpdateProductStoresInput,
 } from "@/lib/products";
-import { saveFailure } from "./save-failure";
 
 // 단위 상품 등록 · 수정 · 삭제 · 상태 · 대상 점포 · 목록 이미지. 메뉴 권한과 값 검사는 api 가 한다 - server action 은 공개 엔드포인트라 id 범위만 다시 본다.
 
@@ -39,8 +39,14 @@ async function save(id: number, what: string, work: () => Promise<void>): Promis
     refresh();
     return { ok: true };
   } catch (error) {
-    return saveFailure(error, what, { ...FEATURE, productId: id });
+    return baseInfoFailure(error, what, { ...FEATURE, productId: id });
   }
+}
+
+/** 상세에서 바로 하는 저장 - 실패하면 지금 값을 다시 받는다 */
+async function saveInPlace(id: number, what: string, work: () => Promise<void>): Promise<ActionResult> {
+  const result = await save(id, what, work);
+  return result.ok ? result : failAndRefresh(result, what, refresh);
 }
 
 export async function createProductAction(input: SaveProductInput): Promise<ActionResult<{ productId: number }>> {
@@ -49,7 +55,7 @@ export async function createProductAction(input: SaveProductInput): Promise<Acti
     refresh();
     return { ok: true, productId };
   } catch (error) {
-    return saveFailure(error, "등록", FEATURE);
+    return baseInfoFailure(error, "등록", FEATURE);
   }
 }
 
@@ -58,7 +64,7 @@ export async function updateProductAction(id: number, input: UpdateProductInput)
 }
 
 export async function changeProductActiveAction(id: number, isActive: boolean): Promise<ActionResult> {
-  return save(id, "상태 변경", () => changeProductActive(id, isActive));
+  return saveInPlace(id, "상태 변경", () => changeProductActive(id, isActive));
 }
 
 export async function updateProductStoresAction(id: number, input: UpdateProductStoresInput): Promise<ActionResult> {
@@ -83,6 +89,6 @@ export async function deleteProductAction(id: number): Promise<ActionResult> {
     await deleteProduct(id);
     return { ok: true };
   } catch (error) {
-    return saveFailure(error, "삭제", { ...FEATURE, productId: id });
+    return baseInfoFailure(error, "삭제", { ...FEATURE, productId: id });
   }
 }

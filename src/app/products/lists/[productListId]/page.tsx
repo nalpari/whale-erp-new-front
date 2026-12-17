@@ -19,5 +19,6 @@ export default async function ProductListDetailPage({ params, searchParams }: Pa
         <NoticeBand title={list.denied} />
       </ProductFrame>
     );
-  return <ProductListDetailView list={list} priceListTypes={await getEnum("PriceListType")} backHref={backHrefOf(search.back, LISTS_PATH)} />;
+  const [priceListTypes, promotionStatuses] = await Promise.all([getEnum("PriceListType"), getEnum("PromotionStatus")]);
+  return <ProductListDetailView list={list} enums={{ priceListTypes, promotionStatuses }} backHref={backHrefOf(search.back, LISTS_PATH)} />;
 }

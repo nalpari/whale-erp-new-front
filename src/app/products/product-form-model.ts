@@ -2,7 +2,7 @@
 import type { ProductChoices, ProductDetail, ProductOptionSet, ProductTaxType, ProductType, SaveProductInput } from "../../lib/products.ts";
 
 export const NAME_MAX = 50;
-/** 상품소개 글자 수 - 2026-12-16 사용자 지정(api 검사 · DB 제약은 아직 200자) */
+/** 상품소개 글자 수 - 선택 입력이다(2026-12-16 사용자 지정) */
 export const DESCRIPTION_MAX = 50;
 export const TRANSLATED_NAME_MAX = 100;
 export const OPTION_NAME_MAX = 30;
@@ -55,14 +55,11 @@ export interface ComponentForm {
   name: string;
   isActive: boolean;
   optionSets: OptionSetForm[];
+  /** 이 상품의 옵션 묶음을 가져올지 아직 답하지 않았다 - 받는 중(loading)이거나 물어볼 묶음. 답해야 저장한다 - 옵션이 말없이 빠지지 않게 */
+  ask?: "loading" | ProductOptionSet[];
 }
 
-export interface BadgeRef {
-  productBadgeId: number;
-  name: string;
-  color: string;
-  isActive: boolean;
-}
+export type BadgeRef = ProductDetail["badges"][number];
 export interface StoreRef {
   storeId: number;
   name: string;
@@ -132,26 +129,23 @@ export const isRetired = (o: OptionForm) => o.isOriginRetired && o.optionProduct
 /** 0원은 빈 칸으로 - 추가 금액이 없으면 비워 둔다 */
 const priceText = (amount: number) => (amount ? amount.toLocaleString("ko-KR") : "");
 
-/** 옵션 상품을 고른 줄 - 그 옵션의 기본 추가 가격을 채운다 */
-export const pickOption = (row: OptionForm, choice: OptionRef): OptionForm => ({
-  ...row,
-  name: choice.name,
-  optionProductId: choice.optionProductId,
-  price: priceText(choice.extraPriceAmount),
-  isPriceFollowed: true,
-});
+/** 옵션 상품을 고른 줄 - 다른 옵션으로 바뀔 때만 그 옵션의 기본 추가 가격을 채운다. 저장돼 있던 옵션으로 돌아오면 저장된 가격이다 */
+export function pickOption(row: OptionForm, choice: OptionRef): OptionForm {
+  const next = { ...row, name: choice.name, optionProductId: choice.optionProductId };
+  if (choice.optionProductId === row.optionProductId) return next;
+  if (choice.optionProductId === row.origin?.optionProductId) return { ...next, price: row.origin.price, isPriceFollowed: row.origin.isPriceFollowed };
+  return { ...next, price: priceText(choice.extraPriceAmount), isPriceFollowed: true };
+}
 
-/** 이름을 직접 친 줄 - 같은 이름의 옵션이 있으면 그 옵션, 없으면 새 옵션. 다른 옵션으로 바뀔 때만 가격을 다시 채운다(새 옵션이면 비우고, 저장돼 있던 옵션으로 돌아오면 저장된 가격) */
+/** 이름을 직접 친 줄 - 같은 이름의 옵션이 있으면 그 옵션(pickOption), 없으면 새 옵션. 새 옵션이 되면 가격을 비운다 */
 export function renameOption(row: OptionForm, name: string, choices: readonly OptionRef[]): OptionForm {
   const key = nameKey(name);
   const known = key ? [...(row.origin ? [row.origin] : []), ...choices].find((c) => nameKey(c.name) === key) : undefined;
   if ((known?.optionProductId ?? null) === row.optionProductId) return { ...row, name };
-  if (!known) return { ...row, name, optionProductId: null, price: "", isPriceFollowed: true };
-  const picked = { ...pickOption(row, known), name };
-  return row.origin && known === row.origin ? { ...picked, price: row.origin.price, isPriceFollowed: row.origin.isPriceFollowed } : picked;
+  return known ? { ...pickOption(row, known), name } : { ...row, name, optionProductId: null, price: "", isPriceFollowed: true };
 }
 
-/** 추가 가격을 직접 바꾼 줄 - 이제 기본 추가 가격을 따르지 않는다 */
+/** 추가 가격을 직접 바꾼 줄 - 저장할 때 가격을 보낸다(새로 친 값이 기본 추가 가격과 같으면 api 가 따르는 줄로 저장한다) */
 export const changePrice = (row: OptionForm, value: string): OptionForm => ({ ...row, price: formatPrice(value), isPriceFollowed: false });
 
 /**
@@ -178,12 +172,12 @@ export function changeDefaultQuantity(options: readonly OptionForm[], key: strin
   return quantity ? changeDefault(next, key, true) : next;
 }
 
-/** 아무것도 쓰지 않은 줄 - 저장할 때 뺀다. 저장돼 있던 줄은 이름만 지워도 빈 줄이 아니다(지우려면 [×]) - 말없이 사라지지 않게 이름을 묻는다 */
-export const isBlank = (o: OptionForm) => !o.origin && !o.name.trim() && !o.price && !o.max;
+/** 아무것도 쓰지 않은 줄 - 저장할 때 뺀다. 저장돼 있던 줄의 이름만 지웠거나 기본 선택을 켰으면 빈 줄이 아니다 - 말없이 사라지지 않게 이름을 묻는다 */
+export const isBlank = (o: OptionForm) => !o.origin && !o.name.trim() && !o.price && !o.max && !o.isDefault;
 
 /** 즐겨찾기 옵션을 묶음에 넣는다 - 빈 줄이 있으면 그 줄에, 없으면 맨 뒤에 */
 export function addFavorite(options: readonly OptionForm[], choice: OptionRef): OptionForm[] {
-  const blank = options.findIndex(isBlank);
+  const blank = options.findIndex((o) => isBlank({ ...o, isDefault: false }));
   if (blank < 0) return [...options, pickOption(emptyOption(), choice)];
   return options.map((o, i) => (i === blank ? pickOption(o, choice) : o));
 }
@@ -216,6 +210,46 @@ export function setsOf(sets: readonly ProductOptionSet[], copy = false): OptionS
 }
 /** 가져올 때 빠지는 비활성 옵션 상품 수 */
 export const retiredCountOf = (sets: readonly ProductOptionSet[]) => sets.reduce((n, s) => n + s.options.filter((o) => !o.isOptionProductActive).length, 0);
+
+// ---------- 새 탭에서 바꾼 옵션 상품 ----------
+/**
+ * 새로 받은 선택지에 맞춘 묶음 - 폼을 쓰는 사이 옵션 상품 관리에서 바꾼 것을 줄에 옮긴다. 가격을 보내지 않는 줄은 api 가 저장하는 때의 기본 추가
+ * 가격을 쓰므로, 맞추지 않으면 화면과 다른 가격이 저장된다. 새로 친 이름이 그 사이 등록됐으면 그 옵션으로 잇고, 직접 친 가격은 지킨다.
+ */
+const syncSets = (sets: readonly OptionSetForm[], choices: readonly OptionRef[]): OptionSetForm[] =>
+  sets.map((s) => ({
+    ...s,
+    options: s.options.map((row) => {
+      const originChoice = choices.find((c) => c.optionProductId === row.origin?.optionProductId);
+      const origin = row.origin && originChoice ? { ...row.origin, ...originChoice, price: row.origin.isPriceFollowed ? priceText(originChoice.extraPriceAmount) : row.origin.price } : row.origin;
+      const next = { ...row, origin, isOriginRetired: row.isOriginRetired && !originChoice };
+      const key = nameKey(row.name);
+      const choice = choices.find((c) => (row.optionProductId === null ? !!key && nameKey(c.name) === key : c.optionProductId === row.optionProductId));
+      if (!choice) return next;
+      return { ...next, name: choice.name, optionProductId: choice.optionProductId, price: row.isPriceFollowed ? priceText(choice.extraPriceAmount) : row.price };
+    }),
+  }));
+export const syncOptions = (form: ProductForm, choices: readonly OptionRef[]): ProductForm => ({
+  ...form,
+  optionSets: syncSets(form.optionSets, choices),
+  components: form.components.map((c) => ({ ...c, optionSets: syncSets(c.optionSets, choices) })),
+});
+
+/**
+ * 두 상세가 옵션 상품에서 온 값(이름 · 기본 추가 가격 · 활성)만 다른가. 옵션 상품의 가격을 바꾸면 api 가 그 가격을 따르는 상품의 updatedAt 도 올려,
+ * 혼자 쓰는데도 저장이 409 로 막힌다 - 이때만 새 updatedAt 으로 저장한다. 다른 값도 바뀌었으면 다른 관리자가 고친 것이라 409 로 둔다.
+ */
+export function isSameButOptionProducts(a: ProductDetail, b: ProductDetail): boolean {
+  const own = (sets: ProductOptionSet[]) =>
+    sets.map((s) => ({
+      ...s,
+      options: s.options.map((o) => ({ ...o, name: "", baseExtraPriceAmount: 0, isOptionProductActive: true, extraPriceAmount: o.isPriceOverridden ? o.extraPriceAmount : 0 })),
+    }));
+  // 이미지 주소는 받을 때마다 다른 서명 주소다
+  const shape = (d: ProductDetail) =>
+    JSON.stringify({ ...d, updatedAt: "", updatedByName: "", image: d.image && { ...d.image, url: "" }, optionSets: own(d.optionSets), components: d.components.map((c) => ({ ...c, optionSets: own(c.optionSets) })) });
+  return shape(a) === shape(b);
+}
 
 // ---------- 세트 구성 ----------
 /** 연결 상품 이름 - 같은 상품이 여럿이면 「아메리카노 1 · 아메리카노 2」 */
@@ -260,7 +294,7 @@ export const formOf = (d: ProductDetail): ProductForm => ({
   nameJa: d.nameJa ?? "",
   nameZhHans: d.nameZhHans ?? "",
   nameZhHant: d.nameZhHant ?? "",
-  description: d.description,
+  description: d.description ?? "",
   taxType: d.taxType,
   price: d.standardPriceAmount.toLocaleString("ko-KR"),
   categoryIds: d.categories.map((c) => c.categoryId),
@@ -279,7 +313,7 @@ export const formOf = (d: ProductDetail): ProductForm => ({
   })),
 });
 
-/** 검사에 걸린 칸 → 문구. 묶음 이름은 set:열쇠, 옵션 이름은 option:열쇠 */
+/** 검사에 걸린 칸 → 문구. 묶음 이름은 set:열쇠, 옵션 이름은 option:열쇠, 옵션을 가져올지 답하지 않은 연결 상품은 ask:열쇠 */
 export type ProductErrors = Record<string, string>;
 
 /** 옵션 묶음이 있는 자리 - 「세트 공통」(COMMON)이나 연결 상품 줄의 열쇠 */
@@ -294,10 +328,10 @@ export function problemsOf(form: ProductForm, { canEmptyStores = false } = {}): 
   const errors: ProductErrors = {};
   if (!form.name.trim()) errors.name = "상품명을 입력해 주세요.";
   if (!form.price) errors.price = "표준가격을 입력해 주세요.";
-  if (!form.description.trim()) errors.description = "상품소개를 입력해 주세요.";
-  // 저장된 상품소개가 50자를 넘을 수 있다(api 는 200자까지 받는다) - 칸의 maxLength 는 이미 든 글자를 자르지 않는다
-  else if (form.description.trim().length > DESCRIPTION_MAX) errors.description = `상품소개는 ${DESCRIPTION_MAX}자까지 입력할 수 있습니다.`;
+  if (form.description.trim().length > DESCRIPTION_MAX) errors.description = `상품소개는 ${DESCRIPTION_MAX}자까지 입력할 수 있습니다.`;
   if (form.productType === "SET" && !form.components.length) errors.components = "세트에 넣을 상품을 1개 이상 골라 주세요.";
+  if (form.productType === "SET")
+    for (const { key, ask } of form.components) if (ask) errors[`ask:${key}`] = ask === "loading" ? "옵션을 불러오는 중입니다. 잠시 뒤 다시 저장해 주세요." : "옵션을 가져올지 골라 주세요.";
   for (const { sets } of bundlesOf(form))
     for (const set of sets) {
       if (!set.name.trim()) errors[`set:${set.key}`] = "옵션 묶음 이름을 입력해 주세요.";
@@ -324,8 +358,9 @@ const optionBodiesOf = (set: OptionSetForm): SaveProductInput["optionSets"][numb
     .map(settleMax)
     .map((o) => ({
       ...(o.optionProductId === null ? { newOptionName: o.name.trim() } : { optionProductId: o.optionProductId }),
-      // 빼면 api 가 저장하는 때의 기본 추가 가격을 쓴다. 따로 바꾼 가격은 기본 가격과 같아도 보낸다 - 빼면 바꾼 표시가 풀린다
-      ...(o.isPriceFollowed || (o.optionProductId === null && !o.price) ? {} : { extraPriceAmount: amountOf(o.price) }),
+      // 빼면 api 가 저장하는 때의 기본 추가 가격을 쓴다. 이미 따로 바꿔 저장된 가격은 지금 기본 가격과 같아도 보낸다 - 빼면 바꾼 표시가 풀린다.
+      // 새 옵션은 비우면 0 이다(PL-44) - 빼면 같은 이름을 먼저 등록한 다른 묶음의 가격이 들어간다
+      ...(o.isPriceFollowed && o.optionProductId !== null ? {} : { extraPriceAmount: amountOf(o.price) }),
       maxQuantity: Number(o.max) || null,
       defaultQuantity: Number(o.defaultQuantity) || null,
       isDefault: o.isDefault,
@@ -350,7 +385,7 @@ export const bodyOf = (form: ProductForm): SaveProductInput => ({
   nameJa: form.nameJa.trim() || null,
   nameZhHans: form.nameZhHans.trim() || null,
   nameZhHant: form.nameZhHant.trim() || null,
-  description: form.description.trim(),
+  description: form.description.trim() || null,
   taxType: form.taxType,
   standardPriceAmount: amountOf(form.price),
   categoryIds: form.categoryIds,
@@ -386,11 +421,18 @@ export const categoryOptionsOf = (categories: ProductChoices["categories"]): Cat
 export const categoryLabel = (c: { parentName: string; childName: string | null }) => (c.childName ? `${c.parentName} › ${c.childName}` : c.parentName);
 
 // ---------- 이미지 저장 실패 ----------
-/** 상품은 저장했는데 목록 이미지만 실패했을 때 상세에 띄울 문구. 주소에는 HTTP 상태(모르면 error)만 싣는다 */
-export function imageFailureText(status: string | string[] | undefined): string | null {
-  if (typeof status !== "string" || !status) return null;
-  if (status === "503") return "이미지 저장소를 지금 쓸 수 없어 목록 이미지를 저장하지 못했습니다. 상품은 저장되었으니 잠시 뒤 수정에서 이미지만 다시 올려 주세요.";
-  if (status === "400") return "목록 이미지 파일을 받을 수 없었습니다(형식 · 크기). 상품은 저장되었으니 수정에서 다른 파일로 올려 주세요.";
-  if (status === "error") return "목록 이미지 저장 결과를 확인하지 못했습니다. 상품은 저장되었으니, 이 화면에 이미지가 없으면 수정에서 이미지만 다시 올려 주세요.";
-  return "목록 이미지를 저장하지 못했습니다. 상품은 저장되었으니 수정에서 이미지만 다시 올려 주세요.";
+/**
+ * 상품은 저장했는데 목록 이미지만 실패했을 때 상세에 띄울 문구. 주소에는 한 일(put 올리기 · delete 빼기)과 HTTP 상태(모르면 error)만 싣는다 - put-503.
+ * 503 은 이미지 저장소 장애와 저장이 몰린 것 둘 다라 원인을 말하지 않는다.
+ */
+export function imageFailureText(code: string | string[] | undefined): string | null {
+  const [, work, status] = (typeof code === "string" && /^(put|delete)-(\d{3}|error)$/.exec(code)) || [];
+  if (!work) return null;
+  if (work === "delete")
+    return status === "error"
+      ? "목록 이미지를 뺀 결과를 확인하지 못했습니다. 상품은 저장되었으니, 이 화면에 이미지가 남아 있으면 수정에서 다시 빼 주세요."
+      : "목록 이미지를 빼지 못했습니다. 상품은 저장되었으니 잠시 뒤 수정에서 다시 빼 주세요.";
+  if (status === "error") return "목록 이미지 저장 결과를 확인하지 못했습니다. 상품은 저장되었으니, 이 화면의 이미지가 방금 올린 것과 다르면 수정에서 이미지만 다시 올려 주세요.";
+  if (status === "400") return "목록 이미지 파일을 받을 수 없었습니다(깨진 파일 · 형식 · 크기). 상품은 저장되었으니 수정에서 다른 파일로 올려 주세요.";
+  return "목록 이미지를 저장하지 못했습니다. 상품은 저장되었으니 잠시 뒤 수정에서 이미지만 다시 올려 주세요.";
 }

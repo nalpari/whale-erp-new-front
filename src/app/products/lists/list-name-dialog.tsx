@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { Button, FailedBand, FieldMessage, GuideNote, TextField, useAction, useToast } from "@/components/common";
-import { FieldBox, focusOnOpen, unknownResult, useRefreshOnClose } from "@/components/base-info/parts";
+import { FieldBox, focusOnOpen, saveFailedText, unknownResult, useRefreshOnClose } from "@/components/base-info/parts";
 import { WideDialog } from "@/components/site/wide-dialog";
 import type { ProductListDetail } from "@/lib/product-lists";
 import { NAME_MAX } from "../product-form-model";
@@ -38,7 +38,7 @@ export function ListNameDialog({ list, open, onClose }: { list?: Pick<ProductLis
       setBusy(false);
       if (!result.ok) {
         markStale(result);
-        return setFailed(result.message);
+        return setFailed(saveFailedText(result));
       }
       toast("updated");
       return onClose();

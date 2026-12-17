@@ -19,6 +19,7 @@ export function ProductsView({
   counts,
   types,
   categories,
+  categoriesFailed,
   empty,
 }: {
   query: ProductsQuery;
@@ -27,6 +28,7 @@ export function ProductsView({
   counts: ProductTabCounts;
   types: EnumValue[];
   categories: { categoryId: number; label: string }[];
+  categoriesFailed: boolean;
   empty: string;
 }) {
   const can = usePagePermission();
@@ -81,6 +83,7 @@ export function ProductsView({
                 </option>
               ))}
             </Select>
+            {categoriesFailed && <p className="text-[13px] text-erp-off">카테고리를 불러오지 못했습니다.</p>}
           </FilterSection>
           <StatusSection status={current.status} onChange={(status) => filter({ status })} />
           <FilterSection label="상품 유형">

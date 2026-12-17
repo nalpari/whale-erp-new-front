@@ -32,7 +32,7 @@ import {
 import { withBack } from "../products-query";
 import { ProductStoresDialog } from "./product-stores-dialog";
 
-type Enums = Record<"types" | "taxTypes" | "priceListTypes", EnumValue[]>;
+type Enums = Record<"types" | "taxTypes" | "priceListTypes" | "promotionStatuses", EnumValue[]>;
 type Option = ProductOptionSet["options"][number];
 type PriceList = ProductDetail["priceLists"][number];
 
@@ -86,7 +86,7 @@ export function ProductDetailView({ product: d, enums, backHref, imageFailed }: 
       ),
     },
     { label: "목록 이미지", multiline: true, value: d.image ? <ProductPicture url={d.image.url} alt={`${d.name} 목록 이미지`} size="size-[120px]" /> : <Nil /> },
-    { label: "상품소개", multiline: true, value: <span className="break-all whitespace-pre-line">{d.description}</span> },
+    { label: "상품소개", multiline: true, value: d.description ? <span className="break-all whitespace-pre-line">{d.description}</span> : <Nil /> },
     ...([["영어 이름", d.nameEn], ["일본어 이름", d.nameJa], ["중국어 간체", d.nameZhHans], ["중국어 번체", d.nameZhHant]] as const).map(([label, value]) => ({
       label,
       value: value ? <span className="truncate">{value}</span> : <Nil />,
@@ -112,7 +112,7 @@ export function ProductDetailView({ product: d, enums, backHref, imageFailed }: 
   const priceColumns: Column<PriceList>[] = [
     { header: "가격 리스트", align: "left", cell: (p) => p.name },
     { header: "유형", width: "w-[90px]", cell: (p) => <Tag>{labelOf(enums.priceListTypes, p.priceListType)}</Tag> },
-    { header: "기간", width: "w-[230px]", cell: (p) => <PromotionText status={p.promotionStatus} startDate={p.startDate} endDate={p.endDate} /> },
+    { header: "기간", width: "w-[230px]", cell: (p) => <PromotionText statuses={enums.promotionStatuses} status={p.promotionStatus} startDate={p.startDate} endDate={p.endDate} /> },
     { header: "기본 가격", width: "w-[120px]", align: "right", cell: (p) => (p.basePriceAmount === null ? <Nil /> : won(p.basePriceAmount)) },
   ];
 
@@ -309,5 +309,5 @@ function ImageFailedNotice({ message }: { message: string | null }) {
     url.searchParams.delete("imageFailed");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, [message]);
-  return shown ? <NoticeBand title="목록 이미지만 저장하지 못했습니다." detail={shown} /> : null;
+  return shown ? <NoticeBand title="목록 이미지를 확인해 주세요." detail={shown} /> : null;
 }

@@ -17,6 +17,7 @@ export interface ComboItem {
 
 /**
  * 글자를 치면 아래에 후보가 펼쳐지는 입력칸(옵션 이름 · 상품 찾기). 화살표로 옮기고 Enter 로 고르며 Esc 로 닫는다.
+ * more - 후보가 다 보이지 않을 때 목록 끝의 한 줄.
  * note - 후보가 없을 때나 아직 받는 중일 때의 한 줄. 주지 않으면 후보가 없을 때 목록을 열지 않는다.
  */
 export function SearchCombo({
@@ -24,6 +25,7 @@ export function SearchCombo({
   value,
   items,
   note,
+  more,
   onChange,
   ...field
 }: {
@@ -31,6 +33,7 @@ export function SearchCombo({
   value: string;
   items: ComboItem[];
   note?: string;
+  more?: string;
   onChange: (value: string) => void;
   "aria-label": string;
   "aria-invalid"?: boolean;
@@ -120,6 +123,7 @@ export function SearchCombo({
               {item.aside && <span className="shrink-0 text-[13px] text-erp-label">{item.aside}</span>}
             </li>
           ))}
+          {items.length > 0 && more && <li className="px-[10px] py-[8px] text-[13px] text-erp-label">{more}</li>}
           {!items.length && note && <li className="px-[10px] py-[8px] text-erp-muted">{note}</li>}
         </ul>
       )}
@@ -127,9 +131,9 @@ export function SearchCombo({
   );
 }
 
-type Found = { search: string; items: ProductItem[]; failed: boolean };
+type Found = { search: string; items: ProductItem[]; total: number; failed: boolean };
 
-/** 상품 찾기 - 글자를 멈추고 250ms 뒤에 한 쪽(50개)을 받는다. search 는 api 조건(상품 유형 등) */
+/** 상품 찾기 - 글자를 멈추고 250ms 뒤에 한 쪽(50개)을 받는다. extra 는 더할 api 조건(상품 유형 등) */
 function useProductSearch(keyword: string, extra: string) {
   const [found, setFound] = useState<Found | null>(null);
   const search = new URLSearchParams(`${extra}&page=1&pageSize=50`);
@@ -140,12 +144,12 @@ function useProductSearch(keyword: string, extra: string) {
     let alive = true;
     const timer = setTimeout(() => {
       bff<ProductPage>(`/products?${key}`).then(
-        (page) => alive && setFound({ search: key, items: page.items, failed: false }),
+        (page) => alive && setFound({ search: key, items: page.items, total: page.total, failed: false }),
         (error: unknown) => {
           // 만료는 bff 가 「로그인 만료」 팝업을 띄웠다
           if (!alive || isSessionExpired(error)) return;
           console.error("상품 찾기 실패", key, error);
-          setFound({ search: key, items: [], failed: true });
+          setFound({ search: key, items: [], total: 0, failed: true });
         },
       );
     }, 250);
@@ -154,7 +158,7 @@ function useProductSearch(keyword: string, extra: string) {
       clearTimeout(timer);
     };
   }, [key]);
-  return { items: found?.items ?? [], loading: found?.search !== key, failed: !!found?.failed && found.search === key };
+  return { items: found?.items ?? [], total: found?.total ?? 0, loading: found?.search !== key, failed: !!found?.failed && found.search === key };
 }
 
 /** 상품 찾기 칸 - 상품명 · 상품 코드로 찾아 누르면 onPick. 고른 뒤에는 칸을 비운다 */
@@ -179,7 +183,7 @@ export function ProductFinder({
   "aria-describedby"?: string;
 }) {
   const [keyword, setKeyword] = useState("");
-  const { items, loading, failed } = useProductSearch(keyword, onlySingle ? "productType=SINGLE" : "");
+  const { items, total, loading, failed } = useProductSearch(keyword, onlySingle ? "productType=SINGLE" : "");
   return (
     <SearchCombo
       {...field}
@@ -189,6 +193,7 @@ export function ProductFinder({
       value={keyword}
       onChange={setKeyword}
       note={failed ? "상품을 불러오지 못했습니다. 다시 입력해 주세요." : loading ? "찾는 중입니다." : keyword.trim() ? "검색 결과가 없습니다." : "등록된 상품이 없습니다."}
+      more={total > items.length ? `${items.length}개까지만 보입니다. 상품명이나 상품 코드를 더 입력해 주세요.` : undefined}
       items={
         failed
           ? []

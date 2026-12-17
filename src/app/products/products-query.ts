@@ -1,4 +1,5 @@
 // 상품 정보 관리 두 목록(단위 상품 · 상품 리스트)의 URL 쿼리 ↔ api 쿼리. node --test 가 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
+import type { ProductType } from "../../lib/products.ts";
 import {
   baseInfoApiSearch,
   baseInfoHref,
@@ -15,8 +16,11 @@ import {
 export const PATH = "/products";
 export const LISTS_PATH = "/products/lists";
 
-export const PRODUCT_TYPES = ["SINGLE", "SET"] as const;
+export const PRODUCT_TYPES = ["SINGLE", "SET"] as const satisfies readonly ProductType[];
 export type ProductTypeValue = (typeof PRODUCT_TYPES)[number];
+
+/** 없는 상품 · 상품 리스트라는 api 404 문장인가 - 가드의 「없는 BP」 404 · 배포가 어긋난 「Cannot PUT …」 과 가른다 */
+export const isGoneMessage = (message: string) => /^상품(을| 리스트를) 찾을 수 없습니다/.test(message);
 
 export interface ProductsQuery extends BaseInfoListQuery {
   productType: CheckFilter<ProductTypeValue>;

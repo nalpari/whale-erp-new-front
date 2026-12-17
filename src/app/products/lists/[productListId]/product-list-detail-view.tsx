@@ -1,12 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, ConfirmDialog, DataTable, FailedBand, GuideNote, NoticeBand, RowButton, SummaryStrip, Tag, useAction, useToast, type Column } from "@/components/common";
 import { unknownResult, useDetail, useDialog } from "@/components/base-info/parts";
 import { usePagePermission } from "@/components/site/session-gate";
 import { StoreMappingPicker, type MappingStore } from "@/components/site/store-mapping-picker";
-import type { ActionFailure } from "@/lib/action-failure";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { formatDate } from "@/lib/format";
 import type { ProductInProductList, ProductListDetail } from "@/lib/product-lists";
@@ -20,8 +18,7 @@ import { ListNameDialog } from "../list-name-dialog";
 type PriceList = ProductListDetail["priceLists"][number];
 
 /** 상품 리스트 상세 - 담은 상품 · 적용 점포는 여기서 바로 고친다. 카테고리 리스트 · 가격 리스트는 그 화면이 생기면 고치고 여기서는 보기만 한다 */
-export function ProductListDetailView({ list, priceListTypes, backHref }: { list: ProductListDetail; priceListTypes: EnumValue[]; backHref: string }) {
-  const router = useRouter();
+export function ProductListDetailView({ list, enums, backHref }: { list: ProductListDetail; enums: Record<"priceListTypes" | "promotionStatuses", EnumValue[]>; backHref: string }) {
   const at = useBpPath();
   const toast = useToast();
   const can = usePagePermission();
@@ -33,19 +30,14 @@ export function ProductListDetailView({ list, priceListTypes, backHref }: { list
   const [busy, setBusy] = useState(false);
   const id = list.productListId;
 
-  // 실패 - 이유를 알리고 최신 내용을 받는다(다른 관리자가 먼저 지우거나 바꿨을 수 있다). 연결이 끊긴 것은 새로 받지 않는다
-  const fail = (failure: ActionFailure) => {
-    toast(failure.message);
-    if (!("unreached" in failure)) router.refresh();
-  };
   const handleProduct = async (product: { productId: number; name: string }, isIncluded: boolean) => {
     if (busy) return;
     setBusy(true);
     const result = await setProduct(id, product.productId, isIncluded).catch(unknownResult(isIncluded ? "상품 넣기" : "상품 빼기"));
     setBusy(false);
     removing.hide();
-    if (result.ok) toast(`「${product.name}」을(를) ${isIncluded ? "넣었습니다" : "뺐습니다"}.`);
-    else fail(result);
+    // 실패하면 서버 액션이 최신 내용을 다시 받는다
+    toast(result.ok ? `「${product.name}」을(를) ${isIncluded ? "넣었습니다" : "뺐습니다"}.` : result.message);
   };
 
   const unassigned = list.products.filter((p) => p.isUnassigned).length;
@@ -67,8 +59,8 @@ export function ProductListDetailView({ list, priceListTypes, backHref }: { list
     });
   const priceColumns: Column<PriceList>[] = [
     { header: "가격 리스트", align: "left", cell: (p) => p.name },
-    { header: "유형", width: "w-[90px]", cell: (p) => <Tag>{labelOf(priceListTypes, p.priceListType)}</Tag> },
-    { header: "기간", width: "w-[230px]", cell: (p) => <PromotionText status={p.promotionStatus} startDate={p.startDate} endDate={p.endDate} /> },
+    { header: "유형", width: "w-[90px]", cell: (p) => <Tag>{labelOf(enums.priceListTypes, p.priceListType)}</Tag> },
+    { header: "기간", width: "w-[230px]", cell: (p) => <PromotionText statuses={enums.promotionStatuses} status={p.promotionStatus} startDate={p.startDate} endDate={p.endDate} /> },
   ];
 
   return (
@@ -184,7 +176,6 @@ function blockedReasonOf({ isDeletable, stores }: ProductListDetail): string | u
  * busy 는 담은 상품과 같이 쓴다 - 상품을 넣는 중에 저장하면 옛 updatedAt 을 보내 혼자 쓰는데도 409 가 난다.
  */
 function StoreBox({ list, editable, busy, onBusy }: { list: ProductListDetail; editable: boolean; busy: boolean; onBusy: (busy: boolean) => void }) {
-  const router = useRouter();
   const toast = useToast();
   const save = useAction(updateProductListStoresAction, { overlay: false });
   const { detail: choices, failed: choicesFailed } = useDetail<ProductChoices>("/products/choices");
@@ -200,11 +191,8 @@ function StoreBox({ list, editable, busy, onBusy }: { list: ProductListDetail; e
     const result = await save(list.productListId, picked.map((s) => s.storeId), list.updatedAt).catch(unknownResult("적용 점포 저장"));
     onBusy(false);
     if (result.ok) return toast("saved");
-    // 다른 관리자가 먼저 고쳤으면 최신 내용을 받는다 - 점포가 바뀌었으면 이 상자가 새로 그려져 띠가 사라지므로 토스트로도 알린다
-    if (result.status === 409 || result.status === 404) {
-      toast(result.message);
-      router.refresh();
-    }
+    // 다른 관리자가 먼저 고쳤으면 서버 액션이 최신 내용을 받는다 - 점포가 바뀌었으면 이 상자가 새로 그려져 띠가 사라지므로 토스트로도 알린다
+    if (result.status === 409 || result.status === 404) toast(result.message);
     setFailed(result.message);
   };
 

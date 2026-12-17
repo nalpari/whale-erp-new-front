@@ -23,9 +23,11 @@ import {
   problemsOf,
   renameOption,
   isClosedOnly,
+  isSameButOptionProducts,
   retiredCountOf,
   setsOf,
   settleMax,
+  syncOptions,
   type OptionForm,
   type ProductForm,
 } from "./product-form-model.ts";
@@ -164,7 +166,60 @@ test("새 옵션은 이름만, 빈 줄은 빼고, 새 묶음 · 줄은 ID 없이
   assert.equal(body.standardPriceAmount, 0);
   assert.equal("productOptionSetId" in body.optionSets[0], false);
   assert.deepEqual(body.optionSets[0].options, [{ newOptionName: "오트 우유", extraPriceAmount: 1000, maxQuantity: null, defaultQuantity: null, isDefault: false, isActive: true }]);
-  assert.deepEqual([body.storeIds, body.components], [[], []]);
+});
+
+test("쓰지 않는 값은 폼에 남아 있어도 보내지 않는다 - 전체 점포면 점포, 단일 상품이면 연결 상품", () => {
+  const { stores, components } = formOf(detail());
+  const body = bodyOf({ ...emptyForm(), isAllStores: true, stores, productType: "SINGLE", components });
+  assert.deepEqual([stores.length, components.length, body.storeIds, body.components], [1, 1, [], []]);
+});
+
+test("수정 저장 - 고치지 않은 값은 그대로 돌려보낸다", () => {
+  const category = (categoryId: number) => ({ categoryId, parentName: "커피", childName: null, isUsed: true });
+  const set = { ...setDto(20, [optionDto({ isActive: false })]), isRequired: true, isMultiple: false, isActive: false };
+  const body = bodyOf(formOf(detail({ taxType: "EXEMPT", standardPriceAmount: 1234567, nameZhHans: "简", nameZhHant: "繁", categories: [category(3), category(1)], optionSets: [set] })));
+  assert.deepEqual([body.taxType, body.standardPriceAmount, body.categoryIds], ["EXEMPT", 1234567, [3, 1]]);
+  assert.deepEqual([body.nameEn, body.nameJa, body.nameZhHans, body.nameZhHant, body.description], ["Morning", null, "简", "繁", "든든한 아침"]);
+  const [saved] = body.optionSets;
+  assert.deepEqual([saved.isRequired, saved.isMultiple, saved.isActive, saved.options[0].isActive], [true, false, false, false]);
+  assert.equal(body.components[0].componentProductId, 7);
+});
+
+test("새 탭에서 바꾼 옵션 상품 - 따르는 가격만 새 값으로, 새로 등록된 이름은 그 옵션으로, 활성이 된 옵션은 비활성 표시를 뗀다", () => {
+  const rows = [
+    pickOption(option({ key: "picked" }), SHOT),
+    changePrice(pickOption(option({ key: "custom" }), SHOT), "900"),
+    option({ key: "typed", name: "휘 핑" }),
+    changePrice(option({ key: "typedPrice", name: "휘핑" }), "100"),
+    { ...setsOf([setDto(1, [optionDto({ optionProductId: 77, name: "옛 옵션", isOptionProductActive: false })])])[0].options[0], key: "retired" },
+  ];
+  const choices = [{ ...SHOT, extraPriceAmount: 700 }, { optionProductId: 5, name: "휘핑", extraPriceAmount: 500 }, { optionProductId: 77, name: "옛 옵션", extraPriceAmount: 0 }];
+  const next = syncOptions({ ...emptyForm(), optionSets: [{ ...emptySet(), options: rows }] }, choices).optionSets[0].options;
+  assert.deepEqual(next.map((o) => [o.optionProductId, o.price, isRetired(o)]), [[1, "700", false], [1, "900", false], [5, "500", false], [5, "100", false], [77, "700", false]]);
+});
+
+test("옵션 상품에서 온 값만 바뀐 상세인가 - 아니면 다른 관리자가 고친 것이라 새 updatedAt 을 쓰지 않는다", () => {
+  const followed = optionDto({ isPriceOverridden: false, extraPriceAmount: 500 });
+  const before = detail({ optionSets: [setDto(20, [followed])], image: { url: "a?sign=1" } as ProductDetail["image"] });
+  const after = { ...before, updatedAt: "2026-12-17T00:00:00.000Z", updatedByName: "나", image: { url: "a?sign=2" } as ProductDetail["image"], optionSets: [setDto(20, [{ ...followed, name: "샷", baseExtraPriceAmount: 700, extraPriceAmount: 700 }])] };
+  assert.equal(isSameButOptionProducts(before, after), true);
+  assert.equal(isSameButOptionProducts(before, { ...after, name: "다른 이름" }), false);
+  assert.equal(isSameButOptionProducts(detail(), detail({ optionSets: [setDto(20, [optionDto({ extraPriceAmount: 800 })])] })), false);
+});
+
+test("세트 - 옵션을 가져올지 답하기 전에는 저장하지 않는다", () => {
+  const form = formOf(detail());
+  const asking = (ask: "loading" | []) => problemsOf({ ...form, components: [{ ...form.components[0], key: "k", ask }] })["ask:k"];
+  assert.match(asking("loading"), /불러오는 중/);
+  assert.match(asking([]), /가져올지/);
+  assert.deepEqual(problemsOf(form), {});
+});
+
+test("기본 선택만 켠 줄은 빈 줄로 버리지 않고 이름을 묻는다 - 즐겨찾기는 그 줄을 채운다", () => {
+  const row = option({ key: "d", isDefault: true });
+  const form: ProductForm = { ...emptyForm(), name: "a", price: "0", optionSets: [{ ...emptySet(), name: "추가", options: [row] }] };
+  assert.deepEqual(Object.keys(problemsOf(form)), ["option:d"]);
+  assert.deepEqual(addFavorite([row], SHOT).map((o) => [o.optionProductId, o.isDefault]), [[1, true]]);
 });
 
 test("추가 가격 - 따르는 줄은 보내지 않고, 따로 바꾼 줄은 기본 가격과 같아도 보낸다", () => {
@@ -173,8 +228,10 @@ test("추가 가격 - 따르는 줄은 보내지 않고, 따로 바꾼 줄은 �
   assert.deepEqual(amountsOf(picked, changePrice(picked, "700"), changePrice(picked, "")), [undefined, 700, 0]);
   const saved = (over = {}) => setsOf([setDto(1, [optionDto(over)])])[0].options[0];
   assert.deepEqual(amountsOf(saved({ extraPriceAmount: 500, isPriceOverridden: false }), saved({ extraPriceAmount: 500 })), [undefined, 500]);
-  // 새 옵션은 비우면 보내지 않는다 - 그 사이 같은 이름이 등록됐으면 그 옵션의 기본 가격을 쓴다
-  assert.deepEqual(amountsOf(option({ name: "새 옵션" }), changePrice(option({ name: "새 옵션2" }), "")), [undefined, undefined]);
+  // 새 옵션은 비우면 0 - 빼면 다른 묶음에 같은 이름으로 먼저 적은 가격이 들어간다
+  assert.deepEqual(amountsOf(option({ name: "새 옵션" }), changePrice(option({ name: "새 옵션2" }), "")), [0, 0]);
+  // 이미 고른 옵션을 목록에서 다시 눌러도 바꾼 가격을 지키고, 다른 옵션을 거쳐 돌아와도 저장된 가격이다
+  assert.deepEqual(amountsOf(pickOption(saved(), SHOT), pickOption(pickOption(saved(), SYRUP), SHOT)), [700, 700]);
 });
 
 test("저장된 줄의 이름을 지웠다 되돌리면 바꿔 둔 가격도 돌아오고, 이름만 지우면 빈 줄로 버리지 않는다", () => {
@@ -191,11 +248,16 @@ test("옵션 가져오기 - ID 를 떼고 비활성 옵션 상품은 뺀다", ()
   const [copied] = setsOf(sets, true);
   assert.equal("productOptionSetId" in copied, false);
   assert.equal(copied.options.length, 1);
+  // 같은 상품을 두 줄 넣고 둘 다 가져와도 열쇠가 겹치지 않는다
+  const [again] = setsOf(sets, true);
+  assert.notEqual(again.key, copied.key);
+  assert.notEqual(again.options[0].key, copied.options[0].key);
+  assert.equal(copied.options[0].isPriceFollowed, false);
   assert.equal(retiredCountOf(sets), 1);
 });
 
 test("검사 - 걸린 칸", () => {
-  assert.deepEqual(Object.keys(problemsOf(emptyForm())), ["name", "price", "description"]);
+  assert.deepEqual(Object.keys(problemsOf(emptyForm())), ["name", "price"]);
   const ok: ProductForm = { ...emptyForm(), name: "a", price: "0", description: "b" };
   assert.deepEqual(problemsOf(ok), {});
   assert.deepEqual(Object.keys(problemsOf({ ...ok, productType: "SET" })), ["components"]);
@@ -204,6 +266,10 @@ test("검사 - 걸린 칸", () => {
   // 영업 점포를 빼서 폐점 점포만 남기는 것은 api 가 400 이다 - 처음부터 폐점 점포뿐일 때만 비워 둘 수 있다
   const [open, closed] = [{ storeStatusCode: "OPERATING" }, { storeStatusCode: "CLOSED" }];
   assert.deepEqual([isClosedOnly([closed]), isClosedOnly([open, closed]), isClosedOnly([])], [true, false, false]);
+  // 상품소개는 선택이고 앞뒤 공백을 뺀 50자까지
+  for (const description of ["", "  ", "가".repeat(50), ` ${"가".repeat(50)} `]) assert.deepEqual(problemsOf({ ...ok, description }), {});
+  assert.equal(bodyOf({ ...ok, description: "  " }).description, null);
+  assert.equal(formOf(detail({ description: null })).description, "");
   assert.equal(problemsOf({ ...ok, description: "가".repeat(51) }).description, "상품소개는 50자까지 입력할 수 있습니다.");
 });
 
@@ -262,8 +328,31 @@ test("미리보기 - 하나만 고르는 묶음은 다른 옵션을 비운다", 
   assert.deepEqual(changeCount({}, set, set.options[1], 1), { a: 0, b: 1 });
 });
 
+test("미리보기 - 세트 공통과 연결 상품을 모두 더하고, 끈 묶음 · 비활성 옵션은 뺀다", () => {
+  const form = formOf(detail({ standardPriceAmount: 4000 }));
+  form.optionSets = [
+    { ...emptySet(), name: "컵", options: [option({ key: "a", name: "A", price: "500", isDefault: true }), option({ key: "b", name: "B", price: "300" })] },
+    { ...emptySet(), name: "끔", isActive: false, options: [option({ key: "c", name: "C", price: "900", isDefault: true })] },
+  ];
+  const retired = setsOf([setDto(1, [optionDto({ isOptionProductActive: false })])])[0].options[0];
+  form.components = [
+    { ...form.components[0], optionSets: [{ ...emptySet(), name: "추가", options: [option({ key: "x", name: "샷", price: "500" }), retired] }] },
+    { ...form.components[0], key: "second", optionSets: [] },
+  ];
+  const product = previewOf(form, []);
+  assert.deepEqual(product.groups.flatMap((g) => g.sets.map((s) => s.options.map((o) => o.name))), [["A", "B"], ["샷"]]);
+  assert.equal(totalOf(product, {}), 4500);
+  assert.equal(totalOf(product, changeCount({}, product.groups[0].sets[0], product.groups[0].sets[0].options[1], 1)), 4300);
+  assert.equal(totalOf(product, { x: 1 }), 5000);
+});
+
 test("이미지만 실패한 안내", () => {
-  assert.match(imageFailureText("503") ?? "", /저장소/);
-  assert.match(imageFailureText("409") ?? "", /이미지만 다시/);
+  assert.match(imageFailureText("put-503") ?? "", /저장하지 못했습니다.*이미지만 다시/);
+  assert.match(imageFailureText("put-400") ?? "", /다른 파일/);
+  assert.match(imageFailureText("put-error") ?? "", /확인하지 못했습니다.*다르면/);
+  // 빼기가 실패했는데 다시 올리라고 하지 않는다
+  assert.match(imageFailureText("delete-503") ?? "", /다시 빼/);
+  assert.match(imageFailureText("delete-error") ?? "", /남아 있으면/);
+  assert.equal(imageFailureText("x"), null);
   assert.equal(imageFailureText(undefined), null);
 });

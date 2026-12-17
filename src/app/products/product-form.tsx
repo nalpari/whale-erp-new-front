@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button, FieldMessage, HelpTip, NoticeBand, Radio, RoundBox, Select, Textarea, TextField, useAction, useToast } from "@/components/common";
 import { FieldBox, unknownResult } from "@/components/base-info/parts";
@@ -33,8 +33,10 @@ import {
   formOf,
   isBlank,
   isClosedOnly,
+  isSameButOptionProducts,
   NAME_MAX,
   problemsOf,
+  syncOptions,
   TRANSLATED_NAME_MAX,
   type BadgeRef,
   type OptionSetForm,
@@ -42,7 +44,7 @@ import {
   type ProductForm,
 } from "./product-form-model";
 import { useBpPath } from "./product-parts";
-import { withBack } from "./products-query";
+import { isGoneMessage, withBack } from "./products-query";
 import { SetComposer } from "./set-composer";
 import { TargetStoresField } from "./target-stores";
 
@@ -70,7 +72,6 @@ export function ProductFormView({
   const at = useBpPath();
   const toast = useToast();
   const can = usePagePermission();
-  const { choices, watch } = useFreshChoices(loaded);
   const canOpenBadges = useCanOpen("/product-badges");
   const canOpenOptions = useCanOpen("/option-products");
   const create = useAction(createProductAction, { kind: "create" });
@@ -79,6 +80,7 @@ export function ProductFormView({
   const deleteImage = useAction(deleteProductImageAction, { text: "목록 이미지를 저장하는 중입니다." });
 
   const [form, setForm] = useState<ProductForm>(() => (product ? formOf(product) : emptyForm()));
+  const { choices, seenBadges, updatedAt, watch } = useFresh(loaded, product, (optionProducts) => setForm((prev) => syncOptions(prev, optionProducts)));
   const [errors, setErrors] = useState<ProductErrors>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
@@ -94,7 +96,7 @@ export function ProductFormView({
   const closedStores = product?.stores.filter((s) => s.storeStatusCode === CLOSED) ?? [];
   // 활성 뱃지 + 이미 단 비활성 뱃지(빼기만 된다). 폼을 연 뒤 비활성이 된 뱃지도 고른 것이면 남겨야 뺄 수 있다
   const badges: BadgeRef[] = choices.badges.map((b) => ({ ...b, isActive: true }));
-  for (const b of [...(product?.badges ?? []), ...loaded.badges]) if (!badges.some((x) => x.productBadgeId === b.productBadgeId)) badges.push({ ...b, isActive: false });
+  for (const b of [...(product?.badges ?? []), ...seenBadges]) if (!badges.some((x) => x.productBadgeId === b.productBadgeId)) badges.push({ ...b, isActive: false });
   const categories = categoryOptionsOf(choices.categories);
   const parent = categories.find((c) => String(c.categoryId) === picking.parent);
   const isSet = form.productType === "SET";
@@ -188,8 +190,8 @@ export function ProductFormView({
     };
     let id: number;
     if (product) {
-      const result = await update(product.productId, { ...bodyOf(next), updatedAt: product.updatedAt }).catch(unknownResult("저장"));
-      if (!result.ok && result.status === 404) {
+      const result = await update(product.productId, { ...bodyOf(next), updatedAt: updatedAt ?? product.updatedAt }).catch(unknownResult("저장"));
+      if (!result.ok && result.status === 404 && isGoneMessage(result.message)) {
         toast("이미 지워진 상품입니다.");
         return router.push(at(backHref));
       }
@@ -206,31 +208,32 @@ export function ProductFormView({
       id = result.productId;
     }
     // 상품은 저장됐다 - 이미지가 실패해도 다시 등록하지 않고, 상세로 가서 이미지만 다시 올리게 안내한다
-    const failed = await saveImage(id);
+    // 저장됐다는 것은 먼저 알린다 - 이미지를 올리다 로그인이 만료되면 여기서 멈춰, 저장되지 않은 줄 알고 또 등록할 수 있다
     toast("saved");
+    const failed = await saveImage(id);
     router.push(at(withBack(`/products/${id}${failed ? `?imageFailed=${failed}` : ""}`, backHref)));
   };
 
-  /** 목록 이미지 저장. 실패하면 HTTP 상태나 error(결과를 모름)를 돌려준다 */
+  /** 목록 이미지 저장. 실패하면 한 일과 HTTP 상태(모르면 error)를 돌려준다(imageFailureText) */
   const saveImage = async (id: number): Promise<string | null> => {
     if (!image.file && !(image.removed && product?.image)) return null;
     const data = new FormData();
     if (image.file) data.append("file", image.file, image.file.name);
     const result = await (image.file ? putImage(id, data) : deleteImage(id)).catch(unknownResult("목록 이미지 저장"));
     if (result.ok) return null;
-    return "unreached" in result ? "error" : String(result.status ?? "error");
+    return `${image.file ? "put" : "delete"}-${result.status ?? "error"}`;
   };
 
   // ---------- 입력 진행 ----------
-  const basicLeft = [form.name.trim(), form.price, form.description.trim()].filter((v) => !v).length;
-  const need = isSet ? 4 : 3;
-  const got = 3 - basicLeft + (isSet && form.components.length ? 1 : 0);
+  const basicLeft = [form.name.trim(), form.price].filter((v) => !v).length;
+  const need = isSet ? 3 : 2;
+  const got = 2 - basicLeft + (isSet && form.components.length ? 1 : 0);
   const allSets = bundles.flatMap((b) => b.sets);
   const optionCount = allSets.reduce((n, s) => n + s.options.filter((o) => !isBlank(o)).length, 0);
   const storeText = form.isAllStores ? "전체" : `${(form.stores.length + closedStores.length).toLocaleString("ko-KR")}개점`;
   const progress: { href: string; label: string; text: string; isMissing?: boolean }[] = [
     { href: "#product-type", label: "상품 종류", text: enums.types.find((t) => t.value === form.productType)?.label ?? form.productType },
-    { href: "#product-basic", label: "기본 정보", text: basicLeft ? `필수 ${3 - basicLeft} / 3` : "완료", isMissing: basicLeft > 0 },
+    { href: "#product-basic", label: "기본 정보", text: basicLeft ? `필수 ${2 - basicLeft} / 2` : "완료", isMissing: basicLeft > 0 },
     ...(isSet ? [{ href: "#product-set", label: "세트 구성", text: form.components.length ? `상품 ${form.components.length}개` : "1개 이상 필요", isMissing: !form.components.length }] : []),
     { href: "#product-options", label: "옵션", text: allSets.length ? `묶음 ${allSets.length} · 옵션 ${optionCount}` : "없음 (선택)" },
     { href: "#product-stores", label: "대상 점포", text: storeText },
@@ -341,7 +344,7 @@ export function ProductFormView({
                 </div>
               </FieldBox>
             </div>
-            <FieldBox id="field-description" label="상품소개" required aside={<Count length={form.description.length} max={DESCRIPTION_MAX} />}>
+            <FieldBox id="field-description" label="상품소개" aside={<Count length={form.description.length} max={DESCRIPTION_MAX} />}>
               <Textarea {...describe("description")} rows={3} placeholder="상품소개" maxLength={DESCRIPTION_MAX} value={form.description} onChange={(e) => change({ description: e.target.value }, "description")} />
               {message("description")}
             </FieldBox>
@@ -409,13 +412,14 @@ export function ProductFormView({
               <SetComposer
                 selfId={product?.productId}
                 components={form.components}
-                error={errors.components}
+                errors={errors}
                 onAdd={(component) => change((prev) => ({ components: [...prev.components, component] }), "components")}
+                onAsk={(key, ask) => change((prev) => ({ components: prev.components.map((c) => (c.key === key ? { ...c, ask } : c)) }), `ask:${key}`)}
                 onImport={(key, sets) => {
-                  change((prev) => ({ components: prev.components.map((c) => (c.key === key ? { ...c, optionSets: [...c.optionSets, ...sets] } : c)) }));
+                  change((prev) => ({ components: prev.components.map((c) => (c.key === key ? { ...c, ask: undefined, optionSets: [...c.optionSets, ...sets] } : c)) }), `ask:${key}`);
                   setBundle(key);
                 }}
-                onRemove={(key) => change((prev) => ({ components: prev.components.filter((c) => c.key !== key) }))}
+                onRemove={(key) => change((prev) => ({ components: prev.components.filter((c) => c.key !== key) }), `ask:${key}`)}
                 onOpenOptions={(key) => {
                   setBundle(key);
                   document.getElementById("product-options")?.scrollIntoView({ block: "start" });
@@ -495,32 +499,46 @@ export function ProductFormView({
 }
 
 /**
- * 상품 뱃지 관리 · 옵션 상품 관리는 새 탭으로 연다 - 같은 탭으로 옮기면 쓰던 값을 모두 잃는다. 그 탭에서 돌아오면 뱃지 · 옵션 선택지만 새로 받는다.
- * router.refresh() 는 쓰지 않는다 - 상세의 updatedAt 까지 새로 받아, 다른 관리자가 먼저 고친 것을 모르고 덮어쓰게 된다.
+ * 상품 뱃지 관리 · 옵션 상품 관리는 새 탭으로 연다 - 같은 탭으로 옮기면 쓰던 값을 모두 잃는다. 그 탭에서 돌아오면 뱃지 · 옵션 선택지를 새로 받고,
+ * 이미 넣은 옵션 줄도 새 값에 맞춘다(onOptions). 수정이면 상세도 받아, 옵션 상품에서 온 값만 바뀌었을 때 새 updatedAt 으로 저장한다
+ * (isSameButOptionProducts). router.refresh() 는 쓰지 않는다 - 다른 관리자가 먼저 고친 것을 모르고 덮어쓰게 된다.
  */
-function useFreshChoices(loaded: ProductChoices) {
+function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, onOptions: (optionProducts: ProductChoices["optionProducts"]) => void) {
   const [fresh, setFresh] = useState<Pick<ProductChoices, "badges" | "optionProducts"> | null>(null);
+  // 한 번이라도 받은 뱃지 - 고른 뒤 비활성 · 삭제돼 선택지에서 빠져도 폼에서 뺄 수 있게 남긴다
+  const [seenBadges, setSeenBadges] = useState(loaded.badges);
+  const [updatedAt, setUpdatedAt] = useState(product?.updatedAt);
   const [isWatching, setIsWatching] = useState(false);
   const toast = useToast();
+  const apply = useEffectEvent(({ badges, optionProducts }: ProductChoices, detail: ProductDetail | undefined) => {
+    setFresh({ badges, optionProducts });
+    setSeenBadges((prev) => [...badges, ...prev.filter((b) => !badges.some((x) => x.productBadgeId === b.productBadgeId))]);
+    onOptions(optionProducts);
+    if (product && detail && isSameButOptionProducts(product, detail)) setUpdatedAt(detail.updatedAt);
+  });
+  const productId = product?.productId;
   useEffect(() => {
     if (!isWatching) return;
     let alive = true;
-    const handleFocus = () =>
-      bff<ProductChoices>("/products/choices").then(
-        ({ badges, optionProducts }) => alive && setFresh({ badges, optionProducts }),
-        (e: unknown) => {
-          if (!alive || isSessionExpired(e)) return;
-          console.error("상품 선택지 다시 받기 실패", e);
-          toast("새로 등록한 뱃지 · 옵션을 불러오지 못했습니다. 다른 창에 다녀오면 다시 불러옵니다.");
-        },
-      );
+    const handleFocus = async () => {
+      try {
+        // 상세를 먼저 받는다 - 나중에 받으면 선택지를 받은 뒤 바뀐 가격을 화면이 모른 채 저장한다
+        const detail = productId === undefined ? undefined : await bff<ProductDetail>(`/products/${productId}`);
+        const next = await bff<ProductChoices>("/products/choices");
+        if (alive) apply(next, detail);
+      } catch (e) {
+        if (!alive || isSessionExpired(e)) return;
+        console.error("상품 선택지 다시 받기 실패", e);
+        toast("바뀐 뱃지 · 옵션을 불러오지 못했습니다. 다른 창에 다녀오면 다시 불러옵니다.");
+      }
+    };
     window.addEventListener("focus", handleFocus);
     return () => {
       alive = false;
       window.removeEventListener("focus", handleFocus);
     };
-  }, [isWatching, toast]);
-  return { choices: fresh ? { ...loaded, ...fresh } : loaded, watch: () => setIsWatching(true) };
+  }, [isWatching, productId, toast]);
+  return { choices: fresh ? { ...loaded, ...fresh } : loaded, seenBadges, updatedAt, watch: () => setIsWatching(true) };
 }
 
 const Count = ({ length, max }: { length: number; max: number }) => (

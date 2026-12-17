@@ -5118,7 +5118,7 @@ export interface paths {
         };
         /** 상세 — 수정 팝업 */
         get: operations["OptionProductsController_detail"];
-        /** 수정. 비활성으로 바꾸면 즐겨찾기에서도 빠진다. 추가 가격을 바꾸면 그 상품에서 따로 바꾸지 않은 옵션 줄에도 반영한다. */
+        /** 수정. 비활성으로 바꾸면 즐겨찾기에서도 빠진다. 추가 가격을 바꾸면 이 옵션을 쓰는 단위 상품 가운데 가격을 따로 바꾸지 않은 줄에도 반영한다. */
         put: operations["OptionProductsController_update"];
         post?: never;
         /** 삭제(지움 표시). 즐겨찾기에서도 빠진다. */
@@ -13708,13 +13708,15 @@ export interface components {
         };
         /** @enum {string} */
         PriceListType: "GENERAL" | "PROMOTION";
+        /**
+         * @description SCHEDULED 대기 · ONGOING 진행 중 · ENDED 종료. 일반은 null
+         * @enum {string}
+         */
+        PromotionStatus: "SCHEDULED" | "ONGOING" | "ENDED";
         PriceListOfProductListDto: {
             priceListType: components["schemas"]["PriceListType"];
-            /**
-             * @description SCHEDULED 대기 · ONGOING 진행 중 · ENDED 종료. 일반은 null
-             * @enum {string|null}
-             */
-            promotionStatus: "SCHEDULED" | "ONGOING" | "ENDED" | null;
+            /** @description SCHEDULED 대기 · ONGOING 진행 중 · ENDED 종료. 일반은 null */
+            promotionStatus: components["schemas"]["PromotionStatus"] | null;
             priceListId: number;
             name: string;
             /** @description 프로모션 기간 YYYY-MM-DD — 일반은 null */
@@ -13928,12 +13930,11 @@ export interface components {
         };
         ProductInPriceListDto: {
             priceListType: components["schemas"]["PriceListType"];
-            /**
-             * @description 프로모션 상태 — SCHEDULED 대기 · ONGOING 진행 중 · ENDED 종료. 일반은 null
-             * @enum {string|null}
-             */
-            promotionStatus: "SCHEDULED" | "ONGOING" | "ENDED" | null;
+            /** @description 프로모션 상태 — SCHEDULED 대기 · ONGOING 진행 중 · ENDED 종료. 일반은 null */
+            promotionStatus: components["schemas"]["PromotionStatus"] | null;
             priceListId: number;
+            /** @description 이 가격 리스트가 붙은 상품 리스트 — 표준 상품 리스트이면 productLists 에 없다 */
+            productListId: number;
             name: string;
             /** @description 프로모션 기간 YYYY-MM-DD — 일반은 null */
             startDate: string | null;
@@ -13951,7 +13952,8 @@ export interface components {
             nameJa: string | null;
             nameZhHans: string | null;
             nameZhHant: string | null;
-            description: string;
+            /** @description 상품소개 — 없으면 null */
+            description: string | null;
             standardPriceAmount: number;
             isActive: boolean;
             image: components["schemas"]["ProductImageDto"] | null;
@@ -14044,8 +14046,8 @@ export interface components {
             nameZhHans?: string | null;
             /** @description 중국어 번체 이름 */
             nameZhHant?: string | null;
-            /** @description 설명 1~200자 */
-            description: string;
+            /** @description 상품소개 — 선택, 50자까지. 빈 값은 null 로 저장한다 */
+            description?: string | null;
             taxType: components["schemas"]["ProductTaxType"];
             /** @description 표준가격(원) — 0 은 무료 */
             standardPriceAmount: number;
@@ -14059,7 +14061,7 @@ export interface components {
             optionSets: components["schemas"]["SaveProductOptionSetDto"][];
             /** @description true 면 표준 상품 리스트를 쓰는 모든 점포(storeIds 는 무시하고 고른 점포를 비운다), false 면 고른 점포만 */
             isAllStores: boolean;
-            /** @description 고른 점포 전부 — isAllStores 가 false 면 하나 이상. 폐점한 점포의 매핑은 보내지 않아도 남는다 */
+            /** @description 고른 점포 전부 — isAllStores 가 false 면 하나 이상(고른 점포가 모두 폐점했으면 비어도 된다). 폐점한 점포의 매핑은 보내지 않아도 남는다 */
             storeIds: number[];
         };
         CreateProductResponseDto: {
@@ -14080,8 +14082,8 @@ export interface components {
             nameZhHans?: string | null;
             /** @description 중국어 번체 이름 */
             nameZhHant?: string | null;
-            /** @description 설명 1~200자 */
-            description: string;
+            /** @description 상품소개 — 선택, 50자까지. 빈 값은 null 로 저장한다 */
+            description?: string | null;
             taxType: components["schemas"]["ProductTaxType"];
             /** @description 상세에서 받은 updatedAt 그대로 — 그 사이 다른 관리자가 고쳤으면 409 */
             updatedAt: string;
@@ -14097,7 +14099,7 @@ export interface components {
             optionSets: components["schemas"]["SaveProductOptionSetDto"][];
             /** @description true 면 표준 상품 리스트를 쓰는 모든 점포(storeIds 는 무시하고 고른 점포를 비운다), false 면 고른 점포만 */
             isAllStores: boolean;
-            /** @description 고른 점포 전부 — isAllStores 가 false 면 하나 이상. 폐점한 점포의 매핑은 보내지 않아도 남는다 */
+            /** @description 고른 점포 전부 — isAllStores 가 false 면 하나 이상(고른 점포가 모두 폐점했으면 비어도 된다). 폐점한 점포의 매핑은 보내지 않아도 남는다 */
             storeIds: number[];
         };
         UpdateProductStoresDto: {
@@ -14105,7 +14107,7 @@ export interface components {
             updatedAt: string;
             /** @description true 면 표준 상품 리스트를 쓰는 모든 점포(storeIds 는 무시하고 고른 점포를 비운다), false 면 고른 점포만 */
             isAllStores: boolean;
-            /** @description 고른 점포 전부 — isAllStores 가 false 면 하나 이상. 폐점한 점포의 매핑은 보내지 않아도 남는다 */
+            /** @description 고른 점포 전부 — isAllStores 가 false 면 하나 이상(고른 점포가 모두 폐점했으면 비어도 된다). 폐점한 점포의 매핑은 보내지 않아도 남는다 */
             storeIds: number[];
         };
         ProductImageResponseDto: {
@@ -30095,6 +30097,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_create: {
@@ -30151,6 +30160,13 @@ export interface operations {
                     "application/json": components["schemas"]["OptionProductConflictResponseDto"];
                 };
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_favorites: {
@@ -30189,6 +30205,13 @@ export interface operations {
             };
             /** @description 없거나 지운 옵션 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30248,6 +30271,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_nameAvailability: {
@@ -30294,6 +30324,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_detail: {
@@ -30334,6 +30371,13 @@ export interface operations {
             };
             /** @description 없거나 지운 옵션 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30397,6 +30441,13 @@ export interface operations {
                     "application/json": components["schemas"]["OptionProductConflictResponseDto"];
                 };
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_remove: {
@@ -30447,6 +30498,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_changeActive: {
@@ -30491,6 +30549,13 @@ export interface operations {
             };
             /** @description 없거나 지운 옵션 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30548,6 +30613,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_removeFavorite: {
@@ -30588,6 +30660,13 @@ export interface operations {
             };
             /** @description 없거나 지운 옵션 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30640,6 +30719,13 @@ export interface operations {
             };
             /** @description 없거나 지운 상품 뱃지 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30701,6 +30787,13 @@ export interface operations {
                     "application/json": components["schemas"]["ProductBadgeConflictResponseDto"];
                 };
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductBadgesController_detail: {
@@ -30741,6 +30834,13 @@ export interface operations {
             };
             /** @description 없거나 지운 상품 뱃지 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30804,6 +30904,13 @@ export interface operations {
                     "application/json": components["schemas"]["ProductBadgeConflictResponseDto"];
                 };
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductBadgesController_remove: {
@@ -30842,6 +30949,20 @@ export interface operations {
             };
             /** @description 없거나 지운 상품 뱃지 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 뱃지를 단 상품이 있음 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30891,6 +31012,13 @@ export interface operations {
             };
             /** @description 없거나 지운 상품 뱃지 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30948,6 +31076,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductListsController_create: {
@@ -30995,6 +31130,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductListsController_detail: {
@@ -31035,6 +31177,13 @@ export interface operations {
             };
             /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31096,6 +31245,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductListsController_remove: {
@@ -31146,11 +31302,21 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductListsController_changeActive: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
             header?: {
                 /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
                 "X-Bp-Code-Id"?: string;
@@ -31195,11 +31361,28 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductListsController_addProduct: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
             header?: {
                 /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
                 "X-Bp-Code-Id"?: string;
@@ -31236,6 +31419,20 @@ export interface operations {
             };
             /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31245,7 +31442,10 @@ export interface operations {
     };
     ProductListsController_removeProduct: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
             header?: {
                 /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
                 "X-Bp-Code-Id"?: string;
@@ -31282,6 +31482,20 @@ export interface operations {
             };
             /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31343,6 +31557,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductsController_list: {
@@ -31352,7 +31573,7 @@ export interface operations {
                 productType?: components["schemas"]["ProductType"];
                 /** @description 표준 카테고리의 분류 ID — 그 분류나 그 아래 분류에 배정된 상품. 미사용 분류의 배정은 세지 않는다 */
                 categoryId?: number;
-                /** @description true 면 미배정만 — 표준 카테고리가 없거나 배정된 분류가 모두 미사용인 상품 */
+                /** @description true 면 미배정만 — 표준 카테고리에 배정이 없거나 배정된 분류가 모두 미사용인 상품 */
                 unassignedOnly?: boolean;
                 /** @description 찾는 글자 — 공백 · 대소문자를 무시하고 들어 있으면 나온다 */
                 keyword?: string;
@@ -31396,6 +31617,13 @@ export interface operations {
             };
             /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31455,6 +31683,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductsController_choices: {
@@ -31493,6 +31728,13 @@ export interface operations {
             };
             /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31538,6 +31780,13 @@ export interface operations {
             };
             /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31599,6 +31848,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductsController_remove: {
@@ -31649,11 +31905,21 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductsController_changeActive: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
             header?: {
                 /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
                 "X-Bp-Code-Id"?: string;
@@ -31693,6 +31959,20 @@ export interface operations {
             };
             /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -31754,11 +32034,21 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductsController_putImage: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
             header?: {
                 /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
                 "X-Bp-Code-Id"?: string;
@@ -31806,7 +32096,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 첨부파일 저장소가 설정되지 않았거나 올리기에 실패함 */
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 첨부파일 저장소가 설정되지 않았거나 올리기에 실패함 · 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -31817,7 +32114,10 @@ export interface operations {
     };
     ProductsController_removeImage: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
             header?: {
                 /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
                 "X-Bp-Code-Id"?: string;
@@ -31853,6 +32153,20 @@ export interface operations {
             };
             /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

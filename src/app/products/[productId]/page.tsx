@@ -20,6 +20,6 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
         <NoticeBand title={product.denied} />
       </ProductFrame>
     );
-  const [types, taxTypes, priceListTypes] = await Promise.all([getEnum("ProductType"), getEnum("ProductTaxType"), getEnum("PriceListType")]);
-  return <ProductDetailView product={product} enums={{ types, taxTypes, priceListTypes }} backHref={backHrefOf(search.back, PATH)} imageFailed={imageFailureText(search.imageFailed)} />;
+  const [types, taxTypes, priceListTypes, promotionStatuses] = await Promise.all([getEnum("ProductType"), getEnum("ProductTaxType"), getEnum("PriceListType"), getEnum("PromotionStatus")]);
+  return <ProductDetailView product={product} enums={{ types, taxTypes, priceListTypes, promotionStatuses }} backHref={backHrefOf(search.back, PATH)} imageFailed={imageFailureText(search.imageFailed)} />;
 }

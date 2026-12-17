@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import type { ActionFailure, ActionResult } from "@/lib/api";
+import { baseInfoFailure, failAndRefresh } from "@/lib/base-info-failure";
 import { isValidId } from "@/lib/base-info-list";
 import { changeProductListActive, createProductList, deleteProductList, renameProductList, setProductInList, updateProductListStores } from "@/lib/product-lists";
-import { saveFailure } from "../save-failure";
 
 // 상품 리스트 등록 · 이름 · 상태 · 담은 상품 · 적용 점포 · 삭제. 메뉴 권한과 값 검사는 api 가 한다 - server action 은 공개 엔드포인트라 id 범위만 다시 본다.
 
@@ -27,8 +27,14 @@ async function save(id: number, what: string, work: () => Promise<void>): Promis
     refresh();
     return { ok: true };
   } catch (error) {
-    return saveFailure(error, what, { ...FEATURE, productListId: id });
+    return baseInfoFailure(error, what, { ...FEATURE, productListId: id });
   }
+}
+
+/** 상세에서 바로 하는 저장 - 실패하면 지금 값을 다시 받는다 */
+async function saveInPlace(id: number, what: string, work: () => Promise<void>): Promise<ActionResult> {
+  const result = await save(id, what, work);
+  return result.ok ? result : failAndRefresh(result, what, refresh);
 }
 
 export async function createProductListAction(name: string): Promise<ActionResult<{ productListId: number }>> {
@@ -37,7 +43,7 @@ export async function createProductListAction(name: string): Promise<ActionResul
     refresh();
     return { ok: true, productListId };
   } catch (error) {
-    return saveFailure(error, "등록", FEATURE);
+    return baseInfoFailure(error, "등록", FEATURE);
   }
 }
 
@@ -46,16 +52,16 @@ export async function renameProductListAction(id: number, name: string, updatedA
 }
 
 export async function changeProductListActiveAction(id: number, isActive: boolean): Promise<ActionResult> {
-  return save(id, "상태 변경", () => changeProductListActive(id, isActive));
+  return saveInPlace(id, "상태 변경", () => changeProductListActive(id, isActive));
 }
 
 export async function setProductInListAction(id: number, productId: number, isIncluded: boolean): Promise<ActionResult> {
   if (!isValidId(productId)) return { ok: false, status: 404, message: "상품을 찾을 수 없습니다.", messages: ["상품을 찾을 수 없습니다."] };
-  return save(id, isIncluded ? "상품 넣기" : "상품 빼기", () => setProductInList(id, productId, isIncluded));
+  return saveInPlace(id, isIncluded ? "상품 넣기" : "상품 빼기", () => setProductInList(id, productId, isIncluded));
 }
 
 export async function updateProductListStoresAction(id: number, storeIds: number[], updatedAt: string): Promise<ActionResult> {
-  return save(id, "적용 점포 저장", () => updateProductListStores(id, { storeIds, updatedAt }));
+  return saveInPlace(id, "적용 점포 저장", () => updateProductListStores(id, { storeIds, updatedAt }));
 }
 
 /** 삭제 - 화면은 새로 받지 않는다. 지운 상세가 다시 그려지면 찾을 수 없음이 되므로 부르는 쪽이 목록으로 옮긴다 */
@@ -65,6 +71,6 @@ export async function deleteProductListAction(id: number): Promise<ActionResult>
     await deleteProductList(id);
     return { ok: true };
   } catch (error) {
-    return saveFailure(error, "삭제", { ...FEATURE, productListId: id });
+    return baseInfoFailure(error, "삭제", { ...FEATURE, productListId: id });
   }
 }

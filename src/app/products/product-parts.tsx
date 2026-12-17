@@ -10,9 +10,10 @@ import { useCurrentBp, usePagePermission } from "@/components/site/session-gate"
 import { StoreTypeTag } from "@/components/site/store-type-tag";
 import type { ActionResult } from "@/lib/action-failure";
 import { bpPath } from "@/lib/bp-path";
-import type { ProductCategory, ProductStore, ProductTabCounts } from "@/lib/products";
+import { labelOf, type EnumValue } from "@/lib/enums";
+import type { ProductCategory, ProductDetail, ProductStore, ProductTabCounts } from "@/lib/products";
 import { categoryLabel, CLOSED } from "./product-form-model";
-import { LISTS_PATH, PATH } from "./products-query";
+import { isGoneMessage, LISTS_PATH, PATH } from "./products-query";
 
 // 상품 정보 관리 화면들이 함께 쓰는 조각 - 탭 · 배지 · 썸네일 · 상세 머리. 데모 docs/demo/src/master-parts.mjs · master-product-parts.mjs.
 
@@ -238,7 +239,7 @@ export function DeleteControl({ title, gone, blockedReason, listHref, onDelete, 
     startTransition(async () => {
       setFailed("");
       const result = await onDelete().catch(unknownResult("삭제"));
-      if (result.ok || result.status === 404) {
+      if (result.ok || (result.status === 404 && isGoneMessage(result.message))) {
         setAsking(false);
         toast(result.ok ? "deleted" : gone);
         router.push(at(listHref));
@@ -277,14 +278,12 @@ export function ProductPermission({ action, children }: { action: "create" | "up
   return usePagePermission()[action] ? children : <NoticeBand title={`상품을 ${action === "create" ? "등록" : "수정"}할 권한이 없습니다.`} />;
 }
 
-/** 프로모션 가격 리스트의 진행 상태 - enum 으로 주지 않는 값이라 화면이 이름을 둔다 */
-const PROMOTION_STATUS = { SCHEDULED: "대기", ONGOING: "진행 중", ENDED: "종료" } as const;
-/** 프로모션의 상태와 기간. 일반 가격 리스트는 늘 쓰는 것이라 「-」 */
-export function PromotionText({ status, startDate, endDate }: { status: keyof typeof PROMOTION_STATUS | null; startDate: string | null; endDate: string | null }) {
+/** 프로모션의 상태와 기간. statuses 는 api enum PromotionStatus. 일반 가격 리스트는 늘 쓰는 것이라 「-」 */
+export function PromotionText({ statuses, status, startDate, endDate }: { statuses: EnumValue[]; status: ProductDetail["priceLists"][number]["promotionStatus"]; startDate: string | null; endDate: string | null }) {
   if (!status) return <Nil />;
   return (
     <span className="inline-flex items-center gap-[6px]">
-      <Badge tone={status === "ONGOING" ? "on" : "closed"}>{PROMOTION_STATUS[status]}</Badge>
+      <Badge tone={status === "ONGOING" ? "on" : "closed"}>{labelOf(statuses, status)}</Badge>
       <span>
         {startDate} ~ {endDate}
       </span>
