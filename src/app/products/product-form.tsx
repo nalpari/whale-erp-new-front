@@ -593,7 +593,7 @@ function useFresh(
         onOptions(optionProducts);
         setSeenCategoryNames((prev) => ({ ...prev, ...namesOf(detail), ...categoryNamesOf(categories) }));
         if (saved && detail && isSameToSave(saved, detail)) {
-          const [before, after] = [saved, detail].map((d) => d.categories.map((c) => c.categoryId));
+          const [before, after] = [saved, detail].map((d) => d.categories.map((c) => c.categoryId).sort((a, b) => a - b)); // 순서는 api 가 카테고리 화면 순서로 다시 정렬해 내려오므로 집합으로 견준다
           if (before.join() !== after.join()) onCategories(before, after);
           setUpdatedAt(detail.updatedAt);
           setSaved(detail);
