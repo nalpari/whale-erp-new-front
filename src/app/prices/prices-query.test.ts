@@ -2,10 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   backHrefOf,
+  DEFAULT_HISTORIES_QUERY,
+  DEFAULT_LISTS_QUERY,
   historiesApiSearch,
   historiesHref,
   idOf,
   isDate,
+  isHistoriesFiltered,
+  isHistoriesSkipped,
   isListsEmptied,
   isOn,
   isPeriodReversed,
@@ -78,4 +82,35 @@ test("쪽 옮기기 · 돌아갈 주소 · 주소 id", () => {
   assert.equal(idOf("0"), null);
   assert.equal(idOf("abc"), null);
   assert.equal(idOf("99999999999"), null);
+});
+
+test("돌아갈 주소 - 다른 곳으로 보내려는 값은 모두 그 유형 목록", () => {
+  for (const raw of ["//evil.com", "/\\evil.com", "/prices/histories/../../x", "/prices?a#//evil", "", "/pricesx?a=1", "https://evil.com/prices?a"]) assert.equal(backHrefOf(raw, "GENERAL"), "/prices", raw);
+  assert.equal(backHrefOf(["/prices?page=2", "//evil"], "GENERAL"), "/prices?page=2");
+});
+
+test("withBack - 이미 ? 가 있는 주소에는 & 로 붙이고, 꺼낸 값을 backHrefOf 에 넣으면 원래 목록 주소다", () => {
+  const href = withBack("/prices/new?type=promotion", "/prices/promotions?page=2&status=ONGOING");
+  assert.ok(href.startsWith("/prices/new?type=promotion&back="));
+  const back = new URL(href, "http://x").searchParams.get("back") ?? undefined;
+  assert.equal(backHrefOf(back, "PROMOTION"), "/prices/promotions?page=2&status=ONGOING");
+  assert.equal(withBack("/prices/new?type=promotion", "/prices/promotions"), "/prices/new?type=promotion");
+});
+
+test("모두 끈 체크 - api 쿼리 함수는 멈추고(전체가 나오지 않게), 이력은 부르지 않을 조건으로 본다", () => {
+  assert.throws(() => listsApiSearch("PROMOTION", { ...DEFAULT_LISTS_QUERY, statuses: [] }));
+  assert.throws(() => historiesApiSearch({ ...DEFAULT_HISTORIES_QUERY, priceKinds: [] }));
+  assert.equal(isHistoriesSkipped({ ...DEFAULT_HISTORIES_QUERY, priceKinds: [] }), true);
+  assert.equal(isHistoriesSkipped({ ...DEFAULT_HISTORIES_QUERY, from: "2026-12-10", to: "2026-12-01" }), true);
+  assert.equal(isHistoriesSkipped(DEFAULT_HISTORIES_QUERY), false);
+  assert.equal(isHistoriesFiltered(DEFAULT_HISTORIES_QUERY), false);
+  assert.equal(isHistoriesFiltered({ ...DEFAULT_HISTORIES_QUERY, page: 3 }), false);
+  assert.equal(isHistoriesFiltered({ ...DEFAULT_HISTORIES_QUERY, priceKinds: ["GENERAL"] }), true);
+});
+
+test("빈 주소를 읽은 값은 기본값과 같고, 기본값의 주소는 조건 없는 목록이다", () => {
+  assert.deepEqual(parseListsQuery({}), DEFAULT_LISTS_QUERY);
+  assert.deepEqual(parseHistoriesQuery({}), DEFAULT_HISTORIES_QUERY);
+  assert.equal(listsHref("GENERAL", DEFAULT_LISTS_QUERY), "/prices");
+  assert.equal(historiesHref(DEFAULT_HISTORIES_QUERY), "/prices/histories");
 });

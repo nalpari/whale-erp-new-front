@@ -186,3 +186,31 @@ test("상세 응답의 줄 - enum 에 새로 생긴 부가서비스도 그대로
   assert.equal(r.base, 0);
   assert.deepEqual(r.services, { KIOSK: 100, DELIVERY: 5 });
 });
+
+test("무료(0원) 부가서비스 칸 - 빈 칸과 다르게 저장 · 비교한다(0 을 빈 칸으로 보면 무료로 정한 가격이 지워진다)", () => {
+  assert.deepEqual(changedItemsOf([row(1, 3000, { base: 2500 })], new Map([[1, { base: 2500, services: { KIOSK: 0 } }]]), true), [
+    { productId: 1, basePriceAmount: 2500, servicePrices: [{ serviceCode: "KIOSK", priceAmount: 0 }] },
+  ]);
+  assert.equal(changedCellCount(row(1, 3000, { base: 1 }), { base: 1, services: { KIOSK: 0 } }), 1);
+  assert.deepEqual(createItemsOf([row(1, 3000)], new Map([[1, { base: null, services: { POS: 0 } }]]), true), [
+    { productId: 1, basePriceAmount: null, servicePrices: [{ serviceCode: "POS", priceAmount: 0 }] },
+  ]);
+});
+
+test("부가서비스를 모두 비운 프로모션 저장은 빈 servicePrices 를 보낸다(빼면 api 가 옛 부가서비스 가격을 그대로 둔다)", () => {
+  assert.deepEqual(changedItemsOf([row(1, 3000, { base: 2500, services: { POS: 2400 } })], new Map([[1, { base: 2500, services: {} }]]), true), [
+    { productId: 1, basePriceAmount: 2500, servicePrices: [] },
+  ]);
+});
+
+test("나누기 경계 - 정확히 1,000개는 한 묶음, 1,001개는 1,000 · 1", () => {
+  const items = (n: number) => Array.from({ length: n }, (_, i) => i);
+  assert.deepEqual(chunksOf(items(1000)).map((c) => c.length), [1000]);
+  assert.deepEqual(chunksOf(items(1001)).map((c) => c.length), [1000, 1]);
+});
+
+test("기준가 - 일반 가격 리스트의 0원(무료)은 표준가격으로 바꾸지 않는다", () => {
+  const lists = [{ priceListId: 7, name: "기본가", prices: [{ productId: 1, basePriceAmount: 0 }] }];
+  assert.equal(basisOf(row(1, 3000), 7, lists), 0);
+  assert.equal(remarkOf(500, 0), null);
+});
