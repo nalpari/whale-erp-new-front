@@ -874,7 +874,7 @@ BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리
 |  | 중국어 간체 이름 | text | `name_zh_hans` | 선택 |
 |  | 중국어 번체 이름 | text | `name_zh_hant` | 선택 |
 |  | 일본어 이름 | text | `name_ja` | 선택 |
-|  | 상품소개 | text | `description` | 1~50자, 필수(2026-12-16 사용자 지정, 전 「설명」 1~200자 - api 의 CHECK `products_description_length` 는 아직 200자) |
+|  | 상품소개 | text | `description` | 선택, 50자까지. 비우면 null(2026-12-16 사용자 지정, 전 「설명」 필수 1~200자) |
 |  | 과세 구분 | enum | `tax_type` | `TAXABLE` 과세(가격에 VAT 포함) · `EXEMPT` 면세 · `NON_TAXABLE` 비과세. 기본 `TAXABLE` |
 |  | 표준가격 | int | `standard_price_amount` | 0 이상 원 단위 정수, 필수. 0 은 무료 |
 |  | 활성 여부 | bool | `is_active` | 처음 false(PL-13) |

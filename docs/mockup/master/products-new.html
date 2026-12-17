@@ -125,7 +125,7 @@
   </head>
   <body data-root="../" data-page="master" data-sub="master/products.html">
     <!-- 상품 등록 · 1팀 · 2차 (2026-11-27 사용자 지정)
-         기능은 단위 상품 등록(products-new.html)과 같다 — 상품 유형 · 상품명 · 분류 · 표준가격 · 과세 · 상품소개(최대 50자, 2026-12-16 사용자 지정, 전 「설명」 200자) · 상품 뱃지 · 다국어 · 이미지 · 비활성 저장 ·
+         기능은 단위 상품 등록(products-new.html)과 같다 — 상품 유형 · 상품명 · 분류 · 표준가격 · 과세 · 상품소개(선택, 최대 50자, 2026-12-16 사용자 지정, 전 「설명」 필수 200자) · 상품 뱃지 · 다국어 · 이미지 · 비활성 저장 ·
          세트 연결 상품(옵션 가져오기) · 옵션 SET(자동완성 옵션 · 추가 가격 · 수량입력 · 기본선택 · 사용) · 주문 화면 미리보기 · 대상 점포. 정책 근거도 같다(PL-10 ~ 15 · 44 ~ 48).
          바꾼 것은 입력 방식뿐이다.
          ① 위에서 아래로 번호 붙은 단계(상품 종류 → 기본 정보 → 세트 구성 → 옵션). 대상 점포는 비우면 전체 점포라 비워 둘 수 있어 번호 없이 맨 아래에 접어 둔다. 꼭 넣을 것만 펼쳐 두고 선택 항목은 「더 입력하기」로 접는다.
@@ -216,9 +216,8 @@
                     </div>
                   </div>
                   <div class="field">
-                    <label for="ez-desc">상품소개 <span class="req">*</span><span class="ez-count" data-count="ez-desc">0 / 50</span></label>
-                    <textarea class="textarea" id="ez-desc" rows="3" maxlength="50" placeholder="상품소개" data-req="상품소개를 입력해 주세요."></textarea>
-                    <span class="err" hidden></span>
+                    <label for="ez-desc">상품소개 <span class="ez-count" data-count="ez-desc">0 / 50</span></label>
+                    <textarea class="textarea" id="ez-desc" rows="3" maxlength="50" placeholder="상품소개"></textarea>
                   </div>
 
                   <details class="fold">
@@ -313,7 +312,7 @@
             <!-- 오른쪽 · 입력 진행 · 미리보기 · 저장 -->
             <aside class="ez__aside">
               <section class="panel">
-                <div class="panel__head"><h2 class="t-h2">입력 진행</h2><span class="badge badge--quiet" data-progress>0 / 3</span></div>
+                <div class="panel__head"><h2 class="t-h2">입력 진행</h2><span class="badge badge--quiet" data-progress>0 / 2</span></div>
                 <div class="panel__body" style="padding-top: 4px; padding-bottom: 8px">
                   <ul class="ez-check" data-check></ul>
                 </div>
@@ -746,19 +745,19 @@
           total();
         });
         function drawCheck() {
-          var req = ["#ez-name", "#ez-price", "#ez-desc"], done = req.filter(filled).length, ok2 = done === 3 && !($("#ez-c1").value && !catPicked()); /* 카테고리는 필수에서 뺐다(2026-12-10 회의) */
+          var req = ["#ez-name", "#ez-price"], done = req.filter(filled).length, ok2 = done === 2 && !($("#ez-c1").value && !catPicked()); /* 카테고리는 필수에서 뺐다(2026-12-10 회의) */
           var links = $$("[data-link]").length, sets = $$("[data-set]").length, opts = $$("[data-opt-name]").filter(function (i) { return i.value.trim(); }).length;
           var stores = ($("[data-spick-count]") || {}).textContent || "0개점";
           var rows = [
             ["#ez-s1", "상품 종류", '<em class="ok">' + (isSet() ? "세트 상품" : "단일 상품") + "</em>"],
-            ["#ez-s2", "기본 정보", '<em class="' + (ok2 ? "ok" : "bad") + '">' + (ok2 ? "완료" : "필수 " + done + " / 3") + "</em>"]
+            ["#ez-s2", "기본 정보", '<em class="' + (ok2 ? "ok" : "bad") + '">' + (ok2 ? "완료" : "필수 " + done + " / 2") + "</em>"]
           ];
           if (isSet()) rows.push(["#ez-s3", "세트 구성", '<em class="' + (links ? "ok" : "bad") + '">' + (links ? "상품 " + links + "개" : "1개 이상 필요") + "</em>"]);
           rows.push(["#ez-s4", "옵션", "<em" + (sets ? ' class="ok"' : "") + ">" + (sets ? "묶음 " + sets + " · 옵션 " + opts : "없음 (선택)") + "</em>"]);
           rows.push(["#ez-s5", "대상 점포", "<em" + (stores !== "0개점" ? ' class="ok"' : "") + ">" + (stores !== "0개점" ? stores : "전체") + "</em>"]);
           var sh = $("[data-store-hint]"); if (sh) sh.textContent = stores !== "0개점" ? stores + "에만 보임" : "전체 점포";
           $("[data-check]").innerHTML = rows.map(function (r) { return '<li><a href="' + r[0] + '"><b style="font-weight: 500">' + r[1] + "</b>" + r[2] + "</a></li>"; }).join("");
-          var need = isSet() ? 4 : 3, got = done + (isSet() && links ? 1 : 0);
+          var need = isSet() ? 3 : 2, got = done + (isSet() && links ? 1 : 0);
           $("[data-progress]").textContent = "필수 " + got + " / " + need;
           $('[data-step="2"]').classList.toggle("ez-step--done", ok2);
           $('[data-step="3"]').classList.toggle("ez-step--done", links > 0);
