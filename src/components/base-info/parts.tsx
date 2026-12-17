@@ -48,7 +48,7 @@ export function LinkTabs({ active, tabs }: { active: string; tabs: { key: string
 }
 
 /** 총 N 건 · 한 쪽 건수 · 표 · 쪽 이동 */
-export function ListBody<Q extends BaseInfoListQuery>({ query, total, navigate, children }: { query: Q; total: number; navigate: (next: Q) => void; children: ReactNode }) {
+export function ListBody<Q extends Pick<BaseInfoListQuery, "page" | "pageSize">>({ query, total, navigate, children }: { query: Q; total: number; navigate: (next: Q) => void; children: ReactNode }) {
   return (
     <>
       <ListToolbar total={total}>
