@@ -20,6 +20,7 @@ import {
   withBulk,
   type PriceCells,
   type PriceRow,
+  rebaseCells,
 } from "./price-model.ts";
 
 const row = (productId: number, standard: number, cells: Partial<PriceCells> = {}): PriceRow => ({
@@ -213,4 +214,13 @@ test("기준가 - 일반 가격 리스트의 0원(무료)은 표준가격으로 
   const lists = [{ priceListId: 7, name: "기본가", prices: [{ productId: 1, basePriceAmount: 0 }] }];
   assert.equal(basisOf(row(1, 3000), 7, lists), 0);
   assert.equal(remarkOf(500, 0), null);
+});
+
+test("rebaseCells - 손대지 않은 칸은 새로 받은 값을 따르고 고친 칸은 남긴다", () => {
+  const before = { base: 2500, services: { KIOSK: 2400, DELIVERY: 2600 } };
+  const after = { base: 2500, services: { KIOSK: 2200, TABLE_ORDER: 2100 } };
+  // 적용 가격만 고쳤다 - 키오스크 · 테이블오더는 남의 새 값, 남이 비운 배달은 비운다
+  assert.deepEqual(rebaseCells({ base: 2300, services: { KIOSK: 2400, DELIVERY: 2600 } }, before, after), { base: 2300, services: { KIOSK: 2200, TABLE_ORDER: 2100 } });
+  // 고친 칸(배달 비움 · 키오스크 2000)은 그대로
+  assert.deepEqual(rebaseCells({ base: 2500, services: { KIOSK: 2000 } }, before, after), { base: 2500, services: { KIOSK: 2000, TABLE_ORDER: 2100 } });
 });
