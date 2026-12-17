@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import { Button, FieldMessage, HelpTip, NoticeBand, Radio, RoundBox, Select, Textarea, TextField, useAction, useToast } from "@/components/common";
 import { FieldBox, unknownResult } from "@/components/base-info/parts";
 import { useCanOpen, usePagePermission } from "@/components/site/session-gate";
-import { bff, isSessionExpired } from "@/lib/bff";
+import { bff, BffError, isSessionExpired } from "@/lib/bff";
 import type { EnumValue } from "@/lib/enums";
 import type { ProductChoices, ProductDetail, ProductTaxType, ProductType } from "@/lib/products";
 import type { StoreImageFileType } from "@/lib/store-types";
@@ -80,7 +80,7 @@ export function ProductFormView({
   const deleteImage = useAction(deleteProductImageAction, { text: "목록 이미지를 저장하는 중입니다." });
 
   const [form, setForm] = useState<ProductForm>(() => (product ? formOf(product) : emptyForm()));
-  const { choices, seenBadges, updatedAt, watch, isStale, settle } = useFresh(loaded, product, (optionProducts) => setForm((prev) => syncOptions(prev, optionProducts)));
+  const { choices, seenBadges, updatedAt, watching, isStale, settle } = useFresh(loaded, product, (optionProducts) => setForm((prev) => syncOptions(prev, optionProducts)));
   const [errors, setErrors] = useState<ProductErrors>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
@@ -387,7 +387,7 @@ export function ProductFormView({
                       {form.badgeIds.length} / {BADGE_MAX}
                     </span>
                     {canOpenBadges && (
-                      <Link href={at("/product-badges")} target="_blank" rel="noopener" onClick={watch} className={SIDE_LINK}>
+                      <Link href={at("/product-badges")} target="_blank" rel="noopener" {...watching} className={SIDE_LINK}>
                         상품 뱃지 관리 ›
                       </Link>
                     )}
@@ -460,7 +460,7 @@ export function ProductFormView({
                   옵션 입력 방법
                 </button>
                 {canOpenOptions && (
-                  <Link href={at("/option-products")} target="_blank" rel="noopener" onClick={watch} className={SIDE_LINK}>
+                  <Link href={at("/option-products")} target="_blank" rel="noopener" {...watching} className={SIDE_LINK}>
                     옵션 상품 관리 ›
                   </Link>
                 )}
@@ -559,6 +559,11 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
         if (turn.current !== mine) return loading.current ?? !stale.current;
         loading.current = null;
         if (isSessionExpired(e)) return false;
+        // 그 사이 지워진 상품 - 저장을 막지 않는다. 저장이 404 를 받아 안내하고 목록으로 보낸다(handleSave)
+        if (e instanceof BffError && e.status === 404 && isGoneMessage(e.message)) {
+          stale.current = false;
+          return true;
+        }
         console.error("상품 선택지 다시 받기 실패", e);
         toast("바뀐 뱃지 · 옵션을 불러오지 못했습니다. 다른 창에 다녀오면 다시 불러옵니다.");
         return false;
@@ -585,7 +590,10 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
       window.removeEventListener("focus", listen);
     };
   }, [isWatching]);
-  return { choices: fresh ? { ...loaded, ...fresh } : loaded, seenBadges, updatedAt, watch: () => setIsWatching(true), isStale: () => stale.current, settle: () => loading.current ?? load() };
+  const watch = () => setIsWatching(true);
+  // 휠 클릭 · 우클릭 「새 탭에서 열기」는 click 이 아니다
+  const watching = { onClick: watch, onAuxClick: watch, onContextMenu: watch };
+  return { choices: fresh ? { ...loaded, ...fresh } : loaded, seenBadges, updatedAt, watching, isStale: () => stale.current, settle: () => loading.current ?? load() };
 }
 
 const Count = ({ length, max }: { length: number; max: number }) => (
