@@ -10,7 +10,9 @@ import { CLOSED, isClosedOnly } from "../product-form-model";
 import { TargetStoresField, type TargetStores } from "../target-stores";
 
 /** 상세의 [대상 점포 설정] - 상품의 다른 값은 건드리지 않고 대상 점포만 저장한다 */
-export function ProductStoresDialog({ product, open, onClose }: { product: ProductDetail; open: boolean; onClose: () => void }) {
+export function ProductStoresDialog({ product: loadedProduct, open, onClose }: { product: ProductDetail; open: boolean; onClose: () => void }) {
+  // 팝업을 연 때의 상세로 고정한다 - 열린 채 새 상세가 오면 점포는 옛 값인데 updatedAt 만 새 값이라 다른 관리자가 고친 것을 모르고 덮어쓴다
+  const [product] = useState(loadedProduct);
   const toast = useToast();
   const { markStale, close } = useRefreshOnClose(onClose);
   const save = useAction(updateProductStoresAction, { kind: "update" });

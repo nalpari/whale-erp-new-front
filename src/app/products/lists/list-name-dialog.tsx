@@ -11,7 +11,9 @@ import { ActiveBadge, useBpPath } from "../product-parts";
 import { createProductListAction, renameProductListAction } from "./actions";
 
 /** 상품 리스트 등록 · 이름 변경 팝업. list 가 없으면 등록이고, 만들면 그 상세로 간다 */
-export function ListNameDialog({ list, open, onClose }: { list?: Pick<ProductListDetail, "productListId" | "name" | "updatedAt">; open: boolean; onClose: () => void }) {
+export function ListNameDialog({ list: loadedList, open, onClose }: { list?: Pick<ProductListDetail, "productListId" | "name" | "updatedAt">; open: boolean; onClose: () => void }) {
+  // 팝업을 연 때의 상세로 고정한다 - 열린 채 새 상세가 오면 이름은 옛 값인데 updatedAt 만 새 값이라 다른 관리자가 고친 것을 모르고 덮어쓴다
+  const [list] = useState(loadedList);
   const id = useId();
   const router = useRouter();
   const at = useBpPath();
