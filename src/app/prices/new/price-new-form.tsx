@@ -1,0 +1,293 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { Button, ConfirmDialog, DateField, FailedBand, FieldMessage, FormGroup, RequiredMark, Select, TextField, useAction, useToast } from "@/components/common";
+import { unknownResult } from "@/components/base-info/parts";
+import { bff, BffError, isSessionExpired } from "@/lib/bff";
+import { labelOf, type EnumValue } from "@/lib/enums";
+import type { PriceChoices, PriceTable as PriceTableResponse } from "@/lib/prices";
+import { useBpPath } from "../../products/product-parts";
+import { createPriceListAction, savePriceItemsAction } from "../actions";
+import { chunksOf, createItemsOf, daysOf, ITEMS_MAX, kstToday, rowOf, type PriceCells } from "../price-model";
+import { PriceFrame } from "../price-parts";
+import { PriceTable } from "../price-table";
+import { withBack, type PriceListType } from "../prices-query";
+
+/** 이름 길이 - api 와 같다(글자 수, 이모지 하나도 한 글자) */
+const NAME_MAX = 30;
+const nameLength = (name: string) => [...name].length;
+
+type Errors = Partial<Record<"period" | "name" | "productList", string>>;
+
+/** 고른 상품 리스트의 가격 표 재료(상품 · 기준가격 선택지). 리스트를 바꾸면 새로 받고, 받는 동안 · 실패는 그 리스트의 것만 보인다 */
+function usePriceTable(listId: number | null): { table: PriceTableResponse | null; failed: string | null } {
+  const [state, setState] = useState<{ listId: number; table: PriceTableResponse | null; failed: string | null } | null>(null);
+  useEffect(() => {
+    if (listId === null) return;
+    let alive = true;
+    bff<PriceTableResponse>(`/prices/choices/${listId}`).then(
+      (table) => alive && setState({ listId, table, failed: null }),
+      (e: unknown) => {
+        // 로그인 만료면 만료 팝업이 떠 있으니 실패 문구를 그리지 않는다
+        if (!alive || isSessionExpired(e)) return;
+        if (!(e instanceof BffError)) console.error("가격 표 조회 실패", listId, e);
+        setState({ listId, table: null, failed: e instanceof BffError ? e.message : "상품을 불러오지 못했습니다. 상품 리스트를 다시 골라 주세요." });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [listId]);
+  return state && state.listId === listId ? state : { table: null, failed: null };
+}
+
+/**
+ * 가격 리스트 등록. 데모 docs/demo/src/pages/master/prices-new.mjs. 정책서 PL-30 ~ 35.
+ * 상품이 1,000개를 넘으면 api 한도라 먼저 1,000개로 만들고 나머지를 나눠 저장한다(요청서 「공통」).
+ * 적은 가격은 상품 리스트를 따르므로, 적은 뒤 상품 리스트를 바꾸면 지워진다고 묻는다. 유형만 바꾸면 그대로 둔다(일반에는 부가서비스별 가격을 보내지 않는다).
+ */
+export function PriceNewForm({
+  choices,
+  types,
+  services,
+  initialType,
+  initialListId,
+  backHref,
+}: {
+  choices: PriceChoices["productLists"];
+  types: EnumValue[];
+  services: EnumValue[];
+  initialType: PriceListType;
+  initialListId: number | null;
+  backHref: string;
+}) {
+  const router = useRouter();
+  const at = useBpPath();
+  const toast = useToast();
+  const create = useAction(createPriceListAction, { kind: "create" });
+  const saveItems = useAction(savePriceItemsAction, { text: "가격을 저장하는 중입니다." });
+  const [busy, startTransition] = useTransition();
+  const [type, setType] = useState<PriceListType>(initialType);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [name, setName] = useState("");
+  const [listId, setListId] = useState<number | null>(() => {
+    const list = choices.find((l) => l.productListId === initialListId);
+    return list && (initialType === "PROMOTION" || !list.isStandard) ? list.productListId : null;
+  });
+  const [edits, setEdits] = useState<Map<number, PriceCells>>(new Map());
+  const [referenceId, setReferenceId] = useState<number | null>(null);
+  /** 적은 가격이 지워지는 바꾸기 - 확인창에서 [바꾸기]를 누르면 한다 */
+  const [pending, setPending] = useState<{ type: PriceListType; listId: number | null } | null>(null);
+  const [errors, setErrors] = useState<Errors>({});
+  const [failed, setFailed] = useState("");
+  const periodRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLSelectElement>(null);
+  const { table, failed: tableFailed } = usePriceTable(listId);
+  const isPromotion = type === "PROMOTION";
+  /** 고친 칸의 오류 문구만 내린다(DESIGN.md 「오류 문구 내리기」) */
+  const clear = (key: keyof Errors) => setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
+  const lists = isPromotion ? choices : choices.filter((l) => !l.isStandard);
+  const days = isPromotion && startDate && endDate ? daysOf(startDate, endDate) : null;
+  const rows = (table?.products ?? []).map((p) => rowOf({ ...p, basePriceAmount: null, servicePrices: [], updatedAt: null, updatedByName: null }));
+
+  /** 유형 · 상품 리스트 바꾸기. 상품 리스트가 바뀌는데 적은 가격이 있으면 먼저 묻는다 */
+  const change = (next: { type: PriceListType; listId: number | null }, asked = false) => {
+    const listChanges = next.listId !== listId;
+    if (listChanges && edits.size > 0 && !asked) return setPending(next);
+    setPending(null);
+    setType(next.type);
+    setListId(next.listId);
+    if (next.type !== type) setErrors((e) => ({ ...e, period: undefined }));
+    if (listChanges) {
+      clear("productList");
+      setEdits(new Map());
+      setReferenceId(null);
+    }
+  };
+  const handleType = (next: PriceListType) =>
+    // 일반은 표준 상품 리스트를 고를 수 없다(표준 상품 리스트의 일반 가격은 표준가격이다)
+    change({ type: next, listId: next === "GENERAL" && choices.find((l) => l.productListId === listId)?.isStandard ? null : listId });
+
+  const handleSubmit = () => {
+    const next: Errors = {};
+    if (isPromotion && (!startDate || !endDate)) next.period = "기간을 입력해 주세요.";
+    else if (isPromotion && endDate < startDate) next.period = "종료일은 시작일 이후로 선택해 주세요.";
+    // 지난 종료일로 만들면 바로 끝나 어느 점포에도 적용되지 않고 가격 · 기간을 고칠 수 없는 리스트가 된다(1,000개가 넘으면 뒤 묶음도 저장되지 않는다)
+    else if (isPromotion && endDate < kstToday()) next.period = "종료일이 지난 프로모션은 등록할 수 없습니다. 종료일을 오늘 이후로 선택해 주세요.";
+    if (!name.trim()) next.name = "가격 리스트 이름을 입력해 주세요.";
+    if (listId === null) next.productList = "상품 리스트를 선택해 주세요.";
+    setErrors(next);
+    setFailed("");
+    if (next.period) return periodRef.current?.querySelector("input")?.focus();
+    if (next.name) return nameRef.current?.focus();
+    if (next.productList || listId === null) return listRef.current?.focus();
+    const [head, ...rest] = chunksOf(createItemsOf(rows, edits, isPromotion), ITEMS_MAX);
+    startTransition(async () => {
+      const created = await create({
+        name: name.trim(),
+        priceListType: type,
+        productListId: listId,
+        ...(isPromotion ? { startDate, endDate, referencePriceListId: referenceId } : {}),
+        items: head,
+      }).catch(unknownResult("등록"));
+      if (!created.ok) return setFailed(created.message);
+      let updatedAt = created.updatedAt;
+      for (const [i, chunk] of rest.entries()) {
+        const saved = await saveItems(created.priceListId, { updatedAt, items: chunk }, i === rest.length - 1).catch(unknownResult("가격 저장"));
+        if (!saved.ok) {
+          // 리스트는 만들어졌다 - 상세로 옮겨 남은 가격을 다시 적게 한다
+          toast(`가격 리스트는 등록했지만 상품 ${(ITEMS_MAX * (i + 1)).toLocaleString("ko-KR")}개까지만 가격을 저장했습니다. ${saved.message}`);
+          return router.push(at(withBack(`/prices/${created.priceListId}`, backHref)));
+        }
+        updatedAt = saved.updatedAt;
+      }
+      toast("가격 리스트를 등록했습니다.");
+      router.push(at(withBack(`/prices/${created.priceListId}`, backHref)));
+    });
+  };
+
+  const actions = (
+    <>
+      <Button variant="off" href={at(backHref)}>
+        취소
+      </Button>
+      <Button disabled={busy} onClick={handleSubmit}>
+        등록
+      </Button>
+    </>
+  );
+
+  return (
+    <PriceFrame actions={actions}>
+      <h2 className="text-[20px] font-semibold text-erp-ink">가격 리스트 등록</h2>
+      {failed && <FailedBand message={failed} />}
+      <FormGroup title="기본 정보">
+        <div className="grid grid-cols-2 gap-x-[18px] gap-y-[18px]">
+          <div className="flex flex-col gap-[8px]">
+            <p className="text-[14px] font-medium text-erp-label">
+              유형 <RequiredMark />
+            </p>
+            <div role="radiogroup" aria-label="유형" className="grid grid-cols-2 gap-[6px]">
+              {(["GENERAL", "PROMOTION"] as const).map((t) => (
+                <label
+                  key={t}
+                  className={`flex h-[46px] cursor-pointer items-center gap-[8px] rounded-[2px] border px-[14px] text-[14px] ${type === t ? "border-erp-brand font-semibold text-erp-ink" : "border-erp-field-line text-erp-ink"}`}
+                >
+                  <input type="radio" name="price-list-type" className="accent-erp-brand" checked={type === t} onChange={() => handleType(t)} />
+                  {labelOf(types, t)}
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-[8px]" ref={periodRef}>
+            <p className="text-[14px] font-medium text-erp-label">기간 {isPromotion && <RequiredMark />}</p>
+            {isPromotion ? (
+              <div className="flex items-center gap-[6px]">
+                <div className="w-[160px]">
+                  <DateField
+                    aria-label="시작일"
+                    value={startDate}
+                    onChange={(v) => {
+                      setStartDate(v);
+                      clear("period");
+                    }}
+                  />
+                </div>
+                <span>~</span>
+                <div className="w-[160px]">
+                  <DateField
+                    aria-label="종료일"
+                    value={endDate}
+                    onChange={(v) => {
+                      setEndDate(v);
+                      clear("period");
+                    }}
+                  />
+                </div>
+                {days !== null && <span className="text-[14px] text-erp-label">{days}일 동안</span>}
+              </div>
+            ) : (
+              <p className="flex h-[34px] items-center text-[14px] text-erp-label">일반 가격 리스트는 기간 없이 늘 적용됩니다.</p>
+            )}
+            <FieldMessage id="price-period" message={errors.period} />
+          </div>
+          <div className="flex flex-col gap-[8px]">
+            <label htmlFor="price-name" className="text-[14px] font-medium text-erp-label">
+              가격 리스트 이름 <RequiredMark />
+            </label>
+            <TextField
+              ref={nameRef}
+              id="price-name"
+              placeholder="가격 리스트 이름"
+              value={name}
+              aria-invalid={!!errors.name}
+              onChange={(e) => {
+                if (nameLength(e.target.value) > NAME_MAX) return;
+                setName(e.target.value);
+                clear("name");
+              }}
+            />
+            <FieldMessage id="price-name-message" message={errors.name} />
+          </div>
+          <div className="flex flex-col gap-[8px]">
+            <label htmlFor="price-product-list" className="text-[14px] font-medium text-erp-label">
+              상품 리스트 <RequiredMark />
+            </label>
+            <Select ref={listRef} id="price-product-list" value={listId ?? ""} aria-invalid={!!errors.productList} onChange={(e) => change({ type, listId: Number(e.target.value) || null })}>
+              <option value="">선택</option>
+              {lists.map((l) => (
+                <option key={l.productListId} value={l.productListId}>
+                  {l.isStandard ? `${l.name} · 상품 ${l.productCount}개 (단위 상품 · 프로모션만)` : `${l.name} · 상품 ${l.productCount}개${l.isActive ? "" : " (비활성)"}`}
+                </option>
+              ))}
+            </Select>
+            <FieldMessage id="price-product-list-message" message={errors.productList} />
+          </div>
+        </div>
+      </FormGroup>
+
+      {listId === null ? (
+        <section className="flex flex-col gap-[12px]">
+          <h3 className="text-[18px] font-semibold text-erp-ink">상품 가격</h3>
+          <p className="flex h-[92px] items-center justify-center rounded-[2px] border border-erp-thead-line text-[14px] text-erp-muted">상품 리스트를 선택해 주세요.</p>
+        </section>
+      ) : tableFailed ? (
+        <FailedBand message={tableFailed} />
+      ) : !table ? (
+        <p className="flex h-[92px] items-center justify-center text-[14px] text-erp-muted">상품을 불러오는 중입니다.</p>
+      ) : (
+        <PriceTable
+          key={listId}
+          title="상품 가격"
+          rows={rows}
+          edits={edits}
+          onEdit={setEdits}
+          isPromotion={isPromotion}
+          editable
+          detail={false}
+          referenceId={referenceId}
+          onReferenceChange={setReferenceId}
+          generalLists={table.generalPriceLists}
+          services={services}
+        />
+      )}
+
+      <ConfirmDialog
+        open={pending !== null}
+        title="상품 리스트를 바꾸시겠습니까?"
+        confirmLabel="바꾸기"
+        onConfirm={() => pending && change(pending, true)}
+        onCancel={() => setPending(null)}
+      >
+        <p>
+          적은 가격 {edits.size.toLocaleString("ko-KR")}개 상품의 값이 지워집니다.
+          <br />
+          가격은 상품 리스트에 담긴 상품마다 적기 때문입니다.
+        </p>
+      </ConfirmDialog>
+    </PriceFrame>
+  );
+}
