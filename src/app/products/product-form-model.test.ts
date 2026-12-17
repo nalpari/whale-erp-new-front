@@ -5,6 +5,7 @@ import { changeCount, previewOf, startCountOf, totalOf } from "./order-preview-m
 import {
   addFavorite,
   canAddFavorite,
+  COMMON,
   bodyOf,
   bundleOfError,
   categoryOptionsOf,
@@ -210,6 +211,39 @@ test("폼이 저장하는 값이 같은 상세인가 - 다르면 다른 관리�
   assert.equal(isSameToSave({ ...before, badges: [badge] }, { ...after, badges: [{ ...badge, name: "신상", isActive: false }] }), true);
   assert.equal(isSameToSave(before, { ...after, badges: [badge] }), false);
   assert.equal(isSameToSave(detail(), detail({ optionSets: [setDto(20, [optionDto({ extraPriceAmount: 800 })])] })), false);
+});
+
+test("새 탭에서 비활성으로 바꾼 옵션 - 저장돼 있던 줄도 방금 고른 줄도 비활성으로 보인다", () => {
+  const rows = [setsOf([setDto(1, [optionDto({ optionProductId: 77, name: "옛 옵션" })])])[0].options[0], pickOption(option({ key: "picked" }), SHOT), option({ key: "typed", name: "새 옵션" })];
+  assert.deepEqual(rows.map(isRetired), [false, false, false]);
+  const next = syncOptions({ ...emptyForm(), optionSets: [{ ...emptySet(), options: rows }] }, [SYRUP]).optionSets[0].options;
+  assert.deepEqual(next.map(isRetired), [true, true, false]);
+  assert.equal(isRetired(pickOption(next[0], SYRUP)), false);
+});
+
+test("새 옵션에 먼저 친 가격은 이름이 등록된 옵션을 지나도 남는다 - 안 쳤으면 그 옵션의 가격을 채웠다 비운다", () => {
+  const shot = { ...SHOT, name: "샷" };
+  const filled = pickOption(option(), shot).price;
+  const typing = (start: OptionForm) => {
+    let row = start;
+    return ["샷", "샷 추", "샷 추가"].map((name) => {
+      row = renameOption(row, name, [shot]);
+      return [row.optionProductId, row.price];
+    });
+  };
+  assert.deepEqual(typing(changePrice(option(), "500")), [[1, "500"], [null, "500"], [null, "500"]]);
+  assert.deepEqual(typing(option()), [[1, filled], [null, ""], [null, ""]]);
+  // 쳤다가 지운 가격은 친 것이 아니다
+  assert.equal(renameOption(changePrice(changePrice(option(), "500"), ""), "샷", [shot]).price, filled);
+});
+
+test("필수 묶음은 옵션이 1개 이상 있어야 저장한다", () => {
+  const form = (over = {}): ProductForm => ({ ...emptyForm(), name: "a", price: "0", optionSets: [{ ...emptySet(), key: "s", name: "사이즈", isRequired: true, ...over }] });
+  assert.deepEqual(Object.keys(problemsOf(form())), ["options:s"]);
+  assert.deepEqual(Object.keys(problemsOf(form({ options: [] }))), ["options:s"]);
+  assert.equal(bundleOfError(form(), "options:s"), COMMON);
+  assert.deepEqual(problemsOf(form({ isRequired: false })), {});
+  assert.deepEqual(problemsOf(form({ options: [pickOption(option(), SHOT)] })), {});
 });
 
 test("세트 - 옵션을 가져올지 답하기 전에는 저장하지 않는다", () => {

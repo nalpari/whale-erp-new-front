@@ -468,7 +468,7 @@ export function ProductFormView({
               sets={current.sets}
               choices={choices.optionProducts}
               errors={errors}
-              onChange={(sets, field) => setBundleSets(current.key, sets, ...(field ? [field] : []))}
+              onChange={(sets, ...fields) => setBundleSets(current.key, sets, ...fields)}
             />
           </Section>
 

@@ -33,13 +33,15 @@ type Choices = ProductChoices["optionProducts"];
 const COLS = "grid grid-cols-[minmax(140px,1fr)_126px_204px_60px_36px_26px] items-center gap-[8px]";
 
 /** 한 자리(단일 상품 · 세트 공통 · 연결 상품 하나)의 옵션 묶음들 */
-export function OptionEditor({ sets, choices, errors, onChange }: { sets: OptionSetForm[]; choices: Choices; errors: ProductErrors; onChange: (next: OptionSetForm[], cleared?: string) => void }) {
-  const change = (key: string, next: Partial<OptionSetForm>, cleared?: string) => onChange(sets.map((s) => (s.key === key ? { ...s, ...next } : s)), cleared);
+export function OptionEditor({ sets, choices, errors, onChange }: { sets: OptionSetForm[]; choices: Choices; errors: ProductErrors; onChange: (next: OptionSetForm[], ...cleared: string[]) => void }) {
+  // 옵션이나 「필수」를 바꾸면 「필수 묶음에는 옵션을 …」 문구도 내린다
+  const change = (key: string, next: Partial<OptionSetForm>, cleared: string[]) =>
+    onChange(sets.map((s) => (s.key === key ? { ...s, ...next } : s)), ...cleared, ...(next.options || next.isRequired !== undefined ? [`options:${key}`] : []));
   return (
     <div className="flex flex-col gap-[12px]">
       {sets.length ? (
         sets.map((set) => (
-          <SetCard key={set.key} set={set} choices={choices} errors={errors} onChange={(next, cleared) => change(set.key, next, cleared)} onRemove={() => onChange(sets.filter((s) => s.key !== set.key))} />
+          <SetCard key={set.key} set={set} choices={choices} errors={errors} onChange={(next, ...cleared) => change(set.key, next, cleared)} onRemove={() => onChange(sets.filter((s) => s.key !== set.key))} />
         ))
       ) : (
         <div className="rounded-[4px] border border-dashed border-erp-field-line py-[20px] text-center text-[14px] text-erp-muted">옵션이 없습니다.</div>
@@ -53,7 +55,7 @@ export function OptionEditor({ sets, choices, errors, onChange }: { sets: Option
   );
 }
 
-function SetCard({ set, choices, errors, onChange, onRemove }: { set: OptionSetForm; choices: Choices; errors: ProductErrors; onChange: (next: Partial<OptionSetForm>, cleared?: string) => void; onRemove: () => void }) {
+function SetCard({ set, choices, errors, onChange, onRemove }: { set: OptionSetForm; choices: Choices; errors: ProductErrors; onChange: (next: Partial<OptionSetForm>, ...cleared: string[]) => void; onRemove: () => void }) {
   const field = `set:${set.key}`;
   const title = set.name.trim() || "옵션 묶음";
   const setOption = (key: string, next: OptionForm) => onChange({ options: set.options.map((o) => (o.key === key ? next : o)) }, `option:${key}`);
@@ -131,10 +133,16 @@ function SetCard({ set, choices, errors, onChange, onRemove }: { set: OptionSetF
           )}
         </div>
       )}
-      <div>
-        <RowButton disabled={isFull} onClick={() => onChange({ options: [...set.options, emptyOption()] })}>
+      <div className="flex flex-col items-start gap-[8px]">
+        <RowButton
+          id={`field-options:${set.key}`}
+          aria-describedby={errors[`options:${set.key}`] ? `field-options:${set.key}-error` : undefined}
+          disabled={isFull}
+          onClick={() => onChange({ options: [...set.options, emptyOption()] })}
+        >
           + 옵션 직접 추가
         </RowButton>
+        <FieldMessage id={`field-options:${set.key}-error`} message={errors[`options:${set.key}`]} />
       </div>
     </section>
   );

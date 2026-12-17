@@ -25,8 +25,8 @@ export interface OptionForm {
   optionProductId: number | null;
   /** 저장돼 있던 줄의 옵션 상품과 가격. 비활성이라 선택지에 없어도 이름을 되돌리면 다시 짝지어지고 가격도 돌아온다 */
   origin: (OptionRef & Pick<OptionForm, "price" | "isPriceFollowed">) | null;
-  /** 저장돼 있던 옵션 상품이 비활성이다 - 그 옵션인 동안 주문 화면에 보이지 않는다 */
-  isOriginRetired: boolean;
+  /** 비활성인 옵션 상품 - 이 줄이 그 옵션인 동안 주문 화면에 보이지 않는다(isRetired) */
+  retiredId: number | null;
   price: string;
   /** 추가 가격을 따로 바꾸지 않았다 - 저장할 때 가격을 보내지 않아 옵션 상품의 기본 추가 가격을 계속 따른다(PL-45) */
   isPriceFollowed: boolean;
@@ -113,7 +113,7 @@ export const emptyOption = (): OptionForm => ({
   name: "",
   optionProductId: null,
   origin: null,
-  isOriginRetired: false,
+  retiredId: null,
   price: "",
   isPriceFollowed: true,
   max: "",
@@ -124,7 +124,7 @@ export const emptyOption = (): OptionForm => ({
 export const emptySet = (): OptionSetForm => ({ key: newKey(), name: "", isRequired: false, isMultiple: false, isActive: true, options: [emptyOption()] });
 
 /** 지금 이 줄이 비활성 옵션 상품인가 */
-export const isRetired = (o: OptionForm) => o.isOriginRetired && o.optionProductId === o.origin?.optionProductId;
+export const isRetired = (o: OptionForm) => o.retiredId !== null && o.retiredId === o.optionProductId;
 
 /** 0원은 빈 칸으로 - 추가 금액이 없으면 비워 둔다 */
 const priceText = (amount: number) => (amount ? amount.toLocaleString("ko-KR") : "");
@@ -137,11 +137,15 @@ export function pickOption(row: OptionForm, choice: OptionRef): OptionForm {
   return { ...next, price: priceText(choice.extraPriceAmount), isPriceFollowed: true };
 }
 
-/** 이름을 직접 친 줄 - 같은 이름의 옵션이 있으면 그 옵션(pickOption), 없으면 새 옵션. 새 옵션이 되면 가격을 비운다 */
+/**
+ * 이름을 직접 친 줄 - 같은 이름의 옵션이 있으면 그 옵션(pickOption), 없으면 새 옵션. 새 옵션이 되면 채워졌던 가격을 비운다.
+ * 새로 넣은 줄에 직접 친 가격은 지킨다 - 「샷 추가」를 치다 「샷」을 지나는 사이 사라지면 모르고 0원으로 저장한다.
+ */
 export function renameOption(row: OptionForm, name: string, choices: readonly OptionRef[]): OptionForm {
   const key = nameKey(name);
   const known = key ? [...(row.origin ? [row.origin] : []), ...choices].find((c) => nameKey(c.name) === key) : undefined;
   if ((known?.optionProductId ?? null) === row.optionProductId) return { ...row, name };
+  if (!row.origin && row.price && !row.isPriceFollowed) return { ...row, name, optionProductId: known?.optionProductId ?? null };
   return known ? { ...pickOption(row, known), name } : { ...row, name, optionProductId: null, price: "", isPriceFollowed: true };
 }
 
@@ -203,7 +207,7 @@ export function setsOf(sets: readonly ProductOptionSet[], copy = false): OptionS
         name: o.name,
         optionProductId: o.optionProductId,
         origin: { optionProductId: o.optionProductId, name: o.name, extraPriceAmount: o.baseExtraPriceAmount, price: priceText(o.extraPriceAmount), isPriceFollowed: !o.isPriceOverridden },
-        isOriginRetired: !o.isOptionProductActive,
+        retiredId: o.isOptionProductActive ? null : o.optionProductId,
         price: priceText(o.extraPriceAmount),
         isPriceFollowed: !o.isPriceOverridden,
         max: o.maxQuantity?.toString() ?? "",
@@ -220,6 +224,7 @@ export const retiredCountOf = (sets: readonly ProductOptionSet[]) => sets.reduce
 /**
  * 새로 받은 선택지에 맞춘 묶음 - 폼을 쓰는 사이 옵션 상품 관리에서 바꾼 것을 줄에 옮긴다. 가격을 보내지 않는 줄은 api 가 저장하는 때의 기본 추가
  * 가격을 쓰므로, 맞추지 않으면 화면과 다른 가격이 저장된다. 새로 친 이름이 그 사이 등록됐으면 그 옵션으로 잇고, 직접 친 가격은 지킨다.
+ * 선택지는 활성 옵션 전부라, 고른 옵션이 거기 없으면 그 사이 비활성이 된 것이다.
  */
 const syncSets = (sets: readonly OptionSetForm[], choices: readonly OptionRef[]): OptionSetForm[] =>
   sets.map((s) => ({
@@ -227,7 +232,8 @@ const syncSets = (sets: readonly OptionSetForm[], choices: readonly OptionRef[])
     options: s.options.map((row) => {
       const originChoice = choices.find((c) => c.optionProductId === row.origin?.optionProductId);
       const origin = row.origin && originChoice ? { ...row.origin, ...originChoice, price: row.origin.isPriceFollowed ? priceText(originChoice.extraPriceAmount) : row.origin.price } : row.origin;
-      const next = { ...row, origin, isOriginRetired: row.isOriginRetired && !originChoice };
+      const retiredId = [row.optionProductId, row.origin?.optionProductId ?? null].find((id) => id !== null && !choices.some((c) => c.optionProductId === id)) ?? null;
+      const next = { ...row, origin, retiredId };
       const key = nameKey(row.name);
       const choice = choices.find((c) => (row.optionProductId === null ? !!key && nameKey(c.name) === key : c.optionProductId === row.optionProductId));
       if (!choice) return next;
@@ -324,6 +330,8 @@ export function problemsOf(form: ProductForm, { canEmptyStores = false } = {}): 
   for (const { sets } of bundlesOf(form))
     for (const set of sets) {
       if (!set.name.trim()) errors[`set:${set.key}`] = "옵션 묶음 이름을 입력해 주세요.";
+      // 고를 것이 없는 필수 묶음은 주문을 막는다(PL-12)
+      if (set.isRequired && set.options.every(isBlank)) errors[`options:${set.key}`] = "필수 묶음에는 옵션을 1개 이상 넣어 주세요.";
       const seen = new Set<string>();
       for (const option of set.options) {
         if (isBlank(option)) continue;
@@ -339,7 +347,7 @@ export function problemsOf(form: ProductForm, { canEmptyStores = false } = {}): 
 
 /** 걸린 옵션 칸이 있는 자리(탭) - 그 탭을 열어야 칸이 보인다 */
 export const bundleOfError = (form: ProductForm, field: string): string | null =>
-  bundlesOf(form).find(({ sets }) => sets.some((s) => field === `set:${s.key}` || s.options.some((o) => field === `option:${o.key}`)))?.key ?? null;
+  bundlesOf(form).find(({ sets }) => sets.some((s) => field === `set:${s.key}` || field === `options:${s.key}` || s.options.some((o) => field === `option:${o.key}`)))?.key ?? null;
 
 const optionBodiesOf = (set: OptionSetForm): SaveProductInput["optionSets"][number]["options"] =>
   set.options
