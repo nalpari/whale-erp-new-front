@@ -9,9 +9,9 @@ import { labelOf, type EnumValue } from "@/lib/enums";
 import type { PriceChoices, PriceTable as PriceTableResponse } from "@/lib/prices";
 import { useBpPath } from "../../products/product-parts";
 import { createPriceListAction, savePriceItemsAction } from "../actions";
-import { chunksOf, createItemsOf, daysOf, ITEMS_MAX, kstToday, rowOf, type PriceCells, type SaveItem } from "../price-model";
+import { chunksOf, createItemsOf, daysOf, isSameCells, ITEMS_MAX, kstToday, rowOf, saveItemOf, type PriceCells, type SaveItem } from "../price-model";
 import { PriceFrame } from "../price-parts";
-import { PriceTable } from "../price-table";
+import { cellsOf, PriceTable } from "../price-table";
 import { withBack, type PriceListType } from "../prices-query";
 
 /** 이름 길이 - api 와 같다(글자 수, 이모지 하나도 한 글자) */
@@ -45,13 +45,16 @@ function usePriceTable(listId: number | null, attempt: number): { table: PriceTa
   return state && state.listId === listId && state.attempt === attempt ? state : { table: null, failed: null };
 }
 
-/** 등록한 리스트 - 나머지 묶음을 저장하다 실패하면 폼에 남아 [남은 가격 저장]으로 이것에 이어 저장한다 */
-type Created = { priceListId: number; updatedAt: string; savedIds: ReadonlySet<number> };
+/**
+ * 등록한 리스트 - 나머지 묶음을 저장하다 실패하면 폼에 남아 [남은 가격 저장]으로 이것에 이어 저장한다.
+ * saved 는 api 에 저장한 상품의 그때 값, reference 는 저장한 기준가격 - 잠긴 뒤 고친 값(저장한 상품 · 기준가격)도 이것과 견줘 함께 보낸다
+ */
+type Created = { priceListId: number; updatedAt: string; saved: ReadonlyMap<number, PriceCells>; reference: number | null };
 
 /**
  * 가격 리스트 등록. 데모 docs/demo/src/pages/master/prices-new.mjs. 정책서 PL-30 ~ 35.
  * 가격을 적은 상품이 1,000개를 넘으면 api 한도라 먼저 1,000개로 만들고 나머지를 나눠 저장한다(요청서 「공통」). 뒤 묶음이 실패하면 폼에 남아
- * 기본 정보를 잠그고 [남은 가격 저장]으로 저장하지 못한 상품만 다시 보낸다 - 상세로 옮기면 남은 입력이 사라졌다.
+ * 기본 정보를 잠그고 [남은 가격 저장]으로 저장하지 못한 상품과 그 뒤 고친 값(저장한 상품 · 기준가격)을 보낸다 - 상세로 옮기면 남은 입력이 사라졌다.
  * 적은 가격은 상품 리스트를 따르므로, 적은 뒤 상품 리스트를 바꾸면 지워진다고 묻는다. 유형만 바꾸면 그대로 둔다(일반에는 부가서비스별 가격을 보내지 않는다).
  * 단, 표준 상품 리스트를 고른 채 일반으로 바꾸면 상품 리스트 선택이 풀리므로 같은 확인창을 거친다.
  */
@@ -124,39 +127,61 @@ export function PriceNewForm({
 
   const detailHref = (id: number) => at(withBack(`/prices/${id}`, backHref));
 
-  /** 나머지 묶음 저장 - 등록 직후와 [남은 가격 저장]이 같이 쓴다 */
-  const saveRest = async (base: Created, items: SaveItem[]) => {
+  /**
+   * 나머지 묶음 저장 - 등록 직후와 [남은 가격 저장]이 같이 쓴다. 보낼 것이 없으면 부르지 않는다(chunksOf 는 빈 목록도 한 묶음으로 돌려준다).
+   * reference 를 주면 첫 묶음에 기준가격을 싣는다. sent 는 누른 순간의 칸 값 - 저장한 상품의 그때 값으로 남긴다
+   */
+  const saveRest = async (base: Created, items: SaveItem[], sent: ReadonlyMap<number, PriceCells>, reference?: number | null) => {
     let updatedAt = base.updatedAt;
-    const savedIds = new Set(base.savedIds);
-    const chunks = chunksOf(items, ITEMS_MAX);
+    const saved = new Map(base.saved);
+    let savedReference = base.reference;
+    const chunks = items.length > 0 ? chunksOf(items, ITEMS_MAX) : reference !== undefined ? [[]] : [];
     for (const [i, chunk] of chunks.entries()) {
-      const saved = await saveItems(base.priceListId, { updatedAt, items: chunk }, i === chunks.length - 1).catch(unknownResult("가격 저장"));
-      if (!saved.ok) {
-        if (saved.status === 404) {
+      const withReference = i === 0 && reference !== undefined;
+      const result = await saveItems(base.priceListId, { updatedAt, ...(withReference ? { referencePriceListId: reference } : {}), items: chunk }, i === chunks.length - 1).catch(
+        unknownResult("가격 저장"),
+      );
+      if (!result.ok) {
+        if (result.status === 404) {
           toast("이미 지워진 가격 리스트입니다.");
           return router.push(at(backHref));
         }
-        if (saved.status === 409) {
+        if (result.status === 409) {
           // 다른 관리자가 고쳤거나, 결과를 모르던 묶음이 실은 저장됐다 - 지금 가격은 상세에서 본다
-          toast(`가격 리스트는 등록했습니다. 남은 가격은 상세에서 확인해 주세요. ${saved.message}`);
+          toast(`가격 리스트는 등록했습니다. 남은 가격은 상세에서 확인해 주세요. ${result.message}`);
           return router.push(detailHref(base.priceListId));
         }
-        setCreated({ priceListId: base.priceListId, updatedAt, savedIds });
-        const reason = saved.status === undefined ? "그 뒤 가격 저장 결과를 확인하지 못했습니다." : saved.message;
-        return setFailed(`가격 리스트는 등록했고 상품 ${savedIds.size.toLocaleString("ko-KR")}개의 가격을 저장했습니다. ${reason} [남은 가격 저장]을 누르면 남은 가격만 다시 저장합니다.`);
+        setCreated({ priceListId: base.priceListId, updatedAt, saved, reference: savedReference });
+        const reason = result.status === undefined ? "그 뒤 가격 저장 결과를 확인하지 못했습니다." : result.message;
+        return setFailed(`가격 리스트는 등록했고 상품 ${saved.size.toLocaleString("ko-KR")}개의 가격을 저장했습니다. ${reason} [남은 가격 저장]을 누르면 저장하지 못한 가격과 그 뒤 고친 가격을 저장합니다.`);
       }
-      updatedAt = saved.updatedAt;
-      for (const item of chunk) savedIds.add(item.productId);
+      updatedAt = result.updatedAt;
+      if (withReference) savedReference = reference;
+      for (const item of chunk) saved.set(item.productId, sent.get(item.productId) ?? { base: null, services: {} });
     }
     toast("가격 리스트를 등록했습니다.");
     router.push(detailHref(base.priceListId));
   };
 
   const handleSubmit = () => {
+    const sent = new Map(rows.map((r) => [r.productId, cellsOf(r, edits)]));
     if (created) {
       setFailed("");
-      const rest = createItemsOf(rows, edits, isPromotion).filter((item) => !created.savedIds.has(item.productId));
-      return startTransition(() => saveRest(created, rest));
+      // 아직 저장하지 못한 상품 중 가격을 적은 것 + 저장한 뒤 다시 고친 상품(비웠으면 비운 값으로) + 바꾼 기준가격
+      const rest = [
+        ...createItemsOf(
+          rows.filter((r) => !created.saved.has(r.productId)),
+          edits,
+          isPromotion,
+        ),
+        ...rows.flatMap((r) => {
+          const before = created.saved.get(r.productId);
+          const now = sent.get(r.productId);
+          return before && now && !isSameCells(before, now) ? [saveItemOf(r.productId, now, isPromotion)] : [];
+        }),
+      ];
+      const reference = isPromotion && referenceId !== created.reference ? referenceId : undefined;
+      return startTransition(() => saveRest(created, rest, sent, reference));
     }
     const next: Errors = {};
     if (isPromotion && (!startDate || !endDate)) next.period = "기간을 입력해 주세요.";
@@ -183,7 +208,8 @@ export function PriceNewForm({
         // 결과 모름이면 실은 등록됐을 수 있다 - 그대로 다시 누르면 같은 리스트가 하나 더 생기므로 목록에서 먼저 확인하게 한다
         return setFailed(created.status === undefined ? "등록 결과를 확인하지 못했습니다. 가격 리스트 목록에서 등록됐는지 확인한 뒤 다시 등록해 주세요." : created.message);
       }
-      await saveRest({ priceListId: created.priceListId, updatedAt: created.updatedAt, savedIds: new Set(head.map((item) => item.productId)) }, rest.flat());
+      const saved = new Map(head.map((item) => [item.productId, sent.get(item.productId) ?? { base: null, services: {} }]));
+      await saveRest({ priceListId: created.priceListId, updatedAt: created.updatedAt, saved, reference: isPromotion ? referenceId : null }, rest.flat(), sent);
     });
   };
 
