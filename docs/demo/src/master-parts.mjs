@@ -1,6 +1,6 @@
 // 기초정보관리(상품 · 카테고리 · 가격 · 옵션 상품 · 점포 상품) 데모가 같이 쓰는 값과 부품.
 // 기준은 목업 docs/mockup/master 의 「· UI 보완」 화면이다(2026-11-30 사용자 지정) — 기능은 원래 화면과 같고 화면 구성만 쉽게 바꾼 안.
-// 근거 정책: 「기초정보(상품 · 카테고리 · 가격) 정책서」 PL-10 ~ 47(okf/master.md). 앱 화면은 아직 없다(2차).
+// 근거 정책: 「기초정보(상품 · 카테고리 · 가격) 정책서」 PL-10 ~ 48(okf/master.md). 앱 화면은 옵션 상품 관리 · 상품 뱃지 관리 둘만 있다(2차).
 // 값은 목업과 같게 둔다 — 화면마다 다른 숫자가 나오지 않게 상품 · 리스트 · 카테고리는 여기서만 정한다.
 import * as ui from "./ui.mjs";
 import { tag } from "./config-parts.mjs";
@@ -130,6 +130,44 @@ export const productTabs = (R, active) =>
     ],
     active,
   );
+
+// ── 상품 뱃지 — 상품 뱃지 관리 · 상품 등록 · 상세가 모두 이 값을 쓴다(2026-12-15 사용자 지정).
+// 전엔 상품 등록의 「마케팅 표시」 · 「온도」가 공통코드(PRODUCT_MARKETING · PRODUCT_TEMPERATURE)에서 값을 받았다. 이제 BP 가 상품 뱃지 관리에서
+// 명칭 · 색상 · 활성 여부로 등록하고(분류는 2026-12-16 사용자 지정으로 없앴다), 상품 등록은 「상품 뱃지」 한 칸에서 활성 뱃지를 3개까지 고른다 - 카페가 아닌 업종도 제 뱃지를 쓴다.
+// 색상은 256색 중 하나다. 뱃지는 고른 색을 바탕 · 테두리에 칠하고 글자는 흰색이다(2026-12-15 사용자 지정, 픽업오더 Figma 뱃지) — 「색은 상태다」 규칙의 예외(뱃지 색은 BP 가 정한다).
+// 앞의 다섯(NEW · BEST · 추천 · ICED · HOT)은 BP 가 생길 때 미리 등록되는 기본 뱃지다(2026-12-16 사용자 지정) - HOT 빨강 · ICED 파랑은 지정, 추천 보라는 확정(2026-12-16), NEW 초록 · BEST 금색은 제안.
+// 뒤의 둘은 BP 가 더 등록한 견본이다. 줄: 코드(화면에는 보이지 않는다) · 명칭 · 색상 · 활성 · 최종수정
+export const BADGES = [
+  ["BG000001", "NEW", "#00875f", true, "2026-12-01"],
+  ["BG000002", "BEST", "#d78700", true, "2026-12-01"],
+  ["BG000003", "추천", "#af5fd7", true, "2026-12-01"],
+  ["BG000004", "ICED", "#0087d7", true, "2026-12-01"],
+  ["BG000005", "HOT", "#d70000", true, "2026-12-01"],
+  ["BG000006", "디카페인", "#875f00", true, "2026-12-03"],
+  ["BG000007", "시즌 한정", "#d75f87", false, "2026-12-05"],
+];
+// 상품 하나에 다는 뱃지 수(2026-12-16 사용자 지정)
+export const BADGE_MAX = 3;
+export const badgeOf = (code) => BADGES.find((b) => b[0] === code);
+// 상품에 단 뱃지 — 등록한 순서, 최대 3개
+export const PRODUCT_BADGES = {
+  PD000001: ["BG000002", "BG000004", "BG000005"],
+  PD000002: ["BG000002", "BG000004", "BG000005"],
+  PD000004: ["BG000004"],
+  PD000009: ["BG000004"],
+  PD000010: ["BG000005"],
+  PD000011: ["BG000001"],
+};
+// 뱃지를 단 상품 이름(코드 순) — 상품 뱃지 관리의 삭제 막기
+export const badgeUses = (code) =>
+  Object.keys(PRODUCT_BADGES)
+    .sort()
+    .filter((p) => PRODUCT_BADGES[p].includes(code))
+    .map((p) => productOf(p)[1]);
+// 뱃지 모양 — 바탕 · 테두리는 고른 색, 글자는 흰색, 알약형(2026-12-15 사용자 지정 — 픽업오더 Figma 뱃지)
+export const badgeStyle = (hex) => `color:#fff;border-color:${hex};background-color:${hex}`;
+export const badgeTag = (name, hex) =>
+  `<span class="inline-flex h-[22px] shrink-0 items-center rounded-full border px-[8px] text-[12px] font-semibold whitespace-nowrap" style="${badgeStyle(hex)}">${name}</span>`;
 
 // ── 옵션 상품과 상품별 옵션 SET — 상품 등록 · 상세 · 옵션 상품 관리가 모두 이 값을 쓴다(2026-11-30 사용자 지정).
 // 옵션 상품 관리의 「쓰는 단위 상품」은 따로 적지 않고 아래 상품 옵션에서 거꾸로 센다 — 화면끼리 숫자가 어긋나지 않게.

@@ -111,6 +111,7 @@ FK_TARGET = {
     "component_product_id": ("products", None),
     "product_component_id": ("product_components", None),
     "option_product_id": ("option_products", None),
+    "product_badge_id": ("product_badges", None),
     "product_option_set_id": ("product_option_sets", None),
     "product_option_id": ("product_options", None),
     "product_list_id": ("product_lists", None),
@@ -161,7 +162,7 @@ LOGICAL_ONLY = {"facility_repairs", "facility_repair_parts",
                 # 점포 운영정보(2026-11-27 · 11-30, spec-store S-STRINF 제안 · 1팀 확인 필요)
                 "store_business_hours", "store_amenities",
                 # 기초정보관리(2차) — api DDL 이 아직 없다(2026-12-01)
-                "products", "product_image_files", "product_components", "option_products", "option_product_favorites",
+                "products", "product_image_files", "product_badges", "product_badge_mappings", "product_components", "option_products", "option_product_favorites",
                 "product_option_sets", "product_options", "product_store_mappings", "product_lists", "product_list_items",
                 "category_lists", "categories", "category_products", "price_lists", "price_list_items",
                 "price_list_item_service_prices", "price_change_histories", "store_master_data_settings",
@@ -559,9 +560,9 @@ LAYOUT = {
     "facility": {"cols": {"store_ref": 0, "staff_ref": 0, "facility": 1, "facility_doc": 2, "repair": 2, "repair_part": 3},
                  "full": {"facility", "facility_doc", "repair", "repair_part"}},
     # 기초정보관리 — 논리 모델만이라 물리 보기에서도 논리 칸으로 그린다(LOGICAL_ONLY)
-    "product": {"cols": {"store_ref": 0, "p_store": 0, "p_image": 0, "plist": 0, "product": 1, "plist_item": 1,
+    "product": {"cols": {"store_ref": 0, "p_store": 0, "p_image": 0, "plist": 0, "plist_item": 0, "product": 1, "p_badge": 1, "badge": 1,
                          "component": 2, "opt_set": 2, "opt": 2, "fav": 3, "opt_product": 3},
-                "full": {"p_store", "p_image", "plist", "product", "plist_item", "component", "opt_set", "opt",
+                "full": {"p_store", "p_image", "plist", "product", "p_badge", "badge", "plist_item", "component", "opt_set", "opt",
                          "fav", "opt_product"}},
     "pricing": {"cols": {"cat_list": 0, "category": 0, "cat_product": 0, "plist_ref": 1, "price_list": 1,
                          "price_item": 1, "service_price": 1, "store_cat": 1, "store_plist": 2, "store_schedule": 2, "product_ref": 2,
@@ -581,6 +582,10 @@ REL_FIX = {
     ("store", 8): {"at_a": 324, "at_b": 900, "mid": (2, 40)},
     ("store", 4): {"mid": (1, 52)},            # 점포 → 대표 이미지 / 관리자 점포 매핑: 세로선이 겹치지 않게
     ("store", 5): {"mid": (1, 76)},
+    # 단위 상품 → 점포 매핑 / 이미지 / 상품 리스트 상품: 왼쪽 세 선이 한 세로선에 겹치지 않게(2026-12-16)
+    ("product", 1): {"at_a": 332, "at_b": 332},
+    ("product", 2): {"at_a": 436, "at_b": 500, "mid": (0, 52)},
+    ("product", 12): {"at_a": 468, "mid": (0, 84)},
     ("system", 4): {"mid": (2, GAP_X - 32)},   # BP 휴일 → 휴일 예외 점포: 두 박스 왼쪽 바깥으로 돈다
 }
 

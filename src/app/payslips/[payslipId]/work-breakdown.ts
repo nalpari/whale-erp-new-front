@@ -1,27 +1,26 @@
 // 급여명세서 검토의 「일자별 근무 내역」 표 줄(WHALEERP-794, S-DOVWAR 「화면 표시」). 상세의 workBreakdown 을 api 값 그대로 줄로 옮긴다 —
 // 소계 · 주휴 시간 · 급여 소계 · 안내 여부는 api 가 셈한 값을 쓰고, 여기서는 분 → 시간 글자 · 원 글자 바꿈만 한다(직원 앱 · PDF 와 같은 차례 · 글자).
-// 주마다 맨 앞 주 머리 줄 「11/30 – 12/6」(리뷰 ⑥)의 일요일 날짜만 예외로 셈한다(금액 · 시간이 아닌 날짜 글자).
 // node --test 가 이 파일을 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
 import { formatAmount, type PayslipWorkBreakdown } from "../../../lib/payslips.ts";
 
-/** 표 한 줄. 주 머리 줄(week)은 「11/30 – 12/6」 이름 칸만, 날짜 줄(day)은 날짜 · 요일 칸, 그 밖(summary — 앞 달 근무 연장 가산 · 주간 소계 · 주휴 수당 · 주간 소계(주휴 포함) · 급여 소계)은 이름 칸 */
+/** 표 한 줄. 날짜 줄(day)은 날짜 · 요일 칸, 그 밖(summary — 앞 달 근무 연장 가산 · 주간 소계 · 주휴 수당 · 주간 소계(주휴 포함) · 급여 소계)은 이름 칸 */
 export type WorkBreakdownRow = {
   key: string;
-  kind: "week" | "day" | "summary";
-  /** 「12/1」 — 날짜 줄만 */
+  kind: "day" | "summary";
+  /** 「2026-12-01」 — 날짜 줄만 */
   date: string;
   /** 요일 한 글자(GET /enums Weekday) — 날짜 줄만 */
   weekday: string;
-  /** 줄 이름 — 날짜 줄이 아닐 때만(주 머리 줄은 「11/30 – 12/6」) */
+  /** 줄 이름 — 날짜 줄이 아닐 때만 */
   label: string;
-  /** 이름 옆 작은 글자 — 주휴를 주지 않은 까닭(GET /enums PayslipWeeklyHolidayStatus) */
+  /** 비고 칸(요일 뒤) — 날짜 줄은 「연장근로 1 h」 · 「10월 명세서에 포함」, 주휴 수당 줄은 「10월 근무 12.5 h 포함」이나 주휴를 주지 않은 까닭(GET /enums PayslipWeeklyHolidayStatus) */
   note: string | null;
   hours: string;
   wage: string;
   amount: string;
+  /** 한 달 합계 줄(기본급 · 연장근로수당 · 주휴수당)만 — 계산 방법 식을 셀 분 · 시급(한 달에 하나일 때만) · 출퇴근으로 셈한 금액 */
+  calculation?: { minutes: number; wage: number | null; amount: number };
 };
-
-export const WORK_BREAKDOWN_NOTICE = "계산값 기준 내역이며 고친 금액과 다를 수 있습니다";
 
 /** 표 안 시간 글자 — 근로계약 소정근로시간 표(detail-format.ts hoursText)와 같은 「8 h」 · 「6.5 h」 · 「7.83 h」. 지급 항목의 「7시간 50분」과 다르다 */
 export const workHoursText = (minutes: number) => `${Number((minutes / 60).toFixed(2))} h`;
@@ -29,23 +28,62 @@ export const workHoursText = (minutes: number) => `${Number((minutes / 60).toFix
 // 관리자 화면의 원 표기 「11,000 원」(소정근로시간 표와 같다)
 const won = (amount: number) => `${formatAmount(amount)} 원`;
 
-/** 「2026-12-01」 → 「12/1」 */
-const dateText = (ymd: string) => {
-  const [, m, d] = ymd.split("-").map(Number);
-  return `${m}/${d}`;
-};
+/** 날짜는 다른 관리자 화면처럼 「2026-12-01」 그대로 쓴다(2026-12-11 통합테스트 사용자 지정 — 전엔 「12/1」) */
+const dateText = (ymd: string) => ymd;
 
-/** 「2026-11-30」 → 「11/30 – 12/6」 — 그 주 월요일 – 일요일(staff weekLabel 과 같은 글자). UTC 로 셈해 시간대와 상관없고, 해를 넘으면 「12/28 – 1/3」 */
-const weekLabel = (weekStartDate: string) => {
-  const [y, m, d] = weekStartDate.split("-").map(Number);
-  const sunday = new Date(Date.UTC(y, m - 1, d + 6));
-  return `${dateText(weekStartDate)} – ${sunday.getUTCMonth() + 1}/${sunday.getUTCDate()}`;
-};
+// 요일 코드(GET /enums Weekday 값) — 근무하지 않은 날 줄의 요일을 날짜로 셈한다
+const WEEKDAY_CODES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
 
-/** workBreakdown → 표 줄. 주마다 주 머리 줄(날짜 줄 없는 주에도) → 날짜 줄 → (가산분이 있으면) 앞 달 근무 연장 가산 → 주간 소계 → 주휴 수당 → 주간 소계(주휴 포함), 맨 아래 급여 소계. null 이면 줄 없음 */
+/** 「2026-11-30」에서 n 일 뒤(UTC 로 셈해 시간대와 상관없다) */
+const addDays = (ymd: string, n: number) => {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+};
+const weekdayCode = (ymd: string) => WEEKDAY_CODES[new Date(`${ymd}T00:00:00Z`).getUTCDay()];
+/** 급여월 시작일에서 n 달 옮긴 달 「10월」 */
+const monthName = (start: string, n: number) => `${((Number(start.slice(5, 7)) - 1 + n + 12) % 12) + 1}월`;
+
+/** 그 날이 든 주의 월요일 */
+const mondayOf = (ymd: string) => addDays(ymd, -((new Date(`${ymd}T00:00:00Z`).getUTCDay() + 6) % 7));
+
+/** 근무 · 금액 없이 앞 · 다음 달 명세서가 맡는 주(달 첫 주 · 끝 주) — 소계 세 줄이 0 뿐이라 날짜 줄(비고에 까닭) + 「주간 소계 -」 한 줄만 둔다(2026-12-11 통합테스트 사용자 지정).
+ *  결근 · 15시간 미만처럼 이 달이 맡은 주는 근무가 없어도 소계 · 까닭을 둔다. */
+const otherMonthWeek = (w: PayslipWorkBreakdown["weeks"][number]) =>
+  w.days.length === 0 &&
+  w.totalAmount === 0 &&
+  w.priorMonthOvertimeAmount === 0 &&
+  (w.weeklyHolidayStatus === "PAID_IN_PREVIOUS_MONTH" || w.weeklyHolidayStatus === "COUNTED_IN_NEXT_MONTH");
+
+
+/** 계산 방법 식의 시간 「13시간 20분」 — 표의 「13.33 h」는 반올림이라 시급을 곱하면 금액과 어긋난다(2026-12-11 통합테스트 리뷰). 주휴는 ÷ 5 라 「7시간 50.4분」도 된다 */
+export function exactHoursText(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = Number((minutes - h * 60).toFixed(1));
+  return m === 0 ? `${h}시간` : h === 0 ? `${m}분` : `${h}시간 ${m}분`;
+}
+
+/**
+ * 「시간 × 시급(× 배율)」 식 — 그 곱을 원 단위로 반올림한 값이 금액과 꼭 같을 때만. 금액은 날마다(주휴는 주마다) 반올림해 더한 값이라 몇 원 어긋날 수 있고,
+ * 그때 식을 두면 곱해 본 직원이 금액이 틀렸다고 읽는다 — null 이면 부르는 쪽이 「일자별 근무 내역 합계」로 쓴다(근로기준법 시행령 제27조의2 계산방법)
+ */
+export function exactFormula(minutes: number, wage: number | null, amount: number, rate?: 1 | 1.5): string | null {
+  if (!minutes || !wage) return null;
+  if (Math.round((minutes * wage * (rate ?? 1)) / 60) !== amount) return null;
+  return `${exactHoursText(minutes)} × ${won(wage)}${rate === undefined ? "" : ` × ${rate}배`}`;
+}
+
+/** 식이 맞지 않을 때의 계산 방법 글자 — 위 「일자별 근무 내역」 표의 날짜별 금액을 더한 값이라는 뜻 */
+export const WORK_TABLE_SUM = "일자별 근무 내역 합계";
+
+/**
+ * workBreakdown → 표 줄. period(명세서 급여월 1일 ~ 말일)를 주면 근무하지 않은 날도 「-」 줄로 넣어 그 달 1일부터 말일까지 모든 날짜를 보인다
+ * (2026-12-11 통합테스트 사용자 지정 — 전엔 근무한 날만이라 토 · 일이 빠져 보였다). 주마다 날짜 줄 → (가산분이 있으면) 앞 달 근무 연장 가산 →
+ * 주간 소계 → 주휴 수당 → 주간 소계(주휴 포함), 맨 아래 급여 소계. 주 머리 줄은 두지 않는다 — 주는 주간 소계 줄로 갈린다. null 이면 줄 없음
+ */
 export function workBreakdownRows(
   b: PayslipWorkBreakdown | null,
   labels: { weekday: (value: string) => string; holidayStatus: (value: string) => string },
+  period?: { start: string; end: string },
 ): WorkBreakdownRow[] {
   if (!b) return [];
   const summary = (key: string, label: string, hours: string, wage: string, amount: string, note: string | null = null): WorkBreakdownRow => ({
@@ -60,22 +98,52 @@ export function workBreakdownRows(
     amount,
   });
   const rows: WorkBreakdownRow[] = [];
-  for (const w of b.weeks) {
-    const at = (suffix: string) => `${w.weekStartDate}/${suffix}`;
-    // 시급은 적지 않는다 — 날짜 줄 · 주휴 줄 시급 칸에 이미 있다
-    rows.push({ key: at("week"), kind: "week", date: "", weekday: "", label: weekLabel(w.weekStartDate), note: null, hours: "", wage: "", amount: "" });
-    for (const d of w.days)
-      rows.push({
-        key: at(d.workDate),
-        kind: "day",
-        date: dateText(d.workDate),
-        weekday: labels.weekday(d.weekday),
-        label: "",
-        note: null,
-        hours: workHoursText(d.workedMinutes) + (d.overtimeMinutes > 0 ? ` (연장 ${workHoursText(d.overtimeMinutes)})` : ""),
-        wage: won(d.hourlyWage),
-        amount: won(d.amount),
-      });
+  // 「앞 · 다음 달」 대신 실제 달 — 급여월을 모르면 앞 · 다음 달
+  const elsewhereText = (status: string) =>
+    status === "PAID_IN_PREVIOUS_MONTH" ? `${period ? monthName(period.start, -1) : "앞 달"} 명세서에 포함` : `${period ? monthName(period.start, 1) : "다음 달"} 명세서에 포함`;
+  const weeks = new Map(b.weeks.map((w) => [w.weekStartDate, w]));
+  // api 가 준 주에 더해, 급여월 날짜가 든 모든 주를 차례로 걷는다 — api 가 빠뜨린 주의 날짜도 보이게
+  const starts = new Set(b.weeks.map((w) => w.weekStartDate));
+  if (period) for (let monday = mondayOf(period.start); monday <= period.end; monday = addDays(monday, 7)) starts.add(monday);
+  for (const start of [...starts].sort()) {
+    const w = weeks.get(start);
+    const at = (suffix: string) => `${start}/${suffix}`;
+    // 다른 달 명세서가 맡는 주휴는 「10월 명세서에 포함」, 이 달이 주지 않은 주휴는 「미지급 · 까닭」(2026-12-11 통합테스트 사용자 지정)
+    const holidayNote = (status: string) => (status === "PAID_IN_PREVIOUS_MONTH" || status === "COUNTED_IN_NEXT_MONTH" ? elsewhereText(status) : `미지급 · ${labels.holidayStatus(status)}`);
+    // 앞 · 다음 달 명세서가 맡는 주는 그 날짜 줄 비고에 까닭(「앞 달 명세서에서 지급」)을 쓴다(2026-12-11 통합테스트 사용자 지정)
+    // 「앞 · 다음 달」 대신 실제 달 「10월 명세서에 포함」(2026-12-11 통합테스트 사용자 지정)
+    const elsewhere = !w || !otherMonthWeek(w) ? null : elsewhereText(w.weeklyHolidayStatus);
+    const worked = new Map((w?.days ?? []).map((d) => [d.workDate, d]));
+    // period 가 있으면 그 주의 급여월 날짜 모두, 없으면 근무한 날만
+    const dates = period
+      ? Array.from({ length: 7 }, (_, i) => addDays(start, i)).filter((date) => date >= period.start && date <= period.end)
+      : [...worked.keys()];
+    for (const date of dates) {
+      const d = worked.get(date);
+      rows.push(
+        d
+          ? {
+              key: at(d.workDate),
+              kind: "day",
+              date: dateText(d.workDate),
+              weekday: labels.weekday(d.weekday),
+              label: "",
+              // 연장은 근무시간 뒤 괄호가 아니라 비고 칸에 쓴다(2026-12-11 통합테스트 사용자 지정)
+              note: d.overtimeMinutes > 0 ? `연장근로 ${workHoursText(d.overtimeMinutes)}` : null,
+              hours: workHoursText(d.workedMinutes),
+              wage: won(d.hourlyWage),
+              amount: won(d.amount),
+            }
+          : // 근무하지 않은 날 — 시간 · 금액은 「-」, 시급은 비운다
+            { key: at(date), kind: "day", date: dateText(date), weekday: labels.weekday(weekdayCode(date)), label: "", note: elsewhere, hours: "-", wage: "", amount: "-" },
+      );
+    }
+    // 앞 · 다음 달 명세서가 맡는 주(또는 api 가 주지 않은 주)도 주간 소계 한 줄로 닫는다 — 소계가 없으면 그 주 날짜가 다음 주 묶음에 붙어
+    // 보였다(11/1(일)이 11/2 ~ 11/8 묶음에 들어간 것처럼). 묶음 하나는 월 ~ 일 한 주다(2026-12-11 통합테스트 사용자 지정)
+    if (!w || otherMonthWeek(w)) {
+      if (dates.length) rows.push(summary(at("subtotal"), "주간 소계", "-", "", "-"));
+      continue;
+    }
     // 가산 끔이면 금액이 0 이라 줄이 없다
     if (w.priorMonthOvertimeAmount > 0)
       rows.push(
@@ -88,23 +156,63 @@ export function workBreakdownRows(
         ),
       );
     // 주간 소계 시간은 이 달 날 근무만(앞 달 연장 가산 분은 넣지 않는다) — api 의 workedMinutes 그대로
+    // 시급은 비운다 — 소계에는 연장 1.5배 · 주휴가 섞여 시간 × 시급이 금액과 맞지 않는다(2026-12-11 통합테스트 리뷰)
     rows.push(summary(at("subtotal"), "주간 소계", workHoursText(w.workedMinutes), "", won(w.amount)));
     rows.push(
       w.weeklyHolidayStatus === "PAID"
         ? summary(
             at("holiday"),
             "주휴 수당",
-            workHoursText(w.weeklyHolidayMinutes) + (w.priorMonthWorkedMinutes > 0 ? ` (앞 달 근무 ${workHoursText(w.priorMonthWorkedMinutes)} 포함)` : ""),
+            workHoursText(w.weeklyHolidayMinutes),
             w.weeklyHolidayHourlyWage === null ? "" : won(w.weeklyHolidayHourlyWage),
             won(w.weeklyHolidayAmount),
+            w.priorMonthWorkedMinutes > 0 ? `${period ? monthName(period.start, -1) : "앞 달"} 근무 ${workHoursText(w.priorMonthWorkedMinutes)} 포함` : null,
           )
-        : summary(at("holiday"), "주휴 수당", "", "", won(w.weeklyHolidayAmount), labels.holidayStatus(w.weeklyHolidayStatus)),
+        : summary(at("holiday"), "주휴 수당", "", "", won(w.weeklyHolidayAmount), holidayNote(w.weeklyHolidayStatus)),
     );
-    rows.push(summary(at("total"), "주간 소계(주휴 포함)", "", "", won(w.totalAmount)));
+    // 시간도 합친다 — 이 달 근무 + 받은 주휴 시간(앞 달 연장 가산 분은 주간 소계처럼 넣지 않는다, 2026-12-11 통합테스트 사용자 지정)
+    rows.push(
+      summary(
+        at("total"),
+        "주간 소계(주휴 포함)",
+        workHoursText(w.workedMinutes + (w.weeklyHolidayStatus === "PAID" ? w.weeklyHolidayMinutes : 0)),
+        "",
+        won(w.totalAmount),
+      ),
+    );
   }
-  rows.push(summary("total", "급여 소계", "", "", won(b.totalAmount)));
+  // 맨 아래 달 합계 — 아래 지급 항목과 같은 이름 · 금액으로 나눈다: 기본급(날 근무 중 계약 시간 안) · 연장근로수당(날 연장 + 앞 달 연장 가산, 있을 때만) · 주휴수당 · 급여 소계.
+  // 전엔 「근무 합계」(기본급 + 연장)라 지급 항목 기본급과 금액이 달랐다(2026-12-11 통합테스트 사용자 지정)
+  // 시간 · 시급(달 전체가 하나일 때만)도 둔다(2026-12-11 통합테스트 사용자 지정)
+  const sum = (pick: (w: PayslipWorkBreakdown["weeks"][number]) => number) => b.weeks.reduce((total, w) => total + pick(w), 0);
+  const single = (wages: number[]) => (new Set(wages).size === 1 ? won(wages[0]) : "");
+  const paid = (w: PayslipWorkBreakdown["weeks"][number]) => w.weeklyHolidayStatus === "PAID";
+  const dayWages = b.weeks.flatMap((w) => w.days.map((d) => d.hourlyWage));
+  const holidayWages = b.weeks.flatMap((w) => (paid(w) && w.weeklyHolidayHourlyWage !== null ? [w.weeklyHolidayHourlyWage] : []));
+  const workMinutes = sum((w) => w.workedMinutes);
+  const holidayMinutes = sum((w) => (paid(w) ? w.weeklyHolidayMinutes : 0));
+  const days = b.weeks.flatMap((w) => w.days);
+  const overtimeMinutes = days.reduce((t, d) => t + d.overtimeMinutes, 0);
+  const overtimeAmount = days.reduce((t, d) => t + d.overtimeAmount, 0) + sum((w) => w.priorMonthOvertimeAmount);
+  const one = (wages: number[]) => (new Set(wages).size === 1 ? wages[0] : null);
+  const baseAmount = days.reduce((t, d) => t + d.baseAmount, 0);
+  const holidayAmount = sum((w) => w.weeklyHolidayAmount);
+  rows.push({
+    ...summary("month/work", "기본급", workHoursText(workMinutes - overtimeMinutes), single(dayWages), won(baseAmount)),
+    calculation: { minutes: workMinutes - overtimeMinutes, wage: one(dayWages), amount: baseAmount },
+  });
+  // 연장 시간에는 앞 달 날 연장 가산 시간도 더한다 — 금액에 들어 있어서. 시급은 배율이 섞여 비운다
+  if (overtimeMinutes > 0 || overtimeAmount > 0)
+    rows.push({
+      ...summary("month/overtime", "연장근로수당", workHoursText(overtimeMinutes + sum((w) => w.priorMonthOvertimeMinutes)), "", won(overtimeAmount)),
+      // 식은 이 달 날 연장만 센다 — 앞 달 근무 연장 가산이 섞이면 금액이 맞지 않아 식 대신 「일자별 근무 내역 합계」가 된다
+      calculation: { minutes: overtimeMinutes, wage: one(dayWages), amount: overtimeAmount },
+    });
+  rows.push({
+    ...summary("month/holiday", "주휴수당", workHoursText(holidayMinutes), single(holidayWages), won(holidayAmount)),
+    calculation: { minutes: holidayMinutes, wage: one(holidayWages), amount: holidayAmount },
+  });
+  rows.push(summary("total", "급여 소계", workHoursText(workMinutes + holidayMinutes), single([...dayWages, ...holidayWages]), won(b.totalAmount)));
   return rows;
 }
 
-/** 표 아래 안내 — api 의 isDifferentFromItems 그대로(손으로 고쳤거나 표 합이 저장된 계산값과 다름). 없으면 null */
-export const workBreakdownNotice = (b: PayslipWorkBreakdown | null) => (b?.isDifferentFromItems ? WORK_BREAKDOWN_NOTICE : null);

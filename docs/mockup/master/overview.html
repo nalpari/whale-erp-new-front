@@ -9,8 +9,8 @@
   </head>
   <body data-root="../" data-page="master" data-sub="master/overview.html">
     <!-- 기초정보관리(상품 · 카테고리 · 가격 · 옵션 상품 · 점포 상품) 영역 개요 — 목업 전용 페이지다. 1팀 작업 · 2차.
-         기준: 「0. 웨일ERP_개념 정의 및 해설_master.pptx」 Ⅵ. 기초 정보(원본)와 정책서 docs/raw/2026-11-26-기초정보-정책서.md(Notion 원본, PL-1 ~ PL-47).
-         화면정의서 v0.72(MasterData관리)는 「마스터용 → 점포용 상속」 구조라 쓰지 않고, 상품 항목(옵션 SET · 다국어 · 과세 · 마케팅 · 온도 분류)만 가져왔다.
+         기준: 「0. 웨일ERP_개념 정의 및 해설_master.pptx」 Ⅵ. 기초 정보(원본)와 정책서 docs/raw/2026-11-26-기초정보-정책서.md(Notion 원본, PL-1 ~ PL-48. PL-48 상품 뱃지는 아직 저장소 사본에만 있다).
+         화면정의서 v0.72(MasterData관리)는 「마스터용 → 점포용 상속」 구조라 쓰지 않고, 상품 항목(옵션 SET · 다국어 · 과세 · 마케팅 · 온도 분류)만 가져왔다(마케팅 · 온도는 「상품 뱃지」 하나로 합쳤다 - PL-48).
          쟁점 1 · 5 · 7 은 확정, 쟁점 2 는 문의 Q7 답변 대기, 쟁점 3 · 4 · 6 · 8 은 추천안으로 적었다(문의 없음). 쟁점 동작은 목업에 그리지 않는다(2026-11-18 사용자 지정). -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
@@ -96,7 +96,7 @@
                 <span class="mk-card__route">/products/new · /products/:productId/edit</span>
                 <span class="mk-card__name">단위 상품 등록 · 수정</span>
                 <span class="mk-card__desc">상품 유형(단일 · 세트)을 고른다. 표준가격은 필수이고 새 상품은 비활성이다. 옵션 SET 안에 옵션 상품을 자동완성으로 넣고, 없는 이름은 저장할 때 새 옵션 상품으로 등록된다. 추가 가격은 이 상품에서 바꿀 수 있다. 세트 상품은 단일 상품을 연결 상품으로 넣고, 연결 상품마다 옵션 묶음을 둔다.</span>
-                <span class="mk-card__end"><span class="badge badge--quiet">PL-10 ~ 15 · PL-44 ~ 47</span></span>
+                <span class="mk-card__end"><span class="badge badge--quiet">PL-10 ~ 15 · PL-44 ~ 48</span></span>
               </a>
               <a class="mk-card" href="product-lists-detail.html">
                 <span class="mk-card__route">/product-lists/:productListId</span>
@@ -139,6 +139,12 @@
                 <span class="mk-card__name">옵션 상품 관리</span>
                 <span class="mk-card__desc">옵션 상품(옵션 상품명 · 옵션 코드 OP+6자리 · 추가 가격 · 상태) 목록과 등록 · 수정 팝업. 수정 팝업에 쓰는 단위 상품을 보이고, 쓰이면 삭제를 막는다. 단위 상품 목록 · 상품 리스트 · 카테고리에는 나오지 않는다.</span>
                 <span class="mk-card__end"><span class="badge badge--quiet">PL-12 · PL-44 · PL-45</span></span>
+              </a>
+              <a class="mk-card" href="product-badges.html">
+                <span class="mk-card__route">/product-badges</span>
+                <span class="mk-card__name">상품 뱃지 관리</span>
+                <span class="mk-card__desc">상품에 붙이는 뱃지를 BP 가 명칭 · 색상(256색) · 활성 여부로 등록한다. 상품 등록의 「상품 뱃지」에서 활성 뱃지를 최대 3개까지 고르고 그 색으로 보인다. 단 상품이 있으면 삭제를 막는다.</span>
+                <span class="mk-card__end"><span class="badge badge--quiet">PL-48</span></span>
               </a>
               <a class="mk-card" href="store-products.html">
                 <span class="mk-card__route">/store-products</span>

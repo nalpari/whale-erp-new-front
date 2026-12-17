@@ -362,3 +362,32 @@ test("비과세 상한 — 식대 · 자가운전보조금만 넘는 금액을 �
   assert.equal(overTaxFreeLimitAmount("MEAL_ALLOWANCE", 900000, null), false);
   assert.equal(overTaxFreeLimitAmount("MEAL_ALLOWANCE", 900000, { mealAllowanceAmount: null, carAllowanceAmount: null, problem: "없음." }), false);
 });
+
+test("3.3% 원천징수 — 사업소득세 3% · 지방소득세는 그 10%, 둘 다 10원 미만 버림", async () => {
+  const { withholdingTaxes } = await import("./payslip-edit.ts");
+  assert.deepEqual(withholdingTaxes(1_706_250), { income: 51_180, local: 5_110 });
+  assert.deepEqual(withholdingTaxes(1_736_250), { income: 52_080, local: 5_200 });
+  assert.deepEqual(withholdingTaxes(0), { income: 0, local: 0 });
+  assert.deepEqual(withholdingTaxes(-100), { income: 0, local: 0 });
+});
+
+test("3.3% 칸 채우기 — 직접 고친 칸은 두고, 지방소득세는 고친 사업소득세로 셈한다", async () => {
+  const { applyWithholdingTaxes } = await import("./payslip-edit.ts");
+  const lines = [
+    { payslipItemId: 1, itemCode: "BUSINESS_INCOME_TAX" },
+    { payslipItemId: 2, itemCode: "BUSINESS_LOCAL_INCOME_TAX" },
+    { payslipItemId: 3, itemCode: "BASE_PAY" },
+  ];
+  const texts = new Map([[1, ""], [2, ""], [3, "1,706,250"]]);
+  const auto = applyWithholdingTaxes(lines, texts, new Set(), 1_706_250);
+  assert.equal(auto.get(1), "51,180");
+  assert.equal(auto.get(2), "5,110");
+  assert.equal(auto.get(3), "1,706,250");
+  const typed = applyWithholdingTaxes(lines, new Map([[1, "50,000"], [2, ""]]), new Set([1]), 1_706_250);
+  assert.equal(typed.get(1), "50,000");
+  assert.equal(typed.get(2), "5,000");
+  const bothTyped = applyWithholdingTaxes(lines, new Map([[1, "50,000"], [2, "4,000"]]), new Set([1, 2]), 1_706_250);
+  assert.equal(bothTyped.get(2), "4,000");
+  const badIncome = applyWithholdingTaxes(lines, new Map([[1, "abc"], [2, "7"]]), new Set([1]), 1_706_250);
+  assert.equal(badIncome.get(2), "7");
+});

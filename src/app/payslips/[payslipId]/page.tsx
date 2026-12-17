@@ -1,4 +1,5 @@
 import { ClampText } from "./clamp-text";
+import { FoldableRoundBox } from "./foldable-round-box";
 import { formatAmount } from "@/lib/payslips";
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
@@ -16,10 +17,25 @@ import { PayrollAccountValue } from "../../staff-members/[id]/payroll-account-va
 import { confirmBlockedUntil } from "./payslip-edit";
 import { PayslipReview } from "./payslip-review";
 import { SplitSiblings } from "./split-siblings";
-import { workBreakdownNotice, workBreakdownRows } from "./work-breakdown";
-import { ContractPeekButton, ContractPeekProvider } from "./contract-peek";
+import { workBreakdownRows } from "./work-breakdown";
+import { PeekButton, PeekProvider, type PeekCard, type PeekKind } from "./contract-peek";
+import { AttendancePeekContent } from "./attendance-peek-content";
+import { getPeriodAttendance, type PeriodAttendance } from "@/lib/attendance-records-api";
 import { ContractPeekContent, ContractPeekTitle } from "./contract-peek-content";
 import type { ContractDetail, TaxFreeLimits } from "../../contracts/new/contract-form-model";
+
+/**
+ * 급여지급일 — 근로계약서의 임금지급일(당월 · 익월 + N일, 31은 말일)을 급여월에 맞춘 날짜. 그 달에 없는 날(2월 30일)은 말일로 당긴다.
+ * 실제 송금일이 아니라 근로계약서상 날짜다(2026-12-11 통합테스트 사용자 지정). 계약을 받지 못했거나 임금지급일이 비었으면 null
+ */
+function contractPayDate(c: ContractDetail | null, month: string): string | null {
+  if (!c || !c.payMonth || c.payDay === null || c.payDay === undefined) return null;
+  const [y, m] = month.split("-").map(Number);
+  const target = new Date(Date.UTC(y, m - 1 + (c.payMonth === "NEXT_MONTH" ? 1 : 0), 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  const day = Math.min(Number(c.payDay), last);
+  return `${target.getUTCFullYear()}-${String(target.getUTCMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
 
 /** [근로계약 보기] 팝업에 쓸 근로계약 상세 — 받지 못하면(권한 · 오류) null 이고 지금처럼 근로계약 상세로 옮기는 링크를 둔다 */
 async function loadContract(contractId: number): Promise<ContractDetail | null> {
@@ -27,6 +43,23 @@ async function loadContract(contractId: number): Promise<ContractDetail | null> 
     return await request<ContractDetail>(`/contracts/${contractId}`, { headers: await authHeaders() });
   } catch (error) {
     unstable_rethrow(error);
+    return null;
+  }
+}
+
+/** [출퇴근 기록 보기] 미니창에 쓸 이 직원의 산정 기간 출퇴근 — 받지 못하면(권한 · 오류) null 이고 지금처럼 출퇴근 현황으로 옮기는 링크를 둔다 */
+async function loadAttendance(p: { storeId: number; staffMemberId: number; attendanceStartDate: string; attendanceEndDate: string }): Promise<PeriodAttendance["items"] | null> {
+  try {
+    // 이 직원 · 이 점포만 받는다 — 점포 직원 전원의 한 달치를 받아 거르지 않게(2026-12-11 통합테스트 리뷰, 직원 상세 요약과 같은 조회)
+    const res = await getPeriodAttendance(
+      new URLSearchParams({ storeIds: String(p.storeId), staffMemberId: String(p.staffMemberId) }),
+      p.attendanceStartDate,
+      p.attendanceEndDate,
+    );
+    return res.items.filter((i) => i.staffMemberId === p.staffMemberId);
+  } catch (error) {
+    unstable_rethrow(error);
+    if (deniedMessageOf(error) === null) console.error("[payslips] 출퇴근 기록 조회 실패", error);
     return null;
   }
 }
@@ -65,21 +98,30 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
     getEnum("EmploymentType"),
   ]);
   // 주휴 까닭 한글(일자별 근무 내역, WHALEERP-794)은 표가 있을 때만 받는다 — 요일은 근로계약 팝업도 써서 늘 받는다
-  const [contractDetail, weekdays, taxFreeLimits, holidayStatuses] = payslip
+  // [출퇴근 기록 보기] 미니창 — 출퇴근을 읽은 기간(없으면 급여 기간)의 이 직원 기록
+  const attendanceFrom = payslip ? payslip.attendanceStartDate || payslip.periodStartDate : "";
+  const attendanceTo = payslip ? payslip.attendanceEndDate || payslip.periodEndDate : "";
+  const [contractDetail, weekdays, taxFreeLimits, holidayStatuses, attendanceItems, attendanceStatuses] = payslip
     ? await Promise.all([
         loadContract(payslip.contract.contractId),
         getEnum("Weekday"),
         loadTaxFreeLimits(),
         payslip.workBreakdown ? getEnum("PayslipWeeklyHolidayStatus") : [],
+        loadAttendance({ storeId: payslip.storeId, staffMemberId: payslip.staffMemberId, attendanceStartDate: attendanceFrom, attendanceEndDate: attendanceTo }),
+        getEnum("AttendanceDayStatus"),
       ])
-    : [null, [], null, []];
+    : [null, [], null, [], null, []];
   if (!payslip) notFound();
   // 일자별 근무 내역(WHALEERP-794) — 파트타이머 명세서에 저장된 내역이 있을 때만
   const { workBreakdown } = payslip;
   const work = workBreakdown
     ? {
-        rows: workBreakdownRows(workBreakdown, { weekday: (v) => labelOf(weekdays, v), holidayStatus: (v) => labelOf(holidayStatuses, v) }),
-        notice: workBreakdownNotice(workBreakdown),
+        // 급여월 1일 ~ 말일의 모든 날짜를 보인다(근무하지 않은 날은 「-」)
+        rows: workBreakdownRows(
+          workBreakdown,
+          { weekday: (v) => labelOf(weekdays, v), holidayStatus: (v) => labelOf(holidayStatuses, v) },
+          { start: payslip.periodStartDate, end: payslip.periodEndDate },
+        ),
       }
     : null;
   // 링크는 옛 경로에 탭 BP 를 붙여 그린다(WHALEERP-637). 근로계약도 탭 BP 주소 화면이다
@@ -114,7 +156,9 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
   const { contract } = payslip;
   // [근로계약 보기] — 지금 화면 위 팝업으로 이 명세서를 계산한 근로계약 값을 보인다. 계약을 받지 못했으면 지금처럼 근로계약 상세로 옮긴다(2026-12-07 사용자 지정)
   const contractHref = at(`/contracts/${contract.contractId}`);
-  const contractLink = contractDetail ? <ContractPeekButton /> : <RoundLink href={contractHref}>근로계약 보기</RoundLink>;
+  const contractLink = contractDetail ? <PeekButton kind="contract">근로계약 보기</PeekButton> : <RoundLink href={contractHref}>근로계약 보기</RoundLink>;
+  // [출퇴근 기록 보기]도 같은 미니창으로 산정 기간 출퇴근을 보인다. 받지 못했으면 지금처럼 출퇴근 현황으로 옮긴다(2026-12-11 통합테스트 사용자 지정)
+  const attendanceLink = attendanceItems ? <PeekButton kind="attendance">출퇴근 기록 보기</PeekButton> : <RoundLink href={at(attendanceHref(payslip))}>출퇴근 기록 보기</RoundLink>;
 
   // 오른쪽 상자는 모두 둥근 확인 상자(RoundBox — 8px · #c9d1de, 제목 15px 600) — 근로계약 상세와 같은 모양. 건수는 제목 줄 오른쪽 끝, 이동은 줄 오른쪽 끝
   // 점선 알약 링크(RoundLink). 왼쪽 입력 칸(회색 제목 줄 상자)과 모양으로 가른다(2026-11-19 사용자 지정, DESIGN.md 「상세 화면 틀」)
@@ -139,7 +183,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
                     ) : r.reviewReason === "CONTRACT_CHANGED" ? (
                       contractLink
                     ) : (
-                      <RoundLink href={at(attendanceHref(payslip))}>출퇴근 기록 보기</RoundLink>
+                      attendanceLink
                     )}
                   </span>
                   {r.detail && <span className="text-[14px] leading-[1.6] whitespace-pre-line text-erp-label">{reviewDetailText(r.detail, payslip.attendanceStartDate || payslip.periodStartDate)}</span>}
@@ -166,7 +210,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
                   <span className="flex-1">
                     {payslip.periodStartDate} ~ {payslip.periodEndDate.slice(5)}
                   </span>
-                  <RoundLink href={at(attendanceHref(payslip))}>출퇴근 기록 보기</RoundLink>
+                  {attendanceLink}
                 </span>
               ),
             },
@@ -196,7 +240,8 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
       {/* 처리 이력 · 발송 이력도 같은 둥근 큰 상자 — 오른쪽은 확인할 것(검토 사유 · 산정 기준 · 이력), 왼쪽은 입력 칸(회색 제목 줄 상자)으로 모양을 가른다
           (2026-11-19 사용자 지정). 줄마다 위에 「구분 · 일시」, 아래 「내용 · 처리자」 — 표의 열 이름 줄 없이 읽힌다 */}
       {/* 제목은 무엇의 이력인지 드러나게 「급여명세서 수정 및 처리내역」(2026-11-19 사용자 지정, 전엔 「처리 이력」) */}
-      <RoundBox title="급여명세서 수정 및 처리내역">
+      {/* 접기 · 펼치기 — 처리내역이 길어 오른쪽 단을 밀었다(2026-12-11 통합테스트 사용자 지정) */}
+      <FoldableRoundBox title="급여명세서 수정 및 처리내역">
         {payslip.logs.length === 0 ? (
           <RoundEmpty>수정 · 처리 내역이 없습니다.</RoundEmpty>
         ) : (
@@ -218,7 +263,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
             </ul>
           </div>
         )}
-      </RoundBox>
+      </FoldableRoundBox>
       {/* 발송은 채널마다 한 줄 — 성공 · 실패를 따로 본다(WHALEERP-236). 처리 이력과 같이 최근 것이 위 */}
       <RoundBox title="발송 이력">
         {payslip.dispatches.length === 0 ? (
@@ -256,6 +301,7 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
             employmentTypeLabels={employmentTypes}
             siblingsCard={siblingsCard}
             workBreakdown={work}
+            payDate={contractPayDate(contractDetail, payslip.periodStartDate.slice(0, 7))}
             taxFreeLimits={taxFreeLimits}
             aside={aside}
           />
@@ -263,12 +309,12 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
       </div>
     </>
   );
-  // 카드는 한 번만 — 두 [근로계약 보기] 버튼이 같은 카드를 연다(리뷰)
-  return contractDetail ? (
-    <ContractPeekProvider
-      href={contractHref}
-      title={<ContractPeekTitle c={contractDetail} statuses={contractStatuses} />}
-      content={
+  // 카드는 한 장 — [근로계약 보기] · [출퇴근 기록 보기] 버튼이 같은 카드에 무엇을 보일지 고른다(리뷰 — 버튼마다 카드를 두면 겹쳤다)
+  const cards: Partial<Record<PeekKind, PeekCard>> = {};
+  if (contractDetail)
+    cards.contract = {
+      title: <ContractPeekTitle c={contractDetail} statuses={contractStatuses} />,
+      content: (
         <ContractPeekContent
           c={contractDetail}
           labels={{ employmentType: employmentTypes, contractStatus: contractStatuses, weekday: weekdays }}
@@ -276,11 +322,18 @@ export default async function PayslipDetailPage({ params, searchParams }: PagePr
           // api 는 고용형태가 섞이거나 시급 없는 계약이 있으면 기본급 · 주휴 · 연장을 모두 비운다 — 셋 다 비었을 때만 「계산되지 않음」(기본급만 빈 달과 가른다, 리뷰)
           calculated={["BASE_PAY", "WEEKLY_HOLIDAY_PAY", "OVERTIME_PAY"].some((code) => payslip.items.find((i) => i.itemCode === code)?.calculatedAmount != null)}
         />
-      }
-    >
-      {page}
-    </ContractPeekProvider>
-  ) : (
-    page
-  );
+      ),
+      href: contractHref,
+      hrefLabel: "근로계약 상세로 이동",
+      pillLabel: "근로계약 크게 보기",
+    };
+  if (attendanceItems)
+    cards.attendance = {
+      title: `출퇴근 기록 · ${payslip.staffName}`,
+      content: <AttendancePeekContent from={attendanceFrom} to={attendanceTo} items={attendanceItems} labels={{ weekday: weekdays, status: attendanceStatuses }} />,
+      href: at(attendanceHref(payslip)),
+      hrefLabel: "출퇴근 현황으로 이동",
+      pillLabel: "출퇴근 기록 크게 보기",
+    };
+  return Object.keys(cards).length ? <PeekProvider cards={cards}>{page}</PeekProvider> : page;
 }

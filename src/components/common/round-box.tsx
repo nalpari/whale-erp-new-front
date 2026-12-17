@@ -4,16 +4,17 @@ import type { ComponentProps, ReactNode } from "react";
 // 「확인할 것」 상자 — 상세 화면 오른쪽에서 사장님이 살펴볼 정보(검토 사유 · 산정 기준 · 발송 · 이력)를 담는다. 입력 칸 · 본문 정보의 회색 제목 줄
 // 상자(DetailTable · 폼 묶음)와 모양으로 가르려고 둥근 모서리 8px · 진한 테두리(#c9d1de — 플랫폼 메뉴 트리의 묶음 선과 같은 값, 패널 선 #edeef1 은 너무
 // 흐렸다)다. 맨 위 제목 줄(15px 600, 오른쪽 끝에 건수 · 버튼), 아래 줄마다 옅은 선(erp-divider)으로 나눈다(급여명세서 상세 · 근로계약 상세, 2026-11-19 사용자 지정).
-export function RoundBox({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) {
+/** folded — 내용을 접었다: 제목 줄만 남기고 그 아래 선 · 여백을 두지 않는다(접는 상자 FoldableRoundBox, 2026-12-11 통합테스트 사용자 지정) */
+export function RoundBox({ title, action, folded = false, children }: { title: ReactNode; action?: ReactNode; folded?: boolean; children: ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col rounded-[8px] border border-[#c9d1de] bg-white px-[20px] py-[16px]">
       {/* 제목 줄 아래 선은 상자 테두리와 같은 진한 색(#c9d1de), 그 아래 줄 사이는 옅은 선(erp-divider) — 둘이 같은 색이면 제목과 항목이 갈리지 않았다
           (2026-11-19 사용자 지정). 그래서 내용의 첫 줄은 위 선을 두지 않는다 */}
-      <div className="flex min-h-[34px] items-center gap-[8px] border-b border-[#c9d1de] pb-[12px]">
+      <div className={`flex min-h-[34px] items-center gap-[8px] ${folded ? "" : "border-b border-[#c9d1de] pb-[12px]"}`}>
         <h3 className="flex min-w-0 flex-1 items-center gap-[8px] text-[15px] font-semibold text-erp-ink">{title}</h3>
         {action}
       </div>
-      <div className="[&>dl>div:first-child]:border-t-0 [&>p:first-child]:border-t-0 [&>ul>li:first-child]:border-t-0">{children}</div>
+      {!folded && <div className="[&>dl>div:first-child]:border-t-0 [&>p:first-child]:border-t-0 [&>ul>li:first-child]:border-t-0">{children}</div>}
     </section>
   );
 }

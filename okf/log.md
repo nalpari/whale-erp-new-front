@@ -1,9 +1,27 @@
 # Bundle history
 
+## 2026-12-17
+
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-821 최신 main 병합(12-11 통합테스트 화면 개편과 합침): [합계로 나눠 넣기]를 동작 버튼 줄로, 3.3% 잠금 안내 · 나눈 장 공제 안내를 「공제 항목」 제목 줄 아래로 옮김. 미리보기 제목은 나눈 장이면 「이름 · 2026년 12월 · 파트타이머(12/1 ~ 12/6) 급여명세서」(api PDF 와 같다). 버튼 이름은 12-11 사용자 결정대로 [출퇴근으로 다시 계산]으로 통일(main 의 새 자리 · 출퇴근 미니창 안내 포함). 작성 확인창의 나눔 안내는 줄을 바꿔 붙임.
+
+## 2026-12-16
+
+* **Update**: [기초정보관리](/master.md) · [Whale ERP Frontend](/whale-erp-front.md) - 상품 뱃지 정책 변경(사용자 지정): 분류(마케팅 · 속성)를 없애고, 기본 뱃지를 NEW · BEST · 추천 · ICED · HOT 으로, 상품 하나에 최대 3개, 상품 등록 · 상세의 칸 이름을 「뱃지 표시」에서 「상품 뱃지」로. 상품 분류(공통코드) 칸도 없애고 표준 카테고리에 배정한다. 정책서 사본(PL-5 · PL-11 · PL-48, Notion 원본은 아직) · 목업 · 데모 · 1팀 ERD · 상품 뱃지 관리 화면을 고쳤다. api 도 반영했고(api #364) 타입을 다시 만들었다. 화면은 api 와 함께 배포한다.
+* **Update**: [급여명세서](/screens/payslips.md) — 머지 블로커 리뷰: [출퇴근 다시 불러오기] 뒤 셈한 3.3% 두 칸을 곧바로 임시저장(옛 세액이 고친 칸으로 남아 확정되던 것), [지난 명세서에서 불러오기]는 미리 셈한 연장근로수당이 아니라 저장 원본에 채운다.
+* **Update**: [급여명세서](/screens/payslips.md) — PR 리뷰: 이름 약어 `calc` → `calculation`(naming 원칙 3), 연장근로수당 「계산값 N」 · [되돌리기] 뒤 금액을 미리 셈과 같은 식으로, [출퇴근 기록 보기] 미니창은 이 직원만 받는다(`staffMemberId`).
+* **Update**: [직원 관리](/screens/staff-members.md) — 공통 표 `data-table.tsx` 출처 설명에 급여명세서 일자별 근무 내역이 쓰는 `dense`(36px) · 합계 줄 상태(`groupStrong` · `grandTotal*`)를 더함(12-11 통합테스트 작업 리뷰). 직원 상세 화면은 바뀌지 않았다.
+* **Update**: [급여명세서](/screens/payslips.md) — 12-11 통합테스트 작업 리뷰 반영: 가산 스위치 미리 셈을 api(repriceOvertime)와 같은 식으로(앞 달 근무 연장 가산이 있으면 틀렸다), 「※ 계산 방법」 식은 시간을 「13시간 20분」으로 · 시간 × 시급이 금액과 꼭 같을 때만(아니면 「일자별 근무 내역 합계」, `exactFormula`), 편집 화면 기본급 · 주휴수당 줄 금액은 고친 값 반영, 3.3% 다시 셈 표시는 그 명세서에만, 3.3% 명세서 미리보기에 「(비과세)」 없음, 주간 소계 줄 시급 비움. 옛 묶음 · 합계 띠 · 3.3% 「관리자가 넣는다」 설명을 지금 화면으로 고침. api · 요청 모양 변경 없음.
+* **Update**: [Whale ERP Frontend](/whale-erp-front.md) - 옵션 상품 · 상품 뱃지 화면 리뷰 반영: 저장에 실패한 팝업을 닫으면 목록을 새로 받고, api 가 불안정할 때(5xx · 끊김)는 화면을 다시 그리지 않아 열린 팝업의 입력을 지킨다. 상태를 바꾸는 동안에도 즐겨찾기 순서를 잠근다. api 는 main 에 병합됐다(api #362).
+* **Update**: [기초정보관리](/master.md) · [Whale ERP Frontend](/whale-erp-front.md) - 옵션 상품 관리(`/option-products`) · 상품 뱃지 관리(`/product-badges`) 화면 코드를 더했다. api 는 altaria 브랜치 계약 기준이고 공용 DB 적용 전이다.
+* **Update**: [기초정보관리](/master.md) - BP 가 생길 때 기본 상품 뱃지 다섯(NEW · BEST · EVENT · HOT · ICED)을 미리 등록하고 색을 정했다(사용자 지정 - HOT 빨강 · ICED 파랑, 나머지 제안). 「상품 뱃지」 절이 상품 규칙 줄 사이에 끼어 있던 것도 제자리로 옮겼다.
+* **Update**: [기초정보관리](/master.md) - 상품 뱃지 관리 목록의 「쓰는 상품」 열과 수정 팝업의 「이 뱃지를 단 상품」 칸을 뺐다(사용자 지정, 목업 · 데모). 단 상품이 있으면 삭제를 막는 규칙은 그대로다.
+* **Update**: [기초정보관리](/master.md) - 1팀 ERD 에 상품 뱃지 `product_badges` · 단위 상품 뱃지 매핑 `product_badge_mappings` 를 더하고 상품의 마케팅 · 온도 코드 칸을 뺐다(사용자 지정, 논리 모델).
+
 ## 2026-12-15
 
 * **Update**: [직원 정보 관리 화면 (구현)](/screens/staff-members.md) — api 커밋 3ba80a35 에서 `sendTogetherCount` 설명이 「(이 장 포함, PAY-25 · 결정 기록 18)」로 바뀌어 생성 타입을 다시 만듦(주석만 바뀜). 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
 * **Update**: [급여명세서](/screens/payslips.md) — PR #380 재영님 블로커(결정 기록 18): [발송] 확인창 「같은 달 N장을 함께 보냅니다.」를 api 상세 `sendTogetherCount` 가 2 이상일 때만 띄움(`sendTogetherText`), siblings 상태로 세던 클라이언트 `sendTogetherCount` 함수는 지움. api staryu 로 생성 타입을 다시 만듦. [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신
+* **Update**: [기초정보관리](/master.md) - 상품 뱃지 관리 화면 추가(목업 · 데모): 분류(마케팅 · 속성) · 명칭 · 256색 · 활성으로 BP 가 등록하고, 상품 등록 · 상세의 「마케팅 표시」 · 「온도」를 「뱃지 표시」 한 칸으로 합쳐 그 뱃지를 그 색으로 고른다(사용자 지정). 공통코드 PRODUCT_MARKETING · PRODUCT_TEMPERATURE 는 쓰지 않는다.
 * **Update**: [기초정보관리](/master.md) - 점포 상품 관리 달력의 기간 카드 · 범례 · 전체 흐름 띠를 상태 색으로 가른다(진행 중 연한 파랑 · 예정 연한 노랑 · 종료 회색, 사용자 지정). 상태는 저장하지 않고 날짜로 셈한다.
 * **Update**: [기초정보관리](/master.md) - 1팀 ERD 를 기초정보관리 데모와 대조해 반영: 상품 분류 · 상품 노출 순서 칸 삭제, 분류 안 상품 순서 · 점포 리스트별 카테고리 사용 · 옵션 추가 가격 직접 수정 여부 칸 추가, 마케팅 · 온도 칸을 `product_marketing_codes` · `product_temperature_codes` 로, 즐겨찾기 순서를 `display_order` 로. 사용자 결정 - 옵션 추가 가격은 늘 저장(비우면 0원), 카테고리 리스트명 BP 안 고유(목업 · 데모 등록 · 이름 수정에도 검사), 미사용 2단계는 상품 화면에서만 막음. 비활성 옵션은 자동완성 후보에서 뺐다.
 
@@ -29,6 +47,7 @@
 * **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-821 api 구현(staryu) openapi 로 생성 타입을 다시 만듦: 손으로 맞춘 칸과 이름 · 타입 차이 없음(설명 글자 · split-deductions 경로 · 오퍼레이션이 더해짐). 나눠 넣기 본문 · 결과 타입을 생성 오퍼레이션에서 꺼내게 바꿈. [직원 정보 관리 화면 (구현)](/screens/staff-members.md)은 생성 타입 출처의 `last_modified` · `generated.at` 만 갱신, 본문 그대로
 * **Update**: [급여명세서](/screens/payslips.md) — 검토 화면 [출퇴근 다시 불러오기] 버튼 이름을 「출퇴근으로 다시 계산」으로 바꾸고 확인창 제목 「출퇴근으로 다시 계산하시겠습니까?」 · 토스트 「출퇴근으로 다시 계산했습니다.」를 맞춤(2026-12-11 사용자 결정, WHALEERP-821 안내 문구와 같은 이름)
 * **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-821(고용 형태가 바뀐 달 명세서 나누기): 작성 팝업 장 수 · 목록 같은 직원 줄 묶음 · 상세 제목 라벨 · 같은 달 명세서 상자 · 공제 비율 안내 · [합계로 나눠 넣기] 창(api dryRun 미리 보기) · 4대보험 가입 계약 3.3% 잠금(확정 비활성) · `needsSplit` 안내와 확정 비활성 · 함께 발송 안내. 생성 타입은 처음엔 계약 칸대로 손으로 맞췄다가 api openapi 로 다시 만듦
+* **Update**: [급여명세서](/screens/payslips.md) — 통합테스트 반영(사용자 지정): 일자별 근무 내역을 1일 ~ 말일 모든 날짜 · 비고 칸 · 한 달 합계(기본급 · 연장근로수당 · 주휴수당 · 급여 소계)로 바꾸고 표 아래 안내를 뺌, 미리보기에 지급 | 공제 한 표 · 「※ 계산 방법」(근로기준법 시행령 제27조의2), 정직원도 [지급 항목 추가](수당 네 개 · 상여)로 붙임, 확인창 문구를 짧게 · 문장마다 줄바꿈, 처리내역 상자 접기. 직원 앱 상세 · api PDF 도 같은 표로 맞춤
 * **Update**: [기초정보관리](/master.md) - 점포 옵션 기본 수량은 별도 표(`store_product_option_setting`) 대신 점포 상품 설정의 옵션 줄 칸 `store_product_setting.default_quantity` 로 둠, 상품 대상 점포 「전체」는 `product.is_all_stores`(사용자 결정).
 * **Update**: [기초정보관리](/master.md) — 2026-12-11 사용자 결정: 상품 방식(단위 상품 / 상품 리스트, PL-6)을 없애고 상품 리스트 하나로 합침 - 기본 · 기간 상품 리스트 선택지 맨 위 「표준 상품 리스트」(`product_list.is_standard`, 단위 상품 · 표준 카테고리 · 표준가격, 프로모션만, 매핑 없이 모든 점포, 기간 상품 리스트로도 걸 수 있음), 단위 상품 대상 점포는 그대로, 다른 점포에 복사는 늘, 단위 상품 프로모션 [적용] 없앰, 옛 `UNIT` 점포는 기본 = 표준 상품 리스트, `product_source_type` 뺌. 옵션 기본 수량 확정(`product_option.default_quantity` · `store_product_option_setting.default_quantity`). 정책서 사본 · 1팀 ERD(README · 그림)도 맞춤
 * **Update**: [점포 관리](/stores.md) — PR 리뷰 반영: 자정을 넘는 브레이크 조건 설명을 분명히 함(정기 휴무 요일도 영업시간이 있으면 보고, 24시간 요일은 다음 날이 00:00 부터 이어서 영업해야 함 — 화면 · 데모 · 목업 안내 함께), 24시간 요일 「아무 시각」은 같은 날 브레이크에 한정
