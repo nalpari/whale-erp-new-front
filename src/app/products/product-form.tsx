@@ -82,7 +82,7 @@ export function ProductFormView({
   const deleteImage = useAction(deleteProductImageAction, { text: "목록 이미지를 저장하는 중입니다." });
 
   const [form, setForm] = useState<ProductForm>(() => (product ? formOf(product) : emptyForm()));
-  const { choices, seenBadges, updatedAt, watching, isStale, settle } = useFresh(loaded, product, (optionProducts) => setForm((prev) => syncOptions(prev, optionProducts)));
+  const { choices, seenBadges, updatedAt, isStale, settle } = useFresh(loaded, product, (optionProducts) => setForm((prev) => syncOptions(prev, optionProducts)));
   const [errors, setErrors] = useState<ProductErrors>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
@@ -389,7 +389,7 @@ export function ProductFormView({
                       {form.badgeIds.length} / {BADGE_MAX}
                     </span>
                     {canOpenBadges && (
-                      <Link href={at("/product-badges")} target="_blank" rel="noopener" {...watching} className={SIDE_LINK}>
+                      <Link href={at("/product-badges")} target="_blank" rel="noopener" className={SIDE_LINK}>
                         상품 뱃지 관리 ›
                       </Link>
                     )}
@@ -462,7 +462,7 @@ export function ProductFormView({
                   옵션 입력 방법
                 </button>
                 {canOpenOptions && (
-                  <Link href={at("/option-products")} target="_blank" rel="noopener" {...watching} className={SIDE_LINK}>
+                  <Link href={at("/option-products")} target="_blank" rel="noopener" className={SIDE_LINK}>
                     옵션 상품 관리 ›
                   </Link>
                 )}
@@ -524,7 +524,7 @@ export function ProductFormView({
 }
 
 /**
- * 상품 뱃지 관리 · 옵션 상품 관리는 새 탭으로 연다 - 같은 탭으로 옮기면 쓰던 값을 모두 잃는다. 그 탭에서 돌아오면 뱃지 · 옵션 선택지를 새로 받고,
+ * 상품 뱃지 관리 · 옵션 상품 관리는 새 탭으로 연다 - 같은 탭으로 옮기면 쓰던 값을 모두 잃는다. 다른 탭 · 창에서 돌아오면(그 링크로 연 탭이 아니어도) 뱃지 · 옵션 선택지를 새로 받고,
  * 이미 넣은 옵션 줄도 새 값에 맞춘다(onOptions). 수정이면 상세도 받아, 이 폼이 저장하는 값이 그대로일 때 새 updatedAt 으로 저장한다
  * (isSameToSave). 받는 중이거나 받지 못했으면 isStale 이고, settle 은 다 받을 때까지 기다린다(못 받았으면 다시 받는다).
  * router.refresh() 는 쓰지 않는다 - 다른 관리자가 먼저 고친 것을 모르고 덮어쓰게 된다.
@@ -534,7 +534,6 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
   // 한 번이라도 받은 뱃지 - 고른 뒤 비활성 · 삭제돼 선택지에서 빠져도 폼에서 뺄 수 있게 남긴다
   const [seenBadges, setSeenBadges] = useState(loaded.badges);
   const [updatedAt, setUpdatedAt] = useState(product?.updatedAt);
-  const [isWatching, setIsWatching] = useState(false);
   const toast = useToast();
   // 창에 돌아온 뒤 새 값을 다 받아 폼에 맞추기 전까지 true
   const stale = useRef(false);
@@ -579,7 +578,6 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
     void load();
   });
   useEffect(() => {
-    if (!isWatching) return;
     const listen = () => handleFocus();
     // 화면을 떠나면 받던 값은 버린다
     const drop = () => {
@@ -591,11 +589,8 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
       drop();
       window.removeEventListener("focus", listen);
     };
-  }, [isWatching]);
-  const watch = () => setIsWatching(true);
-  // 휠 클릭 · 우클릭 「새 탭에서 열기」는 click 이 아니다
-  const watching = { onClick: watch, onAuxClick: watch, onContextMenu: watch };
-  return { choices: fresh ? { ...loaded, ...fresh } : loaded, seenBadges, updatedAt, watching, isStale: () => stale.current, settle: () => loading.current ?? load() };
+  }, []);
+  return { choices: fresh ? { ...loaded, ...fresh } : loaded, seenBadges, updatedAt, isStale: () => stale.current, settle: () => loading.current ?? load() };
 }
 
 const Count = ({ length, max }: { length: number; max: number }) => (
