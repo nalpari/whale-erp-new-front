@@ -32,6 +32,7 @@ import {
   syncOptions,
   type OptionForm,
   type ProductForm,
+  solvedOptions,
 } from "./product-form-model.ts";
 
 const SHOT = { optionProductId: 1, name: "샷 추가", extraPriceAmount: 500 };
@@ -421,4 +422,14 @@ test("이미지만 실패한 안내", () => {
   assert.match(imageFailureText("delete-error") ?? "", /남아 있으면/);
   assert.equal(imageFailureText("x"), null);
   assert.equal(imageFailureText(undefined), null);
+});
+
+test("중복 문구는 다른 줄을 고치거나 빼서 풀려도 내린다", () => {
+  const [a, b, blank] = [{ ...emptyOption(), name: "샷" }, { ...emptyOption(), name: "샷" }, { ...emptyOption(), isDefault: true }];
+  const before = [a, b, blank];
+  assert.deepEqual(solvedOptions(before, before), [`option:${a.key}`]);
+  assert.ok(solvedOptions(before, [{ ...a, name: "시럽" }, b, blank]).includes(`option:${b.key}`));
+  assert.ok(solvedOptions(before, [b, blank]).includes(`option:${b.key}`));
+  // 이름이 빈 다른 줄의 문구는 남긴다
+  assert.ok(!solvedOptions(before, [b, blank]).includes(`option:${blank.key}`));
 });

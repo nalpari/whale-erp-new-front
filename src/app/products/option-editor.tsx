@@ -24,6 +24,7 @@ import {
   type OptionSetForm,
   type ProductErrors,
   settleMax,
+  solvedOptions,
 } from "./product-form-model";
 import { won } from "./product-parts";
 import { SearchCombo } from "./search-combo";
@@ -36,7 +37,12 @@ const COLS = "grid grid-cols-[minmax(140px,1fr)_126px_204px_60px_36px_26px] item
 export function OptionEditor({ sets, choices, errors, onChange }: { sets: OptionSetForm[]; choices: Choices; errors: ProductErrors; onChange: (next: OptionSetForm[], ...cleared: string[]) => void }) {
   // 옵션이나 「필수」를 바꾸면 「필수 묶음에는 옵션을 …」 문구도 내린다
   const change = (key: string, next: Partial<OptionSetForm>, cleared: string[]) =>
-    onChange(sets.map((s) => (s.key === key ? { ...s, ...next } : s)), ...cleared, ...(next.options || next.isRequired !== undefined ? [`options:${key}`] : []));
+    onChange(
+      sets.map((s) => (s.key === key ? { ...s, ...next } : s)),
+      ...cleared,
+      ...(next.options ? solvedOptions(sets.find((s) => s.key === key)?.options ?? [], next.options) : []),
+      ...(next.options || next.isRequired !== undefined ? [`options:${key}`] : []),
+    );
   return (
     <div className="flex flex-col gap-[12px]">
       {sets.length ? (

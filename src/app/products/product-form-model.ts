@@ -333,6 +333,26 @@ export const bundlesOf = (form: ProductForm): { key: string; sets: OptionSetForm
   ...(form.productType === "SET" ? form.components.map((c) => ({ key: c.key, sets: c.optionSets })) : []),
 ];
 
+/** 한 묶음의 옵션 이름 검사. 중복은 뒤쪽 줄에 붙는다 */
+function optionProblemsOf(options: readonly OptionForm[]): ProductErrors {
+  const errors: ProductErrors = {};
+  const seen = new Set<string>();
+  for (const option of options) {
+    if (isBlank(option)) continue;
+    const key = nameKey(option.name);
+    if (!key) errors[`option:${option.key}`] = "옵션 이름을 입력해 주세요.";
+    else if (seen.has(key)) errors[`option:${option.key}`] = "같은 옵션이 이 묶음에 이미 있습니다.";
+    seen.add(key);
+  }
+  return errors;
+}
+
+/** 옵션을 바꿔 풀린 줄의 오류 열쇠 - 중복은 다른 줄을 고치거나 빼도 풀린다 */
+export function solvedOptions(before: readonly OptionForm[], after: readonly OptionForm[]): string[] {
+  const left = optionProblemsOf(after);
+  return before.map((o) => `option:${o.key}`).filter((field) => !left[field]);
+}
+
 /** 화면 순서대로 걸린 칸. canEmptyStores 는 점포를 고르지 않아도 되는가(isClosedOnly) */
 export function problemsOf(form: ProductForm, { canEmptyStores = false } = {}): ProductErrors {
   const errors: ProductErrors = {};
@@ -347,14 +367,7 @@ export function problemsOf(form: ProductForm, { canEmptyStores = false } = {}): 
       if (!set.name.trim()) errors[`set:${set.key}`] = "옵션 묶음 이름을 입력해 주세요.";
       // 고를 것이 없는 필수 묶음은 주문을 막는다(PL-12)
       if (set.isRequired && set.options.every(isBlank)) errors[`options:${set.key}`] = "필수 묶음에는 옵션을 1개 이상 넣어 주세요.";
-      const seen = new Set<string>();
-      for (const option of set.options) {
-        if (isBlank(option)) continue;
-        const key = nameKey(option.name);
-        if (!key) errors[`option:${option.key}`] = "옵션 이름을 입력해 주세요.";
-        else if (seen.has(key)) errors[`option:${option.key}`] = "같은 옵션이 이 묶음에 이미 있습니다.";
-        seen.add(key);
-      }
+      Object.assign(errors, optionProblemsOf(set.options));
     }
   if (!form.isAllStores && !form.stores.length && !canEmptyStores) errors.stores = "대상 점포를 골라 주세요.";
   return errors;
