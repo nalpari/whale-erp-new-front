@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { Button, Checkbox, FilterSection, GuideNote, ListToolbar, Pagination, RequiredMark, Select, Toggle } from "@/components/common";
@@ -23,6 +24,27 @@ export function useListNavigation<Q>(query: Q, hrefOf: (q: Q) => string) {
       router.replace(bpPath(bp, hrefOf(next)), { scroll: false });
     });
   return { current, navigate };
+}
+
+/** 화면 위 탭 - 탭마다 화면이 따로라 그 화면으로 가는 링크다(상품 정보 관리 · 카테고리 정보 관리). href 는 탭 BP 를 붙인 주소 */
+export function LinkTabs({ active, tabs }: { active: string; tabs: { key: string; label: string; href: string; count?: number }[] }) {
+  return (
+    <nav aria-label="보기" className="flex shrink-0 border-b border-erp-bar-line">
+      {tabs.map(({ key, label, href, count }) => (
+        <Link
+          key={key}
+          href={href}
+          aria-current={key === active ? "page" : undefined}
+          className={`-mb-px flex h-[42px] items-center gap-[6px] border-b-2 px-[18px] text-[15px] transition-colors duration-150 ease-out ${
+            key === active ? "border-erp-brand font-semibold text-erp-ink" : "border-transparent font-medium text-erp-label hover:text-erp-ink"
+          }`}
+        >
+          {label}
+          {count !== undefined && <span className="text-[13px] font-medium text-erp-label">{count.toLocaleString("ko-KR")}</span>}
+        </Link>
+      ))}
+    </nav>
+  );
 }
 
 /** 총 N 건 · 한 쪽 건수 · 표 · 쪽 이동 */
