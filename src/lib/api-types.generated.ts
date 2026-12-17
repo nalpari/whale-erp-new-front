@@ -5118,7 +5118,7 @@ export interface paths {
         };
         /** 상세 — 수정 팝업 */
         get: operations["OptionProductsController_detail"];
-        /** 수정. 비활성으로 바꾸면 즐겨찾기에서도 빠진다. */
+        /** 수정. 비활성으로 바꾸면 즐겨찾기에서도 빠진다. 추가 가격을 바꾸면 이 옵션을 쓰는 단위 상품 가운데 가격을 따로 바꾸지 않은 줄에도 반영한다. */
         put: operations["OptionProductsController_update"];
         post?: never;
         /** 삭제(지움 표시). 즐겨찾기에서도 빠진다. */
@@ -5215,6 +5215,198 @@ export interface paths {
         head?: never;
         /** 목록 줄 스위치로 활성 · 비활성 */
         patch: operations["ProductBadgesController_changeActive"];
+        trace?: never;
+    };
+    "/products/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 목록. 최근 등록이 위, 한 쪽 50 · 100건. 표준 상품 리스트는 나오지 않는다. */
+        get: operations["ProductListsController_list"];
+        put?: never;
+        /** 등록 — 이름만 받아 비활성으로 만든다. 상품과 점포는 상세에서 넣는다. */
+        post: operations["ProductListsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ProductListsController_detail"];
+        /** 이름 수정. */
+        put: operations["ProductListsController_update"];
+        post?: never;
+        /** 삭제. 붙은 카테고리 리스트와 가격 리스트도 함께 지운다. 상품은 남는다. */
+        delete: operations["ProductListsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/lists/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ProductListsController_changeActive"];
+        trace?: never;
+    };
+    "/products/lists/{id}/products/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 상품 담기. 이미 담겨 있으면 그대로다. */
+        put: operations["ProductListsController_addProduct"];
+        post?: never;
+        /** 상품 빼기 — 이 리스트의 가격과 카테고리 배정이 함께 빠진다. 담겨 있지 않으면 그대로다. */
+        delete: operations["ProductListsController_removeProduct"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/lists/{id}/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 적용 점포 — 전체를 보낸다. 뺀 점포는 이 리스트의 기간 노출이 지워지고 기본 리스트였으면 표준으로 돌아간다. */
+        put: operations["ProductListsController_updateStores"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 목록. 최근 등록이 위, 한 쪽 50 · 100건. 세트에 넣을 상품을 찾을 때는 `productType=SINGLE` 로 부른다. */
+        get: operations["ProductsController_list"];
+        put?: never;
+        /** 등록. 비활성으로 만들고 상품 코드는 서버가 매긴다(PD+6자리, BP 마다). 이미지는 등록한 뒤 이미지 경로로 올린다. */
+        post: operations["ProductsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 등록 · 수정 화면의 선택지 — 카테고리 · 뱃지 · 옵션 상품 · 점포. */
+        get: operations["ProductsController_choices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ProductsController_detail"];
+        /** 수정. 화면 전체를 보낸다 — 빠진 옵션 묶음 · 옵션 · 연결 상품 줄은 지운다. 상태는 상태 경로로 바꾼다. */
+        put: operations["ProductsController_update"];
+        post?: never;
+        /** 삭제. 한 번도 활성화하지 않았고 세트에 들어 있지 않은 상품만 — 가격 · 배정 · 이미지까지 실제로 지운다. */
+        delete: operations["ProductsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 활성 · 비활성. 처음 활성으로 바꾸면 그 뒤로는 지울 수 없다. */
+        patch: operations["ProductsController_changeActive"];
+        trace?: never;
+    };
+    "/products/{id}/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 상세의 [대상 점포 설정]. */
+        put: operations["ProductsController_updateStores"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 목록 이미지 올리기 · 바꾸기 — multipart 의 `file` 한 개, JPG · PNG 5MB 이하. 상품의 새 updatedAt 을 함께 준다. */
+        put: operations["ProductsController_putImage"];
+        post?: never;
+        /** 목록 이미지 빼기. 이미지가 없으면 그대로다. */
+        delete: operations["ProductsController_removeImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -13254,7 +13446,7 @@ export interface components {
             extraPriceAmount: number;
             isActive: boolean;
             isFavorite: boolean;
-            /** @description 쓰는 단위 상품 수 — 단위 상품 API 가 아직 없어 지금은 늘 0 */
+            /** @description 쓰는 단위 상품 수 */
             productCount: number;
             /** Format: date-time */
             updatedAt: string;
@@ -13263,7 +13455,7 @@ export interface components {
             all: number;
             active: number;
             inactive: number;
-            /** @description 어느 상품에도 안 쓰는 옵션 — 단위 상품 API 가 아직 없어 지금은 all 과 같다 */
+            /** @description 어느 상품에도 안 쓰는 옵션 */
             unused: number;
         };
         OptionProductListResponseDto: {
@@ -13315,7 +13507,7 @@ export interface components {
             extraPriceAmount: number;
             isActive: boolean;
             isFavorite: boolean;
-            /** @description 쓰는 단위 상품 수 — 단위 상품 API 가 아직 없어 지금은 늘 0 */
+            /** @description 쓰는 단위 상품 수 */
             productCount: number;
             /** Format: date-time */
             updatedAt: string;
@@ -13323,9 +13515,9 @@ export interface components {
             createdAt: string;
             /** @description 즐겨찾기 순서 1~10 — 즐겨찾기가 아니면 null */
             favoriteOrder: number | null;
-            /** @description 쓰는 단위 상품 — 단위 상품 API 가 아직 없어 지금은 늘 빈 목록 */
+            /** @description 쓰는 단위 상품 — 옵션 묶음마다 한 줄이라 같은 상품이 여러 번 나올 수 있다 */
             usages: components["schemas"]["OptionProductUsageDto"][];
-            /** @description 지울 수 있는가 — 쓰는 단위 상품이 있으면 false. 지금은 늘 true */
+            /** @description 지울 수 있는가 — 쓰는 단위 상품이 있으면 false */
             isDeletable: boolean;
         };
         CreateOptionProductDto: {
@@ -13413,7 +13605,7 @@ export interface components {
             updatedAt: string;
             /** Format: date-time */
             createdAt: string;
-            /** @description 지울 수 있는가 — 뱃지를 단 상품이 있으면 false. 단위 상품 API 가 아직 없어 지금은 늘 true */
+            /** @description 지울 수 있는가 — 뱃지를 단 상품이 있으면 false */
             isDeletable: boolean;
         };
         CreateProductBadgeDto: {
@@ -13459,6 +13651,469 @@ export interface components {
         UpdateProductBadgeResponseDto: {
             /** Format: date-time */
             updatedAt: string;
+        };
+        CategoryListRefDto: {
+            categoryListId: number;
+            name: string;
+        };
+        ProductListItemDto: {
+            productListId: number;
+            name: string;
+            isActive: boolean;
+            /** @description 담은 상품 수 */
+            productCount: number;
+            /** @description 붙은 카테고리 리스트 — 없으면 null */
+            categoryList: components["schemas"]["CategoryListRefDto"] | null;
+            /** @description 붙은 일반 가격 리스트 수 */
+            generalPriceListCount: number;
+            /** @description 붙은 프로모션 가격 리스트 수 */
+            promotionPriceListCount: number;
+            /** @description 적용 점포 수 — 폐점한 점포도 센다 */
+            storeCount: number;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedByName: string | null;
+        };
+        ProductTabCountsDto: {
+            /** @description 단위 상품 */
+            products: number;
+            /** @description 상품 리스트(표준 상품 리스트는 세지 않는다) */
+            productLists: number;
+        };
+        ProductListPageResponseDto: {
+            items: components["schemas"]["ProductListItemDto"][];
+            /** @description 조건에 맞는 전체 건수 — 표준 상품 리스트는 나오지 않는다 */
+            total: number;
+            counts: components["schemas"]["ProductTabCountsDto"];
+        };
+        ProductCategoryDto: {
+            categoryId: number;
+            /** @description 1단계 분류명 — 1단계에 바로 배정했으면 그 이름 */
+            parentName: string;
+            /** @description 2단계 분류명 — 1단계에 바로 배정했으면 null */
+            childName: string | null;
+            /** @description 쓰는 분류인가 — 그 분류나 상위 분류가 미사용이면 false. 쓰는 분류가 하나도 없으면 미배정이다 */
+            isUsed: boolean;
+        };
+        ProductInProductListDto: {
+            productId: number;
+            productCode: string;
+            name: string;
+            standardPriceAmount: number;
+            isActive: boolean;
+            /** @description 이 리스트의 카테고리 리스트에서 배정된 분류 */
+            categories: components["schemas"]["ProductCategoryDto"][];
+            /** @description 카테고리 리스트가 있는데 쓰는 분류에 배정되지 않았다 — 카테고리 리스트가 없으면 늘 false */
+            isUnassigned: boolean;
+        };
+        /** @enum {string} */
+        PriceListType: "GENERAL" | "PROMOTION";
+        /**
+         * @description SCHEDULED 대기 · ONGOING 진행 중 · ENDED 종료. 일반은 null
+         * @enum {string}
+         */
+        PromotionStatus: "SCHEDULED" | "ONGOING" | "ENDED";
+        PriceListOfProductListDto: {
+            priceListType: components["schemas"]["PriceListType"];
+            /** @description SCHEDULED 대기 · ONGOING 진행 중 · ENDED 종료. 일반은 null */
+            promotionStatus: components["schemas"]["PromotionStatus"] | null;
+            priceListId: number;
+            name: string;
+            /** @description 프로모션 기간 YYYY-MM-DD — 일반은 null */
+            startDate: string | null;
+            endDate: string | null;
+            /** @description 이 가격 리스트를 고른 점포 이름 */
+            storeNames: string[];
+        };
+        ProductStoreDto: {
+            /** @description 공통코드 STORE_STATUS — CLOSED 면 조회만 */
+            storeStatusCode: string;
+            storeId: number;
+            /** @example ST000001 */
+            storeCode: string;
+            name: string;
+            /** @description 공통코드 STORE_TYPE */
+            storeTypeCode: string;
+        };
+        ProductListDetailResponseDto: {
+            productListId: number;
+            name: string;
+            isActive: boolean;
+            /** @description 담은 상품 — 최근에 넣은 것이 위 */
+            products: components["schemas"]["ProductInProductListDto"][];
+            categoryList: components["schemas"]["CategoryListRefDto"] | null;
+            priceLists: components["schemas"]["PriceListOfProductListDto"][];
+            /** @description 적용 점포 — 폐점한 점포는 조회만 */
+            stores: components["schemas"]["ProductStoreDto"][];
+            /** @description 지울 수 있는가 — 적용 점포가 있으면 false */
+            isDeletable: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedByName: string | null;
+        };
+        CreateProductListDto: {
+            /** @description 리스트명 1~50자 */
+            name: string;
+        };
+        CreateProductListResponseDto: {
+            productListId: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        UpdateProductListDto: {
+            /** @description 리스트명 1~50자 */
+            name: string;
+            /** @description 상세에서 받은 updatedAt 그대로 — 그 사이 다른 관리자가 고쳤으면 409 */
+            updatedAt: string;
+        };
+        UpdateProductResponseDto: {
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        UpdateProductListStoresDto: {
+            /** @description 상세에서 받은 updatedAt 그대로 — 그 사이 다른 관리자가 고쳤으면 409 */
+            updatedAt: string;
+            /** @description 적용할 점포 전부 — 빠진 점포는 푼다. 폐점한 점포의 적용은 보내지 않아도 남는다 */
+            storeIds: number[];
+        };
+        /** @enum {string} */
+        ProductType: "SINGLE" | "SET";
+        ProductItemDto: {
+            productType: components["schemas"]["ProductType"];
+            productId: number;
+            /**
+             * @description 상품 코드
+             * @example PD000001
+             */
+            productCode: string;
+            name: string;
+            /** @description 표준가격(원) */
+            standardPriceAmount: number;
+            isActive: boolean;
+            /** @description 표준 카테고리의 배정 — 쓰는 분류가 앞 */
+            categories: components["schemas"]["ProductCategoryDto"][];
+            /** @description 미배정 — 배정이 없거나 모두 미사용 분류다 */
+            isUnassigned: boolean;
+            /** @description 담긴 상품 리스트 수(표준 상품 리스트는 세지 않는다) */
+            productListCount: number;
+            /** @description 옵션 묶음 수(세트 공통 · 연결 상품별 포함) — 세트에 넣을 때 「옵션 묶음 N개」 */
+            optionSetCount: number;
+            /** @description 목록 이미지의 줄인 사본 주소(5분) — 이미지가 없거나 저장소가 없으면 null */
+            thumbnailUrl: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ProductPageResponseDto: {
+            items: components["schemas"]["ProductItemDto"][];
+            /** @description 조건에 맞는 전체 건수 */
+            total: number;
+            counts: components["schemas"]["ProductTabCountsDto"];
+        };
+        ProductCategoryChoiceChildDto: {
+            categoryId: number;
+            name: string;
+            /** @description false 면 새로 고를 수 없다 */
+            isActive: boolean;
+        };
+        ProductCategoryChoiceDto: {
+            /** @description 2단계 — 하나라도 있으면 1단계에는 바로 배정할 수 없다 */
+            children: components["schemas"]["ProductCategoryChoiceChildDto"][];
+            categoryId: number;
+            name: string;
+            /** @description false 면 새로 고를 수 없다 */
+            isActive: boolean;
+        };
+        ProductBadgeChoiceDto: {
+            productBadgeId: number;
+            name: string;
+            /** @example #00875f */
+            color: string;
+        };
+        ProductOptionChoiceDto: {
+            optionProductId: number;
+            optionProductCode: string;
+            name: string;
+            /** @description 기본 추가 가격(원) */
+            extraPriceAmount: number;
+            /** @description 즐겨찾기 순서 1~10 — 즐겨찾기가 아니면 null */
+            favoriteOrder: number | null;
+        };
+        ProductStoreChoiceDto: {
+            storeId: number;
+            /** @example ST000001 */
+            storeCode: string;
+            name: string;
+            /** @description 공통코드 STORE_TYPE */
+            storeTypeCode: string;
+        };
+        ProductChoicesResponseDto: {
+            /** @description 표준 카테고리의 분류 — 노출 순서 */
+            categories: components["schemas"]["ProductCategoryChoiceDto"][];
+            /** @description 활성 뱃지 — 등록한 순서 */
+            badges: components["schemas"]["ProductBadgeChoiceDto"][];
+            /** @description 활성 옵션 상품 — 이름 순서 */
+            optionProducts: components["schemas"]["ProductOptionChoiceDto"][];
+            stores: components["schemas"]["ProductStoreChoiceDto"][];
+        };
+        /** @enum {string} */
+        ProductTaxType: "TAXABLE" | "EXEMPT" | "NON_TAXABLE";
+        /** @enum {string} */
+        ProductImageFileType: "JPG" | "PNG";
+        ProductImageDto: {
+            fileType: components["schemas"]["ProductImageFileType"];
+            productImageFileId: number;
+            fileName: string;
+            sizeBytes: number;
+            /** @description 원본 주소(5분) — 저장소가 없으면 null */
+            url: string | null;
+        };
+        ProductBadgeDto: {
+            productBadgeId: number;
+            name: string;
+            /** @example #00875f */
+            color: string;
+            /** @description false 면 뺄 수만 있다 */
+            isActive: boolean;
+        };
+        ProductOptionDto: {
+            productOptionId: number;
+            optionProductId: number;
+            optionProductCode: string;
+            name: string;
+            /** @description 이 상품의 추가 가격(원) */
+            extraPriceAmount: number;
+            /** @description 옵션 상품의 기본 추가 가격(원) — 「기본 N원」 */
+            baseExtraPriceAmount: number;
+            /** @description 이 상품에서 추가 가격을 따로 바꿨는가 — false 면 옵션 상품의 가격을 바꿀 때 함께 바뀐다 */
+            isPriceOverridden: boolean;
+            /** @description null 이면 수량 선택 없음 */
+            maxQuantity: number | null;
+            defaultQuantity: number | null;
+            isDefault: boolean;
+            /** @description 이 상품에서 쓰는가 */
+            isActive: boolean;
+            /** @description 옵션 상품 자체가 활성인가 — false 면 주문 화면에 보이지 않는다 */
+            isOptionProductActive: boolean;
+        };
+        ProductOptionSetDto: {
+            productOptionSetId: number;
+            name: string;
+            isRequired: boolean;
+            isMultiple: boolean;
+            isActive: boolean;
+            /** @description 노출 순서 */
+            options: components["schemas"]["ProductOptionDto"][];
+        };
+        ProductComponentDto: {
+            productComponentId: number;
+            componentProductId: number;
+            productCode: string;
+            name: string;
+            isActive: boolean;
+            optionSets: components["schemas"]["ProductOptionSetDto"][];
+        };
+        ProductInListDto: {
+            productListId: number;
+            name: string;
+            isActive: boolean;
+        };
+        ProductInCategoryListDto: {
+            categoryListId: number;
+            name: string;
+            productListId: number;
+            /** @description 비어 있으면 그 리스트에서 미배정 */
+            categories: components["schemas"]["ProductCategoryDto"][];
+        };
+        ProductInPriceListDto: {
+            priceListType: components["schemas"]["PriceListType"];
+            /** @description 프로모션 상태 — SCHEDULED 대기 · ONGOING 진행 중 · ENDED 종료. 일반은 null */
+            promotionStatus: components["schemas"]["PromotionStatus"] | null;
+            priceListId: number;
+            /** @description 이 가격 리스트가 붙은 상품 리스트 — 표준 상품 리스트이면 productLists 에 없다 */
+            productListId: number;
+            name: string;
+            /** @description 프로모션 기간 YYYY-MM-DD — 일반은 null */
+            startDate: string | null;
+            endDate: string | null;
+            /** @description 이 상품의 기본 가격(원) — 빈 칸이면 null */
+            basePriceAmount: number | null;
+        };
+        ProductDetailResponseDto: {
+            productType: components["schemas"]["ProductType"];
+            taxType: components["schemas"]["ProductTaxType"];
+            productId: number;
+            productCode: string;
+            name: string;
+            nameEn: string | null;
+            nameJa: string | null;
+            nameZhHans: string | null;
+            nameZhHant: string | null;
+            /** @description 상품소개 — 없으면 null */
+            description: string | null;
+            standardPriceAmount: number;
+            isActive: boolean;
+            image: components["schemas"]["ProductImageDto"] | null;
+            /** @description 표준 카테고리의 배정 */
+            categories: components["schemas"]["ProductCategoryDto"][];
+            isUnassigned: boolean;
+            badges: components["schemas"]["ProductBadgeDto"][];
+            /** @description 세트 구성 — 연결한 순서. 같은 상품이 여럿이면 「아메리카노 1 · 2」는 화면이 붙인다 */
+            components: components["schemas"]["ProductComponentDto"][];
+            /** @description 단일 상품의 옵션 묶음, 세트 상품이면 「세트 공통」 */
+            optionSets: components["schemas"]["ProductOptionSetDto"][];
+            isAllStores: boolean;
+            /** @description 고른 점포 — 전체면 빈 목록 */
+            stores: components["schemas"]["ProductStoreDto"][];
+            productLists: components["schemas"]["ProductInListDto"][];
+            categoryLists: components["schemas"]["ProductInCategoryListDto"][];
+            priceLists: components["schemas"]["ProductInPriceListDto"][];
+            /**
+             * Format: date-time
+             * @description 처음 활성으로 바꾼 일시 — 있으면 지울 수 없다
+             */
+            firstActivatedAt: string | null;
+            /** @description 이 상품을 넣은 세트 상품 수 — 있으면 지울 수도 세트로 바꿀 수도 없다 */
+            setProductCount: number;
+            /** @description 지울 수 있는가 — 한 번도 활성화하지 않았고 세트에 들어 있지 않다 */
+            isDeletable: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdByName: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedByName: string | null;
+        };
+        SaveProductOptionDto: {
+            /** @description 새 옵션 이름 1~30자 — 저장할 때 옵션 상품으로 등록한다. 공백 · 대소문자를 뺀 이름이 이미 있으면 그 옵션을 쓴다 */
+            newOptionName?: string;
+            /**
+             * @description 기본 선택 — 묶음마다 하나. 빼면 false
+             * @default false
+             */
+            isDefault: boolean;
+            /**
+             * @description 사용 여부 — 빼면 사용
+             * @default true
+             */
+            isActive: boolean;
+            /** @description 옵션 상품 ID — 새 옵션이면 빼고 newOptionName 을 보낸다. 한 묶음에 같은 옵션은 한 번만 */
+            optionProductId?: number;
+            /** @description 이 상품의 추가 가격(원). 기본 가격을 따르는 줄(isPriceOverridden false)은 뺀다 — 저장하는 때의 기본 추가 가격을 쓴다(새 옵션이면 0). 따로 바꾼 줄은 꼭 보낸다: 빼면 기본 가격으로 돌아간다 */
+            extraPriceAmount?: number;
+            /** @description 최대 수량 1~99 — 비우면 수량 선택 없음 */
+            maxQuantity?: number | null;
+            /** @description 기본 수량 — 최대 수량까지. 넣으면 이 옵션이 기본 선택이 된다 */
+            defaultQuantity?: number | null;
+        };
+        SaveProductOptionSetDto: {
+            /** @description 묶음 이름 1~30자 */
+            name: string;
+            /**
+             * @description 사용 여부 — 빼면 사용
+             * @default true
+             */
+            isActive: boolean;
+            /** @description 고치는 묶음이면 상세에서 받은 ID, 새 묶음이면 뺀다. 빠진 묶음은 지운다 */
+            productOptionSetId?: number;
+            /** @description 필수 선택 */
+            isRequired: boolean;
+            /** @description 다중 선택 */
+            isMultiple: boolean;
+            /** @description 옵션 — 보낸 차례가 노출 순서 */
+            options: components["schemas"]["SaveProductOptionDto"][];
+        };
+        SaveProductComponentDto: {
+            /** @description 있던 줄이면 상세에서 받은 ID, 새로 넣은 줄이면 뺀다. 빠진 줄은 그 옵션 묶음과 함께 지운다 */
+            productComponentId?: number;
+            /** @description 연결한 단일 상품 — 있던 줄의 상품은 바꿀 수 없다(빼고 새로 넣는다) */
+            componentProductId: number;
+            /** @description 이 줄의 옵션 묶음 — [옵션 가져오기]로 복사한 것도 새 묶음으로 보낸다(묶음 ID 없이) */
+            optionSets: components["schemas"]["SaveProductOptionSetDto"][];
+        };
+        CreateProductDto: {
+            productType: components["schemas"]["ProductType"];
+            /** @description 상품명 1~50자 */
+            name: string;
+            /** @description 영어 이름 */
+            nameEn?: string | null;
+            /** @description 일본어 이름 */
+            nameJa?: string | null;
+            /** @description 중국어 간체 이름 */
+            nameZhHans?: string | null;
+            /** @description 중국어 번체 이름 */
+            nameZhHant?: string | null;
+            /** @description 상품소개 — 선택, 50자까지. 빈 값은 null 로 저장한다 */
+            description?: string | null;
+            taxType: components["schemas"]["ProductTaxType"];
+            /** @description 표준가격(원) — 0 은 무료 */
+            standardPriceAmount: number;
+            /** @description 표준 카테고리의 분류 — 선택. 2단계가 있는 1단계와 미사용 분류는 새로 고를 수 없다 */
+            categoryIds: number[];
+            /** @description 상품 뱃지 — 3개까지(이미 단 비활성 뱃지 포함). 비활성 뱃지는 새로 고를 수 없다 */
+            badgeIds: number[];
+            /** @description 세트 구성 — 세트 상품이면 1줄 이상, 단일 상품이면 빈 목록. 보낸 차례가 순서다 */
+            components: components["schemas"]["SaveProductComponentDto"][];
+            /** @description 옵션 묶음 — 단일 상품의 옵션, 세트 상품이면 「세트 공통」 */
+            optionSets: components["schemas"]["SaveProductOptionSetDto"][];
+            /** @description true 면 표준 상품 리스트를 쓰는 모든 점포(storeIds 는 무시하고 고른 점포를 비운다), false 면 고른 점포만 */
+            isAllStores: boolean;
+            /** @description 고른 점포 전부 — isAllStores 가 false 면 하나 이상(고른 점포가 모두 폐점했으면 비어도 된다). 폐점한 점포의 매핑은 보내지 않아도 남는다 */
+            storeIds: number[];
+        };
+        CreateProductResponseDto: {
+            productId: number;
+            productCode: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        UpdateProductDto: {
+            productType: components["schemas"]["ProductType"];
+            /** @description 상품명 1~50자 */
+            name: string;
+            /** @description 영어 이름 */
+            nameEn?: string | null;
+            /** @description 일본어 이름 */
+            nameJa?: string | null;
+            /** @description 중국어 간체 이름 */
+            nameZhHans?: string | null;
+            /** @description 중국어 번체 이름 */
+            nameZhHant?: string | null;
+            /** @description 상품소개 — 선택, 50자까지. 빈 값은 null 로 저장한다 */
+            description?: string | null;
+            taxType: components["schemas"]["ProductTaxType"];
+            /** @description 상세에서 받은 updatedAt 그대로 — 그 사이 다른 관리자가 고쳤으면 409 */
+            updatedAt: string;
+            /** @description 표준가격(원) — 0 은 무료 */
+            standardPriceAmount: number;
+            /** @description 표준 카테고리의 분류 — 선택. 2단계가 있는 1단계와 미사용 분류는 새로 고를 수 없다 */
+            categoryIds: number[];
+            /** @description 상품 뱃지 — 3개까지(이미 단 비활성 뱃지 포함). 비활성 뱃지는 새로 고를 수 없다 */
+            badgeIds: number[];
+            /** @description 세트 구성 — 세트 상품이면 1줄 이상, 단일 상품이면 빈 목록. 보낸 차례가 순서다 */
+            components: components["schemas"]["SaveProductComponentDto"][];
+            /** @description 옵션 묶음 — 단일 상품의 옵션, 세트 상품이면 「세트 공통」 */
+            optionSets: components["schemas"]["SaveProductOptionSetDto"][];
+            /** @description true 면 표준 상품 리스트를 쓰는 모든 점포(storeIds 는 무시하고 고른 점포를 비운다), false 면 고른 점포만 */
+            isAllStores: boolean;
+            /** @description 고른 점포 전부 — isAllStores 가 false 면 하나 이상(고른 점포가 모두 폐점했으면 비어도 된다). 폐점한 점포의 매핑은 보내지 않아도 남는다 */
+            storeIds: number[];
+        };
+        UpdateProductStoresDto: {
+            /** @description 상세에서 받은 updatedAt 그대로 — 그 사이 다른 관리자가 고쳤으면 409 */
+            updatedAt: string;
+            /** @description true 면 표준 상품 리스트를 쓰는 모든 점포(storeIds 는 무시하고 고른 점포를 비운다), false 면 고른 점포만 */
+            isAllStores: boolean;
+            /** @description 고른 점포 전부 — isAllStores 가 false 면 하나 이상(고른 점포가 모두 폐점했으면 비어도 된다). 폐점한 점포의 매핑은 보내지 않아도 남는다 */
+            storeIds: number[];
+        };
+        ProductImageResponseDto: {
+            /** Format: date-time */
+            updatedAt: string;
+            image: components["schemas"]["ProductImageDto"];
         };
     };
     responses: never;
@@ -29391,7 +30046,7 @@ export interface operations {
     OptionProductsController_list: {
         parameters: {
             query: {
-                /** @description true 면 어느 단위 상품에도 쓰지 않는 옵션만 — 단위 상품 API 가 아직 없어 지금은 거르지 않는다 */
+                /** @description true 면 어느 단위 상품에도 쓰지 않는 옵션만 */
                 unusedOnly?: boolean;
                 /** @description true 면 즐겨찾기에 넣은 옵션만 */
                 favoriteOnly?: boolean;
@@ -29437,6 +30092,13 @@ export interface operations {
             };
             /** @description 없거나 지운 옵션 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29498,6 +30160,13 @@ export interface operations {
                     "application/json": components["schemas"]["OptionProductConflictResponseDto"];
                 };
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_favorites: {
@@ -29536,6 +30205,13 @@ export interface operations {
             };
             /** @description 없거나 지운 옵션 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29595,6 +30271,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_nameAvailability: {
@@ -29641,6 +30324,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_detail: {
@@ -29681,6 +30371,13 @@ export interface operations {
             };
             /** @description 없거나 지운 옵션 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29744,6 +30441,13 @@ export interface operations {
                     "application/json": components["schemas"]["OptionProductConflictResponseDto"];
                 };
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_remove: {
@@ -29782,6 +30486,20 @@ export interface operations {
             };
             /** @description 없거나 지운 옵션 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 쓰는 단위 상품이 있음 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29831,6 +30549,13 @@ export interface operations {
             };
             /** @description 없거나 지운 옵션 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29888,6 +30613,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     OptionProductsController_removeFavorite: {
@@ -29928,6 +30660,13 @@ export interface operations {
             };
             /** @description 없거나 지운 옵션 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29980,6 +30719,13 @@ export interface operations {
             };
             /** @description 없거나 지운 상품 뱃지 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30041,6 +30787,13 @@ export interface operations {
                     "application/json": components["schemas"]["ProductBadgeConflictResponseDto"];
                 };
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductBadgesController_detail: {
@@ -30081,6 +30834,13 @@ export interface operations {
             };
             /** @description 없거나 지운 상품 뱃지 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30144,6 +30904,13 @@ export interface operations {
                     "application/json": components["schemas"]["ProductBadgeConflictResponseDto"];
                 };
             };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     ProductBadgesController_remove: {
@@ -30182,6 +30949,20 @@ export interface operations {
             };
             /** @description 없거나 지운 상품 뱃지 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 뱃지를 단 상품이 있음 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30231,6 +31012,1161 @@ export interface operations {
             };
             /** @description 없거나 지운 상품 뱃지 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_list: {
+        parameters: {
+            query: {
+                /** @description 찾는 글자 — 공백 · 대소문자를 무시하고 들어 있으면 나온다 */
+                keyword?: string;
+                /** @description 상태 — true 활성 · false 비활성, 주지 않으면 전체 */
+                isActive?: boolean;
+                /** @description 쪽 번호 — 1부터 */
+                page: number;
+                /** @description 한 쪽 건수 — 50 · 100, 기본 50 */
+                pageSize: 50 | 100;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductListPageResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProductListDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateProductListResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_detail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductListDetailResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_update: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductListDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateProductResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 그 사이 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_remove: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 적용 점포가 있음(폐점한 점포 포함) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_changeActive: {
+        parameters: {
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeActiveDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateProductResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_addProduct: {
+        parameters: {
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateProductResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_removeProduct: {
+        parameters: {
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateProductResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_updateStores: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductListStoresDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateProductResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 그 사이 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductsController_list: {
+        parameters: {
+            query: {
+                /** @description 상품 유형 — 세트에 넣을 상품을 찾을 때는 SINGLE */
+                productType?: components["schemas"]["ProductType"];
+                /** @description 표준 카테고리의 분류 ID — 그 분류나 그 아래 분류에 배정된 상품. 미사용 분류의 배정은 세지 않는다 */
+                categoryId?: number;
+                /** @description true 면 미배정만 — 표준 카테고리에 배정이 없거나 배정된 분류가 모두 미사용인 상품 */
+                unassignedOnly?: boolean;
+                /** @description 찾는 글자 — 공백 · 대소문자를 무시하고 들어 있으면 나온다 */
+                keyword?: string;
+                /** @description 상태 — true 활성 · false 비활성, 주지 않으면 전체 */
+                isActive?: boolean;
+                /** @description 쪽 번호 — 1부터 */
+                page: number;
+                /** @description 한 쪽 건수 — 50 · 100, 기본 50 */
+                pageSize: 50 | 100;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductPageResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 카테고리 · 뱃지 · 옵션 · 점포 · 연결 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductsController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProductDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateProductResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 카테고리 · 뱃지 · 옵션 · 점포 · 연결 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 미사용 카테고리 · 비활성 뱃지나 옵션 상품을 새로 고름 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductsController_choices: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductChoicesResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 카테고리 · 뱃지 · 옵션 · 점포 · 연결 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductsController_detail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetailResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 카테고리 · 뱃지 · 옵션 · 점포 · 연결 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductsController_update: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateProductResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 카테고리 · 뱃지 · 옵션 · 점포 · 연결 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 그 사이 다른 관리자가 고침 · 세트에 들어 있는 상품을 세트 상품으로 바꿈 · 미사용 카테고리 · 비활성 뱃지나 옵션 상품을 새로 고름 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductsController_remove: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 입력 형식 · 고를 수 없는 카테고리 · 뱃지 · 옵션 · 점포 · 연결 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 활성화한 적이 있음 · 세트 상품에 들어 있음 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductsController_changeActive: {
+        parameters: {
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeActiveDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateProductResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 카테고리 · 뱃지 · 옵션 · 점포 · 연결 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductsController_updateStores: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProductStoresDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateProductResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 카테고리 · 뱃지 · 옵션 · 점포 · 연결 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 그 사이 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductsController_putImage: {
+        parameters: {
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImageResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 카테고리 · 뱃지 · 옵션 · 점포 · 연결 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 첨부파일 저장소가 설정되지 않았거나 올리기에 실패함 · 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductsController_removeImage: {
+        parameters: {
+            query?: {
+                /** @description 화면이 가진 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 목록 줄의 스위치처럼 이어 저장하지 않는 곳은 뺀다 */
+                updatedAt?: string;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateProductResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 카테고리 · 뱃지 · 옵션 · 점포 · 연결 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

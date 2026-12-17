@@ -9,7 +9,7 @@ import type { ActionFailure } from "@/lib/action-failure";
 import { bff, BffError, isSessionExpired } from "@/lib/bff";
 import { bpPath } from "@/lib/bp-path";
 
-// 기초정보관리 목록 화면(옵션 상품 · 상품 뱃지)이 함께 쓰는 조각. 두 화면의 틀은 같다 - 왼쪽 필터 · 총 N 건 · 표 · 쪽 이동, 등록 · 수정은 팝업.
+// 기초정보관리 화면(상품 정보 · 옵션 상품 · 상품 뱃지)이 함께 쓰는 조각. 목록의 틀은 같다 - 왼쪽 필터 · 총 N 건 · 표 · 쪽 이동, 등록 · 수정은 팝업.
 
 /** 목록 조건 이동 - 값은 주소에만 두고, 서버가 새 목록을 줄 때까지 고른 조건을 먼저 보인다 */
 export function useListNavigation<Q>(query: Q, hrefOf: (q: Q) => string) {

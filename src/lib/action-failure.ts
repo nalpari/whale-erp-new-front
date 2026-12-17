@@ -3,7 +3,7 @@
 import { ApiError, codeOf } from "./api-error.ts";
 
 /**
- * 화면이 받는 쓰기 결과. 실패의 status 는 api 가 알린 4xx(또는 401)일 때만 있다 — 없으면 결과를 모르는 실패(5xx · 연결 실패)다.
+ * 화면이 받는 쓰기 결과. 실패의 status 는 api 가 알린 4xx(또는 401)일 때만 있다(기초정보관리는 api 가 거절한 503 도 싣는다 - base-info-failure.ts) — 없으면 결과를 모르는 실패(5xx · 연결 실패)다.
  * messages 는 검증 실패(400)의 문장 목록(줄마다 나눠 보일 때), code 는 api 오류 본문의 업무 code 다.
  */
 export type ActionFailure = { ok: false; status?: number; message: string; messages: string[]; code?: string; expired?: true };

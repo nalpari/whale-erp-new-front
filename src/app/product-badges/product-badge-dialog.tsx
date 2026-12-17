@@ -48,6 +48,8 @@ function BadgeDialog({ open, canUpdate, canDelete, onClose, detail, loadFailed, 
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // 팝업을 연 뒤 상품에 쓰여 지울 수 없게 됐다(삭제 409) - 다시 누르지 않게 막는다
+  const [refused, setRefused] = useState(false);
 
   const isNew = detail === undefined;
   const readOnly = !canUpdate;
@@ -77,6 +79,7 @@ function BadgeDialog({ open, canUpdate, canDelete, onClose, detail, loadFailed, 
     setConfirming(false);
     if (!result.ok) {
       markStale(result);
+      setRefused(result.status === 409);
       return setFailed(result.message);
     }
     toast(`「${detail.name}」 뱃지를 삭제했습니다.`);
@@ -95,7 +98,7 @@ function BadgeDialog({ open, canUpdate, canDelete, onClose, detail, loadFailed, 
             {detail && canDelete && (
               <DeleteButton
                 disabled={busy}
-                blockedReason={detail.isDeletable ? undefined : "뱃지를 단 상품이 있어 삭제할 수 없습니다. 비활성으로 바꿔 주세요."}
+                blockedReason={detail.isDeletable && !refused ? undefined : "뱃지를 단 상품이 있어 삭제할 수 없습니다. 비활성으로 바꿔 주세요."}
                 onClick={() => setConfirming(true)}
               />
             )}
