@@ -80,7 +80,7 @@ export function ProductFormView({
   const deleteImage = useAction(deleteProductImageAction, { text: "목록 이미지를 저장하는 중입니다." });
 
   const [form, setForm] = useState<ProductForm>(() => (product ? formOf(product) : emptyForm()));
-  const { choices, seenBadges, updatedAt, watch } = useFresh(loaded, product, (optionProducts) => setForm((prev) => syncOptions(prev, optionProducts)));
+  const { choices, seenBadges, updatedAt, watch, isStale, settle } = useFresh(loaded, product, (optionProducts) => setForm((prev) => syncOptions(prev, optionProducts)));
   const [errors, setErrors] = useState<ProductErrors>({});
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
@@ -155,9 +155,21 @@ export function ProductFormView({
   };
 
   // ---------- 저장 ----------
+  const [queued, setQueued] = useState(0);
   const handleSave = async () => {
     if (saving.current) return;
     setFailure(null);
+    // 새 탭에서 돌아와 바뀐 값을 받는 중이면 다 받은 뒤 새 값으로 저장한다 - 옛 값으로 나가면 화면과 다른 가격이 저장되거나 혼자 쓰는데도 409 가 난다
+    if (isStale()) {
+      saving.current = true;
+      setBusy(true);
+      const isFresh = await settle();
+      saving.current = false;
+      setBusy(false);
+      if (isFresh) setQueued((n) => n + 1);
+      else setFailure({ title: "바뀐 뱃지 · 옵션을 불러오지 못해 저장하지 않았습니다. 잠시 뒤 다시 저장해 주세요." });
+      return;
+    }
     // [추가]를 누르지 않은 카테고리 - 다 골랐으면 함께 저장하고, 2단계를 안 골랐으면 막는다
     const next = { ...form, categoryIds: withPicked(form.categoryIds) };
     const { name, ...rest } = problemsOf(next, { canEmptyStores: isClosedOnly(product?.stores ?? []) });
@@ -226,6 +238,14 @@ export function ProductFormView({
     if (result.ok) return null;
     return `${image.file ? "put" : "delete"}-${result.status ?? "error"}`;
   };
+
+  // 새 값을 받느라 미룬 저장 - 받은 값이 폼에 들어간 다음 그림에서 다시 부른다
+  const saveQueued = useEffectEvent(() => void handleSave());
+  useEffect(() => {
+    if (!queued) return;
+    const timer = setTimeout(() => saveQueued());
+    return () => clearTimeout(timer);
+  }, [queued]);
 
   // ---------- 입력 진행 ----------
   const basicLeft = [form.name.trim(), form.price].filter((v) => !v).length;
@@ -504,7 +524,8 @@ export function ProductFormView({
 /**
  * 상품 뱃지 관리 · 옵션 상품 관리는 새 탭으로 연다 - 같은 탭으로 옮기면 쓰던 값을 모두 잃는다. 그 탭에서 돌아오면 뱃지 · 옵션 선택지를 새로 받고,
  * 이미 넣은 옵션 줄도 새 값에 맞춘다(onOptions). 수정이면 상세도 받아, 이 폼이 저장하는 값이 그대로일 때 새 updatedAt 으로 저장한다
- * (isSameToSave). router.refresh() 는 쓰지 않는다 - 다른 관리자가 먼저 고친 것을 모르고 덮어쓰게 된다.
+ * (isSameToSave). 받는 중이거나 받지 못했으면 isStale 이고, settle 은 다 받을 때까지 기다린다(못 받았으면 다시 받는다).
+ * router.refresh() 는 쓰지 않는다 - 다른 관리자가 먼저 고친 것을 모르고 덮어쓰게 된다.
  */
 function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, onOptions: (optionProducts: ProductChoices["optionProducts"]) => void) {
   const [fresh, setFresh] = useState<Pick<ProductChoices, "badges" | "optionProducts"> | null>(null);
@@ -513,35 +534,58 @@ function useFresh(loaded: ProductChoices, product: ProductDetail | undefined, on
   const [updatedAt, setUpdatedAt] = useState(product?.updatedAt);
   const [isWatching, setIsWatching] = useState(false);
   const toast = useToast();
-  const apply = useEffectEvent(({ badges, optionProducts }: ProductChoices, detail: ProductDetail | undefined) => {
-    setFresh({ badges, optionProducts });
-    setSeenBadges((prev) => [...badges, ...prev.filter((b) => !badges.some((x) => x.productBadgeId === b.productBadgeId))]);
-    onOptions(optionProducts);
-    if (product && detail && isSameToSave(product, detail)) setUpdatedAt(detail.updatedAt);
-  });
+  // 창에 돌아온 뒤 새 값을 다 받아 폼에 맞추기 전까지 true
+  const stale = useRef(false);
+  const loading = useRef<Promise<boolean> | null>(null);
+  const turn = useRef(0);
   const productId = product?.productId;
-  useEffect(() => {
-    if (!isWatching) return;
-    let alive = true;
-    const handleFocus = async () => {
+  /** 새로 받아 폼에 맞춘다 - 맞췄으면 true. 받는 사이 다시 시작했으면 나중 것의 결과를 따른다 */
+  const load = () => {
+    const mine = ++turn.current;
+    const run = (async (): Promise<boolean> => {
       try {
         // 상세를 먼저 받는다 - 나중에 받으면 선택지를 받은 뒤 바뀐 가격을 화면이 모른 채 저장한다
         const detail = productId === undefined ? undefined : await bff<ProductDetail>(`/products/${productId}`);
-        const next = await bff<ProductChoices>("/products/choices");
-        if (alive) apply(next, detail);
+        const { badges, optionProducts } = await bff<ProductChoices>("/products/choices");
+        if (turn.current !== mine) return loading.current ?? !stale.current;
+        setFresh({ badges, optionProducts });
+        setSeenBadges((prev) => [...badges, ...prev.filter((b) => !badges.some((x) => x.productBadgeId === b.productBadgeId))]);
+        onOptions(optionProducts);
+        if (product && detail && isSameToSave(product, detail)) setUpdatedAt(detail.updatedAt);
+        loading.current = null;
+        stale.current = false;
+        return true;
       } catch (e) {
-        if (!alive || isSessionExpired(e)) return;
+        if (turn.current !== mine) return loading.current ?? !stale.current;
+        loading.current = null;
+        if (isSessionExpired(e)) return false;
         console.error("상품 선택지 다시 받기 실패", e);
         toast("바뀐 뱃지 · 옵션을 불러오지 못했습니다. 다른 창에 다녀오면 다시 불러옵니다.");
+        return false;
       }
+    })();
+    loading.current = run;
+    return run;
+  };
+  const handleFocus = useEffectEvent(() => {
+    stale.current = true;
+    void load();
+  });
+  useEffect(() => {
+    if (!isWatching) return;
+    const listen = () => handleFocus();
+    // 화면을 떠나면 받던 값은 버린다
+    const drop = () => {
+      turn.current += 1;
+      loading.current = null;
     };
-    window.addEventListener("focus", handleFocus);
+    window.addEventListener("focus", listen);
     return () => {
-      alive = false;
-      window.removeEventListener("focus", handleFocus);
+      drop();
+      window.removeEventListener("focus", listen);
     };
-  }, [isWatching, productId, toast]);
-  return { choices: fresh ? { ...loaded, ...fresh } : loaded, seenBadges, updatedAt, watch: () => setIsWatching(true) };
+  }, [isWatching]);
+  return { choices: fresh ? { ...loaded, ...fresh } : loaded, seenBadges, updatedAt, watch: () => setIsWatching(true), isStale: () => stale.current, settle: () => loading.current ?? load() };
 }
 
 const Count = ({ length, max }: { length: number; max: number }) => (

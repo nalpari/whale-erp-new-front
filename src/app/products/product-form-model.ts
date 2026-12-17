@@ -30,6 +30,8 @@ export interface OptionForm {
   price: string;
   /** 추가 가격을 따로 바꾸지 않았다 - 저장할 때 가격을 보내지 않아 옵션 상품의 기본 추가 가격을 계속 따른다(PL-45) */
   isPriceFollowed: boolean;
+  /** 이 화면에서 추가 가격을 직접 쳤다 - 이름을 바꿔 치는 동안 지킨다(renameOption) */
+  isPriceTyped: boolean;
   max: string;
   defaultQuantity: string;
   isDefault: boolean;
@@ -116,6 +118,7 @@ export const emptyOption = (): OptionForm => ({
   retiredId: null,
   price: "",
   isPriceFollowed: true,
+  isPriceTyped: false,
   max: "",
   defaultQuantity: "",
   isDefault: false,
@@ -133,24 +136,25 @@ const priceText = (amount: number) => (amount ? amount.toLocaleString("ko-KR") :
 export function pickOption(row: OptionForm, choice: OptionRef): OptionForm {
   const next = { ...row, name: choice.name, optionProductId: choice.optionProductId };
   if (choice.optionProductId === row.optionProductId) return next;
+  next.isPriceTyped = false;
   if (choice.optionProductId === row.origin?.optionProductId) return { ...next, price: row.origin.price, isPriceFollowed: row.origin.isPriceFollowed };
   return { ...next, price: priceText(choice.extraPriceAmount), isPriceFollowed: true };
 }
 
 /**
  * 이름을 직접 친 줄 - 같은 이름의 옵션이 있으면 그 옵션(pickOption), 없으면 새 옵션. 새 옵션이 되면 채워졌던 가격을 비운다.
- * 새로 넣은 줄에 직접 친 가격은 지킨다 - 「샷 추가」를 치다 「샷」을 지나는 사이 사라지면 모르고 0원으로 저장한다.
+ * 이 화면에서 직접 친 가격은 지킨다 - 「샷 추가」를 치다 「샷」을 지나는 사이 사라지면 모르고 0원으로 저장한다.
  */
 export function renameOption(row: OptionForm, name: string, choices: readonly OptionRef[]): OptionForm {
   const key = nameKey(name);
   const known = key ? [...(row.origin ? [row.origin] : []), ...choices].find((c) => nameKey(c.name) === key) : undefined;
   if ((known?.optionProductId ?? null) === row.optionProductId) return { ...row, name };
-  if (!row.origin && row.price && !row.isPriceFollowed) return { ...row, name, optionProductId: known?.optionProductId ?? null };
+  if (row.isPriceTyped) return { ...row, name, optionProductId: known?.optionProductId ?? null };
   return known ? { ...pickOption(row, known), name } : { ...row, name, optionProductId: null, price: "", isPriceFollowed: true };
 }
 
 /** 추가 가격을 직접 바꾼 줄 - 저장할 때 가격을 보낸다(새로 친 값이 기본 추가 가격과 같으면 api 가 따르는 줄로 저장한다) */
-export const changePrice = (row: OptionForm, value: string): OptionForm => ({ ...row, price: formatPrice(value), isPriceFollowed: false });
+export const changePrice = (row: OptionForm, value: string): OptionForm => ({ ...row, price: formatPrice(value), isPriceFollowed: false, isPriceTyped: !!formatPrice(value) });
 
 /**
  * 최대 수량에 맞춘 줄 - 비었으면 기본 수량도 비우고, 줄었으면 기본 수량도 그만큼 줄인다.
@@ -210,6 +214,7 @@ export function setsOf(sets: readonly ProductOptionSet[], copy = false): OptionS
         retiredId: o.isOptionProductActive ? null : o.optionProductId,
         price: priceText(o.extraPriceAmount),
         isPriceFollowed: !o.isPriceOverridden,
+        isPriceTyped: false,
         max: o.maxQuantity?.toString() ?? "",
         defaultQuantity: o.defaultQuantity?.toString() ?? "",
         isDefault: o.isDefault,
@@ -240,10 +245,20 @@ const syncSets = (sets: readonly OptionSetForm[], choices: readonly OptionRef[])
       return { ...next, name: choice.name, optionProductId: choice.optionProductId, price: row.isPriceFollowed ? priceText(choice.extraPriceAmount) : row.price };
     }),
   }));
+/** 아직 「가져올까요?」에 답하지 않은 묶음도 새 선택지에 맞춘다 - 나중에 가져올 때 옛 가격 · 옛 상태가 들어오지 않게 */
+const syncAsked = (sets: readonly ProductOptionSet[], choices: readonly OptionRef[]): ProductOptionSet[] =>
+  sets.map((s) => ({
+    ...s,
+    options: s.options.map((o) => {
+      const choice = choices.find((c) => c.optionProductId === o.optionProductId);
+      if (!choice) return { ...o, isOptionProductActive: false };
+      return { ...o, isOptionProductActive: true, name: choice.name, baseExtraPriceAmount: choice.extraPriceAmount, extraPriceAmount: o.isPriceOverridden ? o.extraPriceAmount : choice.extraPriceAmount };
+    }),
+  }));
 export const syncOptions = (form: ProductForm, choices: readonly OptionRef[]): ProductForm => ({
   ...form,
   optionSets: syncSets(form.optionSets, choices),
-  components: form.components.map((c) => ({ ...c, optionSets: syncSets(c.optionSets, choices) })),
+  components: form.components.map((c) => ({ ...c, optionSets: syncSets(c.optionSets, choices), ...(Array.isArray(c.ask) ? { ask: syncAsked(c.ask, choices) } : {}) })),
 });
 
 // ---------- 세트 구성 ----------

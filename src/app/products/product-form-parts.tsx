@@ -84,7 +84,8 @@ export function ImageField({ saved, types, blocked, value, onChange }: { saved: 
                   variant="off"
                   onClick={() => {
                     setError("");
-                    onChange({ file: null, removed: true });
+                    // 새로 고른 파일만 취소한다 - 저장돼 있던 이미지는 한 번 더 눌러야 뺀다
+                    onChange({ file: null, removed: !value.file });
                   }}
                 >
                   빼기

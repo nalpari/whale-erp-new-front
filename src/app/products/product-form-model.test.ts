@@ -237,6 +237,24 @@ test("새 옵션에 먼저 친 가격은 이름이 등록된 옵션을 지나도
   assert.equal(renameOption(changePrice(changePrice(option(), "500"), ""), "샷", [shot]).price, filled);
 });
 
+test("직접 친 가격은 저장돼 있던 줄 · 가져온 줄에서도 이름을 치는 동안 남는다", () => {
+  const shot = { ...SHOT, name: "샷" };
+  for (const copy of [false, true]) {
+    const [row] = setsOf([setDto(1, [optionDto({ optionProductId: SHOT.optionProductId, name: "샷" })])], copy)[0].options;
+    let next = changePrice(renameOption(row, "", [shot]), "900");
+    for (const name of ["샷", "샷 추", "샷 추가"]) next = renameOption(next, name, [shot]);
+    assert.deepEqual([next.optionProductId, next.price], [null, "900"]);
+  }
+});
+
+test("아직 가져오지 않은 묶음도 새 탭에서 바꾼 가격 · 상태에 맞춘다", () => {
+  const ask = [setDto(1, [optionDto({ optionProductId: 1, isPriceOverridden: false, extraPriceAmount: 500 }), optionDto({ optionProductId: 77 })])];
+  const form = { ...emptyForm(), components: [{ ...formOf(detail()).components[0], ask }] };
+  const synced = syncOptions(form, [{ ...SHOT, extraPriceAmount: 800 }]).components[0].ask as typeof ask;
+  assert.deepEqual(synced[0].options.map((o) => [o.extraPriceAmount, o.isOptionProductActive]), [[800, true], [optionDto().extraPriceAmount, false]]);
+  assert.equal(setsOf(synced, true)[0].options.length, 1);
+});
+
 test("필수 묶음은 옵션이 1개 이상 있어야 저장한다", () => {
   const form = (over = {}): ProductForm => ({ ...emptyForm(), name: "a", price: "0", optionSets: [{ ...emptySet(), key: "s", name: "사이즈", isRequired: true, ...over }] });
   assert.deepEqual(Object.keys(problemsOf(form())), ["options:s"]);
