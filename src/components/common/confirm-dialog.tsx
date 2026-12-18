@@ -18,6 +18,7 @@ export function ConfirmDialog({
   busy,
   confirmDisabled,
   wide,
+  leading,
   onConfirm,
   onCancel,
 }: {
@@ -35,6 +36,8 @@ export function ConfirmDialog({
   confirmDisabled?: boolean;
   /** 안내가 긴 창은 480 으로 넓힌다(기본 420). "large" 는 표를 담는 창 600(BP 휴일 겹침 확인, 2026-10-30 사용자 지정) */
   wide?: boolean | "large";
+  /** 버튼 줄 왼쪽 끝에 두는 동작 — 점포 공지 팝업의 [삭제](2026-12-16) */
+  leading?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -80,6 +83,7 @@ export function ConfirmDialog({
       </h2>
       <div className="mt-[12px] text-[14px] leading-[1.6] break-keep">{children}</div>
       <div className="mt-[24px] flex justify-end gap-[6px]">
+        {leading && <div className="mr-auto">{leading}</div>}
         {cancelLabel !== null && (
           <Button variant="off" onClick={onCancel} disabled={busy}>
             {cancelLabel}

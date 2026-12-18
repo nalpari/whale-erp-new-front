@@ -39,12 +39,15 @@ export type BusinessVerificationResult = Schemas["StoreBusinessVerificationRespo
 
 /** 서브 이미지 — displayOrder(1~9) 순서로 온다. url 은 대표 이미지처럼 5분 서명 주소, 저장소를 못 쓰면 null */
 export type StoreSubImage = Schemas["StoreSubImageResponseDto"];
+/** 점포 공지 — 점포마다 1건, 날짜는 YYYY-MM-DD. 게시 상태는 화면이 날짜로 셈한다(store-notice.ts) */
+export type StoreNotice = Schemas["StoreNoticeResponseDto"];
+export type StoreNoticeInput = Schemas["SaveStoreNoticeDto"];
 /** enum Weekday(MON~SUN) — 영업시간 요일 */
 export type Weekday = Schemas["Weekday"];
 /** enum StoreAmenity — 편의시설. 한글은 GET /enums/StoreAmenity, 아이콘은 화면이 값마다 갖는다 */
 export type StoreAmenity = Schemas["StoreAmenity"];
-/** 등록 · 수정 요청의 점포 운영정보 칸(점포 소개 · 영업시간 · 브레이크 · 편의시설) */
-export type StoreOperationInput = Required<Pick<CreateStoreInput, "introduction" | "businessHours" | "breakTimes" | "amenities">>;
+/** 등록 · 수정 요청의 점포 운영정보 칸(SNS URL · 점포 소개 · 영업시간 · 브레이크 · 편의시설) */
+export type StoreOperationInput = Required<Pick<CreateStoreInput, "snsUrl" | "introduction" | "businessHours" | "breakTimes" | "amenities">>;
 
 /** 공통코드 STORE_STATUS */
 export type StoreStatus = StoreSummary["storeStatusCode"];

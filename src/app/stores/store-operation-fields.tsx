@@ -3,7 +3,7 @@
 // 점포 등록 · 수정의 점포 운영정보 칸 — 「점포 운영정보」 묶음(정기 휴무 · 영업시간 · 브레이크 타임 · 편의시설), 점포 소개, 서브 이미지.
 // 모두 선택 입력이고 운영 전환 조건이 아니다(okf stores.md 「점포 운영정보」). 데모 docs/demo/src/store-parts.mjs 의 operationGroup · introField · subImagesField.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Checkbox, ConfirmDialog, FormGroup, SearchField, Textarea, TimeField } from "@/components/common";
+import { Button, Checkbox, ConfirmDialog, FormGroup, SearchField, Textarea, TextField, TimeField } from "@/components/common";
 import type { EnumValue } from "@/lib/enums";
 import { storeImageAccept, storeImageFileError, storeImageTypesText } from "@/lib/store-image";
 import {
@@ -11,6 +11,7 @@ import {
   DAYS,
   DAY_LABEL,
   INTRODUCTION_MAX,
+  SNS_URL_MAX,
   SUB_IMAGE_MAX,
   breakFieldOf,
   copyFirstDayHours,
@@ -283,6 +284,27 @@ function AmenityPicker({ value, labels, disabled, onChange }: { value: StoreAmen
         </div>
       </ConfirmDialog>
     </div>
+  );
+}
+
+/** SNS URL — 점포마다 1개, 선택. 점포 소개 바로 위(2026-12-16 사용자 지정) */
+export function StoreSnsUrlField({ value, onChange, errors, messageId, disabled }: FieldProps & { value: string; onChange: (next: string) => void }) {
+  return (
+    <label className="flex flex-col gap-[8px]">
+      <span className="text-[14px] font-medium text-erp-label">SNS URL</span>
+      <TextField
+        type="url"
+        value={value}
+        maxLength={SNS_URL_MAX}
+        placeholder="예: https://www.instagram.com/계정이름"
+        autoComplete="off"
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={errors.snsUrl ? true : undefined}
+        aria-describedby={errors.snsUrl ? messageId("snsUrl") : undefined}
+        disabled={disabled}
+      />
+      <FieldMessage id={messageId("snsUrl")} message={errors.snsUrl} />
+    </label>
   );
 }
 

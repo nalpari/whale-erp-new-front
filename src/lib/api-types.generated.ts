@@ -3153,6 +3153,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 점포 공지 저장(점포당 1건) — 없으면 등록, 있으면 바꾼다. 수정 권한이 있어야 한다. */
+        put: operations["StoresController_putNotice"];
+        post?: never;
+        /** 점포 공지 지우기. 공지가 없어도 204. 수정 권한이 있어야 한다. */
+        delete: operations["StoresController_removeNotice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/facilities": {
         parameters: {
             query?: never;
@@ -9858,6 +9876,14 @@ export interface components {
             /** @description 순서 1~9 */
             displayOrder: number;
         };
+        StoreNoticeResponseDto: {
+            /** @description 내용(줄바꿈 그대로) */
+            content: string;
+            /** @description 시작일 YYYY-MM-DD */
+            startDate: string;
+            /** @description 종료일 YYYY-MM-DD */
+            endDate: string;
+        };
         StoreBusinessHourResponseDto: {
             dayOfWeek: components["schemas"]["Weekday"];
             /** @description 정기 휴무 — 휴무 요일도 시각을 가질 수 있다 */
@@ -9953,6 +9979,10 @@ export interface components {
             subImages: components["schemas"]["StoreSubImageResponseDto"][];
             /** @description 점포 소개(줄바꿈 그대로). 없으면 null. */
             introduction: string | null;
+            /** @description SNS URL. 없으면 null. */
+            snsUrl: string | null;
+            /** @description 점포 공지 — 게시 기간과 상관없이 저장된 것. 없으면 null. */
+            notice: components["schemas"]["StoreNoticeResponseDto"] | null;
             /** @description 영업시간 — 월~일 7행, 영업시간이 없으면 빈 목록 */
             businessHours: components["schemas"]["StoreBusinessHourResponseDto"][];
             breakTimes: components["schemas"]["StoreBreakTimesResponseDto"];
@@ -10121,6 +10151,11 @@ export interface components {
             /** @description 점포 소개 — 500자, 줄바꿈은 그대로 둔다(앞뒤 공백만 뺀다). 운영 조건이 아니다. */
             introduction?: string | null;
             /**
+             * @description SNS URL — http:// 또는 https:// 로 시작, 2048자. 빼거나 비우면 지운다. 운영 조건이 아니다.
+             * @example https://www.instagram.com/mori_coffee
+             */
+            snsUrl?: string | null;
+            /**
              * @description 영업시간 — 비우거나(빈 목록, 기본) 월~일 일곱 요일을 함께 보낸다. 보낸 목록이 저장된 영업시간 전체가 된다(빼면 비운다).
              *     저장된 것과 같으면 다시 쓰지 않고 이력도 남지 않는다. 운영 조건이 아니다.
              * @default []
@@ -10185,6 +10220,11 @@ export interface components {
             business: components["schemas"]["StoreBusinessInputDto"];
             /** @description 점포 소개 — 500자, 줄바꿈은 그대로 둔다(앞뒤 공백만 뺀다). 운영 조건이 아니다. */
             introduction?: string | null;
+            /**
+             * @description SNS URL — http:// 또는 https:// 로 시작, 2048자. 빼거나 비우면 지운다. 운영 조건이 아니다.
+             * @example https://www.instagram.com/mori_coffee
+             */
+            snsUrl?: string | null;
             /**
              * @description 영업시간 — 비우거나(빈 목록, 기본) 월~일 일곱 요일을 함께 보낸다. 보낸 목록이 저장된 영업시간 전체가 된다(빼면 비운다).
              *     저장된 것과 같으면 다시 쓰지 않고 이력도 남지 않는다. 운영 조건이 아니다.
@@ -10260,6 +10300,20 @@ export interface components {
              *     ]
              */
             fileIds: number[];
+        };
+        SaveStoreNoticeDto: {
+            /** @description 내용 — 200자, 줄바꿈은 그대로 둔다(앞뒤 공백만 뺀다) */
+            content: string;
+            /**
+             * @description 시작일.
+             * @example 2026-12-16
+             */
+            startDate: string;
+            /**
+             * @description 종료일 — 시작일과 같은 날 가능.
+             * @example 2026-12-31
+             */
+            endDate: string;
         };
         /**
          * @description 그룹 — STORE_FACILITY(점포 시설물) · STORE_EQUIPMENT(점포 장비)
@@ -23148,6 +23202,112 @@ export interface operations {
                 content?: never;
             };
             /** @description 없거나 지운 점포 · 볼 수 없는 점포(대상 BP 밖 포함) · 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) · 이 점포의 서브 이미지가 아닌 fileId(대표 이미지 · 다른 점포 · 없는 id) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 폐점한 점포 · 소속 BP 미사용 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoresController_putNotice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveStoreNoticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreNoticeResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 종료일이 시작일보다 앞섬 · 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 · 가맹 계정의 등록 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 볼 수 없는 점포(대상 BP 밖 포함) · 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 폐점한 점포 · 소속 BP 미사용 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoresController_removeNotice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 플랫폼 계정의 X-Bp-Code-Id 누락 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP · 가맹 계정의 다른 BP · 형식이 틀린 헤더 · 가맹 계정의 등록 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 볼 수 없는 점포(대상 BP 밖 포함) · 플랫폼 계정의 X-Bp-Code-Id 가 없는 · 지운 · 플랫폼 BP 이거나 형식이 틀림(가드) */
             404: {
                 headers: {
                     [name: string]: unknown;

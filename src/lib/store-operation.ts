@@ -1,4 +1,4 @@
-// 점포 운영정보(픽업오더 앱이 읽는 값) — 정기 휴무 · 영업시간 · 브레이크 타임 · 점포 소개 · 편의시설의 칸 값 · 검사 · 요청 만들기.
+// 점포 운영정보(픽업오더 앱이 읽는 값) — 정기 휴무 · 영업시간 · 브레이크 타임 · SNS URL · 점포 소개 · 편의시설의 칸 값 · 검사 · 요청 만들기.
 // 정책은 okf stores.md 「점포 운영정보」(2026-11-27 류제영 검토 · 2026-12-01 브레이크 평일 · 주말, spec-store S-STRINF · 1팀 확인 필요).
 // api 계약(2026-12-02): POST · PUT /stores 의 introduction · businessHours · breakTimes · amenities. 서브 이미지는 따로 경로다(stores.ts).
 // 영업시간의 24시간 · 익일 마감(api isOpen24Hours · closesNextDay, 2026-12-10 api #358)은 화면에 따로 칸을 두지 않고 시각으로 가른다 —
@@ -21,6 +21,10 @@ export const BREAK_GROUP_LABEL: Record<BreakGroup, { name: string; days: string 
 
 /** 점포 소개 상한 — 500자, 줄바꿈 보존(api 와 같다) */
 export const INTRODUCTION_MAX = 500;
+/** SNS URL — http(s) 주소 하나(2026-12-16 류제영). 상세에서 링크로 열리므로 javascript: 같은 주소를 막는다. api 검사와 같다 */
+const SNS_URL_PATTERN = /^https?:\/\/\S+$/i;
+export const isSnsUrl = (url: string) => SNS_URL_PATTERN.test(url);
+export const SNS_URL_MAX = 2048;
 /** 서브 이미지 상한 — 대표 이미지와 따로 9장(api 409 「서브 이미지는 9장까지 올릴 수 있습니다.」) */
 export const SUB_IMAGE_MAX = 9;
 
@@ -31,6 +35,7 @@ export type OperationForm = {
   /** 요일마다 영업 시작 · 끝(HH:MM, "" 는 없음) — 정기 휴무 요일도 받는다. 00:00 ~ 00:00 은 24시간, 끝 < 시작은 익일 마감 */
   hours: Record<Weekday, TimeRange>;
   breaks: Record<BreakGroup, TimeRange>;
+  snsUrl: string;
   introduction: string;
   /** 고른 편의시설 — 보낼 때 enum 순서로 맞춘다 */
   amenities: StoreAmenity[];
@@ -42,6 +47,7 @@ export const EMPTY_OPERATION_FORM: OperationForm = {
   holidays: [],
   hours: emptyHours(),
   breaks: { weekday: emptyRange(), weekend: emptyRange() },
+  snsUrl: "",
   introduction: "",
   amenities: [],
 };
@@ -50,7 +56,7 @@ const isDay = (v: unknown): v is Weekday => typeof v === "string" && Object.hasO
 /** api 가 "HH:MM:SS" 로 줄 수도 있어 앞 다섯 글자만 쓴다 */
 const hhmm = (v: string | null | undefined) => (v ? v.slice(0, 5) : "");
 
-type OperationDetail = Pick<StoreDetail, "introduction" | "businessHours" | "breakTimes" | "amenities">;
+type OperationDetail = Pick<StoreDetail, "snsUrl" | "introduction" | "businessHours" | "breakTimes" | "amenities">;
 
 /** 상세 값으로 칸을 채운다. 영업시간을 넣은 적이 없으면 빈 목록이 온다 */
 export function operationFormOf(d: OperationDetail): OperationForm {
@@ -69,6 +75,7 @@ export function operationFormOf(d: OperationDetail): OperationForm {
     holidays: DAYS.filter((day) => rows.some((r) => r.dayOfWeek === day && r.isRegularHoliday)),
     hours,
     breaks: { weekday: breakOf("weekday"), weekend: breakOf("weekend") },
+    snsUrl: d.snsUrl ?? "",
     introduction: d.introduction ?? "",
     amenities: [...new Set(d.amenities ?? [])],
   };
@@ -81,7 +88,7 @@ export function copyFirstDayHours(form: OperationForm): OperationForm | null {
   return { ...form, hours: Object.fromEntries(DAYS.map((d) => [d, { ...first }])) as Record<Weekday, TimeRange> };
 }
 
-export type OperationField = "hours" | "breakWeekday" | "breakWeekend" | "introduction";
+export type OperationField = "hours" | "breakWeekday" | "breakWeekend" | "snsUrl" | "introduction";
 export type OperationErrors = Partial<Record<OperationField, string>>;
 export const breakFieldOf = (group: BreakGroup): OperationField => (group === "weekday" ? "breakWeekday" : "breakWeekend");
 
@@ -199,6 +206,7 @@ export function validateOperation(f: OperationForm): OperationErrors {
     }
     if (crossesMidnight(b) && open.some((day) => !nextDayCovers(b, day, f.hours))) errors[key] = `${name} 브레이크 타임의 끝(익일 ${b.end})이 다음 날 영업시간 밖입니다.`;
   }
+  if (f.snsUrl.trim() && !isSnsUrl(f.snsUrl.trim())) errors.snsUrl = "http:// 또는 https://로 시작하는 주소를 입력해 주세요.";
   if (f.introduction.trim().length > INTRODUCTION_MAX) errors.introduction = `점포 소개는 ${INTRODUCTION_MAX}자까지입니다.`;
   return errors;
 }
@@ -217,6 +225,7 @@ export function toOperationInput(f: OperationForm): StoreOperationInput {
     DAYS.every((day) => !f.hours[day].start && !f.hours[day].end) &&
     (["weekday", "weekend"] as const).every((g) => !f.breaks[g].start && !f.breaks[g].end);
   return {
+    snsUrl: f.snsUrl.trim() || null,
     introduction: f.introduction.trim() ? f.introduction.trim() : null,
     businessHours: empty
       ? []

@@ -96,6 +96,7 @@ export type StoreFormField =
   | "bizCategory"
   | "bizItem"
   | "floors"
+  | "snsUrl"
   | "introduction"
   | "hours"
   | "breakWeekday"
@@ -441,6 +442,7 @@ export function storeServerErrorField(status: number | undefined, message: strin
   if (status !== 400 && status !== 409) return null;
   if (message.includes("주소는 지울 수 없")) return "address";
   if (message.includes("연락처는 지울 수 없")) return "phone";
+  if (message.includes("SNS URL")) return "snsUrl";
   if (message.includes("점포 소개")) return "introduction";
   if (message.includes("브레이크")) return message.includes("주말") ? "breakWeekend" : "breakWeekday";
   // 「영업 시작 · 끝 시각은 …」 · 「영업 끝 시각은 …」처럼 「영업시간」이란 말이 없는 문구도 영업시간 칸이다. 「시각은 10분 단위 …」는 어느 칸인지 몰라 영업시간에 붙인다
