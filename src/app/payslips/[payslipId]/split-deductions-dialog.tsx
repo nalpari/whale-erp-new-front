@@ -89,6 +89,8 @@ export function SplitDeductionsDialog({
   const refresh = () => startRefresh(() => router.refresh());
   // [다시 불러오기] 뒤 미리 보기를 이미 다시 했는가
   const autoPreviewed = useRef(false);
+  // 창이 떠 있는가 — 창이 사라진 뒤 늦게 온 실패 응답이 상태를 다시 맡기지 않게
+  const alive = useRef(true);
   // 막는 때 — 다시 받는 동안 넣은 합계를 바꾸면 새로 선 화면이 맡긴(옛) 합계로 되돌아가므로 입력도 막는다
   const waiting = busy || reloading || refreshing;
 
@@ -139,6 +141,7 @@ export function SplitDeductionsDialog({
         }
         // 그 밖의 실패(확정 장 생김 등)는 문장을 보이고 상세를 다시 받는다. 상세 화면이 새로 서도 창 · 문장이 남게 맡겨 둔다
         setFailure(result);
+        if (!alive.current) return; // 그사이 창이 사라졌으면(뒤로 가기 등) 맡기지도 다시 받지도 않는다
         keep({ payslipId: payslip.payslipId, texts, failure: result, stale: false, reloading: false });
         refresh();
         return;
@@ -161,7 +164,13 @@ export function SplitDeductionsDialog({
     if (!refreshing) forgetKept();
   }, [refreshing]);
   // 창이 사라지면 맡긴 것도 비운다
-  useEffect(() => () => forgetKept(payslip.payslipId), [payslip.payslipId]);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      forgetKept(payslip.payslipId);
+    };
+  }, [payslip.payslipId]);
   // 다시 받기가 끝나면 미리 보기를 한 번 다시 한다 — 개발 모드의 effect 두 번 실행에도 한 번만
   useEffect(() => {
     if (!reloading || refreshing || busy || autoPreviewed.current) return;
