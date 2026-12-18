@@ -50,7 +50,7 @@ const SAMPLES = {
     ],
     links: [],
   },
-  // 저장을 눌러 걸린 견본 — 2단계를 안 고른 카테고리 · 빈 표준가격 · 빈 설명 · 이름 없는 옵션 묶음
+  // 저장을 눌러 걸린 견본 — 2단계를 안 고른 카테고리 · 빈 표준가격 · 이름 없는 옵션 묶음
   error: {
     type: "single",
     name: "바닐라 크림 콜드브루",
@@ -244,7 +244,7 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
   // ① 상품 종류
   const kind = section("pf-s1", "상품 종류", `<div role="radiogroup" aria-label="상품 종류" class="grid grid-cols-2 gap-[12px]">${typeCard("single", "단일 상품", !isSet)}${typeCard("set", "세트 상품", isSet)}</div>`);
 
-  // ② 기본 정보 - 필수 셋(상품명 · 표준가격 · 설명)과 카테고리 · 과세 구분, 나머지는 「더 입력하기」에 접는다.
+  // ② 기본 정보 - 필수 둘(상품명 · 표준가격)과 카테고리 · 과세 구분 · 상품소개(선택, 최대 50자 - 2026-12-16 사용자 지정, 전 「설명」 필수 200자), 나머지는 「더 입력하기」에 접는다.
   //   표준 카테고리는 필수가 아니다 - 비워도 저장된다. 1단계만 고르고 2단계를 비운 채면 막는다(2026-12-10 회의)
   const [c1, c2] = s.cat;
   const catErr = errors ? (c1 ? "카테고리 2단계를 선택해 주세요." : "카테고리를 선택해 주세요.") : "";
@@ -280,9 +280,8 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
       fieldBox(label(f.req("과세 구분")) + c.radios("pf-tax", ["과세", "면세", "비과세"], 0).replace('role="radiogroup"', 'role="radiogroup" aria-label="과세 구분"')) +
       `</div>` +
       fieldBox(
-        label(f.req("설명"), counter("pf-desc", s.desc, 200)) +
-          ui.textarea({ id: "pf-desc", rows: 3, maxlength: 200, placeholder: "설명", "aria-label": "설명", value: s.desc, "data-req": "설명을 입력해 주세요." }) +
-          ERR("설명을 입력해 주세요.", errors && !s.desc),
+        label("상품소개", counter("pf-desc", s.desc, 50)) +
+          ui.textarea({ id: "pf-desc", rows: 3, maxlength: 50, placeholder: "상품소개", "aria-label": "상품소개", value: s.desc }),
       ) +
       fold(
         "더 입력하기",
@@ -442,7 +441,7 @@ const SCRIPT = String.raw`<script>
       '<div class="' + COLS + ' border-b border-erp-divider pb-[8px] text-[13px] font-medium text-erp-label"><span>옵션 이름</span><span>추가 가격</span><span>수량</span><span class="text-center">기본 선택</span><span class="text-center">사용</span><span></span></div>' +
       '<div data-opts class="flex flex-col gap-[8px]">' + (s.opts && s.opts.length ? s.opts : [{}]).map(optRow).join("") + "</div>" +
       '<div data-fav class="flex flex-wrap items-center gap-[6px]"></div>' +
-      "<div>" + rb("+ 옵션 직접 추가", "data-opt-add") + "</div></div>";
+      "<div>" + rb("+ 옵션 직접 추가", "data-opt-add") + '</div><p data-opts-err role="alert" class="-mt-[4px] text-[13px] leading-[1.5] text-erp-off" hidden>필수 묶음에는 옵션을 1개 이상 넣어 주세요.</p></div>';
   }
   const refreshFav = (card) => ($("[data-fav]", card).innerHTML = favChips(card));
 
@@ -689,8 +688,8 @@ const SCRIPT = String.raw`<script>
   // 1단계만 고르고 2단계를 비운 채면 꼬리표가 있어도 막는다 — 넣으려던 카테고리가 말없이 빠지지 않게(리뷰 반영)
   const half = () => !!$("#pf-c1").value && !picked();
   const catDone = () => !half() && (chips().length > 0 || picked());
-  // 카테고리는 필수가 아니다 - 필수 셋만 센다(2026-12-10 회의)
-  const reqDone = () => [!!$("#pf-name").value.trim(), !!$("#pf-price").value.trim(), !!$("#pf-desc").value.trim()].filter(Boolean).length;
+  // 카테고리는 필수가 아니다 - 필수 둘만 센다(2026-12-10 회의)
+  const reqDone = () => [!!$("#pf-name").value.trim(), !!$("#pf-price").value.trim()].filter(Boolean).length;
   function readSets(b) {
     return b ? $$("[data-set]", b).map((card) => ({
       name: $("[data-set-name]", card).value.trim(),
@@ -770,19 +769,24 @@ const SCRIPT = String.raw`<script>
     const stores = $$("[data-spick-list] > [data-code]").length;
     const rows = [
       ["#pf-s1", "상품 종류", OK, isSet() ? "세트 상품" : "단일 상품"],
-      ["#pf-s2", "기본 정보", done === 3 && !half() ? OK : BAD, done === 3 && !half() ? "완료" : "필수 " + done + " / 3"],
+      ["#pf-s2", "기본 정보", done === 2 && !half() ? OK : BAD, done === 2 && !half() ? "완료" : "필수 " + done + " / 2"],
     ];
     if (isSet()) rows.push(["#pf-s3", "세트 구성", links ? OK : BAD, links ? "상품 " + links + "개" : "1개 이상 필요"]);
     rows.push(["#pf-s4", "옵션", sets ? OK : MUTED, sets ? "묶음 " + sets + " · 옵션 " + opts : "없음 (선택)"]);
     rows.push(["#pf-s5", "대상 점포", stores ? OK : MUTED, stores ? stores + "개점" : "전체"]);
     $("[data-store-hint]").textContent = stores ? stores + "개점에만 보임" : "전체 점포";
     $("[data-check]").innerHTML = rows.map((r) => '<li><a href="' + r[0] + '" class="flex h-[38px] items-center gap-[10px] text-[14px] text-erp-ink hover:underline">' + r[1] + '<span class="' + r[2] + '">' + r[3] + "</span></a></li>").join("");
-    const need = isSet() ? 4 : 3, got = done + (isSet() && links ? 1 : 0);
+    const need = isSet() ? 3 : 2, got = done + (isSet() && links ? 1 : 0);
     $("[data-progress]").textContent = "필수 " + got + " / " + need;
   }
   let raf = 0;
   function update() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { drawCheck(); drawPreview(); drawTabs(); }); }
   new MutationObserver(update).observe($("[data-spick-list]"), { childList: true });
+
+  // 고를 것이 없는 필수 묶음(PL-12) - 옵션을 넣거나 「필수」를 끄면 문구를 내린다
+  const noOpts = (card) => $("[data-rule-req]", card).checked && !$$("[data-opt-name]", card).some((i) => i.value.trim());
+  const hideOptsErr = () => $$("[data-set]").forEach((card) => { if (!noOpts(card)) $("[data-opts-err]", card).hidden = true; });
+  ["input", "change", "click"].forEach((type) => document.addEventListener(type, () => setTimeout(hideOptsErr, 0)));
 
   // ---------- 저장 — 빠진 칸 바로 아래 빨간 문구, 첫 칸으로 옮긴다 ----------
   function valid() {
@@ -796,13 +800,14 @@ const SCRIPT = String.raw`<script>
     if (half()) bad($("#pf-c2"), "카테고리 2단계를 선택해 주세요.");
     else if (picked()) addCat(true);
     if (!$("#pf-price").value.trim()) bad($("#pf-price"), "표준가격을 입력해 주세요.");
-    if (!$("#pf-desc").value.trim()) bad($("#pf-desc"), "설명을 입력해 주세요.");
     if (isSet() && !$$("[data-link]").length) { $("[data-links-err]").hidden = false; if (!first) first = $("[data-ac=link] input"); }
     $$("[data-set]").forEach((card) => {
       const nm = $("[data-set-name]", card);
-      if (nm.value.trim()) return;
-      $("[data-set-err]", card).hidden = false;
-      if (!first) { first = nm; const bd = card.closest("[data-bundle]"); if (bd.hidden) { cur = bd.dataset.bundle; drawTabs(); } }
+      const named = !!nm.value.trim(), empty = noOpts(card);
+      $("[data-opts-err]", card).hidden = !empty;
+      if (named && !empty) return;
+      if (!named) $("[data-set-err]", card).hidden = false;
+      if (!first) { first = named ? $("[data-opt-add]", card) : nm; const bd = card.closest("[data-bundle]"); if (bd.hidden) { cur = bd.dataset.bundle; drawTabs(); } }
     });
     if (first) { first.scrollIntoView({ block: "center", behavior: "smooth" }); first.focus({ preventScroll: true }); }
     return !first;

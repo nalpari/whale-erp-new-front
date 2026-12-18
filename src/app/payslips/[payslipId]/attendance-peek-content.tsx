@@ -50,7 +50,7 @@ export function AttendancePeekContent({
       <GuideNote>
         산정 기간({from} ~ {to})의 출퇴근 기록입니다.
         <br />
-        출퇴근 현황에서 보정한 뒤 [출퇴근 다시 불러오기]를 누르면 급여명세서에 반영됩니다.
+        출퇴근 현황에서 보정한 뒤 [출퇴근으로 다시 계산]을 누르면 급여명세서에 반영됩니다.
       </GuideNote>
       <DataTable
         dense

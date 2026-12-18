@@ -5,6 +5,16 @@ import type { Cell } from "../staff-members/staff-row.ts";
 /** 유효한 근로계약이 있고 이 달 명세서가 아직 없을 때만 고른다 — 나머지는 api 도 409 · 422 로 막는다. */
 export const canDraft = (c: PayslipCandidate) => c.contractId !== null && c.payslipId === null;
 
+/**
+ * 그 직원에게 만들 장 수 — 고용 형태가 바뀐 달은 구간마다 한 장(segments, WHALEERP-821 · PAY-25), 아니면 한 장. 일괄 작성 확인 문구의 건수가 장 수다.
+ * 구간이 없는 응답(계약 없음 · 칸이 없는 앞 버전 api)도 한 장으로 센다 — 고를 수 있는 줄(canDraft)만 센다.
+ */
+export function draftSheetCount(c: PayslipCandidate): number {
+  // 고를 수 있는 줄(계약 있음)은 계약상 segments 가 한 줄 이상이다 — 비었으면 api 응답이 어긋난 것이라 남기고 한 장으로 센다
+  if (canDraft(c) && !c.segments?.length) console.error("급여명세서 작성 대상에 segments 가 비었습니다", { staffMemberId: c.staffMemberId, contractId: c.contractId });
+  return Math.max(1, c.segments?.length ?? 0);
+}
+
 /** 데모 pickRow — 유효는 그냥 글자, 계약 없음은 빨간 꼬리표(risk). */
 export const contractCell = (c: PayslipCandidate): Cell =>
   c.contractId !== null ? { text: "유효", style: "muted" } : { text: "계약 없음", style: "badge-off" };
@@ -34,7 +44,7 @@ export function filterCandidates(items: readonly PayslipCandidate[], storeId: nu
 
 const SKIP_LABEL = { EXISTS: "이미 있음", NO_CONTRACT: "계약 없음" } as const;
 
-/** 일괄 작성 결과 한 줄(토스트). 「2건 작성 (출퇴근 누락 1건) · 3건 건너뜀 (이미 있음 1 · 계약 없음 2)」 */
+/** 일괄 작성 결과 한 줄(토스트). 「2건 작성 (출퇴근 누락 1건) · 3건 건너뜀 (이미 있음 1 · 계약 없음 2)」. 작성 건수는 장 수(created 는 장마다 한 줄, WHALEERP-821), 건너뜀은 직원 수 */
 export function bulkSummary({ created, skipped }: PayslipBulkResult): string {
   const missing = created.filter((c) => c.hasMissingAttendance).length;
   let text = `${created.length}건 작성${missing > 0 ? ` (출퇴근 누락 ${missing}건)` : ""}`;

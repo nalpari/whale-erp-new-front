@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
+import { RequiredMark } from "./form";
 import { HelpTip } from "./help-tip";
 
 export type DetailRow = {
   label: string;
+  /** 표 안에서 바로 고치는 칸의 필수 표시 *(카테고리 정보 관리 「분류명」). 입력칸에 required 를 따로 단다 */
+  required?: boolean;
   /** 라벨 옆 도움말 — 마우스를 올리면 뜬다(HelpTip floating). 문의사항 상세 「점포」(2026-11-05 사용자 지정) */
   help?: ReactNode;
   /** 도움말을 눌러 열고 [×] · Esc 로 닫는다(HelpTip sticky) — 내용이 길어 읽는 동안 열려 있어야 하는 줄(근로계약 상세 「4대보험」, 2026-12-07 리뷰) */
@@ -54,7 +57,7 @@ export function DetailTable({
       <div className={aside ? "flex" : "contents"}>
         {aside && <div className="shrink-0 rounded-bl-[2px] border-b border-l border-erp-thead-line bg-white">{aside}</div>}
       <dl className={`flex min-w-0 w-full flex-col ${title === undefined && !attached ? "rounded-t-[2px] border-t border-erp-thead-line" : ""}`}>
-        {rows.map(({ label, help, helpSticky, value, multiline, labelTop }, i) => {
+        {rows.map(({ label, required, help, helpSticky, value, multiline, labelTop }, i) => {
           const last = i === rows.length - 1;
           const height = multiline ? "min-h-[46px]" : "h-[46px]";
           return (
@@ -67,10 +70,14 @@ export function DetailTable({
                 {help ? (
                   <span className="flex min-w-0 items-center gap-[4px]">
                     <span className="truncate">{label}</span>
+                    {required && <RequiredMark />}
                     <HelpTip text={help} label={`${label} 도움말`} floating sticky={helpSticky} />
                   </span>
                 ) : (
-                  label
+                  <>
+                    {label}
+                    {required && <RequiredMark />}
+                  </>
                 )}
               </dt>
               <dd
