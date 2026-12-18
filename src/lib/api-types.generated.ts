@@ -5710,6 +5710,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store-products/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 점포 찾기 — 관리 범위 안 점포, 본사 제외 · 폐점 포함, 직영 먼저 · 이름순. `:storeId` 보다 먼저 선언한다 */
+        get: operations["StoreProductsController_stores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store-products/{storeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 점포 적용 — 기본 상품 리스트 하나와 기간 상품 리스트(시작일순), 고를 수 있는 리스트. */
+        get: operations["StoreProductsController_apply"];
+        /** 점포 적용 저장 — 기본 · 기간 줄을 통째로 바꾼다. BP 역할만, 폐점 점포는 409. */
+        put: operations["StoreProductsController_saveApply"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store-products/{storeId}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 점포 상품 줄 — 그 점포 점포 적용에 있는 상품 리스트의 상품(가격 · 노출 · 품절 · 판매 채널 · 옵션 줄). 아니면 400 */
+        get: operations["StoreProductsController_products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store-products/{storeId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 품절 · 판매 채널 저장 — 가맹 역할도 된다. 다른 BP 의 상품 · 그 상품의 옵션이 아님 400, 폐점 점포 409 */
+        put: operations["StoreProductsController_saveSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store-products/{storeId}/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 카테고리 분류 — 그 상품 리스트의 카테고리 리스트(표준이면 표준 카테고리) 분류와 이 점포의 사용 여부. 적용되지 않은 리스트는 400 */
+        get: operations["StoreProductsController_categories"];
+        /** 카테고리 분류 사용 저장 — 가맹 역할도 된다. 분류 · 리스트 검사 400, 폐점 · 매핑 없음 409 */
+        put: operations["StoreProductsController_saveCategories"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store-products/{storeId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 점포 적용을 다른 점포에 복사 — BP 역할만. 복사할 수 없는 대상 400, 원본 폐점 · 원본 updatedAt 다름 409 */
+        post: operations["StoreProductsController_copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14946,6 +15050,232 @@ export interface components {
             startDate: string;
             /** @description 시작일과 같은 날도 된다 */
             endDate: string;
+        };
+        StoreProductStoreDto: {
+            storeId: number;
+            storeCode: string;
+            name: string;
+            /** @description 공통코드 STORE_TYPE(DIRECT · FRANCHISE) */
+            storeTypeCode: string;
+            /** @description 공통코드 STORE_STATUS(NOT_OPERATING · OPERATING · CLOSED) */
+            storeStatusCode: string;
+        };
+        StoreProductStoresResponseDto: {
+            /** @description 관리 범위 안 · 본사 제외 · 폐점 포함, 직영 먼저 · 이름순 */
+            items: components["schemas"]["StoreProductStoreDto"][];
+        };
+        /** @enum {string} */
+        ProductListRole: "DEFAULT" | "PERIOD";
+        ScheduleRowDto: {
+            listRole: components["schemas"]["ProductListRole"];
+            /** @description 노출 줄 ID — 옛 데이터라 기본 줄이 없어 표준 상품 리스트로 보일 때는 null */
+            productListScheduleId: number | null;
+            productListId: number;
+            productListName: string;
+            isStandard: boolean;
+            /** @description YYYY-MM-DD — 기본 줄은 null */
+            startDate: string | null;
+            endDate: string | null;
+            generalPriceListId: number | null;
+            generalPriceListName: string | null;
+            promotionPriceListId: number | null;
+            promotionPriceListName: string | null;
+        };
+        ApplyGeneralPriceListDto: {
+            priceListId: number;
+            name: string;
+        };
+        ApplyPromotionPriceListDto: {
+            status: components["schemas"]["PromotionStatus"];
+            priceListId: number;
+            name: string;
+            /** @description YYYY-MM-DD */
+            startDate: string;
+            endDate: string;
+        };
+        ApplyChoiceDto: {
+            productListId: number;
+            name: string;
+            isStandard: boolean;
+            /** @description 표준 상품 리스트는 늘 빈 배열 */
+            generalPriceLists: components["schemas"]["ApplyGeneralPriceListDto"][];
+            /** @description 끝나지 않은 것만 */
+            promotionPriceLists: components["schemas"]["ApplyPromotionPriceListDto"][];
+        };
+        StoreApplyResponseDto: {
+            store: components["schemas"]["StoreProductStoreDto"];
+            /** @description 점포 적용을 바꿀 수 있는가 — BP 역할(BM · BA · PM · PA)이고 폐점이 아님 */
+            canEditApply: boolean;
+            isClosed: boolean;
+            /** @description 점포 적용 버전 — 저장할 때 그대로 보낸다. 한 번도 저장하지 않았으면 null */
+            updatedAt: string | null;
+            base: components["schemas"]["ScheduleRowDto"];
+            /** @description 시작일순 */
+            periods: components["schemas"]["ScheduleRowDto"][];
+            /** @description 표준 맨 위, 다음은 매핑된 활성 리스트 이름순 */
+            choices: components["schemas"]["ApplyChoiceDto"][];
+        };
+        ScheduleInputDto: {
+            /** @description 일반 가격 리스트 — 비우면 표준가격. 표준 상품 리스트에는 고를 수 없다 */
+            generalPriceListId?: number | null;
+            /** @description 프로모션 가격 리스트 — 비우면 일반 가격 */
+            promotionPriceListId?: number | null;
+            productListId: number;
+            /** @description 기간 줄의 시작일 YYYY-MM-DD(한국 날짜) */
+            startDate?: string;
+            /** @description 기간 줄의 종료일 YYYY-MM-DD — 시작일과 같거나 뒤 */
+            endDate?: string;
+        };
+        SaveStoreApplyDto: {
+            /** @description 조회 응답의 updatedAt 그대로(처음 저장이면 null) — 그 사이 다른 관리자가 저장했으면 409 */
+            updatedAt: string | null;
+            base: components["schemas"]["ScheduleInputDto"];
+            periods: components["schemas"]["ScheduleInputDto"][];
+        };
+        SaveStoreApplyResponseDto: {
+            updatedAt: string;
+        };
+        /** @enum {string} */
+        StoreProductHiddenReason: "PRODUCT_INACTIVE" | "LIST_INACTIVE" | "NOT_TARGET_STORE" | "UNCATEGORIZED" | "CATEGORY_OFF_AT_STORE";
+        StoreProductPromotionDto: {
+            status: components["schemas"]["PromotionStatus"];
+            /** @description 0 은 무료 */
+            amount: number;
+            /** @description YYYY-MM-DD */
+            startDate: string;
+            endDate: string;
+        };
+        StoreProductServiceDto: {
+            /** @description GET /enums/SalesService 값 */
+            serviceCode: string;
+            /** @description false 면 그 채널 판매 중지 */
+            isOnSale: boolean;
+        };
+        StoreProductOptionRowDto: {
+            productOptionId: number;
+            optionSetName: string;
+            /** @description 옵션 상품 이름 */
+            name: string;
+            maxQuantity: number | null;
+            defaultQuantity: number | null;
+            /** @description 옵션 상품이 비활성이면 false — 화면에 표시만 한다 */
+            isOptionProductActive: boolean;
+            isSoldOut: boolean;
+            services: components["schemas"]["StoreProductServiceDto"][];
+        };
+        StoreProductRowDto: {
+            /** @enum {string} */
+            priceSource: "GENERAL" | "STANDARD";
+            /** @enum {string} */
+            visibility: "VISIBLE" | "PARTIAL" | "HIDDEN";
+            hiddenReasons: components["schemas"]["StoreProductHiddenReason"][];
+            productId: number;
+            productCode: string;
+            name: string;
+            /** @description 「1단계 › 2단계」 */
+            categoryPaths: string[];
+            /** @description 일반 가격 리스트 줄의 기본 가격, 비면 표준가격 */
+            priceAmount: number;
+            /** @description 프로모션 가격 리스트에 그 상품 가격이 있을 때만 */
+            promotion: components["schemas"]["StoreProductPromotionDto"] | null;
+            /** @description 설정이 없으면 false */
+            isSoldOut: boolean;
+            /** @description serviceCodes 순서, 설정이 없으면 판매 */
+            services: components["schemas"]["StoreProductServiceDto"][];
+            options: components["schemas"]["StoreProductOptionRowDto"][];
+        };
+        StoreProductRowsResponseDto: {
+            productListId: number;
+            isStandard: boolean;
+            /** @description 판매 채널 — GET /enums/SalesService 값 전부 */
+            serviceCodes: string[];
+            /** @description 상품 코드순 */
+            items: components["schemas"]["StoreProductRowDto"][];
+        };
+        StoreProductServiceInputDto: {
+            serviceCode: components["schemas"]["SalesService"];
+            /** @description false 면 그 채널 판매 중지 */
+            isOnSale: boolean;
+        };
+        StoreProductSettingInputDto: {
+            /** @description 옵션 줄이면 그 상품의 옵션 ID(옵션 상품 ID 아님), 상품 줄이면 비운다 */
+            productOptionId?: number | null;
+            productId: number;
+            /** @description 품절 — 빼면 그대로(처음이면 false) */
+            isSoldOut?: boolean;
+            /** @description 바꿀 채널만 — 빠진 채널은 그대로(처음이면 판매) */
+            services?: components["schemas"]["StoreProductServiceInputDto"][];
+        };
+        SaveStoreProductSettingsDto: {
+            items: components["schemas"]["StoreProductSettingInputDto"][];
+        };
+        StoreCategoryDto: {
+            /** @enum {number} */
+            depth: 1 | 2;
+            categoryId: number;
+            /** @description 1단계는 null */
+            parentCategoryId: number | null;
+            name: string;
+            /** @description 배정 상품 수 — 2단계가 있는 1단계는 null */
+            productCount: number | null;
+            /** @description 본사(카테고리 관리)의 분류 사용 여부 — false 면 이 점포에서 켤 수 없다 */
+            isHqActive: boolean;
+            /** @description 이 점포의 사용 여부 — 설정이 없으면 true */
+            isUsed: boolean;
+        };
+        StoreCategoriesResponseDto: {
+            productListId: number;
+            isStandard: boolean;
+            /** @description 카테고리 리스트가 없으면 '' */
+            categoryListName: string;
+            /** @description 상품 리스트 단위 「카테고리 사용」 — 표준 상품 리스트는 null, 매핑 행이 없으면 true */
+            isCategoryUsed: boolean | null;
+            /** @description 노출 순서 — 1단계 다음 그 아래 2단계 */
+            items: components["schemas"]["StoreCategoryDto"][];
+        };
+        StoreCategoryInputDto: {
+            categoryId: number;
+            /** @description false 면 이 점포에서 그 분류를 쓰지 않는다 — 본사 미사용 분류는 true 로 둘 수 없다 */
+            isUsed: boolean;
+        };
+        SaveStoreCategoriesDto: {
+            productListId: number;
+            /** @description 상품 리스트 단위 「카테고리 사용」 — 표준 상품 리스트에는 없다(400) */
+            isCategoryUsed?: boolean;
+            /** @description 바꿀 분류만 — 빠진 분류는 그대로(처음이면 사용) */
+            categories?: components["schemas"]["StoreCategoryInputDto"][];
+        };
+        CopyStoreApplyDto: {
+            /** @description 원본 점포 조회 응답의 updatedAt 그대로(처음이면 null) — 다르면 409 */
+            updatedAt: string | null;
+            /** @description 대상 점포 — 관리 범위 안 · 같은 BP · 본사 · 폐점 · 원본이 아닌 점포. 아니면(중복 포함) 400 */
+            targetStoreIds: number[];
+            /** @description 카테고리 분류 사용 여부(리스트 단위 「카테고리 사용」과 분류별 사용)도 덮는다 */
+            includeCategory: boolean;
+            /** @description 상품 판매 상태 · 품절도 덮는다 */
+            includeSales: boolean;
+        };
+        CopySkippedDto: {
+            listRole: components["schemas"]["ProductListRole"];
+            productListName: string;
+            /** @description YYYY-MM-DD, 기본 줄은 null */
+            startDate: string | null;
+            endDate: string | null;
+        };
+        CopyStoreResultDto: {
+            /**
+             * @description ALL 모두 옮김, PARTIAL 대상에 매핑되지 않은 리스트가 있어 일부를 뺌
+             * @enum {string}
+             */
+            result: "ALL" | "PARTIAL";
+            storeId: number;
+            storeName: string;
+            /** @description 옮기지 못한 줄 — 매핑되지 않은 기본 줄은 표준 상품 리스트로 바뀐다 */
+            skipped: components["schemas"]["CopySkippedDto"][];
+        };
+        CopyStoreApplyResponseDto: {
+            /** @description 보낸 대상 순서 */
+            results: components["schemas"]["CopyStoreResultDto"][];
         };
     };
     responses: never;
@@ -34347,6 +34677,466 @@ export interface operations {
                 content?: never;
             };
             /** @description 그 사이 다른 관리자가 고침 · 기간이 끝난 프로모션 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoreProductsController_stores: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreProductStoresResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 리스트 · 기간 줄끼리 겹침 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 · 점포 적용을 가맹 역할이 바꿈 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 관리 범위 밖 · 본사 점포 · 다른 BP 의 점포 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoreProductsController_apply: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreApplyResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 리스트 · 기간 줄끼리 겹침 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 · 점포 적용을 가맹 역할이 바꿈 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 관리 범위 밖 · 본사 점포 · 다른 BP 의 점포 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoreProductsController_saveApply: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveStoreApplyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveStoreApplyResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 리스트 · 기간 줄끼리 겹침 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 · 점포 적용을 가맹 역할이 바꿈 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 관리 범위 밖 · 본사 점포 · 다른 BP 의 점포 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 폐점 점포 · 보낸 updatedAt 뒤에 다른 관리자가 저장함 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoreProductsController_products: {
+        parameters: {
+            query: {
+                productListId: number;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreProductRowsResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 리스트 · 기간 줄끼리 겹침 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 · 점포 적용을 가맹 역할이 바꿈 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 관리 범위 밖 · 본사 점포 · 다른 BP 의 점포 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoreProductsController_saveSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveStoreProductSettingsDto"];
+            };
+        };
+        responses: {
+            /** @description 저장함 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 입력 형식 · 고를 수 없는 리스트 · 기간 줄끼리 겹침 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 · 점포 적용을 가맹 역할이 바꿈 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 관리 범위 밖 · 본사 점포 · 다른 BP 의 점포 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 폐점 점포 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoreProductsController_categories: {
+        parameters: {
+            query: {
+                productListId: number;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCategoriesResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 리스트 · 기간 줄끼리 겹침 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 · 점포 적용을 가맹 역할이 바꿈 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 관리 범위 밖 · 본사 점포 · 다른 BP 의 점포 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoreProductsController_saveCategories: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveStoreCategoriesDto"];
+            };
+        };
+        responses: {
+            /** @description 저장함 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 입력 형식 · 고를 수 없는 리스트 · 기간 줄끼리 겹침 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 · 점포 적용을 가맹 역할이 바꿈 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 관리 범위 밖 · 본사 점포 · 다른 BP 의 점포 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 폐점 점포 · 리스트 매핑이 없어 카테고리 사용을 바꿀 수 없음 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StoreProductsController_copy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyStoreApplyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyStoreApplyResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 리스트 · 기간 줄끼리 겹침 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 · 점포 적용을 가맹 역할이 바꿈 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 점포 · 관리 범위 밖 · 본사 점포 · 다른 BP 의 점포 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 원본 점포 폐점 · 보낸 updatedAt 뒤에 다른 관리자가 원본을 저장함 */
             409: {
                 headers: {
                     [name: string]: unknown;
