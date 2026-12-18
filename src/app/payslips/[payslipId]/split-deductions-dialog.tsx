@@ -38,8 +38,12 @@ type Kept = {
   reloading: boolean;
 };
 let kept: Kept | null = null;
-/** 이 장의 창 상태를 맡겨 둔 채 상세를 다시 받는 중인가 */
-export const hasKeptSplit = (payslipId: number) => kept?.payslipId === payslipId;
+/**
+ * 이 장의 창 상태를 맡겨 둔 채 상세를 다시 받는 중인가 — 다시 받은 상세가 나눌 수 없는 장이면(나눌 항목 없음 · 확정 장 있음, 버튼이 막히는 때)
+ * 실패 문장을 보여야 할 때만 창을 다시 연다. 다시 불러오기 뒤 자동 미리 보기는 하지 않고 화면의 안내를 따르게
+ */
+export const hasKeptSplit = (payslipId: number, canSplit: boolean) =>
+  kept?.payslipId === payslipId && (canSplit || kept.failure !== null);
 /** 맡겨 둔 이 장의 창 상태 — 읽기만 한다(비우기는 effect 에서) */
 const peekKept = (payslipId: number) => (kept?.payslipId === payslipId ? kept : null);
 const keep = (k: Kept) => {
@@ -76,7 +80,8 @@ export function SplitDeductionsDialog({
   const split = useAction(splitPayslipDeductions, { overlay: false });
   const { items } = deductionSplit;
   // 맡겨 둔 창 상태가 있으면 그것으로 시작한다(비우기는 아래 effect)
-  const [initial] = useState(() => peekKept(payslip.payslipId));
+  // 창이 열린 채로 시작할 때만 맡긴 것을 이어받는다 — 닫힌 채 선 창이 보이지 않게 미리 보기를 보내지 않게
+  const [initial] = useState(() => (open ? peekKept(payslip.payslipId) : null));
   const [texts, setTexts] = useState<Map<number, string>>(() => initial?.texts ?? new Map());
   const [preview, setPreview] = useState<{ key: string; result: SplitPayslipDeductionsResponse } | null>(null);
   const [failure, setFailure] = useState<EditFailure | null>(initial?.failure ?? null);
@@ -107,6 +112,8 @@ export function SplitDeductionsDialog({
 
   const close = () => {
     if (busy) return;
+    // 409 안내만 보고 닫으면 상세를 한 번 다시 받는다 — 바뀐 값으로 화면을 맞춰, 이어서 저장할 때 같은 409 가 나지 않게(다시 받는 중이면 그대로)
+    const outdated = stale && !reloading;
     setTexts(new Map());
     setPreview(null);
     setFailure(null);
@@ -114,6 +121,7 @@ export function SplitDeductionsDialog({
     setReloading(false);
     forgetKept();
     onClose();
+    if (outdated) router.refresh();
   };
 
   const call = (dryRun: boolean) =>
@@ -249,7 +257,7 @@ export function SplitDeductionsDialog({
           ))}
         </div>
         <div className="flex items-center gap-[8px]">
-          <Button variant="outline" disabled={waiting || dirty || totals.length === 0 || invalid.length > 0} onClick={() => call(true)}>
+          <Button variant="outline" disabled={waiting || stale || dirty || totals.length === 0 || invalid.length > 0} onClick={() => call(true)}>
             미리 보기
           </Button>
           <span className="text-[13px] text-erp-label">

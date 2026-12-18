@@ -667,7 +667,10 @@ export function PayslipReview({
   const sendTogether = sendTogetherText(payslip.sendTogetherCount);
 
   // [합계로 나눠 넣기] 창이 실패 · 다시 불러오기로 상세를 다시 받던 중이면(page 가 updatedAt 을 key 로 줘 이 화면이 새로 선다) 창을 연 채로 시작한다(WHALEERP-829)
-  const [dialog, setDialog] = useState<Dialog | null>(() => (deductionSplit && hasKeptSplit(payslip.payslipId) ? "split" : null));
+  // 나눌 수 없게 된 장이면(버튼이 막히는 때) 실패 문장이 있을 때만 연다
+  const [dialog, setDialog] = useState<Dialog | null>(() =>
+    deductionSplit && hasKeptSplit(payslip.payslipId, deductionSplit.items.length > 0 && !splitLocked) ? "split" : null,
+  );
   const [failure, setFailure] = useState<EditFailure | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, startBusy] = useTransition();
