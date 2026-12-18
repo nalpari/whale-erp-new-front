@@ -83,6 +83,7 @@ export function StoreProductsView({
         />
         {rows && (
           <ProductsTab
+            key={rows.productListId}
             storeId={storeId}
             canWrite={canWrite}
             lists={lists}

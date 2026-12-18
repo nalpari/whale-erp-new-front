@@ -55,7 +55,7 @@ export function ApplyCalendar({
       aria-pressed={selected === selectedKey}
       onClick={() => onSelect(selectedKey)}
       style={place}
-      className={`h-[30px] min-w-0 truncate rounded-[2px] border px-[8px] text-left text-[13px] font-medium transition-shadow duration-150 ease-out aria-pressed:shadow-[0_0_0_2px_var(--color-erp-ink)] ${style}`}
+      className={`h-[30px] min-w-0 truncate rounded-[2px] border px-[8px] text-left text-[13px] font-medium outline-offset-1 aria-pressed:outline-2 aria-pressed:outline-erp-ink ${style}`}
     >
       {text}
     </button>

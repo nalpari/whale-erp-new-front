@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Checkbox, ConfirmDialog, NoticeBand, useAction, useToast } from "@/components/common";
+import { Blocked, Button, Checkbox, NoticeBand, useAction, useToast } from "@/components/common";
 import { WarnBand } from "@/components/site/side-parts";
 import { StorePicker, type PickedStore } from "@/components/site/store-picker";
+import { WideDialog } from "@/components/site/wide-dialog";
 import type { StoreApply, StoreProductStore } from "@/lib/store-products";
 import { copyStoreApplyAction } from "./actions";
 import type { DraftRow } from "./apply-model";
@@ -13,7 +14,10 @@ import { copyBandText } from "./copy-model";
 import type { CopyBandValue } from "./store-products-view";
 
 // 다른 점포에 복사(데모 copyDialog) — 기준 점포에 「저장된」 점포 적용을 고른 점포들에. 점포 적용은 늘 복사, 분류 사용 · 판매 상태 · 품절은 골라서.
-// 모두 적용이면 토스트, 일부 적용이 있으면 화면 위 띠(copyBandText). 400 · 409 는 창 안 띠.
+// 대상은 한 번에 50개까지(api 상한과 같다). 모두 적용이면 토스트, 일부 적용이 있으면 화면 위 띠(copyBandText). 400 · 409 는 창 안 띠.
+/** api CopyStoreApplyDto 의 대상 상한(ArrayMaxSize) */
+const COPY_TARGET_MAX = 50;
+
 export function CopyDialog({
   apply,
   stores,
@@ -38,6 +42,7 @@ export function CopyDialog({
   // 후보: 기준 · 폐점 제외(본사는 GET /store-products/stores 가 이미 뺐다)
   const pool = stores.filter((s) => s.storeId !== apply.store.storeId && s.storeStatusCode !== "CLOSED");
   const saved = draftOf(apply);
+  const blockReason = picked.length === 0 ? "복사할 점포를 골라 주세요." : picked.length > COPY_TARGET_MAX ? `한 번에 ${COPY_TARGET_MAX}개 점포까지 복사할 수 있습니다.` : undefined;
   const rows: [string, DraftRow][] = [["기본", saved.base], ...saved.periods.map((r): [string, DraftRow] => ["기간", r])];
 
   const submit = async () => {
@@ -53,7 +58,24 @@ export function CopyDialog({
   };
 
   return (
-    <ConfirmDialog open wide="large" title="다른 점포에 복사" confirmLabel="복사" busy={busy} confirmDisabled={picked.length === 0} onConfirm={() => void submit()} onCancel={onClose}>
+    <WideDialog
+      open
+      width="form"
+      title="다른 점포에 복사"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="off" disabled={busy} onClick={onClose}>
+            취소
+          </Button>
+          <Blocked reason={blockReason}>
+            <Button disabled={busy || blockReason !== undefined} onClick={() => void submit()}>
+              복사
+            </Button>
+          </Blocked>
+        </>
+      }
+    >
       <div className="flex flex-col gap-[18px] text-left">
         <div className="flex flex-col gap-[8px]">
           <p className="text-[14px] font-medium text-erp-label">
@@ -82,11 +104,10 @@ export function CopyDialog({
             대상 점포 <span className="text-erp-off">*</span>
           </p>
           <StorePicker picked={picked} pool={pool} onChange={setPicked} />
-          {picked.length === 0 && <p className="text-[13px] text-erp-label">복사할 점포를 골라 주세요.</p>}
         </div>
         <WarnBand>{"고른 점포의 기존 설정은 기준 점포의 설정으로 바뀝니다.\n표준 상품 리스트는 모든 점포에 적용되고, 고른 점포에 매핑되지 않은 상품 리스트는 적용하지 못해 복사한 뒤에 알려 드립니다."}</WarnBand>
         {failure && <NoticeBand title={failure} />}
       </div>
-    </ConfirmDialog>
+    </WideDialog>
   );
 }

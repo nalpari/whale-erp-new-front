@@ -6,6 +6,7 @@ import type { EnumValue } from "@/lib/enums";
 import { labelOf } from "@/lib/enums";
 import type { ApplyChoice } from "@/lib/store-products";
 import { promotionChoices, type DraftRow } from "./apply-model";
+import type { StaleNames } from "./apply-section";
 
 const dotted = (date: string) => date.replaceAll("-", ".");
 
@@ -14,6 +15,7 @@ export function ApplyEditor({
   row,
   isBase,
   choices,
+  stale,
   promotionStatuses,
   readonly,
   onChange,
@@ -22,6 +24,7 @@ export function ApplyEditor({
   row: DraftRow;
   isBase: boolean;
   choices: ApplyChoice[];
+  stale: StaleNames;
   promotionStatuses: EnumValue[];
   readonly: boolean;
   onChange: (next: DraftRow) => void;
@@ -30,6 +33,9 @@ export function ApplyEditor({
   const choice = choices.find((c) => c.productListId === row.productListId);
   const promotions = choice ? promotionChoices(choice.promotionPriceLists, row, isBase) : [];
   const promotion = choice?.promotionPriceLists.find((p) => p.priceListId === row.promotionPriceListId);
+  /** 저장된 값이 선택지에 없으면(끝난 프로모션 · 매핑이 풀린 리스트) 「(고를 수 없음) 이름」으로 남겨 보인다 — 숨기면 칸은 「선택 안 함」인데 값은 남아 저장이 막혔다 */
+  const staleOption = (id: number | null, inChoices: boolean, names: Map<number, string>) =>
+    id !== null && !inChoices ? <option value={id}>(고를 수 없음) {names.get(id) ?? id}</option> : null;
   const idOf = (value: string) => (value === "" ? null : Number(value));
   const field = (label: string, control: ReactNode, note?: ReactNode) => (
     <div role="group" aria-label={label} className="flex min-w-0 flex-col gap-[8px]">
@@ -59,6 +65,7 @@ export function ApplyEditor({
             onChange={(e) => onChange({ ...row, productListId: idOf(e.target.value), generalPriceListId: null, promotionPriceListId: null })}
           >
             {row.productListId === null && <option value="">선택</option>}
+            {staleOption(row.productListId, !!choice, stale.lists)}
             {choices.map((c) => (
               <option key={c.productListId} value={c.productListId}>
                 {c.name}
@@ -77,13 +84,14 @@ export function ApplyEditor({
           )}
         {field(
           "일반 가격",
-          choice?.isStandard ? (
+          choice?.isStandard && row.generalPriceListId === null ? (
             <Select aria-label="일반 가격" value="" disabled>
               <option value="">표준가격</option>
             </Select>
           ) : (
             <Select aria-label="일반 가격" value={row.generalPriceListId ?? ""} disabled={readonly || !choice} onChange={(e) => onChange({ ...row, generalPriceListId: idOf(e.target.value) })}>
               <option value="">선택 안 함(표준가격)</option>
+              {staleOption(row.generalPriceListId, !!choice?.generalPriceLists.some((p) => p.priceListId === row.generalPriceListId), stale.generals)}
               {choice?.generalPriceLists.map((p) => (
                 <option key={p.priceListId} value={p.priceListId}>
                   {p.name}
@@ -94,10 +102,11 @@ export function ApplyEditor({
         )}
         {field(
           "프로모션",
-          <Select aria-label="프로모션" value={row.promotionPriceListId ?? ""} disabled={readonly || !choice} onChange={(e) => onChange({ ...row, promotionPriceListId: idOf(e.target.value) })}>
+          <Select aria-label="프로모션" value={row.promotionPriceListId ?? ""} disabled={readonly || (!choice && row.promotionPriceListId === null)} onChange={(e) => onChange({ ...row, promotionPriceListId: idOf(e.target.value) })}>
             <option value="">선택 안 함</option>
-            {/* 저장된 프로모션이 선택지 밖(기간이 바뀌어 겹치지 않음)이어도 고른 값은 보이게 둔다 */}
+            {/* 저장된 프로모션이 선택지 밖(기간이 바뀌어 겹치지 않음 · 끝남)이어도 고른 값은 보이게 둔다 */}
             {promotion && !promotions.includes(promotion) && <option value={promotion.priceListId}>{promotion.name}</option>}
+            {staleOption(row.promotionPriceListId, !!promotion, stale.promotions)}
             {promotions.map((p) => (
               <option key={p.priceListId} value={p.priceListId}>
                 {p.name} — {labelOf(promotionStatuses, p.status)}

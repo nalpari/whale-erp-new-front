@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useState } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { Badge, Checkbox, RowButton, SearchField, Select, Tag, Toggle, useAction, useToast } from "@/components/common";
 import type { EnumValue } from "@/lib/enums";
 import { labelOf } from "@/lib/enums";
@@ -55,19 +55,22 @@ export function ProductsTab({
   const [picked, setPicked] = useState<number[]>([]);
   const [opened, setOpened] = useState<number[]>([]);
   const [bulkChannel, setBulkChannel] = useState(ALL_CHANNELS);
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // 다시 받는 동안에도 막는다 — 같은 값을 한 번 더 보내지 않게
+  const [refreshing, startRefresh] = useTransition();
+  const busy = saving || refreshing;
   const codes = rows.serviceCodes;
   const shown = filterRows(rows.items, filter, keyword);
   const counts = countRows(rows.items);
   const allPicked = shown.length > 0 && shown.every((r) => picked.includes(r.productId));
 
   const submit = async (items: StoreProductSettingInput[], done: string) => {
-    setBusy(true);
+    setSaving(true);
     const result = await save(storeId, { items });
-    setBusy(false);
+    setSaving(false);
     if (!result.ok) return toast(result.message);
     toast(done);
-    router.refresh();
+    startRefresh(() => router.refresh());
   };
   const channelText = (code: string) => (code === ALL_CHANNELS ? "모든 채널" : labelOf(services, code));
   const bulk = (act: "sold" | "unsold" | "on" | "off") => {

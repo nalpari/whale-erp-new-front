@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { NoticeBand, Tag, Toggle, useAction, useToast } from "@/components/common";
+import { useState, useTransition } from "react";
+import { Blocked, NoticeBand, Tag, Toggle, useAction, useToast } from "@/components/common";
 import type { StoreCategories } from "@/lib/store-products";
 import { saveStoreCategoriesAction } from "./actions";
 import { ListPick } from "./products-tab";
@@ -24,17 +24,20 @@ export function CategoriesTab({
   const router = useRouter();
   const toast = useToast();
   const save = useAction(saveStoreCategoriesAction, { overlay: false });
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // 다시 받는 동안에도 막는다 — 같은 값을 한 번 더 보내지 않게
+  const [refreshing, startRefresh] = useTransition();
+  const busy = saving || refreshing;
   const { items, productListId } = categories;
   const isUsed = categories.isCategoryUsed !== false;
 
   const submit = async (input: { isCategoryUsed?: boolean; categories?: { categoryId: number; isUsed: boolean }[] }, done: string) => {
-    setBusy(true);
+    setSaving(true);
     const result = await save(storeId, { productListId, ...input });
-    setBusy(false);
+    setSaving(false);
     if (!result.ok) return toast(result.message);
     toast(done);
-    router.refresh();
+    startRefresh(() => router.refresh());
   };
 
   if (items.length === 0)
@@ -92,14 +95,14 @@ export function CategoriesTab({
                   </td>
                   <td className="text-center">{c.productCount === null ? <span className="text-erp-muted">-</span> : `${c.productCount}개`}</td>
                   <td className="text-center">
-                    <span className="inline-flex" title={c.isHqActive ? undefined : "본사에서 미사용으로 둔 분류입니다."}>
+                    <Blocked floating reason={c.isHqActive ? undefined : "본사에서 미사용으로 둔 분류입니다."}>
                       <Toggle
                         label={<span className="sr-only">{c.name} 이 점포에서 사용</span>}
                         checked={c.isUsed}
                         disabled={!canWrite || busy || !c.isHqActive}
                         onChange={(e) => void submit({ categories: [{ categoryId: c.categoryId, isUsed: e.target.checked }] }, "분류 사용을 바꿨습니다.")}
                       />
-                    </span>
+                    </Blocked>
                   </td>
                 </tr>
               );

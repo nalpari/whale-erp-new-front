@@ -64,7 +64,7 @@ export function YearTableDialog({
           </thead>
           <tbody className="text-erp-ink">
             {rows.map((r, i) => (
-              <tr key={`${r.kind}-${r.from}-${i}`} onClick={() => onPick(r.key)} className="cursor-pointer border-b border-erp-thead-line transition-colors duration-150 hover:bg-erp-subtle">
+              <tr key={`${r.kind}-${r.from}-${i}`} className="border-b border-erp-thead-line transition-colors duration-150 hover:bg-erp-subtle">
                 <td className="h-[46px] text-center">{i + 1}</td>
                 <td className="text-center">{r.kind}</td>
                 <td className="px-[10px] text-center">
