@@ -908,6 +908,7 @@ export function StoreFormView(props: Props) {
             onChange={(introduction) => set("operation", { ...form.operation, introduction }, "introduction")}
             errors={operationErrors}
             messageId={messageId}
+            disabled={closedOrBlocked}
           />
           <Labeled label="대표 이미지">
             <div className="flex items-end gap-[18px]">
