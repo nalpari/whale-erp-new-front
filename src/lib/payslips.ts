@@ -326,6 +326,16 @@ export const splitPreviewKey = (totals: readonly SplitTotalInput[], sheets: read
 export const isSplitPreviewCurrent = (previewKey: string | null, totals: readonly SplitTotalInput[], sheets: readonly SplitSheetInput[]) =>
   previewKey !== null && previewKey === splitPreviewKey(totals, sheets);
 
+/**
+ * [합계로 나눠 넣기] 실패 가운데 같은 달 장이 그사이 바뀐 것 — 한 장이라도 updatedAt 이 다름(409 PAYSLIP_STALE) · 같은 달 장 목록이 바뀜(409
+ * SPLIT_SHEETS_MISMATCH). 다시 불러와 미리 보기를 새로 하면 풀린다(WHALEERP-829). 확정 · 발송한 장이 생긴 409 SPLIT_SHEET_NOT_EDITABLE 은 아니다
+ */
+export const isSplitStale = (code: string | undefined) => code === "PAYSLIP_STALE" || code === "SPLIT_SHEETS_MISMATCH";
+
+/** 같은 달 장이 그사이 바뀌어 넣지 못했을 때 창 안 안내 — api 문장(「이 급여명세서를 고쳤습니다」)은 여러 장을 한꺼번에 넣는 창에 맞지 않는다 */
+export const SPLIT_STALE_TEXT =
+  "같은 달 명세서가 그사이 바뀌었습니다. [다시 불러오기]로 새 값을 받아 미리 보기를 다시 확인한 뒤 [넣기]를 눌러 주세요.";
+
 /** [넣기]를 끄는가 — 저장하지 않은 바뀜이 있거나, 잘못 친 칸이 있거나, 지금 입력으로 미리 보지 않았다 */
 export const splitConfirmDisabled = (state: { dirty: boolean; invalid: readonly string[]; previewCurrent: boolean }) =>
   state.dirty || state.invalid.length > 0 || !state.previewCurrent;

@@ -2,6 +2,7 @@
 
 ## 2026-12-18
 
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-829: [합계로 나눠 넣기] 창에서 같은 달 장이 그사이 바뀌어 409(`PAYSLIP_STALE` · `SPLIT_SHEETS_MISMATCH`)가 나면 창을 닫지 않고 안내와 [다시 불러오기]를 보이고, 다시 받은 뒤 같은 합계로 미리 보기를 다시 한다. 상세가 새로 그려져도(updatedAt key) 창 상태를 유지하도록 다시 받기가 끝날 때까지 모듈 변수에 맡긴다. `EditFailure` 에 api `code`.
 * **Update**: [네이밍 규칙](/conventions/naming.md) — 원자료 고침 2026-12-18 반영: 약어 예외에 sns(점포 SNS URL)
 * **Update**: [출퇴근 현황](/screens/attendance-records.md) — 「대신 등록 안내」의 (보정) 줄을 실제 동작에 맞게 다듬었다: 기록이 없는 날에만 등록 · 퇴근 시각까지 입력 · 등록한 기록은 보정 기록으로 저장(api `ATTENDANCE_EXISTS` · `proxyAllowed`). 데모 대신 등록 직원 선택지에 「유하람 (보정)」 예시.
 
