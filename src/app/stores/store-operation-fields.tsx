@@ -1,6 +1,6 @@
 "use client";
 
-// 점포 등록 · 수정의 점포 운영정보 칸 — 「점포 운영정보」 묶음(정기 휴무 · 영업시간 · 브레이크 타임 · 편의시설), 점포 소개, 서브 이미지.
+// 점포 등록 · 수정의 점포 운영정보 칸 — 「점포 운영정보」 묶음(정기 휴무 · 영업시간 · 브레이크 타임 · 편의시설), SNS URL, 점포 소개, 서브 이미지.
 // 모두 선택 입력이고 운영 전환 조건이 아니다(okf stores.md 「점포 운영정보」). 데모 docs/demo/src/store-parts.mjs 의 operationGroup · introField · subImagesField.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Checkbox, ConfirmDialog, FormGroup, SearchField, Textarea, TextField, TimeField } from "@/components/common";

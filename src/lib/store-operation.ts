@@ -21,7 +21,7 @@ export const BREAK_GROUP_LABEL: Record<BreakGroup, { name: string; days: string 
 
 /** 점포 소개 상한 — 500자, 줄바꿈 보존(api 와 같다) */
 export const INTRODUCTION_MAX = 500;
-/** SNS URL — http(s) 주소 하나(2026-12-16 류제영). 상세에서 링크로 열리므로 javascript: 같은 주소를 막는다. api 검사와 같다 */
+/** SNS URL — http(s) 주소 하나(2026-12-16 류제영). 상세에서 링크로 열리므로 javascript: 같은 주소를 막는다. api 는 제어 문자 · 2048자 초과도 막는다(여기선 입력칸 maxLength) */
 const SNS_URL_PATTERN = /^https?:\/\/\S+$/i;
 export const isSnsUrl = (url: string) => SNS_URL_PATTERN.test(url);
 export const SNS_URL_MAX = 2048;
