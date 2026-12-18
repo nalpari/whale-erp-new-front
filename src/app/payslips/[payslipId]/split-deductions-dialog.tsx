@@ -99,11 +99,10 @@ export function SplitDeductionsDialog({
   // 지금 상세의 같은 달 장(updatedAt 포함) — 미리 보기 열쇠에도 넣어, 그 뒤 다른 장이 저장되면 다시 미리 보게 한다
   const sheets = payslip.siblings.map((s) => ({ payslipId: s.payslipId, updatedAt: s.updatedAt }));
   const previewShown = preview !== null && isSplitPreviewCurrent(preview.key, totals, sheets) ? preview.result : null;
-  // 입력이 바뀌면 앞 실패 문장을 지운다
+  // 입력이 바뀌면 앞 실패 문장을 지운다 — 409 안내는 남긴다(새 값은 [다시 불러오기]로만 받으므로)
   const setText = (id: number, text: string) => {
     setTexts((m) => new Map(m).set(id, text));
     setFailure(null);
-    setStale(false);
   };
 
   const close = () => {
