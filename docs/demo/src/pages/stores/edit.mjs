@@ -6,7 +6,7 @@ import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import * as f from "../../biz-form.mjs";
 import { STORES, erpHeader, link } from "../../site.mjs";
-import { IMAGE_NOTE, LOCATION_NOTE, SAMPLE_OPERATION, address, introField, note, operationGroup, storeImage, subImagesField, locationApplyField } from "../../store-parts.mjs";
+import { IMAGE_NOTE, LOCATION_NOTE, SAMPLE_OPERATION, address, introField, note, operationGroup, snsField, storeImage, subImagesField, locationApplyField } from "../../store-parts.mjs";
 
 export const render = ({ A, R }, { bpStatus } = {}) => {
   const [code, name, type, , , , , , , photo] = STORES.find((s) => s[0] === "ST000006");
@@ -68,6 +68,7 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
       ) +
       LOCATION_NOTE +
       `</div>`,
+    snsField(SAMPLE_OPERATION.sns),
     introField(SAMPLE_OPERATION.intro),
     image,
     subImagesField(SAMPLE_OPERATION.subImages),

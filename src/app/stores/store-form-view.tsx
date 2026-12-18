@@ -70,7 +70,7 @@ import {
   type ActionFailure,
 } from "./actions";
 import { FieldMessage, StoreImage, StoreStatusBadge, StoreTypeCards } from "./store-parts";
-import { StoreIntroductionField, StoreOperationGroup, StoreSubImagesField, savedSubImageSlots, type SubImageSlot } from "./store-operation-fields";
+import { StoreIntroductionField, StoreOperationGroup, StoreSnsUrlField, StoreSubImagesField, savedSubImageSlots, type SubImageSlot } from "./store-operation-fields";
 import { planSubImages, type OperationField } from "@/lib/store-operation";
 import { ClosingCheckList, ClosingCondition, ClosingResultDialog, hasClosingResult } from "./store-closing-parts";
 import { withBack } from "./stores-query";
@@ -896,11 +896,19 @@ export function StoreFormView(props: Props) {
               위도 · 경도가 없으면 <b className="font-semibold">출퇴근 위치적용</b>을 사용으로 바꿀 수 없습니다.
             </Note>
           </Stack>
+          <StoreSnsUrlField
+            value={form.operation.snsUrl}
+            onChange={(snsUrl) => set("operation", { ...form.operation, snsUrl }, "snsUrl")}
+            errors={operationErrors}
+            messageId={messageId}
+            disabled={closedOrBlocked}
+          />
           <StoreIntroductionField
             value={form.operation.introduction}
             onChange={(introduction) => set("operation", { ...form.operation, introduction }, "introduction")}
             errors={operationErrors}
             messageId={messageId}
+            disabled={closedOrBlocked}
           />
           <Labeled label="대표 이미지">
             <div className="flex items-end gap-[18px]">
