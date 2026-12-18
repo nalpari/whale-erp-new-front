@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { addDays, draftKey, draftOf, periodErrors, promotionChoices, toSaveInput, yearRows, type DraftRow } from "./apply-model.ts";
+
+const p = (productListId: number | null, startDate: string | null, endDate: string | null): DraftRow => ({ productListId, startDate, endDate, generalPriceListId: null, promotionPriceListId: null });
+const NAMES = new Map([[1, "여름 메뉴"], [2, "기본 메뉴"]]);
+
+test("기간 오류 - 데모 ERROR_DRAFT: 두 줄 겹침 + 한 줄 종료일 앞섬(그 줄은 겹침을 따지지 않는다)", () => {
+  const r = periodErrors([p(2, "2026-12-20", "2026-12-31"), p(2, "2026-12-28", "2027-01-05"), p(1, "2027-02-10", "2027-02-01")], NAMES);
+  assert.deepEqual(r.bad, { 0: "overlap", 1: "overlap", 2: "rev" });
+  assert.deepEqual(r.messages, [
+    "기본 메뉴(12.20 ~ 12.31): 다른 기간 상품 리스트와 기간이 겹칩니다.",
+    "기본 메뉴(12.28 ~ 01.05): 다른 기간 상품 리스트와 기간이 겹칩니다.",
+    "여름 메뉴(02.10 ~ 02.01): 종료일은 시작일 이후로 골라 주세요.",
+  ]);
+});
+
+test("기간 오류 - 앞 종료일과 뒤 시작일이 같은 날도 겹침, 리스트가 없으면 「상품 리스트 선택 전」", () => {
+  const r = periodErrors([p(null, "2026-12-01", "2026-12-10"), p(1, "2026-12-10", "2026-12-20")], NAMES);
+  assert.deepEqual(r.bad, { 0: "overlap", 1: "overlap" });
+  assert.equal(r.messages[0], "상품 리스트 선택 전(12.01 ~ 12.10): 다른 기간 상품 리스트와 기간이 겹칩니다.");
+  assert.deepEqual(periodErrors([p(1, "2026-12-01", "2026-12-09"), p(1, "2026-12-10", "2026-12-20")], NAMES), { bad: {}, messages: [] });
+});
+
+test("초안 - 저장된 적용에서 만들고, 키로 바뀜을 가른다", () => {
+  const base = { listRole: "DEFAULT" as const, productListId: 1, startDate: null, endDate: null, generalPriceListId: 7, promotionPriceListId: null };
+  const period = { ...base, listRole: "PERIOD" as const, productListId: 2, startDate: "2026-12-01", endDate: "2026-12-10", generalPriceListId: null };
+  const d = draftOf({ base, periods: [period] });
+  assert.deepEqual(d.base, { productListId: 1, startDate: null, endDate: null, generalPriceListId: 7, promotionPriceListId: null });
+  assert.equal(draftKey(d), draftKey(structuredClone(d)));
+  assert.notEqual(draftKey(d), draftKey({ ...d, periods: [{ ...d.periods[0], endDate: "2026-12-11" }] }));
+});
+
+test("저장 요청 - 리스트 · 날짜를 다 고르지 않은 기간 줄은 뺀다", () => {
+  const d = { base: { ...p(1, null, null), generalPriceListId: 7 }, periods: [p(2, "2026-12-01", "2026-12-10"), p(null, "2026-12-20", "2026-12-25"), p(2, "2027-01-01", null)] };
+  assert.deepEqual(toSaveInput(d, "2026-12-18T01:00:00.000Z"), {
+    base: { productListId: 1, generalPriceListId: 7, promotionPriceListId: null },
+    periods: [{ productListId: 2, startDate: "2026-12-01", endDate: "2026-12-10", generalPriceListId: null, promotionPriceListId: null }],
+    updatedAt: "2026-12-18T01:00:00.000Z",
+  });
+});
+
+test("날짜 더하기 - 해 넘김 · 빼기", () => {
+  assert.equal(addDays("2026-12-28", 7), "2027-01-04");
+  assert.equal(addDays("2026-03-01", -1), "2026-02-28");
+});
+
+test("프로모션 선택지 - 기본 줄은 모두, 기간 줄은 기간과 겹치는 것만", () => {
+  const promos = [
+    { priceListId: 1, name: "연말", startDate: "2026-12-15", endDate: "2026-12-31" },
+    { priceListId: 2, name: "신년", startDate: "2027-01-01", endDate: "2027-01-10" },
+  ];
+  assert.deepEqual(promotionChoices(promos, p(1, null, null), true).map((x) => x.priceListId), [1, 2]);
+  assert.deepEqual(promotionChoices(promos, p(1, "2026-12-01", "2026-12-15"), false).map((x) => x.priceListId), [1]);
+  assert.deepEqual(promotionChoices(promos, p(1, null, null), false), []);
+});
+
+test("yearRows — 기간 없음이면 기본 한 줄 365일, 기간 하나면 기본 · 기간 · 기본", () => {
+  const describe = (r: DraftRow) => ({ productListName: String(r.productListId), general: "표준가격", promotion: "-" });
+  const base: DraftRow = { productListId: 1, startDate: null, endDate: null, generalPriceListId: null, promotionPriceListId: null };
+  const one = yearRows({ base, periods: [] }, 2027, describe, "2026-12-18");
+  assert.deepEqual(one.map((r) => [r.kind, r.from, r.to, r.days]), [["기본", "2027-01-01", "2027-12-31", 365]]);
+  const period = { ...base, productListId: 2, startDate: "2027-03-01", endDate: "2027-03-10" };
+  const three = yearRows({ base, periods: [period] }, 2027, describe, "2026-12-18");
+  assert.deepEqual(three.map((r) => [r.kind, r.from, r.to]), [["기본", "2027-01-01", "2027-02-28"], ["기간", "2027-03-01", "2027-03-10"], ["기본", "2027-03-11", "2027-12-31"]]);
+});
+
+test("yearRows — 해 넘는 기간은 그 해 안만 + 원래 기간, 겹친 기간은 둘 다", () => {
+  const describe = () => ({ productListName: "x", general: "-", promotion: "-" });
+  const base: DraftRow = { productListId: 1, startDate: null, endDate: null, generalPriceListId: null, promotionPriceListId: null };
+  const cross = { ...base, productListId: 2, startDate: "2026-12-28", endDate: "2027-01-05" };
+  const rows = yearRows({ base, periods: [cross] }, 2027, describe, "2026-12-18");
+  assert.deepEqual(rows[0], { key: 0, kind: "기간", from: "2027-01-01", to: "2027-01-05", days: 5, productListName: "x", general: "-", promotion: "-", state: "예정", original: { from: "2026-12-28", to: "2027-01-05" } });
+  const a = { ...base, productListId: 2, startDate: "2027-05-01", endDate: "2027-05-10" };
+  const b = { ...base, productListId: 3, startDate: "2027-05-05", endDate: "2027-05-20" };
+  const both = yearRows({ base, periods: [a, b] }, 2027, describe, "2026-12-18");
+  assert.deepEqual(both.map((r) => [r.kind, r.from, r.to]), [["기본", "2027-01-01", "2027-04-30"], ["기간", "2027-05-01", "2027-05-10"], ["기간", "2027-05-05", "2027-05-20"], ["기본", "2027-05-21", "2027-12-31"]]);
+});

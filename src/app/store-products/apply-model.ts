@@ -1,0 +1,88 @@
+// 점포 적용 초안(달력 · 편집 칸이 고치는 값)과 그 규칙. node --test 가 직접 읽는다.
+// 저장 규칙의 최종 판정은 api(schedule-rules.ts)다. 화면은 데모처럼 기간 오류를 미리 칠하고 저장을 막는다(D2, 2026-12-18).
+import { periodState, shortDate } from "./apply-labels.ts";
+
+export type DraftRow = { productListId: number | null; startDate: string | null; endDate: string | null; generalPriceListId: number | null; promotionPriceListId: number | null };
+export type Draft = { base: DraftRow; periods: DraftRow[] };
+
+type SavedRow = { productListId: number; startDate: string | null; endDate: string | null; generalPriceListId: number | null; promotionPriceListId: number | null };
+
+const rowOf = (r: SavedRow): DraftRow => ({ productListId: r.productListId, startDate: r.startDate, endDate: r.endDate, generalPriceListId: r.generalPriceListId, promotionPriceListId: r.promotionPriceListId });
+
+export const draftOf = (apply: { base: SavedRow; periods: SavedRow[] }): Draft => ({ base: rowOf(apply.base), periods: apply.periods.map(rowOf) });
+
+/** 저장한 것과 다른가를 가르는 키 */
+export const draftKey = (d: Draft) => JSON.stringify([d.base, d.periods].flat().map((r) => [r.productListId, r.startDate, r.endDate, r.generalPriceListId, r.promotionPriceListId]));
+
+/** 기간 오류 — 종료일이 앞선 줄(rev)은 겹침을 따지지 않는다. 앞 종료일 = 뒤 시작일도 겹침 */
+export function periodErrors(periods: DraftRow[], names: Map<number, string>): { bad: Record<number, "overlap" | "rev">; messages: string[] } {
+  const bad: Record<number, "overlap" | "rev"> = {};
+  const ok = (r: DraftRow) => !!r.startDate && !!r.endDate && r.startDate <= r.endDate;
+  periods.forEach((a, i) =>
+    periods.forEach((b, j) => {
+      if (i < j && ok(a) && ok(b) && a.startDate! <= b.endDate! && b.startDate! <= a.endDate!) bad[i] = bad[j] = "overlap";
+    }),
+  );
+  const messages: string[] = [];
+  periods.forEach((r, i) => {
+    const name = `${(r.productListId !== null && names.get(r.productListId)) || "상품 리스트 선택 전"}(${shortDate(r.startDate)} ~ ${shortDate(r.endDate)})`;
+    if (r.startDate && r.endDate && r.endDate < r.startDate) {
+      bad[i] = "rev";
+      messages.push(`${name}: 종료일은 시작일 이후로 골라 주세요.`);
+    } else if (bad[i]) messages.push(`${name}: 다른 기간 상품 리스트와 기간이 겹칩니다.`);
+  });
+  return { bad, messages };
+}
+
+/** PUT /store-products/:storeId 요청 — 리스트 · 날짜를 다 고르지 않은 기간 줄은 뺀다(기본 줄은 리스트를 늘 고른 채로 둔다) */
+export function toSaveInput(d: Draft, updatedAt: string | null) {
+  return {
+    base: { productListId: d.base.productListId!, generalPriceListId: d.base.generalPriceListId, promotionPriceListId: d.base.promotionPriceListId },
+    periods: d.periods
+      .filter((r) => r.productListId !== null && r.startDate && r.endDate)
+      .map((r) => ({ productListId: r.productListId!, startDate: r.startDate!, endDate: r.endDate!, generalPriceListId: r.generalPriceListId, promotionPriceListId: r.promotionPriceListId })),
+    updatedAt,
+  };
+}
+
+/** 'YYYY-MM-DD' 에 n 일 — UTC 자정으로 셈해 시간대에 흔들리지 않는다 */
+export function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** 프로모션 선택지 — 기본 줄은 모두, 기간 줄은 그 기간과 겹치는 것만(날짜를 다 고르기 전이면 없음) */
+export function promotionChoices<T extends { startDate: string; endDate: string }>(promotions: T[], row: DraftRow, isBase: boolean): T[] {
+  if (isBase) return promotions;
+  if (!row.startDate || !row.endDate) return [];
+  return promotions.filter((x) => x.startDate <= row.endDate! && x.endDate >= row.startDate!);
+}
+
+export type YearRow = { key: "base" | number; kind: "기본" | "기간"; from: string; to: string; days: number; productListName: string; general: string; promotion: string; state: string; original?: { from: string; to: string } };
+type Described = { productListName: string; general: string; promotion: string };
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
+
+/** 연도별 표 — 그 해 1/1 ~ 12/31 을 기간 줄과 그 사이의 기본 줄로 빈틈없이. 해를 넘는 기간은 그 해 안만 + original, 겹친 날은 두 기간 줄에 모두 */
+export function yearRows(d: Draft, year: number, describe: (row: DraftRow) => Described, today: string): YearRow[] {
+  const first = `${year}-01-01`;
+  const last = `${year}-12-31`;
+  const periods = d.periods
+    .map((row, key) => ({ row, key }))
+    .filter(({ row }) => row.startDate && row.endDate && row.startDate <= row.endDate && row.startDate <= last && row.endDate >= first)
+    .sort((a, b) => a.row.startDate!.localeCompare(b.row.startDate!));
+  const rows: YearRow[] = [];
+  const base = (from: string, to: string) => rows.push({ key: "base", kind: "기본", from, to, days: daysBetween(from, to), ...describe(d.base), state: periodState({ startDate: from, endDate: to }, today) });
+  let cursor = first;
+  for (const { row, key } of periods) {
+    const from = row.startDate! < first ? first : row.startDate!;
+    const to = row.endDate! > last ? last : row.endDate!;
+    if (from > cursor) base(cursor, addDays(from, -1));
+    const cut = from !== row.startDate || to !== row.endDate;
+    rows.push({ key, kind: "기간", from, to, days: daysBetween(from, to), ...describe(row), state: periodState(row, today), ...(cut ? { original: { from: row.startDate!, to: row.endDate! } } : {}) });
+    if (to >= cursor) cursor = addDays(to, 1);
+  }
+  if (cursor <= last && cursor.startsWith(String(year))) base(cursor, last);
+  return rows;
+}
