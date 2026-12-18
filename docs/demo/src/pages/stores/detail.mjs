@@ -7,7 +7,7 @@ import * as x from "../../extra.mjs";
 import * as f from "../../biz-form.mjs";
 import { tag, warnBand } from "../../config-parts.mjs";
 import { STORES, erpHeader, link } from "../../site.mjs";
-import { CLOSED_STORE, SAMPLE_OPERATION, blocked, introRow, locationApplyHelp, noticeBand, operationTable, statusBadge } from "../../store-parts.mjs";
+import { CLOSED_STORE, SAMPLE_OPERATION, blocked, introRow, locationApplyHelp, noticeBand, noticeControl, operationTable, snsRow, statusBadge } from "../../store-parts.mjs";
 
 // DetailValues 로 값을 여럿 늘어놓는 줄들의 첫 칸 너비 — 사업자등록번호 · 대표자정보처럼 짝을 이루는 줄들이
 // 값이 비어 있을 때도 구분선(|)이 들쑥날쑥하지 않게 맞춘다(2026-10-19 점검 — 실사용자 확인).
@@ -124,6 +124,8 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
   // 소속 BP 가 탈퇴 · 미사용이면 상태 변경 · 삭제 · 수정을 막고 이유는 위 띠와 같은 문장(앱 store-detail-actions.tsx 와 같다, 2026-10-28).
   // 폐점 점포는 [목록]만 둔다. 막힌 버튼은 공통 Blocked 처럼 감싸는 칸에 이유(title)를 단다
   const bpBlocked = bpStatus ? f.bpBlockedText(bpStatus) : "";
+  const op = code === "ST000006" ? SAMPLE_OPERATION : { closed: [], hours: {}, intro: "", amenities: [], subImages: 0 };
+  const notice = noticeControl(A, op.notice, state !== "폐점" && !bpBlocked);
   const editHref = link(R, "stores/edit.html");
   const actions =
     state === "폐점"
@@ -142,11 +144,11 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
       <div class="flex items-center gap-[10px] text-[14px] font-medium text-erp-label">
         <span>점포코드 ${code}</span>
         <span class="h-[11px] w-px bg-[#d9d9d9]"></span>
-        ${tag(type)}${d.closedDate ? `<span>폐점일 ${d.closedDate}</span>` : ""}
+        ${tag(type)}${d.closedDate ? `<span>폐점일 ${d.closedDate}</span>` : ""}${notice.status}
       </div>
     </div>
     <div class="flex shrink-0 gap-[6px]">
-      ${actions}
+      ${notice.button}${actions}
       ${ui.button("목록", { href: link(R, "stores/index.html") })}
     </div>
   </div>`;
@@ -180,7 +182,6 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
   const photoCell = photo
     ? `<button type="button" data-dialog="${zoomId}" aria-label="${name} 대표 이미지 크게 보기" class="group/photo relative block shrink-0 cursor-zoom-in overflow-hidden rounded-[8px] ${PHOTO_BOX}"><img src="${A}img/${photo}" alt="${name} 대표 이미지" class="size-full rounded-[8px] object-cover"><span class="pointer-events-none absolute right-[8px] bottom-[8px] grid size-[28px] place-items-center rounded-full bg-erp-nav/50 text-white transition-colors duration-150 ease-out group-hover/photo:bg-erp-nav/80"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.75" stroke="currentColor" stroke-width="1.5"/><path d="M12.75 12.75 17 17M8.5 6v5M6 8.5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span></button>`
     : `<span role="img" aria-label="대표 이미지 없음" class="grid shrink-0 place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${PHOTO_BOX}"><svg viewBox="0 0 24 24" width="48" height="48" class="shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x.ICON.store}</svg></span>`;
-  const op = code === "ST000006" ? SAMPLE_OPERATION : { closed: [], hours: {}, intro: "", amenities: [], subImages: 0 };
   // 서브 이미지는 대표 이미지 칸에서 슬라이드로 넘겨 본다 — 대표 → 서브 순서, 좌우 화살표 · 「1 / N」(2026-11-30 사용자 지정).
   // 견본 서브 이미지는 점포 아이콘 상자다. 한 장뿐이면 화살표 · 번호를 두지 않는다.
   const slideCount = (photo ? 1 : 0) + op.subImages;
@@ -201,8 +202,8 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
         `<script>(()=>{const s=document.currentScript.parentElement,it=[...s.querySelectorAll("[data-slide-item]")],c=s.querySelector("[data-slide-count]");let n=0;s.addEventListener("click",(e)=>{const b=e.target.closest("[data-slide]");if(!b)return;it[n].hidden=true;n=(n+Number(b.dataset.slide)+it.length)%it.length;it[n].hidden=false;c.textContent=n+1;});})();</script>` +
         `</div>`
       : photoCell;
-  // 점포 소개는 변경이력 줄 바로 위, 카드 폭 한 줄(2026-11-30 사용자 지정)
-  const basic = `<div class="w-full">${ui.detailTable("점포 기본정보", [])}<div class="flex"><div class="shrink-0 border-b border-l border-erp-thead-line bg-white p-[18px]">${photoSlider}</div><div class="min-w-0 flex-1 [&_dt]:border-l-0">${ui.detailTable(null, basicRows.filter(([l]) => l !== "변경이력"))}</div></div>${ui.detailTable(null, [introRow(op.intro), ...basicRows.filter(([l]) => l === "변경이력")])}</div>`;
+  // SNS URL · 점포 소개는 변경이력 줄 바로 위, 카드 폭 한 줄씩(2026-11-30 · 2026-12-16 사용자 지정)
+  const basic = `<div class="w-full">${ui.detailTable("점포 기본정보", [])}<div class="flex"><div class="shrink-0 border-b border-l border-erp-thead-line bg-white p-[18px]">${photoSlider}</div><div class="min-w-0 flex-1 [&_dt]:border-l-0">${ui.detailTable(null, basicRows.filter(([l]) => l !== "변경이력"))}</div></div>${ui.detailTable(null, [snsRow(op.sns), introRow(op.intro), ...basicRows.filter(([l]) => l === "변경이력")])}</div>`;
   const zoomDialog = photo
     ? x
         .dialog(zoomId, `${name} 대표 이미지`, `<img src="${A}img/${photo}" alt="${name} 대표 이미지" class="block max-h-[calc(100dvh-200px)] max-w-[min(960px,calc(100vw-80px))] rounded-[2px] object-contain">`, ui.button("닫기", { variant: "off", "data-close": true }))
@@ -313,6 +314,7 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
     // 점포 운영정보(2026-11-27 spec-store S-STRINF · 1팀 확인 필요)는 사업자정보 아래(2026-11-30 사용자 지정) — 운영 견본만 값이 있고 나머지는 비어 「연중무휴」 · 「-」다
     // 점포 공간정보는 점포 기본정보 아래 왼쪽 단(2026-11-30 사용자 지정)
     }<div class="grid grid-cols-2 items-start gap-[24px]"><div class="flex flex-col gap-[24px]">${basic}${floors}</div><div class="flex flex-col gap-[24px]">${bizInfo}${operationTable(op)}</div></div></div>` +
+      notice.dialogs +
       statusDialog +
       deleteDialog +
       historyDialog +

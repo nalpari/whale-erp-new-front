@@ -10,6 +10,7 @@ import type {
   BusinessVerificationResult,
   CreateStoreInput,
   StoreHistoryList,
+  StoreNoticeInput,
   StoreTransitions,
   UpdateStoreInput,
 } from "@/lib/store-types";
@@ -20,9 +21,11 @@ import {
   reorderStoreSubImages,
   deleteStore,
   deleteStoreImage,
+  deleteStoreNotice,
   getStoreHistories,
   getStoreTransitions,
   putStoreImage,
+  putStoreNotice,
   updateStore,
   verifyStoreBusiness,
 } from "@/lib/stores";
@@ -174,6 +177,30 @@ export async function deleteStoreSubImageAction(id: number, fileId: number): Pro
     return { ok: true };
   } catch (error) {
     return failureOf(error, "서브 이미지 삭제");
+  }
+}
+
+/** 점포 공지 등록 · 수정 — 점포마다 1건이라 있으면 바꾼다. 값 검사는 화면과 api 가 한다 */
+export async function saveStoreNoticeAction(id: number, input: StoreNoticeInput): Promise<ActionResult> {
+  if (!validId(id)) return NOT_FOUND;
+  try {
+    await putStoreNotice(id, input);
+    refresh();
+    return { ok: true };
+  } catch (error) {
+    return failureOf(error, "공지 저장");
+  }
+}
+
+/** 점포 공지 지우기 — 없어도 성공이다 */
+export async function deleteStoreNoticeAction(id: number): Promise<ActionResult> {
+  if (!validId(id)) return NOT_FOUND;
+  try {
+    await deleteStoreNotice(id);
+    refresh();
+    return { ok: true };
+  } catch (error) {
+    return failureOf(error, "공지 삭제");
   }
 }
 

@@ -154,7 +154,7 @@ test("전날 겹침 — 오늘도 익일 마감이어도 보고, 정기 휴무 �
 
 test("응답 읽기 — 24시간 표시가 시각보다 앞서고, 표시가 없는 예전 응답은 시각 그대로, 24시간 휴무 요일도 왕복한다", () => {
   type Row = Parameters<typeof operationFormOf>[0]["businessHours"][number];
-  const base = { introduction: null, amenities: [], breakTimes: { weekday: null, weekend: null } };
+  const base = { snsUrl: null, introduction: null, amenities: [], breakTimes: { weekday: null, weekend: null } };
   const flagged = operationFormOf({
     ...base,
     businessHours: [{ dayOfWeek: "MON", isRegularHoliday: false, openTime: "09:00", closeTime: "18:00", isOpen24Hours: true, closesNextDay: false, breakStartTime: null, breakEndTime: null }],
@@ -270,6 +270,7 @@ test("휴무 요일도 영업시간을 보내고, 정기 휴무는 표시용 값
 
 test("상세 값으로 칸을 채운다 — 묶음 브레이크가 null 이면 행에서 읽는다", () => {
   const f = operationFormOf({
+    snsUrl: null,
     introduction: null,
     amenities: ["WIFI"],
     breakTimes: { weekday: { startTime: "15:00", endTime: "16:00" }, weekend: null },
@@ -286,6 +287,7 @@ test("상세 값으로 칸을 채운다 — 묶음 브레이크가 null 이면 �
 
 test("상세 값으로 칸을 채운다 — 24시간은 00:00 ~ 00:00, 익일 마감은 받은 시각 그대로", () => {
   const f = operationFormOf({
+    snsUrl: null,
     introduction: null,
     amenities: [],
     breakTimes: { weekday: null, weekend: null },
@@ -343,4 +345,15 @@ test("서브 이미지 계획 — 지우기와 순서 바꾸기가 섞여도 순
   const onlyRemove = planSubImages(saved, [{ kind: "saved", fileId: 11 }, { kind: "saved", fileId: 13 }]);
   assert.deepEqual(onlyRemove.removed, [12]);
   assert.equal(onlyRemove.orderAfter(new Map()), null);
+});
+
+test("SNS URL — 선택이고 http(s) 주소만 받는다. 앞뒤 공백은 빼고, 비우면 null 을 보낸다", () => {
+  const of = (snsUrl: string) => ({ ...EMPTY_OPERATION_FORM, snsUrl });
+  const message = "http:// 또는 https://로 시작하는 주소를 입력해 주세요.";
+  for (const ok of ["", "  ", "https://www.instagram.com/whale", " HTTP://blog.example.com/한글 "]) assert.deepEqual(validateOperation(of(ok)), {});
+  for (const bad of ["www.instagram.com/whale", "javascript:alert(1)", "https://", "https://a b"]) assert.equal(validateOperation(of(bad)).snsUrl, message);
+  assert.equal(validateOperation(of(`https://a.kr/${"a".repeat(2048 - 13)}`)).snsUrl, undefined);
+  assert.equal(validateOperation(of(`https://a.kr/${"a".repeat(2048 - 12)}`)).snsUrl, "SNS URL은 2048자까지입니다.");
+  assert.equal(toOperationInput(of(" https://a.kr ")).snsUrl, "https://a.kr");
+  assert.equal(toOperationInput(of(" ")).snsUrl, null);
 });

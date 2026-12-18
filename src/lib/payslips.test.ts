@@ -19,6 +19,7 @@ import {
   splitLabel,
   splitConfirmDisabled,
   isSplitPreviewCurrent,
+  isSplitStale,
   splitPreviewKey,
   splitShareText,
   splitTotalsOf,
@@ -340,4 +341,13 @@ test("다시 계산 토스트 — 장 수가 늘면 나눔, 늘지 않은 needsS
   assert.equal(recalcToastText(true, 2, 2), "근로계약에 맞게 다시 계산했습니다.");
   assert.equal(recalcToastText(false, 0, 0), "출퇴근으로 다시 계산했습니다.");
   assert.equal(recalcToastText(false, 2, 2), "출퇴근으로 다시 계산했습니다.");
+});
+
+test("[합계로 나눠 넣기] 그사이 같은 달 장이 바뀐 실패만 다시 불러오기로 푼다 — 확정 · 발송 장이 생긴 것은 아니다(WHALEERP-829)", () => {
+  assert.equal(isSplitStale("PAYSLIP_STALE"), true);
+  assert.equal(isSplitStale("SPLIT_SHEETS_MISMATCH"), true);
+  assert.equal(isSplitStale("SPLIT_SHEET_NOT_EDITABLE"), false);
+  assert.equal(isSplitStale(undefined), false);
+  assert.equal(isSplitStale("NOT_SPLIT_PAYSLIP"), false);
+  assert.equal(isSplitStale(""), false);
 });

@@ -3,6 +3,7 @@
 import * as ui from "./ui.mjs";
 import * as x from "./extra.mjs";
 import { ICON } from "./extra.mjs";
+import { req } from "./biz-form.mjs";
 
 // 폐점 견본 점포 — 목록 · 폐점 상세만 쓴다. site.mjs STORES 에 넣으면 헤더 범위(전체 N개점)가 모든 화면에서 바뀌어 여기 따로 둔다.
 // 점포코드는 등록 순서라 가장 큰 번호다(앞 번호는 모두 쓰였다).
@@ -162,6 +163,8 @@ const amenityIcon = (name) =>
 // 견본 값 — 정의서 12장 예시(「월화수목 07:30~21:00 · 토 12:00~18:30」 · 휴무 「금, 일」). 정기 휴무는 표시용이라 금 · 일에도 영업시간이 있다(2026-12-01 사용자 지정)
 // 24시간 영업은 00:00 ~ 00:00, 끝이 시작보다 이르면 익일 마감이다(따로 고르지 않는다, 2026-12-10 사용자 결정). 금 · 토가 그 예시다
 export const SAMPLE_OPERATION = {
+  notice: { from: "2026-12-16", to: "2026-12-31", text: "12월 25일(금)은 오후 3시부터 문을 엽니다.\n연말에는 주문이 몰려 준비 시간이 평소보다 길어질 수 있습니다." },
+  sns: "https://www.instagram.com/moricoffee.example",
   closed: ["금", "일"],
   hours: { 월: ["07:30", "21:00"], 화: ["07:30", "21:00"], 수: ["07:30", "21:00"], 목: ["07:30", "21:00"], 금: ["18:00", "02:00"], 토: ["00:00", "00:00"], 일: ["12:00", "18:30"] },
   // 브레이크 타임은 평일 · 주말 두 묶음으로 받는다(2026-12-01 사용자 결정) — 저장은 그 묶음 요일들의 영업시간 행에 같은 값으로 들어간다.
@@ -190,6 +193,73 @@ const HOURS_SCRIPT =
   "for(const h of v){if(h.s&&h.e&&h.s===h.e&&!all(h)){msg=h.d+'요일 — 시작과 끝이 같습니다. 24시간 영업이면 00:00 ~ 00:00 으로 입력해 주세요.';break;}}" +
   "if(!msg)v.forEach((p,i)=>{const c=v[(i+1)%7];if(msg||!next(p)||!c.s||!c.e||all(c))return;if(p.e>c.s)msg=p.d+'요일 마감(익일 '+p.e+')이 '+c.d+'요일 영업 시작보다 늦습니다.';});" +
   "m.textContent=msg;m.hidden=!msg;});</script>";
+
+// 점포 공지 — 늘 있는 정보가 아니라 표에 줄을 두지 않고, 상세 맨 위 버튼 줄의 버튼으로 등록 · 수정 · 삭제한다(2026-12-16 사용자 지정).
+// 버튼에는 할 일([공지 등록] · [공지 수정] · [공지 보기])만 적고, 상태는 점포코드 줄에 「공지 게시 중 2026-12-31까지」 전체를 한 색 상자로 둔다 — 버튼 안 「게시 중」은 뜻이 안 통했다.
+// 팝업의 [저장]이 바로 저장이다.
+// 폐점 · BP 탈퇴 · 미사용이면(editable false) 공지가 있을 때만 버튼을 두고 보기만 한다. 상태는 견본의 오늘(2026-12-16)로 가른다
+const NOTICE_TODAY = "2026-12-16";
+const NOTICE_MAX = 200;
+// 게시 예정은 이용약관 「시행 예정」과 같은 연한 노랑이다(2026-12-16 사용자 지정 — 상태를 바탕색으로 가른다)
+const noticeBadges = (before = "", after = "") => ({
+  on: ui.badge("on", `${before}게시 중${after}`),
+  wait: ui.badge("closed", `${before}게시 예정${after}`).replace("bg-erp-thead-bg text-erp-sub", "bg-[#fff6e5] text-[#956013]"),
+  end: ui.badge("closed", `${before}게시 종료${after}`),
+});
+const NOTICE_BADGE = noticeBadges();
+const NOTICE_LINE = noticeBadges("공지 ", ' <span data-notice-date class="ml-[2px] empty:hidden"></span>');
+const noticeState = ({ from, to }) => (from > NOTICE_TODAY ? "wait" : to < NOTICE_TODAY ? "end" : "on");
+const noticePeriod = ({ from, to }) => `${from} ~ ${to}`;
+const fieldError = (key, text) => `<p data-error="${key}" role="alert" hidden class="text-[13px] text-erp-off">${text}</p>`;
+const dateCell = (A, attr, label) =>
+  `<div ${attr} class="flex min-w-px flex-1 flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">${req(label)}</span>${ui.dateField(A, { label })}</div>`;
+// 점포코드 줄의 공지 날짜 문구 — 팝업 스크립트도 이 함수를 그대로 쓴다
+const noticeDate = ({ from, to }, state) => (state === "wait" ? `${from}부터` : `${to}까지`);
+const noticeButton = (id, label) => ui.button(label, { variant: "soft", "data-dialog": id, "data-notice": id });
+const noticeStatus = (v) =>
+  `<span data-notice-status class="flex items-center gap-[10px]"${v.text ? "" : " hidden"}><span class="h-[11px] w-px bg-[#d9d9d9]"></span><span data-notice-badge>${NOTICE_LINE[noticeState(v)].replace("></span>", `>${noticeDate(v, noticeState(v))}</span>`)}</span></span>`;
+const noticeView = (n) => {
+  const id = x.dialogId();
+  return {
+    button: noticeButton(id, "공지 보기"),
+    status: noticeStatus(n),
+    dialogs: x.dialog(id, "점포 공지", `<p class="flex items-center gap-[10px]">${NOTICE_BADGE[noticeState(n)]}<span class="text-erp-label">${noticePeriod(n)}</span></p><p class="mt-[12px] whitespace-pre-line">${n.text}</p>`, ui.button("닫기", { variant: "off", "data-close": true }), "w-[520px]"),
+  };
+};
+const noticeEditor = (A, v = { from: "", to: "", text: "" }) => {
+  const id = x.dialogId();
+  const delId = x.dialogId();
+  const form =
+    `<div class="flex flex-col gap-[18px] pt-[6px]"><div class="flex flex-col gap-[8px]">${ui.formRow(dateCell(A, "data-from", "공지 시작일"), dateCell(A, "data-to", "공지 종료일"))}` +
+    fieldError("dates", "공지 시작일과 종료일을 입력해 주세요.") +
+    fieldError("period", "공지 종료일은 시작일 이후로 선택해 주세요.") +
+    `</div><div class="flex flex-col gap-[8px]">${ui.field(req("공지 내용"), ui.textarea({ rows: 3, maxlength: NOTICE_MAX, placeholder: `${NOTICE_MAX}자 이내로 입력해 주세요.` }))}` +
+    `<div class="flex items-center gap-[12px]">${fieldError("text", "공지 내용을 입력해 주세요.")}<span class="ml-auto shrink-0 text-[13px] text-erp-label"><span data-count>0</span> / ${NOTICE_MAX}</span></div></div></div>`;
+  // [저장]은 검사를 통과해야 닫히고 알린다 — erp.js 의 「저장」 공통 알림은 data-toast 로 끈다
+  const script =
+    `<script>(()=>{const d=document.getElementById("${id}"),g=document.querySelector('[data-notice="${id}"]'),q=(s)=>d.querySelector(s),S=document.querySelector("[data-notice-status]"),B=${JSON.stringify(NOTICE_LINE)},date=${noticeDate},T="${NOTICE_TODAY}";` +
+    `let v=${JSON.stringify(v)};const from=q("[data-from] input"),to=q("[data-to] input"),t=q("textarea"),count=()=>{q("[data-count]").textContent=t.value.length;},err=(k,on)=>{q("[data-error="+k+"]").hidden=!on;return on;};` +
+    `const draw=()=>{g.textContent=v.text?"공지 수정":"공지 등록";S.hidden=!v.text;const k=v.from>T?"wait":v.to<T?"end":"on";S.querySelector("[data-notice-badge]").innerHTML=B[k];S.querySelector("[data-notice-date]").textContent=date(v,k);};` +
+    `g.addEventListener("click",()=>{from.value=v.from;to.value=v.to;t.value=v.text;count();err("dates",false);err("period",false);err("text",false);q("[data-notice-del]").hidden=!v.text;});t.addEventListener("input",count);` +
+    `q("[data-notice-save]").addEventListener("click",()=>{const n={from:from.value.trim(),to:to.value.trim(),text:t.value.trim()};const bad=[err("dates",!n.from||!n.to),err("period",n.from&&n.to&&n.to<n.from),err("text",!n.text)];if(bad[0])return (n.from?to:from).focus();if(bad[1])return to.focus();if(bad[2])return t.focus();v=n;draw();d.close();erpToast("저장되었습니다.");});` +
+    `const c=document.getElementById("${delId}");c.querySelector("[data-notice-remove]").addEventListener("click",()=>{v={from:"",to:"",text:""};draw();c.close();erpToast("삭제되었습니다.");});})();</script>`;
+  return {
+    button: noticeButton(id, v.text ? "공지 수정" : "공지 등록"),
+    status: noticeStatus(v),
+    dialogs:
+      x.dialog(
+        id,
+        "점포 공지",
+        form,
+        `<span data-notice-del class="mr-auto">${ui.button("삭제", { variant: "soft", "data-dialog": delId, "data-close": true })}</span>` + ui.button("취소", { variant: "off", "data-close": true }) + ui.button("저장", { "data-notice-save": true, "data-toast": "none" }),
+        "w-[520px]",
+      ).replace('data-toast="none"', 'data-toast=""') +
+      x.dialog(delId, "점포 공지를 삭제하시겠습니까?", "<p>삭제한 공지는 복구할 수 없습니다.</p>", ui.button("취소", { variant: "off", "data-close": true }) + ui.button("삭제", { "data-notice-remove": true })) +
+      script,
+  };
+};
+
+export const noticeControl = (A, v, editable) => (editable ? noticeEditor(A, v) : v ? noticeView(v) : { button: "", status: "", dialogs: "" });
 
 // 등록 · 수정 폼 묶음. v 를 주지 않으면 빈 칸(등록 화면)이다.
 export const operationGroup = (A, v = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", amenities: [] }) => {
@@ -273,6 +343,12 @@ export const introField = (intro = "") =>
   `<label class="flex flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">점포 소개</span>${ui.textarea({ rows: 4, value: intro, maxlength: 500, placeholder: "500자 이내로 입력해 주세요." })}` +
   `<span class="self-end text-[13px] text-erp-label">${intro.length} / 500</span></label>`;
 
+// SNS URL — 점포 소개 위(2026-12-16 사용자 지정). http(s) 로 시작하지 않으면 칸을 떠날 때 아래에 빨간 문구를 띄운다
+export const snsField = (sns = "") =>
+  `<div class="flex flex-col gap-[8px]">${ui.formRow(
+    ui.field("SNS URL", ui.textField({ type: "url", value: sns, placeholder: "예: https://www.instagram.com/계정이름", onchange: "const v=this.value.trim();this.closest('label').parentElement.nextElementSibling.hidden=!v||/^https?:\\/\\/\\S+$/i.test(v)" })),
+  )}${fieldError("sns", "http:// 또는 https://로 시작하는 주소를 입력해 주세요.")}</div>`;
+
 // 서브 이미지 칸 — 대표 이미지 아래(최대 9장 · 끌어서 순서). 견본은 점포 아이콘 상자로 장수만 보인다.
 const thumb = (i, editable = true) =>
   `<span class="relative grid size-[72px] shrink-0 place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${editable ? "cursor-grab" : ""}" aria-label="서브 이미지 ${i}"><svg viewBox="0 0 24 24" width="22" height="22" class="fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON.store}</svg>` +
@@ -287,6 +363,12 @@ export const subImagesField = (count = 0) =>
 
 // 상세의 점포 소개 줄 — 점포 기본정보 표 제목 아래 · 대표 이미지 위(2026-11-30 사용자 지정)
 export const introRow = (intro = "") => ["점포 소개", intro ? `<span class="whitespace-pre-line py-[4px]">${intro}</span>` : '<span class="text-erp-label">-</span>', true];
+
+// 상세의 SNS URL 줄 — 점포 소개 위, 새 창으로 연다(2026-12-16 사용자 지정)
+export const snsRow = (sns = "") => [
+  "SNS URL",
+  sns ? `<a href="${sns}" target="_blank" rel="noopener noreferrer" class="min-w-0 truncate text-erp-link hover:underline">${sns}</a>` : '<span class="text-erp-label">-</span>',
+];
 
 // 상세 표 — 값이 없으면 「-」, 정기 휴무가 없으면 「연중무휴」
 export const operationTable = (v = SAMPLE_OPERATION) => {

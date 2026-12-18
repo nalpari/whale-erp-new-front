@@ -4,7 +4,9 @@ import { getEnum } from "@/lib/api";
 import { formatDateTime, formatPhone, wasUpdated } from "@/lib/format";
 import { storeImageFailureText, storeSubImageFailureText } from "@/lib/store-image";
 import { getStore, getStoreAmenityLabels } from "@/lib/stores";
-import { operationFormOf } from "@/lib/store-operation";
+import { isSnsUrl, operationFormOf } from "@/lib/store-operation";
+import { noticeStateOf } from "@/lib/store-notice";
+import { kstToday } from "@/lib/staff-members";
 import { CodeLabel } from "@/components/site/code-label";
 import { LocationApplyTip } from "@/components/site/location-apply-field";
 import { formatBizNumber, hasStoreCoordinates } from "@/lib/store-view";
@@ -15,6 +17,7 @@ import { backHrefOf } from "../stores-query";
 import { HistoryButton } from "./history-dialog";
 import { ImageFailedNotice } from "./image-failed-notice";
 import { StoreDetailActions } from "./store-detail-actions";
+import { StoreNoticeButton, StoreNoticeStatus } from "./store-notice";
 import { StorePhotoSlider } from "./store-photo-viewer";
 import { StoreOperationTable } from "../store-operation-view";
 
@@ -27,7 +30,7 @@ const BASIC_LABEL_WIDTH = "w-[140px]";
 const FIRST_COLUMN_WIDTH = "inline-block min-w-[140px]";
 /** 위치정보 줄의 위도 — 고정폭 없이 값만큼(약 98px). 전엔 변경이력 줄의 구분선과 맞추려 100px 고정이었는데, 그 줄을 따로 상자로 빼(2026-11-18) 맞출 줄이 없어졌고 2px 이 1366 창 한 줄을 막았다 */
 const LAT_WIDTH = "whitespace-nowrap";
-/** 대표 이미지 — 194px(2026-11-03 사용자 지정 — 206 에서 조금 줄임). 사진 옆 줄들(점포 소개 포함 일곱 줄)의 세로 가운데에 둔다. 사진이 둘 이상이면 아래 넘기기 줄이 붙어 그만큼 높아진다 */
+/** 대표 이미지 — 194px(2026-11-03 사용자 지정 — 206 에서 조금 줄임). 사진 옆 줄들(SNS URL · 점포 소개 포함 여덟 줄)의 세로 가운데에 둔다. 사진이 둘 이상이면 아래 넘기기 줄이 붙어 그만큼 높아진다 */
 const PHOTO_BOX = "size-[194px]";
 /** 주소 한 줄 — 「[ 우편번호 04104 ] 기본주소(볼드), 상세주소」. 괄호·라벨은 라벨 색, 번호는 기존 데이터 색(검정)이다.
  * 없으면 「-」(2026-10-19 점검 — 두 줄이던 걸 한 줄로, 번호 색·괄호 안쪽 띄어쓰기는 뒤이은 요청으로 다시 손봄) */
@@ -115,6 +118,20 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
       value: hasStoreCoordinates(store.latitude, store.longitude) && store.isLocationApplied ? "사용" : "미사용",
     },
     { label: "재직직원", value: <span>{store.staffCount.toLocaleString("ko-KR")}명</span> },
+    // SNS URL — 새 창으로 연다. http(s) 가 아닌 값은 링크로 만들지 않는다
+    {
+      label: "SNS URL",
+      multiline: true,
+      value: !store.snsUrl ? (
+        muted("-")
+      ) : isSnsUrl(store.snsUrl) ? (
+        <a href={store.snsUrl} target="_blank" rel="noopener noreferrer" className="break-all text-erp-link hover:underline">
+          {store.snsUrl}
+        </a>
+      ) : (
+        store.snsUrl
+      ),
+    },
     // 점포 소개 — 픽업오더 앱 점포 정보에 보인다(okf stores.md 「점포 운영정보」). 줄바꿈 그대로, 없으면 「-」
     {
       label: "점포 소개",
@@ -188,6 +205,7 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
     { label: "사업자주소", value: addressLines(b.zipCode, b.address, b.addressDetail), multiline: true },
   ];
 
+  const noticeState = store.notice ? noticeStateOf(store.notice, kstToday()) : null;
   const operation = operationFormOf(store);
   // 대표 → 서브 순서로 한 장씩 넘겨 본다. 주소가 없는 사진(저장소를 못 쓴 때)은 뺀다
   const photos = [
@@ -228,9 +246,11 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
                 <span className="h-[11px] w-px bg-[#d9d9d9]" />
                 <Tag><CodeLabel group="STORE_TYPE" value={store.storeTypeCode} /></Tag>
                 {store.closedDate && <span>폐점일 {store.closedDate}</span>}
+                {store.notice && noticeState && <StoreNoticeStatus notice={store.notice} state={noticeState} />}
               </div>
             </div>
             <div className="flex shrink-0 gap-[6px]">
+              <StoreNoticeButton store={store} state={noticeState} />
               <StoreDetailActions store={store} backHref={backHref} requirementLabels={requirementLabels} />
             </div>
           </div>

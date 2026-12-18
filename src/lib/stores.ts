@@ -15,6 +15,8 @@ import {
   type StoreImage,
   type StoreImageFileType,
   type StoreList,
+  type StoreNotice,
+  type StoreNoticeInput,
   type StorePageSize,
   type StoreStatus,
   type StoreSubImage,
@@ -168,6 +170,16 @@ export async function reorderStoreSubImages(id: number, fileIds: number[]): Prom
 /** DELETE /stores/:id/sub-images/:fileId — 뒤의 것이 한 칸씩 당겨진다. 없어도 204 */
 export async function deleteStoreSubImage(id: number, fileId: number): Promise<void> {
   await request(`/stores/${id}/sub-images/${fileId}`, await json("DELETE"));
+}
+
+/** PUT /stores/:id/notice — 점포 공지 등록 · 교체(점포마다 1건). 폐점 · BP 미사용은 409 */
+export async function putStoreNotice(id: number, input: StoreNoticeInput): Promise<StoreNotice> {
+  return request(`/stores/${id}/notice`, await json("PUT", input));
+}
+
+/** DELETE /stores/:id/notice — 공지가 없어도 204 */
+export async function deleteStoreNotice(id: number): Promise<void> {
+  await request(`/stores/${id}/notice`, await json("DELETE"));
 }
 
 /** POST /stores/business-verifications — 국세청 진위확인. 연동이 없거나 실패하면 503 */

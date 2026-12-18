@@ -310,6 +310,12 @@ CHECKS = [
     ("store_image_files", "display_order_by_kind",
      "(\"image_kind\" = 'MAIN' AND \"display_order\" IS NULL) OR (\"image_kind\" = 'SUB' AND \"display_order\" BETWEEN 1 AND 9)"),
     ("stores", "introduction_length", "char_length(\"introduction\") <= 500"),
+    # SNS URL · 점포 공지(2026-12-16, api 마이그레이션 전). 공지 세 칸은 모두 있거나 모두 빈다
+    ("stores", "sns_url_format", "\"sns_url\" ~* '^https?://[^[:space:]]+$'"),
+    ("stores", "notice_content_length", "char_length(\"notice_content\") BETWEEN 1 AND 200"),
+    ("stores", "notice_dates_with_content",
+     "num_nulls(\"notice_content\", \"notice_start_date\", \"notice_end_date\") IN (0, 3)"),
+    ("stores", "notice_end_date_after_start", "\"notice_end_date\" >= \"notice_start_date\""),
     ("store_business_profiles", "biz_ceo_phone_format", "\"biz_ceo_phone\" ~ '^[0-9]{10,11}$'"),
     ("store_business_profiles", "biz_category_length", "char_length(\"biz_category\") <= 50"),
     ("store_business_profiles", "biz_item_length", "char_length(\"biz_item\") <= 50"),

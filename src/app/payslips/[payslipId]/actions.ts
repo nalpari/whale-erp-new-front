@@ -14,6 +14,8 @@ export type EditFailure = {
   missing?: string[];
   /** 결과 모름(code 없는 5xx · 연결 실패 · action 호출 끊김) — 화면이 상세를 다시 받는다 */
   unknown?: true;
+  /** api 가 붙인 오류 코드(409 PAYSLIP_STALE 등) — 화면이 경우에 맞는 안내를 고른다(WHALEERP-829) */
+  code?: string;
 };
 type Result<T = object> = ({ ok: true } & T) | EditFailure;
 
@@ -30,7 +32,8 @@ function failureOf(error: unknown, what: string): EditFailure {
       const missing = Array.isArray(items)
         ? items.map((i) => (i as { itemName?: unknown }).itemName).filter((n): n is string => typeof n === "string")
         : undefined;
-      return { ok: false, message: error.message, ...(missing && { missing }) };
+      const code = (error.body as { code?: unknown } | null)?.code;
+      return { ok: false, message: error.message, ...(missing && { missing }), ...(typeof code === "string" && { code }) };
     }
   }
   console.error(`급여명세서 ${what} 결과 모름`, error);
@@ -144,7 +147,8 @@ export async function getBonusTypes(payslipId: number): Promise<Result<{ bonusTy
 
 /**
  * [합계로 나눠 넣기](WHALEERP-821) — 같은 달 나눈 장들의 공제를 그달 합계로 과세 지급액 비율에 맞춰 나눈다. dryRun 이면 저장하지 않고 나눈 결과만
- * (창의 미리 보기), 아니면 모든 장을 한 번에 저장한다. 나누기 셈은 api 만 한다. 실패 문장(409 확정 장 있음 · 목록 바뀜 · 동시 저장, 422 등)은 그대로 보인다.
+ * (창의 미리 보기), 아니면 모든 장을 한 번에 저장한다. 나누기 셈은 api 만 한다. 실패에는 api `code` 를 실어, 같은 달 장이 그사이 바뀐 409(동시 저장 ·
+ * 목록 바뀜)는 창이 [다시 불러오기] 안내로 바꾸고, 그 밖의 실패(409 확정 장 있음 · 422 등)는 문장을 그대로 보인다(WHALEERP-829).
  */
 export async function splitPayslipDeductions(
   payslipId: number,

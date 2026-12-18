@@ -75,7 +75,7 @@ import {
   saveItems,
 } from "./payslip-edit";
 import { exactFormula, WORK_TABLE_SUM, workHoursText, type WorkBreakdownRow } from "./work-breakdown";
-import { SplitDeductionsDialog } from "./split-deductions-dialog";
+import { hasKeptSplit, SplitDeductionsDialog } from "./split-deductions-dialog";
 import { StoreNameWithType } from "@/components/site/store-type-tag";
 import { CellView } from "../../staff-members/staff-table";
 
@@ -666,7 +666,11 @@ export function PayslipReview({
   // [발송] 확인 창 「같은 달 N장을 함께 보냅니다」 — api 상세 sendTogetherCount(결정 기록 18)가 2 이상일 때만, siblings 상태로 세지 않는다
   const sendTogether = sendTogetherText(payslip.sendTogetherCount);
 
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  // [합계로 나눠 넣기] 창이 실패 · 다시 불러오기로 상세를 다시 받던 중이면(page 가 updatedAt 을 key 로 줘 이 화면이 새로 선다) 창을 연 채로 시작한다(WHALEERP-829)
+  // 나눌 수 없게 된 장이면(버튼이 막히는 때) 실패 문장이 있을 때만 연다
+  const [dialog, setDialog] = useState<Dialog | null>(() =>
+    deductionSplit && hasKeptSplit(payslip.payslipId, deductionSplit.items.length > 0 && !splitLocked) ? "split" : null,
+  );
   const [failure, setFailure] = useState<EditFailure | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, startBusy] = useTransition();
