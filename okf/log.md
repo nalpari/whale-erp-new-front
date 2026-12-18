@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-18
+
+* **Update**: [네이밍 규칙](/conventions/naming.md) — 원자료 고침 2026-12-18 반영: 약어 예외에 sns(점포 SNS URL)
+
 ## 2026-12-17
 
 * **Update**: [점포 관리](/stores.md) - 점포 등록 · 수정 · 상세에 SNS URL, 점포 상세에 점포 공지(등록 · 수정 · 삭제 팝업, 게시 상태) 화면 코드를 더했다. api(buneary)가 먼저 나가야 한다.
