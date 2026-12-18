@@ -4,12 +4,12 @@ title: 급여명세서 관리 화면 (구현)
 description: /payslips 목록(급여명세서 작성 팝업 포함)과 /payslips/[payslipId] 검토 화면. 데이터는 급여명세서 api(GET /payslips · GET /payslips/:id · GET /payslips/candidates · POST /payslips · POST /payslips/bulk · POST /payslips/:id/split-deductions)이고, api 에 칸이 없어 뺀 것과 아직 동작이 없는 버튼.
 tags: [staff, payroll, screen]
 status: draft
-generated: { by: claude-code/fable-5.2, at: 2026-12-17T01:03:44Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-18T02:37:34Z }
 sources:
   - id: payslips-lib
     resource: ../../src/lib/payslips.ts
     title: 타입(생성한 api 타입) · 조회 조건 · api 쿼리 · 달 · 합계 · 금액 미입력 판정(isAmountMissing)
-    last_modified: 2026-12-15T05:15:47Z
+    last_modified: 2026-12-18T02:37:34Z
   - id: payslips-api
     resource: ../../src/lib/payslips-api.ts
     title: GET /payslips · GET /payslips/:id 호출(404 → null)
@@ -41,7 +41,7 @@ sources:
   - id: payslip-review
     resource: ../../src/app/payslips/[payslipId]/payslip-review.tsx
     title: 검토 화면 — 머리 버튼 · 요약 띠 · 일자별 근무 내역 표 · 동작 버튼 줄 · 지급 | 공제 두 칸(제목 줄 스위치 · 근무시간 칸 · 지급액계 · 공제액계) · 실지급액 줄 · 확인창(공제 항목 추가 · 지급 항목 추가) · 나눈 장의 [합계로 나눠 넣기] 버튼 · 공제 안내(WHALEERP-821)
-    last_modified: 2026-12-17T01:03:44Z
+    last_modified: 2026-12-18T02:37:34Z
   - id: payslip-split-siblings
     resource: ../../src/app/payslips/[payslipId]/split-siblings.tsx
     title: 나눈 장의 「같은 달 명세서」 상자(WHALEERP-821) — 장마다 기간 · 형태 · 상태 · 금액, 합계 줄, 다른 장 링크
@@ -49,7 +49,7 @@ sources:
   - id: payslip-split-deductions
     resource: ../../src/app/payslips/[payslipId]/split-deductions-dialog.tsx
     title: [합계로 나눠 넣기] 창(WHALEERP-821) — 항목별 그달 합계 → api dryRun 미리 보기 → 넣기
-    last_modified: 2026-12-11T08:43:58Z
+    last_modified: 2026-12-18T02:37:34Z
   - id: payslip-work-breakdown
     resource: ../../src/app/payslips/[payslipId]/work-breakdown.ts
     title: 일자별 근무 내역 표 줄(WHALEERP-794) — 상세 workBreakdown → 줄 차례 · 시간 · 원 글자 · 주휴 까닭 · 안내
@@ -279,7 +279,7 @@ page 가 `updatedAt` 을 `PayslipReview` 의 key 로 줘 금액 칸 · 스위치
 * **목록** — 장마다 한 줄(api 가 직원명 → 직원 → 기간 순으로 붙여 준다). 급여 기간 칸은 실제 장 기간, 계약 유형은 그 장 형태. 앞 줄과 같은 이름 · 근무지의 나눈 장이 기간이 바로 이어지면 둘째 줄부터 직원명을 회색(`text-erp-label`)으로 낮춘다(`continuesPrevious` — 목록 줄에 직원 id 가 없어 이름 · 근무지 · 기간으로 가른다). 일괄 발송 실패 사유 `SPLIT_SIBLING_NOT_CONFIRMED` 는 다른 실패처럼 api `message` 로 보인다.
 * **상세 제목** — 나눈 장이면 「급여명세서 상세 · 12월 · 파트타이머(12/1 ~ 12/6)」(`splitLabel` — 형태 한글은 GET /enums, 메일 · PDF · 직원 앱과 같은 글자).
 * **같은 달 명세서 상자** — 요약 띠 아래, 장마다 기간(다른 장은 링크, 목록 조건을 붙임) · 고용형태 · 상태 · 과세 지급액 · 지급 총액 · 공제 합계 · 실지급액, 맨 아래 합계(`splitTotals`). 금액은 저장된 값이다.
-* **공제 안내 · [합계로 나눠 넣기]** — 「공제 항목(4대보험 · 세금)」 안 맨 위에 「이 달 공제는 장들의 과세 지급액 합계로 정해 비율로 나눕니다 · 이 장 N원 / 합계 M원(xx.x%)」(`splitShareText`). 도구 줄 [합계로 나눠 넣기]는 `deductionSplit.items` 가 비면 꺼지고 「나눠 넣을 공제가 없습니다.」, 묶음에 확정 · 발송 장이 있으면 꺼지고 「…확정 취소 뒤 다시 나눠 넣어 주세요.」(`hasLockedSibling`). `deductionSplit.isStale` 이면 빨간 「과세 지급액 비율과 공제가 어긋났습니다. [합계로 나눠 넣기]로 다시 나눠 주세요.」(막지 않음). 창은 항목마다 그달 합계 칸 → [미리 보기](그 공제가 있는 장끼리 나눔, `POST /payslips/:id/split-deductions` `dryRun: true`)로 장마다 과세 지급액 · 몫 · 지금 값 · 「끝전」 꼬리표 → [넣기](같은 본문 `dryRun: false`). 나누기 셈은 api 만 한다. 합계를 바꾸면 미리 보기를 다시 해야 [넣기]가 풀리고, 잘못 친 칸이 있어도 꺼진다(입력 조립 · 일치 · 끄기 판정은 `splitTotalsOf` · `isSplitPreviewCurrent` · `splitConfirmDisabled`). 입력을 바꾸면 앞 실패 문장을 지우고, 미리 보기 · [넣기]가 실패하면 미리 보기를 지우고 상세를 다시 받는다. 미리 보기 열쇠에는 같은 달 장의 payslipId · updatedAt 도 들어가, 그 뒤 다른 장이 저장되거나 장이 바뀌면 다시 미리 봐야 한다. 이 장에 저장하지 않은 바뀜이 있으면 막는다(장마다 updatedAt 을 보므로). 오류는 api 문장 그대로.
+* **공제 안내 · [합계로 나눠 넣기]** — 「공제 항목(4대보험 · 세금)」 안 맨 위에 「이 달 공제는 장들의 과세 지급액 합계로 정해 비율로 나눕니다 · 이 장 N원 / 합계 M원(xx.x%)」(`splitShareText`). 도구 줄 [합계로 나눠 넣기]는 `deductionSplit.items` 가 비면 꺼지고 「나눠 넣을 공제가 없습니다.」, 묶음에 확정 · 발송 장이 있으면 꺼지고 「…확정 취소 뒤 다시 나눠 넣어 주세요.」(`hasLockedSibling`). `deductionSplit.isStale` 이면 빨간 「과세 지급액 비율과 공제가 어긋났습니다. [합계로 나눠 넣기]로 다시 나눠 주세요.」(막지 않음). 창은 항목마다 그달 합계 칸 → [미리 보기](그 공제가 있는 장끼리 나눔, `POST /payslips/:id/split-deductions` `dryRun: true`)로 장마다 과세 지급액 · 몫 · 지금 값 · 「끝전」 꼬리표 → [넣기](같은 본문 `dryRun: false`). 나누기 셈은 api 만 한다. 합계를 바꾸면 미리 보기를 다시 해야 [넣기]가 풀리고, 잘못 친 칸이 있어도 꺼진다(입력 조립 · 일치 · 끄기 판정은 `splitTotalsOf` · `isSplitPreviewCurrent` · `splitConfirmDisabled`). 입력을 바꾸면 앞 실패 문장을 지운다. 미리 보기 열쇠에는 같은 달 장의 payslipId · updatedAt 도 들어가, 그 뒤 다른 장이 저장되거나 장이 바뀌면 다시 미리 봐야 한다. 이 장에 저장하지 않은 바뀜이 있으면 막는다(장마다 updatedAt 을 보므로). 같은 달 장이 그사이 바뀌어 넣지 못하면(409 `PAYSLIP_STALE` · `SPLIT_SHEETS_MISMATCH`, `isSplitStale`) 창을 닫지 않고 넣은 합계를 둔 채 「같은 달 명세서가 그사이 바뀌었습니다. [다시 불러오기]로 새 값을 받아 미리 보기를 다시 확인한 뒤 [넣기]를 눌러 주세요.」와 [다시 불러오기]를 보인다 — 누르면 상세를 다시 받고(`router.refresh` 를 전환으로 감싸 끝난 때를 안다), 받기가 끝나면 같은 합계로 미리 보기를 한 번 다시 한다(그사이 나눌 항목이 빠져 합계가 비면 보내지 않는다). 다시 받는 동안은 합계 칸 · [미리 보기] · [다시 불러오기]를 막고 [취소]는 둔다. [넣기]는 관리자가 다시 누른다(WHALEERP-829). 그 밖의 실패(확정 · 발송 장이 생김 등)는 미리 보기를 지우고 api 문장을 보인 채 상세를 다시 받는다. 상세를 다시 받으면 page 가 updatedAt 을 key 로 줘 검토 화면이 새로 설 수 있어, 그동안 창 상태(넣은 합계 · 실패 문장 · 다시 불러오기 중)를 모듈 변수에 맡겨 두고 새로 선 화면이 창을 연 채로 그것으로 시작한다(`hasKeptSplit`). 맡긴 것은 다시 받기가 끝나거나 창이 사라지면(다른 화면 · 다시 받은 상세가 나눈 장이 아님) 비우고, 나눈 장이 아니면 창을 열지 않는다. 실패 결과에는 api `code` 를 담는다(`EditFailure.code`).
 * **3.3% 잠금** — 파트타이머 장이고 그 장 기간 계약이 4대보험(건강 · 국민연금 또는 고용 · 산재)에 가입했으면 스위치를 꺼진 채 잠근다(api 저장 400 · 확정 422 `WITHHOLDING_NOT_ALLOWED`). 켜진 채 남은 옛 명세서는 끌 수만 있고(`withholdingToggleDisabled`) 안내가 빨갛게 서며 [확정]이 꺼지고 요약 띠 「상태」 칸에 「3.3% 원천징수를 끄고 임시저장한 뒤 확정해 주세요.」(`confirmBlockOf` — 저장된 값 기준).
 * **근로계약과 고용 형태가 맞지 않는 명세서(`needsSplit`)** — 장 기간에 형태가 섞였는데 아직 나누지 않았거나, 유일한 구간의 형태가 장 형태와 다르다(api 결정 14, 예: 파트 초안 뒤 1일자 정직원 재계약). 위쪽 빨간 띠 「근로계약과 고용 형태가 맞지 않아 확정할 수 없습니다. [출퇴근으로 다시 계산]으로 계약에 맞춰 주세요(고용 형태가 바뀐 달이면 명세서를 나눕니다).」, [확정] 꺼짐과 요약 띠 「상태」 칸의 짧은 안내 「근로계약과 고용 형태가 맞지 않습니다. [출퇴근으로 다시 계산]으로 맞춘 뒤 확정해 주세요.」(api 422 `PAYSLIP_NEEDS_SPLIT` 문장은 확정을 눌렀을 때 그대로). [출퇴근으로 다시 계산] 확인창에 「계약에 맞춰 다시 계산합니다. 고용 형태가 바뀐 달이면 명세서를 나눕니다.」. 성공 토스트는 응답 상세의 같은 달 장 수가 전보다 늘었으면 「고용 형태별로 명세서를 나눴습니다.」, 늘지 않은 needsSplit 장은 「근로계약에 맞게 다시 계산했습니다.」, needsSplit 이 아니던 장은 「출퇴근으로 다시 계산했습니다.」(`recalcToastText`, 2026-12-11 사용자 결정). 상세를 다시 받으면 같은 달 명세서 상자에 새 장이 보인다. 나눈 장인데 같은 달 정보(splitTotals · deductionSplit · siblings)가 빠진 응답은 상세가 `console.error` 로 남긴다.
 * 생성 타입은 api 브랜치(staryu) openapi 로 다시 만들었다. [합계로 나눠 넣기] 본문 · 결과 타입은 생성 오퍼레이션 `PayslipsController_splitDeductions` 에서 꺼낸다.
