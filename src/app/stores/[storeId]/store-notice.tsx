@@ -37,7 +37,7 @@ const EMPTY: StoreNoticeInput = { content: "", startDate: "", endDate: "" };
 
 /**
  * 상세 맨 위 버튼 줄의 맨 앞 버튼 — [공지 등록] · [공지 수정], 고칠 수 없으면 공지가 있을 때만 [공지 보기](spec-store S-STRINF).
- * 고칠 수 없는 때는 폐점 · 소속 BP 미사용(탈퇴) · 수정 권한 없음이다. 막는 것은 api 다.
+ * 고칠 수 없는 때는 폐점 · 소속 BP 미사용(탈퇴) · 수정 권한 없음이다. 화면은 이때 [공지 보기]로 바꿔 보이고, 최종 판단은 api(403 · 409)다.
  * 점포 수정 화면을 거치지 않고 팝업의 [저장]이 바로 저장한다. 점포 등록 · 수정 화면에는 공지 칸이 없다.
  */
 export function StoreNoticeButton({ store, state }: { store: StoreDetail; state: NoticeState | null }) {
@@ -89,10 +89,17 @@ export function StoreNoticeButton({ store, state }: { store: StoreDetail; state:
     setFailure(null);
   };
 
-  /** 결과를 모르거나 그 사이 점포가 바뀌었으면(404 · 409) 화면을 새로 받는다 — 팝업의 입력은 그대로 둔다 */
+  /** 결과를 모르거나 점포가 없어졌으면(404) 화면을 새로 받는다 — 팝업의 입력은 그대로 둔다 */
   const fail = ({ status, message }: ActionFailure) => {
+    // 409 는 그사이 폐점 · BP 미사용이 된 것이라 새로 받으면 이 팝업이 [공지 보기]로 바뀌어 사라진다 — 문구를 토스트로 남긴다
+    if (status === 409) {
+      close();
+      toast(message);
+      router.refresh();
+      return;
+    }
     setFailure(status === undefined ? `${message} 화면을 다시 불러왔으니 처리됐는지 확인한 뒤 다시 시도해 주세요.` : message);
-    if (status === undefined || status === 404 || status === 409) router.refresh();
+    if (status === undefined || status === 404) router.refresh();
   };
 
   const handleSave = () => {
