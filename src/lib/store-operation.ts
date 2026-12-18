@@ -21,7 +21,7 @@ export const BREAK_GROUP_LABEL: Record<BreakGroup, { name: string; days: string 
 
 /** 점포 소개 상한 — 500자, 줄바꿈 보존(api 와 같다) */
 export const INTRODUCTION_MAX = 500;
-/** SNS URL — http(s) 주소 하나(2026-12-16 류제영). 상세에서 링크로 열리므로 javascript: 같은 주소를 막는다. api 는 제어 문자 · 2048자 초과도 막는다(여기선 입력칸 maxLength) */
+/** SNS URL — http(s) 주소 하나(2026-12-16 류제영). 상세에서 링크로 열리므로 javascript: 같은 주소를 막는다. api 는 제어 문자도 막는다 */
 const SNS_URL_PATTERN = /^https?:\/\/\S+$/i;
 export const isSnsUrl = (url: string) => SNS_URL_PATTERN.test(url);
 export const SNS_URL_MAX = 2048;
@@ -207,6 +207,8 @@ export function validateOperation(f: OperationForm): OperationErrors {
     if (crossesMidnight(b) && open.some((day) => !nextDayCovers(b, day, f.hours))) errors[key] = `${name} 브레이크 타임의 끝(익일 ${b.end})이 다음 날 영업시간 밖입니다.`;
   }
   if (f.snsUrl.trim() && !isSnsUrl(f.snsUrl.trim())) errors.snsUrl = "http:// 또는 https://로 시작하는 주소를 입력해 주세요.";
+  // 입력칸 maxLength 로 막으면 붙여 넣은 긴 주소가 말없이 잘려 깨진 링크로 저장된다 — 검사에서 알린다
+  else if (f.snsUrl.trim().length > SNS_URL_MAX) errors.snsUrl = `SNS URL은 ${SNS_URL_MAX}자까지입니다.`;
   if (f.introduction.trim().length > INTRODUCTION_MAX) errors.introduction = `점포 소개는 ${INTRODUCTION_MAX}자까지입니다.`;
   return errors;
 }

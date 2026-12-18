@@ -352,6 +352,8 @@ test("SNS URL — 선택이고 http(s) 주소만 받는다. 앞뒤 공백은 빼
   const message = "http:// 또는 https://로 시작하는 주소를 입력해 주세요.";
   for (const ok of ["", "  ", "https://www.instagram.com/whale", " HTTP://blog.example.com/한글 "]) assert.deepEqual(validateOperation(of(ok)), {});
   for (const bad of ["www.instagram.com/whale", "javascript:alert(1)", "https://", "https://a b"]) assert.equal(validateOperation(of(bad)).snsUrl, message);
+  assert.equal(validateOperation(of(`https://a.kr/${"a".repeat(2048 - 13)}`)).snsUrl, undefined);
+  assert.equal(validateOperation(of(`https://a.kr/${"a".repeat(2048 - 12)}`)).snsUrl, "SNS URL은 2048자까지입니다.");
   assert.equal(toOperationInput(of(" https://a.kr ")).snsUrl, "https://a.kr");
   assert.equal(toOperationInput(of(" ")).snsUrl, null);
 });

@@ -11,7 +11,6 @@ import {
   DAYS,
   DAY_LABEL,
   INTRODUCTION_MAX,
-  SNS_URL_MAX,
   SUB_IMAGE_MAX,
   breakFieldOf,
   copyFirstDayHours,
@@ -295,7 +294,6 @@ export function StoreSnsUrlField({ value, onChange, errors, messageId, disabled 
       <TextField
         type="url"
         value={value}
-        maxLength={SNS_URL_MAX}
         placeholder="예: https://www.instagram.com/계정이름"
         autoComplete="off"
         onChange={(e) => onChange(e.target.value)}
