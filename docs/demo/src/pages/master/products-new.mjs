@@ -3,17 +3,17 @@
 // 오른쪽에 스크롤을 따라오는 입력 진행 · 주문 화면 미리보기를 둔다. 취소 · 저장은 다른 등록 화면처럼 묶음 제목 줄 오른쪽이다(시설물 등록과 같다).
 // render 의 mode: "create"(등록) · "edit"(수정 — ?edit=act|set), sample: "single"(바닐라 크림 콜드브루 입력 중) · "act"(아메리카노 PD000001) · "set"(세트 PD000012),
 // errors: [저장]을 눌러 필수 칸이 걸린 견본(products-new-error.mjs) — 걸린 칸 바로 아래 빨간 문구만, 알럿 · 띠 없음.
-// 근거: PL-10 ~ 15(상품 · 과세 · 새 상품 비활성), PL-20 ~ 22(표준 카테고리 배정), PL-44 ~ 47(옵션 SET · 세트 연결 상품).
-// 목업과 다른 점: 미사용 2단계 카테고리는 고를 수 없다(사용자 지정). 도움말 · 설명 문구와 단계 번호는 두지 않는다(사용자 지정) — 뱃지 표시 도움말 · 대상 점포 안내만 둔다.
+// 근거: PL-10 ~ 15(상품 · 과세 · 새 상품 비활성), PL-20 ~ 22(표준 카테고리 배정), PL-44 ~ 47(옵션 SET · 세트 연결 상품), PL-48(상품 뱃지).
+// 목업과 다른 점: 미사용 2단계 카테고리는 고를 수 없다(사용자 지정). 도움말 · 설명 문구와 단계 번호는 두지 않는다(사용자 지정) — 상품 뱃지 도움말 · 대상 점포 안내만 둔다.
 // 2026-12-09 기초정보 회의: 노출 순서 칸을 없앴다(카테고리 정보 관리의 배정 상품 순서로 정한다).
-// 2026-12-15 사용자 지정: 「마케팅 표시」 · 「온도」를 「뱃지 표시」 한 칸으로 합쳤다. 값은 공통코드가 아니라 상품 뱃지 관리(product-badges)에서 BP 가 등록한
-// 활성 뱃지이고, 분류(마케팅 · 속성)마다 한 줄에 그 뱃지 색으로 보인다. 비활성 뱃지는 새로 고를 수 없고 이미 단 것만 남는다. 판매 점포는 「대상 점포」로 — 기본은 전체, 고르면 고른 점포에만 보인다.
+// 2026-12-15 사용자 지정: 「마케팅 표시」 · 「온도」를 「상품 뱃지」(2026-12-16 이름 확정, 전 「뱃지 표시」) 한 칸으로 합쳤다. 값은 공통코드가 아니라 상품 뱃지 관리(product-badges)에서 BP 가 등록한
+// 활성 뱃지이고, 등록한 순서로 한 줄에 그 뱃지 색으로 보인다(분류는 2026-12-16 사용자 지정으로 없앴다). 상품 하나에 최대 3개 - 다 고르면 나머지는 흐린 채 금지 커서로 막고, 누르면 토스트로 알린다. 비활성 뱃지는 새로 고를 수 없고 이미 단 것만 남는다. 판매 점포는 「대상 점포」로 — 기본은 전체, 고르면 고른 점포에만 보인다.
 import * as ui from "../../ui.mjs";
 import * as f from "../../biz-form.mjs";
 import * as c from "../../config-parts.mjs";
 import { erpHeader, STORES, link } from "../../site.mjs";
 import { infoTip } from "../../staff-parts.mjs";
-import { CATEGORIES, PRODUCTS, categoriesOf, href, productOf, thumb, OPTION_PRODUCTS, PRODUCT_OPTIONS, SET_OPTIONS, optionOf, BADGES, BADGE_CLASSES, PRODUCT_BADGES, badgeStyle } from "../../master-parts.mjs";
+import { CATEGORIES, PRODUCTS, categoriesOf, href, productOf, thumb, OPTION_PRODUCTS, PRODUCT_OPTIONS, SET_OPTIONS, optionOf, BADGES, BADGE_MAX, PRODUCT_BADGES, badgeStyle } from "../../master-parts.mjs";
 
 // 옵션 상품(옵션 상품 관리의 예시와 같다) [이름, 코드, 추가 가격]
 // 넷째 값은 활성 여부 — 비활성 옵션은 자동완성 후보에서 빼고(새로 고를 수 없다), 이미 고른 줄의 값 찾기에는 그대로 쓴다
@@ -50,7 +50,7 @@ const SAMPLES = {
     ],
     links: [],
   },
-  // 저장을 눌러 걸린 견본 — 2단계를 안 고른 카테고리 · 빈 표준가격 · 빈 설명 · 이름 없는 옵션 묶음
+  // 저장을 눌러 걸린 견본 — 2단계를 안 고른 카테고리 · 빈 표준가격 · 이름 없는 옵션 묶음
   error: {
     type: "single",
     name: "바닐라 크림 콜드브루",
@@ -211,17 +211,16 @@ const fold = (title, hint, body, { attr = "", inner = "" } = {}) =>
   `<span class="h-[11px] w-px shrink-0 bg-[#d9d9d9]"></span><span class="min-w-0 truncate text-[13px] text-erp-label"${inner}>${hint}</span>` +
   `<span class="ml-auto shrink-0 text-[13px] font-medium text-erp-label group-open/fold:hidden">펼치기</span><span class="ml-auto hidden shrink-0 text-[13px] font-medium text-erp-label group-open/fold:inline">접기</span>${chevron}</summary>` +
   `<div class="mt-[10px] flex flex-col gap-[18px] rounded-[2px] border border-erp-panel-line bg-white px-[16px] py-[20px]">${body}</div></details>`;
-// 뱃지 고르기 버튼 — 늘 그 뱃지 색(글자 · 테두리 · 옅은 바탕)이고, 고르지 않으면 흐리게(40%), 고르면 또렷하게 앞에 체크를 붙인다(2026-12-15 사용자 지정)
+// 뱃지 고르기 버튼 - 바탕 · 테두리는 그 뱃지 색, 글자는 흰색이고, 고르지 않으면 흐리게(40%), 고르면 또렷하게 앞에 체크를 붙인다(2026-12-15 사용자 지정)
 const CHECK = `<svg viewBox="0 0 12 12" aria-hidden="true" class="hidden size-[11px] shrink-0 group-aria-pressed:block"><path d="M2.5 6.2l2.3 2.3 4.7-4.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const badgePick = ([code, , name, color, on], picked) =>
-  `<button type="button" aria-pressed="${picked}" data-badge="${code}" data-name="${name}" data-color="${color}"${on ? "" : ' title="비활성 뱃지 - 새로 고를 수 없습니다"'} class="group inline-flex h-[28px] items-center gap-[4px] rounded-full border px-[12px] text-[13px] font-semibold opacity-40 transition-opacity duration-150 ease-out hover:opacity-75 aria-pressed:opacity-100" style="${badgeStyle(color)}">${CHECK}${name}${on ? "" : ' <span class="text-[12px] font-normal">(비활성)</span>'}</button>`;
-// 분류마다 한 줄 — 활성 뱃지와, 비활성이어도 이미 단 뱃지
-const badgeRows = (picked) =>
-  BADGE_CLASSES.map(([cls, t]) => {
-    const list = BADGES.filter((b) => b[1] === cls && (b[4] || picked.includes(b[0])));
-    const btns = list.length ? list.map((b) => badgePick(b, picked.includes(b[0]))).join("") : `<span class="flex h-[30px] items-center text-[13px] text-erp-muted">등록된 활성 뱃지가 없습니다.</span>`;
-    return `<div class="flex items-start gap-[12px]"><span class="flex h-[30px] w-[44px] shrink-0 items-center text-[13px] font-medium text-erp-label">${t}</span><div data-pick-many class="flex flex-wrap gap-[6px]">${btns}</div></div>`;
-  }).join("");
+const badgePick = ([code, name, color, on], picked, full) =>
+  `<button type="button" aria-pressed="${picked}" data-badge="${code}" data-name="${name}" data-color="${color}"${on ? "" : ' title="비활성 뱃지 - 새로 고를 수 없습니다"'}${full && !picked ? ' aria-disabled="true"' : ""} class="group inline-flex h-[28px] items-center gap-[4px] rounded-full border px-[12px] text-[13px] font-semibold opacity-40 transition-opacity duration-150 ease-out hover:opacity-75 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-pressed:opacity-100" style="${badgeStyle(color)}">${CHECK}${name}${on ? "" : ' <span class="text-[12px] font-normal">(비활성)</span>'}</button>`;
+// 등록한 순서로 — 활성 뱃지와, 비활성이어도 이미 단 뱃지
+const badgeRow = (picked) => {
+  const list = BADGES.filter((b) => b[3] || picked.includes(b[0]));
+  const btns = list.length ? list.map((b) => badgePick(b, picked.includes(b[0]), picked.length >= BADGE_MAX)).join("") : `<span class="flex h-[30px] items-center text-[13px] text-erp-muted">등록된 활성 뱃지가 없습니다.</span>`;
+  return `<div data-pick-many role="group" aria-label="상품 뱃지 · 최대 ${BADGE_MAX}개" class="flex flex-wrap gap-[6px]">${btns}</div>`;
+};
 // 상품 종류 카드(라디오)
 const typeCard = (type, t, on) =>
   `<button type="button" role="radio" aria-checked="${on}" data-type="${type}" class="group flex h-[56px] items-center gap-[10px] rounded-[4px] border border-erp-panel-line bg-white px-[18px] text-left transition-colors duration-150 ease-out hover:border-erp-brand aria-checked:border-erp-brand aria-checked:bg-erp-thead-bg"><span class="grid size-[20px] shrink-0 place-items-center rounded-full border border-erp-field-line bg-white group-aria-checked:border-erp-brand"><span class="size-[8px] rounded-full bg-erp-brand opacity-0 transition-opacity duration-150 group-aria-checked:opacity-100"></span></span><b class="text-[16px] font-semibold text-erp-ink">${t}</b></button>`;
@@ -245,7 +244,7 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
   // ① 상품 종류
   const kind = section("pf-s1", "상품 종류", `<div role="radiogroup" aria-label="상품 종류" class="grid grid-cols-2 gap-[12px]">${typeCard("single", "단일 상품", !isSet)}${typeCard("set", "세트 상품", isSet)}</div>`);
 
-  // ② 기본 정보 - 필수 셋(상품명 · 표준가격 · 설명)과 카테고리 · 과세 구분, 나머지는 「더 입력하기」에 접는다.
+  // ② 기본 정보 - 필수 둘(상품명 · 표준가격)과 카테고리 · 과세 구분 · 상품소개(선택, 최대 50자 - 2026-12-16 사용자 지정, 전 「설명」 필수 200자), 나머지는 「더 입력하기」에 접는다.
   //   표준 카테고리는 필수가 아니다 - 비워도 저장된다. 1단계만 고르고 2단계를 비운 채면 막는다(2026-12-10 회의)
   const [c1, c2] = s.cat;
   const catErr = errors ? (c1 ? "카테고리 2단계를 선택해 주세요." : "카테고리를 선택해 주세요.") : "";
@@ -281,20 +280,20 @@ export const render = ({ A, R }, { mode = "create", sample = "single", errors = 
       fieldBox(label(f.req("과세 구분")) + c.radios("pf-tax", ["과세", "면세", "비과세"], 0).replace('role="radiogroup"', 'role="radiogroup" aria-label="과세 구분"')) +
       `</div>` +
       fieldBox(
-        label(f.req("설명"), counter("pf-desc", s.desc, 200)) +
-          ui.textarea({ id: "pf-desc", rows: 3, maxlength: 200, placeholder: "설명", "aria-label": "설명", value: s.desc, "data-req": "설명을 입력해 주세요." }) +
-          ERR("설명을 입력해 주세요.", errors && !s.desc),
+        label("상품소개", counter("pf-desc", s.desc, 50)) +
+          ui.textarea({ id: "pf-desc", rows: 3, maxlength: 50, placeholder: "상품소개", "aria-label": "상품소개", value: s.desc }),
       ) +
       fold(
         "더 입력하기",
-        "이미지 · 뱃지 표시 · 다국어 이름",
+        "이미지 · 상품 뱃지 · 다국어 이름",
         fieldBox(label("목록 이미지") + `<div class="flex items-end gap-[12px]">${thumb(80)}${ui.button("이미지 올리기", { variant: "soft" })}</div>`) +
           fieldBox(
             label(
-              "뱃지 표시",
-              infoTip("뱃지 표시", "고른 뱃지는 주문 화면의 상품 이미지 또는 상품명에 그 색으로 보입니다.\n뱃지는 상품 뱃지 관리에서 등록합니다.") +
+              "상품 뱃지",
+              infoTip("상품 뱃지", "최대 3개(이미 단 비활성 뱃지 포함)까지 고를 수 있습니다.\n고른 뱃지는 주문 화면의 상품 이미지 또는 상품명에 그 색으로 보입니다.\n뱃지는 상품 뱃지 관리에서 등록합니다.") +
+                `<span data-badge-n class="text-[13px] font-normal text-erp-muted">${(s.badges ?? []).length} / ${BADGE_MAX}</span>` +
                 `<a class="ml-auto text-[13px] font-normal text-erp-link hover:underline" href="${href(R, "product-badges.html")}">상품 뱃지 관리 ›</a>`,
-            ) + `<div class="flex flex-col gap-[8px]">${badgeRows(s.badges ?? [])}</div>`,
+            ) + badgeRow(s.badges ?? []),
           ) +
           fieldBox(
             label("다국어 이름") +
@@ -442,7 +441,7 @@ const SCRIPT = String.raw`<script>
       '<div class="' + COLS + ' border-b border-erp-divider pb-[8px] text-[13px] font-medium text-erp-label"><span>옵션 이름</span><span>추가 가격</span><span>수량</span><span class="text-center">기본 선택</span><span class="text-center">사용</span><span></span></div>' +
       '<div data-opts class="flex flex-col gap-[8px]">' + (s.opts && s.opts.length ? s.opts : [{}]).map(optRow).join("") + "</div>" +
       '<div data-fav class="flex flex-wrap items-center gap-[6px]"></div>' +
-      "<div>" + rb("+ 옵션 직접 추가", "data-opt-add") + "</div></div>";
+      "<div>" + rb("+ 옵션 직접 추가", "data-opt-add") + '</div><p data-opts-err role="alert" class="-mt-[4px] text-[13px] leading-[1.5] text-erp-off" hidden>필수 묶음에는 옵션을 1개 이상 넣어 주세요.</p></div>';
   }
   const refreshFav = (card) => ($("[data-fav]", card).innerHTML = favChips(card));
 
@@ -627,6 +626,12 @@ const SCRIPT = String.raw`<script>
   }
 
   // ---------- 누르는 동작 ----------
+  // 뱃지를 다 골랐으면 나머지를 잠근다
+  function syncBadges() {
+    const all = $$("[data-pick-many] button"), n = all.filter((b) => b.getAttribute("aria-pressed") === "true").length;
+    $("[data-badge-n]").textContent = n + " / ${BADGE_MAX}";
+    all.forEach((b) => (n >= ${BADGE_MAX} && b.getAttribute("aria-pressed") !== "true" ? b.setAttribute("aria-disabled", "true") : b.removeAttribute("aria-disabled")));
+  }
   document.addEventListener("click", (e) => {
     const t = e.target;
     let x;
@@ -640,7 +645,8 @@ const SCRIPT = String.raw`<script>
     if ((x = t.closest("[data-pick-many] button"))) {
       // 비활성 뱃지는 이미 단 것을 뺄 수만 있다 — 다시 고르지 못한다
       if (x.getAttribute("aria-pressed") !== "true" && x.title) { toast("비활성 뱃지는 새로 고를 수 없습니다. 상품 뱃지 관리에서 활성으로 바꿔 주세요."); return; }
-      x.setAttribute("aria-pressed", x.getAttribute("aria-pressed") !== "true"); update(); return;
+      if (x.getAttribute("aria-disabled") === "true") { toast("상품 뱃지는 ${BADGE_MAX}개까지 고를 수 있습니다."); return; }
+      x.setAttribute("aria-pressed", x.getAttribute("aria-pressed") !== "true"); syncBadges(); update(); return;
     }
     if ((x = t.closest("[data-set-add]"))) { const card = addSet(cur, {}); drawTabs(); $("[data-set-name]", card).focus(); update(); return; }
     if ((x = t.closest("[data-set-del]"))) { const b = x.closest("[data-bundle]"); x.closest("[data-set]").remove(); syncBundle(b); drawTabs(); update(); return; }
@@ -682,8 +688,8 @@ const SCRIPT = String.raw`<script>
   // 1단계만 고르고 2단계를 비운 채면 꼬리표가 있어도 막는다 — 넣으려던 카테고리가 말없이 빠지지 않게(리뷰 반영)
   const half = () => !!$("#pf-c1").value && !picked();
   const catDone = () => !half() && (chips().length > 0 || picked());
-  // 카테고리는 필수가 아니다 - 필수 셋만 센다(2026-12-10 회의)
-  const reqDone = () => [!!$("#pf-name").value.trim(), !!$("#pf-price").value.trim(), !!$("#pf-desc").value.trim()].filter(Boolean).length;
+  // 카테고리는 필수가 아니다 - 필수 둘만 센다(2026-12-10 회의)
+  const reqDone = () => [!!$("#pf-name").value.trim(), !!$("#pf-price").value.trim()].filter(Boolean).length;
   function readSets(b) {
     return b ? $$("[data-set]", b).map((card) => ({
       name: $("[data-set-name]", card).value.trim(),
@@ -763,19 +769,24 @@ const SCRIPT = String.raw`<script>
     const stores = $$("[data-spick-list] > [data-code]").length;
     const rows = [
       ["#pf-s1", "상품 종류", OK, isSet() ? "세트 상품" : "단일 상품"],
-      ["#pf-s2", "기본 정보", done === 3 && !half() ? OK : BAD, done === 3 && !half() ? "완료" : "필수 " + done + " / 3"],
+      ["#pf-s2", "기본 정보", done === 2 && !half() ? OK : BAD, done === 2 && !half() ? "완료" : "필수 " + done + " / 2"],
     ];
     if (isSet()) rows.push(["#pf-s3", "세트 구성", links ? OK : BAD, links ? "상품 " + links + "개" : "1개 이상 필요"]);
     rows.push(["#pf-s4", "옵션", sets ? OK : MUTED, sets ? "묶음 " + sets + " · 옵션 " + opts : "없음 (선택)"]);
     rows.push(["#pf-s5", "대상 점포", stores ? OK : MUTED, stores ? stores + "개점" : "전체"]);
     $("[data-store-hint]").textContent = stores ? stores + "개점에만 보임" : "전체 점포";
     $("[data-check]").innerHTML = rows.map((r) => '<li><a href="' + r[0] + '" class="flex h-[38px] items-center gap-[10px] text-[14px] text-erp-ink hover:underline">' + r[1] + '<span class="' + r[2] + '">' + r[3] + "</span></a></li>").join("");
-    const need = isSet() ? 4 : 3, got = done + (isSet() && links ? 1 : 0);
+    const need = isSet() ? 3 : 2, got = done + (isSet() && links ? 1 : 0);
     $("[data-progress]").textContent = "필수 " + got + " / " + need;
   }
   let raf = 0;
   function update() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { drawCheck(); drawPreview(); drawTabs(); }); }
   new MutationObserver(update).observe($("[data-spick-list]"), { childList: true });
+
+  // 고를 것이 없는 필수 묶음(PL-12) - 옵션을 넣거나 「필수」를 끄면 문구를 내린다
+  const noOpts = (card) => $("[data-rule-req]", card).checked && !$$("[data-opt-name]", card).some((i) => i.value.trim());
+  const hideOptsErr = () => $$("[data-set]").forEach((card) => { if (!noOpts(card)) $("[data-opts-err]", card).hidden = true; });
+  ["input", "change", "click"].forEach((type) => document.addEventListener(type, () => setTimeout(hideOptsErr, 0)));
 
   // ---------- 저장 — 빠진 칸 바로 아래 빨간 문구, 첫 칸으로 옮긴다 ----------
   function valid() {
@@ -789,13 +800,14 @@ const SCRIPT = String.raw`<script>
     if (half()) bad($("#pf-c2"), "카테고리 2단계를 선택해 주세요.");
     else if (picked()) addCat(true);
     if (!$("#pf-price").value.trim()) bad($("#pf-price"), "표준가격을 입력해 주세요.");
-    if (!$("#pf-desc").value.trim()) bad($("#pf-desc"), "설명을 입력해 주세요.");
     if (isSet() && !$$("[data-link]").length) { $("[data-links-err]").hidden = false; if (!first) first = $("[data-ac=link] input"); }
     $$("[data-set]").forEach((card) => {
       const nm = $("[data-set-name]", card);
-      if (nm.value.trim()) return;
-      $("[data-set-err]", card).hidden = false;
-      if (!first) { first = nm; const bd = card.closest("[data-bundle]"); if (bd.hidden) { cur = bd.dataset.bundle; drawTabs(); } }
+      const named = !!nm.value.trim(), empty = noOpts(card);
+      $("[data-opts-err]", card).hidden = !empty;
+      if (named && !empty) return;
+      if (!named) $("[data-set-err]", card).hidden = false;
+      if (!first) { first = named ? $("[data-opt-add]", card) : nm; const bd = card.closest("[data-bundle]"); if (bd.hidden) { cur = bd.dataset.bundle; drawTabs(); } }
     });
     if (first) { first.scrollIntoView({ block: "center", behavior: "smooth" }); first.focus({ preventScroll: true }); }
     return !first;

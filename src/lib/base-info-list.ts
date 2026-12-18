@@ -1,4 +1,4 @@
-// 기초정보관리 목록(옵션 상품 · 상품 뱃지)이 함께 쓰는 URL 쿼리 조각 - 검색어 · 상태 · 쪽 · 한 쪽 건수. 화면 상태는 URL 에만 둔다.
+// 기초정보관리 목록(상품 정보 · 옵션 상품 · 상품 뱃지)이 함께 쓰는 URL 쿼리 조각 - 검색어 · 상태 · 쪽 · 한 쪽 건수. 화면 상태는 URL 에만 둔다.
 // 기본값은 URL 에서 빼고, 이상한 값은 오류 없이 그 칸만 기본값으로 돌린다(시설물 목록 facility-list-query.ts 와 같은 규칙).
 // node --test 가 이 파일을 직접 읽으므로 next/* 를 import 하지 않는다.
 
@@ -61,7 +61,7 @@ export function parseBaseInfoQuery(raw: RawSearch): BaseInfoListQuery {
 /** 검색어 정리 - 앞뒤 공백을 떼고 api 한도로 자른다 */
 export const keywordOf = (value: string) => value.trim().slice(0, KEYWORD_MAX).trim();
 
-/** 화면 주소에 싣는다 - 기본값은 뺀다. 화면마다 다른 조건(분류 · 즐겨찾기만 등)은 extra 로 */
+/** 화면 주소에 싣는다 - 기본값은 뺀다. 화면마다 다른 조건(즐겨찾기만 등)은 extra 로 */
 export function baseInfoHref(path: string, q: BaseInfoListQuery, extra: Record<string, string | undefined> = {}): string {
   const params = new URLSearchParams();
   if (q.keyword) params.set("keyword", q.keyword);

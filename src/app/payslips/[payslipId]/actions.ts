@@ -1,7 +1,7 @@
 "use server";
 
 import { ApiError, authHeaders, expiredFailureOf, request } from "@/lib/api";
-import type { PayslipAdditionalItem, PayslipBonusTypes, PayslipPrevious, SavePayslipBody } from "@/lib/payslips";
+import type { PayslipAdditionalItem, PayslipBonusTypes, PayslipDetail, PayslipPrevious, SavePayslipBody, SplitPayslipDeductionsBody, SplitPayslipDeductionsResponse } from "@/lib/payslips";
 
 // 급여명세서 검토 화면의 임시저장 · 지난 명세서 불러오기 · 추가 공제 항목(WHALEERP-228), 확정 · 확정 취소(WHALEERP-230), 발송 · 재발송(WHALEERP-231 · 237), 상여 종류 조회(WHALEERP-796).
 // 메뉴 권한(급여명세서 관리 수정) · 관리 범위 · 가림 · 상태 · 동시 저장(updatedAt)은 api 가 본다. server action 은 공개
@@ -55,11 +55,12 @@ export async function savePayslip(payslipId: number, body: SavePayslipBody): Pro
 }
 
 /** 출퇴근으로 다시 계산 — 기본급 · 주휴수당 · 연장근로수당을 지금 출퇴근 기록으로 다시 채우고 고친 값은 버린다(WHALEERP-227). */
-export async function recalculatePayslip(payslipId: number, updatedAt: string): Promise<Result> {
+export async function recalculatePayslip(payslipId: number, updatedAt: string): Promise<Result<{ siblingCount: number }>> {
   if (!validId(payslipId)) return NOT_FOUND;
   try {
-    await request(`/payslips/${payslipId}/recalculate`, await send("POST", { updatedAt }));
-    return { ok: true };
+    // 응답은 다시 계산한 상세 — 같은 달 장 수로 나눴는지 가른다(WHALEERP-821, 나누지 않은 장은 0)
+    const detail = await request<PayslipDetail>(`/payslips/${payslipId}/recalculate`, await send("POST", { updatedAt }));
+    return { ok: true, siblingCount: detail?.siblings?.length ?? 0 };
   } catch (error) {
     return failureOf(error, "다시 계산");
   }
@@ -138,5 +139,23 @@ export async function getBonusTypes(payslipId: number): Promise<Result<{ bonusTy
     return { ok: true, bonusTypes };
   } catch (error) {
     return failureOf(error, "상여 종류 조회");
+  }
+}
+
+/**
+ * [합계로 나눠 넣기](WHALEERP-821) — 같은 달 나눈 장들의 공제를 그달 합계로 과세 지급액 비율에 맞춰 나눈다. dryRun 이면 저장하지 않고 나눈 결과만
+ * (창의 미리 보기), 아니면 모든 장을 한 번에 저장한다. 나누기 셈은 api 만 한다. 실패 문장(409 확정 장 있음 · 목록 바뀜 · 동시 저장, 422 등)은 그대로 보인다.
+ */
+export async function splitPayslipDeductions(
+  payslipId: number,
+  body: SplitPayslipDeductionsBody,
+): Promise<Result<{ result: SplitPayslipDeductionsResponse }>> {
+  if (!validId(payslipId)) return NOT_FOUND;
+  const what = body.dryRun ? "나눠 넣기 미리 보기" : "나눠 넣기";
+  try {
+    const result = await request<SplitPayslipDeductionsResponse>(`/payslips/${payslipId}/split-deductions`, await send("POST", body));
+    return { ok: true, result };
+  } catch (error) {
+    return failureOf(error, what);
   }
 }

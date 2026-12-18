@@ -5,12 +5,12 @@ import { labelOf, type EnumValue } from "@/lib/enums";
 import type { PayslipListItem } from "@/lib/payslips";
 import { rowNumber } from "../staff-members/staff-row";
 import { CellView } from "../staff-members/staff-table";
-import { MASKED_TEXT, REVIEW_PENDING_TEXT, STATUS_STYLE, attendanceCell, periodText, sentDateText } from "./payslip-row";
+import { MASKED_TEXT, REVIEW_PENDING_TEXT, STATUS_STYLE, attendanceCell, continuesPrevious, periodText, sentDateText } from "./payslip-row";
 import { StoreNameWithType } from "@/components/site/store-type-tag";
 
 const DASH = "-";
 
-type Row = { no: number; payslip: PayslipListItem };
+type Row = { no: number; payslip: PayslipListItem; /** 앞 줄과 같은 직원의 같은 달 나눈 장(WHALEERP-821) */ continued: boolean };
 
 /** 명세서 줄의 칸. 가린 줄은 「-」. */
 const shown = (render: (payslip: PayslipListItem) => ReactNode) => (r: Row) => (r.payslip.isMasked ? DASH : render(r.payslip));
@@ -43,7 +43,7 @@ export function PayslipTable({
   /** 상세 링크에 탭 BP 를 붙인다(목록 화면의 screenPath, WHALEERP-637) — listSearch 는 쿼리 문자열이라 BP 와 상관없다 */
   at?: (path: string) => string;
 }) {
-  const rows: Row[] = items.map((payslip, i) => ({ no: rowNumber(total, page, pageSize, i), payslip }));
+  const rows: Row[] = items.map((payslip, i) => ({ no: rowNumber(total, page, pageSize, i), payslip, continued: continuesPrevious(items[i - 1], payslip) }));
   // 1260 창 기준 열 폭 — 내용이 정해진 열은 가장 긴 값에 맞춘 고정 폭이고 근무지가 남는 폭을 갖는다(2026-11-18 사용자 지정 · 1260 작업)
   const columns: Column<Row>[] = [
     { header: "순번", width: "w-[60px]", cell: (r) => r.no },
@@ -53,11 +53,12 @@ export function PayslipTable({
       // 「본사에 정보제공 미동의」(157px)가 한 줄에 든다
       header: "직원명",
       width: "w-[170px]",
-      cell: ({ payslip }) =>
+      // 고용 형태가 바뀌어 나눈 같은 달 장은 api 가 기간 순으로 붙여 준다 — 두 번째 줄부터 직원명을 회색(erp-label 토큰)으로 낮춰 한 직원의 묶음으로 보인다(WHALEERP-821)
+      cell: ({ payslip, continued }) =>
         payslip.isMasked || payslip.payslipId === null ? (
           <span className="text-erp-muted">{MASKED_TEXT}</span>
         ) : (
-          <Link href={at(`/payslips/${payslip.payslipId}${listSearch}`)} className="text-erp-link hover:underline">
+          <Link href={at(`/payslips/${payslip.payslipId}${listSearch}`)} className={`hover:underline ${continued ? "text-erp-label" : "text-erp-link"}`}>
             {payslip.staffName}
           </Link>
         ),

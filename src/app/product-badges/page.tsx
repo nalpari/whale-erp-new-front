@@ -1,6 +1,6 @@
 import { redirect, unstable_rethrow } from "next/navigation";
 import { NoticeBand, PageBar } from "@/components/common";
-import { bpHref, deniedMessageOf, getEnum } from "@/lib/api";
+import { bpHref, deniedMessageOf } from "@/lib/api";
 import { lastPageOf, type RawSearch } from "@/lib/base-info-list";
 import { getProductBadges } from "@/lib/product-badges";
 import { DEFAULT_QUERY, isUnfiltered, parseProductBadgesQuery, productBadgesApiSearch, productBadgesHref } from "./product-badges-query";
@@ -11,22 +11,15 @@ import { ProductBadgesView } from "./product-badges-view";
 export default async function ProductBadgesPage({ searchParams }: { searchParams: Promise<RawSearch> }) {
   const query = parseProductBadgesQuery(await searchParams);
   const search = productBadgesApiSearch(query);
-  const [listed, badgeClasses] = await Promise.all([
+  const listed =
     search === null
       ? { items: [], total: 0 }
-      : getProductBadges(search).catch((e: unknown) => {
+      : await getProductBadges(search).catch((e: unknown) => {
           // api 의 거절(400 · 403 · 404 - deniedMessageOf)은 오류 화면이 아니라 그 문장으로 보인다
           const notice = deniedMessageOf(e);
           if (notice === null) throw e;
           return { notice };
-        }),
-    // 분류 이름은 api 가 준다. 받지 못하면 값 그대로 보인다(labelOf)
-    getEnum("ProductBadgeClass").catch((error: unknown) => {
-      unstable_rethrow(error);
-      console.error("상품 뱃지: GET /enums/ProductBadgeClass 를 받지 못했습니다", error);
-      return [];
-    }),
-  ]);
+        });
   if ("notice" in listed)
     return (
       <>
@@ -55,6 +48,6 @@ export default async function ProductBadgesPage({ searchParams }: { searchParams
         })));
 
   return (
-    <ProductBadgesView query={query} items={items} total={total} badgeClasses={badgeClasses} empty={noneAtAll ? "등록된 상품 뱃지가 없습니다." : "조건에 맞는 상품 뱃지가 없습니다."} />
+    <ProductBadgesView query={query} items={items} total={total} empty={noneAtAll ? "등록된 상품 뱃지가 없습니다." : "조건에 맞는 상품 뱃지가 없습니다."} />
   );
 }

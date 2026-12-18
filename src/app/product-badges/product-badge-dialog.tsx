@@ -1,27 +1,25 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Button, ConfirmDialog, FailedBand, FieldMessage, Radio, TextField, useAction, useToast } from "@/components/common";
+import { Button, ConfirmDialog, FailedBand, FieldMessage, TextField, useAction, useToast } from "@/components/common";
 import { ActiveToggle, DeleteButton, FieldBox, focusOnOpen, InfoBox, saveFailedText, unknownResult, useDetail, useRefreshOnClose } from "@/components/base-info/parts";
 import { WideDialog } from "@/components/site/wide-dialog";
 import { BADGE_PALETTE, isLightColor } from "@/lib/badge-colors";
-import { labelOf, type EnumValue } from "@/lib/enums";
 import { formatDate, wasUpdated } from "@/lib/format";
-import type { ProductBadgeClass, ProductBadgeDetail } from "@/lib/product-badges";
+import type { ProductBadgeDetail } from "@/lib/product-badges";
 import { createProductBadgeAction, deleteProductBadgeAction, updateProductBadgeAction } from "./actions";
 import { BadgePill } from "./badge-pill";
 import { ColorPalette } from "./color-palette";
-import { BADGE_CLASSES, isNameTaken, NAME_MAX } from "./product-badges-query";
+import { isNameTaken, NAME_MAX } from "./product-badges-query";
 
 type Props = {
   open: boolean;
-  badgeClasses: EnumValue[];
   canUpdate: boolean;
   canDelete: boolean;
   onClose: () => void;
 };
 
-type BadgeInput = { badgeClass: ProductBadgeClass; name: string; color: string; isActive: boolean };
+type BadgeInput = { name: string; color: string; isActive: boolean };
 
 /** 등록(0) · 수정 팝업. 수정은 열 때 상세를 받는다 */
 export function ProductBadgeDialog({ productBadgeId, ...props }: Props & { productBadgeId: number }) {
@@ -34,12 +32,12 @@ function EditDialog({ productBadgeId, ...props }: Props & { productBadgeId: numb
 }
 
 /**
- * 명칭은 분류가 달라도 BP 안에서 겹치지 않는다 - 판정은 api 가 하고(409), 문구를 명칭 칸 아래에 보인다.
+ * 명칭은 BP 안에서 겹치지 않는다 - 판정은 api 가 하고(409), 문구를 명칭 칸 아래에 보인다.
  * 수정은 상세의 updatedAt 을 함께 보낸다. 다른 관리자가 먼저 고친 409 는 위 띠로 알린다.
  * 수정 권한이 없으면 칸을 읽기 전용으로 두고 [저장] 없이 [닫기]를 둔다. [삭제]는 삭제 권한을 따로 본다.
  * detail - 등록이면 없고(undefined), 수정에서 아직 받는 중이면 null 이다. 받는 동안에도 같은 창을 둔다 - 창을 바꿔 끼우면 닫을 때 포커스가 연 버튼으로 돌아가지 않는다.
  */
-function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail, loadFailed, gone }: Props & { detail: ProductBadgeDetail | null | undefined; loadFailed?: string | null; gone?: boolean }) {
+function BadgeDialog({ open, canUpdate, canDelete, onClose, detail, loadFailed, gone }: Props & { detail: ProductBadgeDetail | null | undefined; loadFailed?: string | null; gone?: boolean }) {
   const id = useId();
   const toast = useToast();
   const { markStale, close } = useRefreshOnClose(onClose, gone);
@@ -50,6 +48,8 @@ function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // 팝업을 연 뒤 상품에 쓰여 지울 수 없게 됐다(삭제 409) - 다시 누르지 않게 막는다
+  const [refused, setRefused] = useState(false);
 
   const isNew = detail === undefined;
   const readOnly = !canUpdate;
@@ -79,6 +79,7 @@ function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail
     setConfirming(false);
     if (!result.ok) {
       markStale(result);
+      setRefused(result.status === 409);
       return setFailed(result.message);
     }
     toast(`「${detail.name}」 뱃지를 삭제했습니다.`);
@@ -97,7 +98,7 @@ function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail
             {detail && canDelete && (
               <DeleteButton
                 disabled={busy}
-                blockedReason={detail.isDeletable ? undefined : "뱃지를 단 상품이 있어 삭제할 수 없습니다. 비활성으로 바꿔 주세요."}
+                blockedReason={detail.isDeletable && !refused ? undefined : "뱃지를 단 상품이 있어 삭제할 수 없습니다. 비활성으로 바꿔 주세요."}
                 onClick={() => setConfirming(true)}
               />
             )}
@@ -120,7 +121,6 @@ function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail
             <BadgeForm
               id={id}
               detail={detail}
-              badgeClasses={badgeClasses}
               readOnly={readOnly}
               nameError={nameError}
               onNameError={setNameError}
@@ -144,7 +144,6 @@ function BadgeDialog({ open, badgeClasses, canUpdate, canDelete, onClose, detail
 function BadgeForm({
   id,
   detail,
-  badgeClasses,
   readOnly,
   nameError,
   onNameError,
@@ -153,14 +152,12 @@ function BadgeForm({
 }: {
   id: string;
   detail?: ProductBadgeDetail;
-  badgeClasses: EnumValue[];
   readOnly: boolean;
   nameError: string;
   onNameError: (message: string) => void;
   onNameChange: () => void;
   onSubmit: (input: BadgeInput) => void;
 }) {
-  const [badgeClass, setBadgeClass] = useState<ProductBadgeClass>(detail?.badgeClass ?? "MARKETING");
   const [name, setName] = useState(detail?.name ?? "");
   const [cell, setCell] = useState(detail ? BADGE_PALETTE.indexOf(detail.color) : -1);
   const [isActive, setIsActive] = useState(detail?.isActive ?? true);
@@ -174,7 +171,7 @@ function BadgeForm({
     setColorError(color ? "" : "색상을 선택해 주세요.");
     if (!trimmed) return document.getElementById(`${id}-name`)?.focus();
     if (!color) return document.querySelector<HTMLElement>(`[id="${id}"] [data-palette] button`)?.focus();
-    onSubmit({ badgeClass, name: trimmed, color, isActive });
+    onSubmit({ name: trimmed, color, isActive });
   };
 
   return (
@@ -196,14 +193,6 @@ function BadgeForm({
         />
       )}
       <div className="flex gap-[18px]">
-        <FieldBox label="분류" required>
-          <div role="radiogroup" aria-label="분류" className="flex h-[34px] items-center gap-[24px]">
-            {BADGE_CLASSES.map((c) => (
-              <Radio key={c} name={`${id}-class`} label={labelOf(badgeClasses, c)} value={c} checked={badgeClass === c} disabled={readOnly} onChange={() => setBadgeClass(c)} />
-            ))}
-          </div>
-          <p className="text-[13px] leading-[1.5] text-erp-label">마케팅은 NEW · BEST 처럼 파는 쪽이 붙이는 표시, 속성은 HOT · ICED 처럼 상품의 성질입니다.</p>
-        </FieldBox>
         <FieldBox
           id={`${id}-name`}
           label="명칭"
@@ -218,7 +207,7 @@ function BadgeForm({
             id={`${id}-name`}
             ref={focusOnOpen}
             maxLength={NAME_MAX}
-            placeholder="예: NEW, HOT"
+            placeholder="예: NEW, 추천"
             autoComplete="off"
             value={name}
             readOnly={readOnly}
@@ -230,6 +219,12 @@ function BadgeForm({
             }}
           />
           <FieldMessage id={`${id}-name-message`} message={nameError} />
+        </FieldBox>
+        <FieldBox label="상태">
+          <div className="flex h-[34px] items-center">
+            <ActiveToggle label="상태" checked={isActive} disabled={readOnly} onChange={setIsActive} />
+          </div>
+          <p className="text-[13px] leading-[1.5] text-erp-label">비활성 뱃지는 상품 등록에서 새로 고를 수 없습니다. 이미 단 상품에는 그대로 보입니다.</p>
         </FieldBox>
       </div>
       <FieldBox label="색상" required>
@@ -257,10 +252,6 @@ function BadgeForm({
           </div>
         </div>
         <FieldMessage id={`${id}-color-message`} message={colorError} />
-      </FieldBox>
-      <FieldBox label="상태">
-        <ActiveToggle label="상태" checked={isActive} disabled={readOnly} onChange={setIsActive} />
-        <p className="text-[13px] leading-[1.5] text-erp-label">비활성 뱃지는 상품 등록에서 새로 고를 수 없습니다. 이미 단 상품에는 그대로 보입니다.</p>
       </FieldBox>
     </form>
   );

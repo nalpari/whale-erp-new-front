@@ -57,6 +57,12 @@ test("isBpPathScreen 은 옮긴 화면만", () => {
   assert.equal(isBpPathScreen("/bp-role-groups-x"), false);
   assert.equal(isBpPathScreen("/option-products"), true);
   assert.equal(isBpPathScreen("/bp/8/product-badges"), true);
+  assert.equal(isBpPathScreen("/products"), true);
+  assert.equal(isBpPathScreen("/bp/8/products/lists/3"), true);
+  assert.equal(isBpPathScreen("/categories"), true);
+  assert.equal(isBpPathScreen("/bp/8/categories/lists"), true);
+  assert.equal(isBpPathScreen("/prices"), true);
+  assert.equal(isBpPathScreen("/bp/8/prices/histories"), true);
   assert.equal(isBpPathScreen("/stores"), true);
   assert.equal(isBpPathScreen("/bp/8/stores/3/edit"), true);
   assert.equal(isBpPathScreen("/stores-x"), false);

@@ -1,7 +1,7 @@
 "use server";
 
 import { ApiError, authHeaders, bpHref, expiredFailureOf, request } from "@/lib/api";
-import type { PayslipBulkResult, PayslipCandidates, PayslipSendResult } from "@/lib/payslips";
+import type { PayslipBulkResult, PayslipCandidates, PayslipCreated, PayslipSendResult } from "@/lib/payslips";
 import { getPayslipCandidates } from "@/lib/payslips-api";
 import { kstToday } from "@/lib/staff-members";
 
@@ -58,18 +58,26 @@ export async function getPayslipCandidatesAction(
   }
 }
 
-/** 직원 한 명의 초안. 만들면 그 명세서 검토 화면 주소를 돌려준다(화면이 토스트 뒤 옮긴다). */
-export async function createPayslip(staffMemberId: number, month: string): Promise<{ ok: true; href: string } | DraftFailure> {
+/**
+ * 직원 한 명의 초안. 만들면 그 명세서 검토 화면 주소와 만든 장 수를 돌려준다(화면이 토스트 뒤 옮긴다). 고용 형태가 바뀐 달은 구간마다 한 장을 만들고
+ * 기간이 가장 앞선 장(payslipId)으로 간다(WHALEERP-821).
+ */
+export async function createPayslip(staffMemberId: number, month: string): Promise<{ ok: true; href: string; sheets: number } | DraftFailure> {
   if (!validId(staffMemberId) || !validMonth(month)) return BAD_INPUT;
   let payslipId: number;
+  let sheets: number;
   try {
-    ({ payslipId } = await request<{ payslipId: number }>("/payslips", await post({ staffMemberId, month })));
+    const created = await request<PayslipCreated>("/payslips", await post({ staffMemberId, month }));
+    payslipId = created.payslipId;
+    sheets = created.payslipIds?.length || 1;
+    // 계약상 payslipIds 는 늘 한 장 이상이다 — 비었으면 api 응답이 어긋난 것이라 남기고 한 장으로 본다
+    if (!created.payslipIds?.length) console.error("급여명세서 작성 응답에 payslipIds 가 비었습니다", { staffMemberId, month, payslipId });
   } catch (error) {
     return failureOf(error, "초안 작성");
   }
   // 목록 · 상세는 요청마다 새로 받는다(no-store). 따로 비울 캐시가 없다. 상세 주소에는 이 요청의 탭 BP 를 붙인다(bpHref).
   // redirect 대신 주소를 돌려준다 — 화면이 「작성했습니다」 토스트를 띄운 뒤 옮긴다(WHALEERP-688, 일괄 작성처럼)
-  return { ok: true, href: await bpHref(`/payslips/${payslipId}`) };
+  return { ok: true, href: await bpHref(`/payslips/${payslipId}`), sheets };
 }
 
 /** 그 달 관리 범위 작성 대상 모두의 초안. 결과(만든 것 · 건너뛴 것)는 화면이 한 줄로 알리고 목록으로 간다. */

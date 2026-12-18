@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { Button, Checkbox, FilterSection, GuideNote, ListToolbar, Pagination, RequiredMark, Select, Toggle } from "@/components/common";
@@ -9,7 +10,7 @@ import type { ActionFailure } from "@/lib/action-failure";
 import { bff, BffError, isSessionExpired } from "@/lib/bff";
 import { bpPath } from "@/lib/bp-path";
 
-// 기초정보관리 목록 화면(옵션 상품 · 상품 뱃지)이 함께 쓰는 조각. 두 화면의 틀은 같다 - 왼쪽 필터 · 총 N 건 · 표 · 쪽 이동, 등록 · 수정은 팝업.
+// 기초정보관리 화면(상품 정보 · 카테고리 정보 · 옵션 상품 · 상품 뱃지)이 함께 쓰는 조각. 카테고리를 뺀 목록의 틀은 같다 - 왼쪽 필터 · 총 N 건 · 표 · 쪽 이동, 등록 · 수정은 팝업.
 
 /** 목록 조건 이동 - 값은 주소에만 두고, 서버가 새 목록을 줄 때까지 고른 조건을 먼저 보인다 */
 export function useListNavigation<Q>(query: Q, hrefOf: (q: Q) => string) {
@@ -25,8 +26,29 @@ export function useListNavigation<Q>(query: Q, hrefOf: (q: Q) => string) {
   return { current, navigate };
 }
 
+/** 화면 위 탭 - 탭마다 화면이 따로라 그 화면으로 가는 링크다(상품 정보 관리 · 카테고리 정보 관리). href 는 탭 BP 를 붙인 주소 */
+export function LinkTabs({ active, tabs }: { active: string; tabs: { key: string; label: string; href: string; count?: number }[] }) {
+  return (
+    <nav aria-label="보기" className="flex shrink-0 border-b border-erp-bar-line">
+      {tabs.map(({ key, label, href, count }) => (
+        <Link
+          key={key}
+          href={href}
+          aria-current={key === active ? "page" : undefined}
+          className={`-mb-px flex h-[42px] items-center gap-[6px] border-b-2 px-[18px] text-[15px] transition-colors duration-150 ease-out ${
+            key === active ? "border-erp-brand font-semibold text-erp-ink" : "border-transparent font-medium text-erp-label hover:text-erp-ink"
+          }`}
+        >
+          {label}
+          {count !== undefined && <span className="text-[13px] font-medium text-erp-label">{count.toLocaleString("ko-KR")}</span>}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 /** 총 N 건 · 한 쪽 건수 · 표 · 쪽 이동 */
-export function ListBody<Q extends BaseInfoListQuery>({ query, total, navigate, children }: { query: Q; total: number; navigate: (next: Q) => void; children: ReactNode }) {
+export function ListBody<Q extends Pick<BaseInfoListQuery, "page" | "pageSize">>({ query, total, navigate, children }: { query: Q; total: number; navigate: (next: Q) => void; children: ReactNode }) {
   return (
     <>
       <ListToolbar total={total}>
