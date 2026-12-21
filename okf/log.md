@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-21
+
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-825: 일자별 근무 내역 날짜 줄 비고 맨 앞에 플랫폼 공식 휴일 「공휴일 · 성탄절」(api `workBreakdown.holidays`, 근무하지 않은 날도), 다른 비고는 「 · 」로 뒤에 잇는다. BP 휴일 제외. api 타입 다시 생성(그사이 api 의 점포 공지 `SaveStoreNoticeDto.content` 설명 변경도 함께 들어왔다).
+
 ## 2026-12-18
 
 * **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-829: [합계로 나눠 넣기] 창에서 같은 달 장이 그사이 바뀌어 409(`PAYSLIP_STALE` · `SPLIT_SHEETS_MISMATCH`)가 나면 창을 닫지 않고 안내와 [다시 불러오기]를 보이고, 다시 받은 뒤 같은 합계로 미리 보기를 다시 한다. 상세가 새로 그려져도(updatedAt key) 창 상태를 유지하도록 다시 받기가 끝날 때까지 모듈 변수에 맡긴다. `EditFailure` 에 api `code`.
