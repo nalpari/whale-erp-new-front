@@ -9065,6 +9065,12 @@ export interface components {
             /** @description 주간 소계(주휴 포함) = amount + weeklyHolidayAmount */
             totalAmount: number;
         };
+        PayslipHolidayDto: {
+            /** @description YYYY-MM-DD */
+            date: string;
+            /** @description 휴일명(예: 성탄절) */
+            name: string;
+        };
         PayslipWorkBreakdownDto: {
             /** @description 급여 기간에 걸친 모든 주(월~일), weekStartDate 순. 1개 이상 */
             weeks: components["schemas"]["PayslipWorkWeekDto"][];
@@ -9076,6 +9082,11 @@ export interface components {
              *     계산값 null 도 true)
              */
             isDifferentFromItems: boolean;
+            /**
+             * @description 급여 기간(periodStartDate ~ periodEndDate) 안의 플랫폼 공식 휴일, date 순. 근무하지 않은 날도 들어 있다 — weeks[].days 에는 근무한 날만
+             *     있다. BP · 점포 휴일은 넣지 않는다. 저장하지 않고 읽을 때마다 public_holidays 에서 가져온다(WHALEERP-825, S-DOVWAR)
+             */
+            holidays: components["schemas"]["PayslipHolidayDto"][];
         };
         PayslipSiblingDto: {
             employmentType: components["schemas"]["EmploymentType"];
