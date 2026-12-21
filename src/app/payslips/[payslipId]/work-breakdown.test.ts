@@ -49,6 +49,7 @@ const breakdown = (weeks: PayslipWorkWeek[], over: Partial<PayslipWorkBreakdown>
   weeks,
   totalAmount: 0,
   isDifferentFromItems: false,
+  holidays: [],
   ...over,
 });
 
@@ -244,6 +245,37 @@ test("급여월을 주면 1일 ~ 말일 모든 날짜 — 근무하지 않은 �
   );
 });
 
+
+test("공식 휴일이면 근무 여부와 상관없이 비고 맨 앞에 「공휴일 · 이름」, 다른 비고는 「 · 」로 뒤에 잇는다(WHALEERP-825)", () => {
+  const rows = workBreakdownRows(
+    breakdown(
+      [
+        week({ weekStartDate: "2026-10-26", weeklyHolidayStatus: "PAID_IN_PREVIOUS_MONTH" }),
+        week({
+          weekStartDate: "2026-11-02",
+          days: [day({ workDate: "2026-11-03", weekday: "TUE", overtimeMinutes: 60 })],
+          workedMinutes: 480,
+          amount: 80_240,
+          totalAmount: 80_240,
+        }),
+      ],
+      {
+        holidays: [
+          { date: "2026-11-01", name: "앞 주 휴일" },
+          { date: "2026-11-03", name: "근무한 휴일" },
+          { date: "2026-11-05", name: "쉰 휴일" },
+        ],
+      },
+    ),
+    labels,
+    { start: "2026-11-01", end: "2026-11-30" },
+  );
+  const noteOf = (date: string) => rows.find((r) => r.kind === "day" && r.date === date)!.note;
+  assert.equal(noteOf("2026-11-01"), "공휴일 · 앞 주 휴일 · 10월 명세서에 포함");
+  assert.equal(noteOf("2026-11-03"), "공휴일 · 근무한 휴일 · 연장근로 1 h");
+  assert.equal(noteOf("2026-11-05"), "공휴일 · 쉰 휴일");
+  assert.equal(noteOf("2026-11-04"), null);
+});
 
 test("계산 방법 식 — 시간은 「13시간 20분」, 시간 × 시급(× 배율)이 금액과 꼭 같을 때만(날마다 반올림해 어긋나면 null)", () => {
   assert.equal(exactHoursText(800), "13시간 20분");
