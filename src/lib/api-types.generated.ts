@@ -9304,7 +9304,7 @@ export interface components {
             items: components["schemas"]["PayslipBonusTypeDto"][];
         };
         PayslipItemAmountDto: {
-            /** @description 원, 0 이상. null 이면 미입력 — 시스템 계산 항목은 계산값으로 돌아간다 */
+            /** @description 원. null 이면 미입력 — 시스템 계산 항목은 계산값으로 돌아간다. 음수는 정산 추가 공제 7개만(그 밖의 줄은 400 NEGATIVE_AMOUNT_NOT_ALLOWED), 공제액계가 0원보다 작으면 400 NEGATIVE_DEDUCTION_TOTAL(WHALEERP-826) */
             amount: number | null;
             /**
              * @description 근무시간(분), 0 이상 — 야간근로수당 · 휴일근로수당만 쓰고 다른 줄은 무시한다(WHALEERP-755). 그 두 줄은 30분 단위이고 금액이 0보다
@@ -10957,7 +10957,7 @@ export interface components {
             fileIds: number[];
         };
         SaveStoreNoticeDto: {
-            /** @description 내용 — 200자, 줄바꿈은 그대로 둔다(앞뒤 공백만 뺀다) */
+            /** @description 내용 — 200자. 줄바꿈은 남기되 CRLF · CR 은 LF 로 맞추고, 앞뒤 공백을 뺀다 */
             content: string;
             /**
              * @description 시작일.
