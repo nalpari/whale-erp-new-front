@@ -277,6 +277,16 @@ test("공식 휴일이면 근무 여부와 상관없이 비고 맨 앞에 「공
   assert.equal(noteOf("2026-11-04"), null);
 });
 
+test("holidays 칸이 없는 응답(이번 칸 전 api)이면 공휴일 비고만 빼고 표는 그대로 그린다(WHALEERP-825)", () => {
+  const old: Partial<PayslipWorkBreakdown> = breakdown([week({ days: [day({ overtimeMinutes: 60 })] })]);
+  delete old.holidays;
+  const rows = workBreakdownRows(old as PayslipWorkBreakdown, labels);
+  assert.deepEqual(
+    rows.filter((r) => r.kind === "day").map((r) => r.note),
+    ["연장근로 1 h"],
+  );
+});
+
 test("계산 방법 식 — 시간은 「13시간 20분」, 시간 × 시급(× 배율)이 금액과 꼭 같을 때만(날마다 반올림해 어긋나면 null)", () => {
   assert.equal(exactHoursText(800), "13시간 20분");
   assert.equal(exactHoursText(480), "8시간");
