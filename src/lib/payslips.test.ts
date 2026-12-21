@@ -9,6 +9,7 @@ import {
   isWithholdingLocked,
   monthLabel,
   parseAmount,
+  parseItemAmount,
   payslipListApiSearch,
   payslipTotals,
   previousMonth,
@@ -50,6 +51,39 @@ test("금액 입력 — 쉼표는 지우고, 빈 칸은 넣지 않음(null), 숫
   assert.equal(parseAmount(" "), null);
   assert.ok(Number.isNaN(parseAmount("12a")));
   assert.ok(Number.isNaN(parseAmount("-100")));
+});
+
+test("정산 추가 공제 칸만 맨 앞 「-」 하나를 받는다 — 7개 밖은 NaN, 「-0」은 0(WHALEERP-826)", () => {
+  assert.equal(parseAmount("-120,000", true), -120_000);
+  assert.ok(Object.is(parseAmount("-0", true), 0));
+  assert.equal(parseAmount("", true), null);
+  for (const text of ["-", "--1", "1-", "- 1a"]) assert.ok(Number.isNaN(parseAmount(text, true)), text);
+  for (const itemCode of [
+    "YEAR_END_SETTLEMENT",
+    "YEAR_END_INCOME_TAX",
+    "YEAR_END_LOCAL_TAX",
+    "HEALTH_INSURANCE_SETTLEMENT",
+    "LONG_TERM_CARE_SETTLEMENT",
+    "EMPLOYMENT_INSURANCE_SETTLEMENT",
+    "NATIONAL_PENSION_SETTLEMENT",
+  ])
+    assert.equal(parseItemAmount({ itemCode }, "-1"), -1, itemCode);
+  for (const itemCode of ["LONG_TERM_CARE_ASSESSMENT", "RETIREMENT_RESERVE", "STOCK_OPTION", "NATIONAL_PENSION", "BUSINESS_INCOME_TAX", "BASE_PAY"])
+    assert.ok(Number.isNaN(parseItemAmount({ itemCode }, "-1")), itemCode);
+});
+
+test("정산 환급(음수)은 공제액계에 그대로 더한다 — 공제 180,000 · 환급 −120,000 → 공제액계 60,000 · 실지급액 1,940,000(WHALEERP-826)", () => {
+  const items = [
+    { payslipItemId: 1, itemCategory: "EARNING" as const, itemCode: "BASE_PAY", ...BLANK },
+    { payslipItemId: 12, itemCategory: "BASIC" as const, itemCode: "NATIONAL_PENSION", ...BLANK },
+    { payslipItemId: 18, itemCategory: "ADDITIONAL" as const, itemCode: "YEAR_END_SETTLEMENT", ...BLANK },
+  ];
+  const amounts = new Map([
+    [1, 2_000_000],
+    [12, 180_000],
+    [18, -120_000],
+  ]);
+  assert.deepEqual(payslipTotals(items, amounts, false, BOTH), { gross: 2_000_000, deduction: 60_000, net: 1_940_000, blankAmounts: 0 });
 });
 
 test("3.3% 를 켜면 소득세 · 지방소득세가 빠지고 원천징수 둘이 선다", () => {

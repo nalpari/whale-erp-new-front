@@ -19,7 +19,10 @@ import {
   NEEDS_SPLIT_CONFIRM_TEXT,
   NEEDS_SPLIT_RECALC_TEXT,
   NEEDS_SPLIT_TEXT,
+  isRefundable,
+  NEGATIVE_DEDUCTION_TOTAL_MESSAGE,
   parseAmount,
+  parseItemAmount,
   payslipTotals,
   recalcToastText,
   sendTogetherText,
@@ -128,6 +131,7 @@ function AmountField({
   onChange,
   onRemove,
   reset,
+  negative = false,
 }: {
   label: string;
   value: string;
@@ -142,8 +146,10 @@ function AmountField({
   onChange: (text: string) => void;
   /** 붙인 추가 공제 · 상여 줄을 뗀다(고칠 수 있을 때만) */
   onRemove?: () => void;
+  /** 맨 앞 「-」를 받는다 — 정산 추가 공제 칸(환급, WHALEERP-826) */
+  negative?: boolean;
 }) {
-  const invalid = Number.isNaN(parseAmount(value));
+  const invalid = Number.isNaN(parseAmount(value, negative));
   // 칸 아래 글자 정리(2026-11-19 사용자 지정) — 「직접 입력」은 칸 안 안내와, 「비과세」는 묶음 제목 「지급 · 비과세」와 같은 말이라 두지 않는다.
   // 계산값(출퇴근 기록으로 api 가 셈한 값)과 api 의 한 줄 계산식은 근로계약서 작성의 계산식처럼 둥근 꺾은선 · 황토 글자(#956013)로 보인다
   // 비과세는 지급 항목 한 목록에 섞여 이름 아래 「비과세」를 보인다(2026-12-11 통합테스트 사용자 지정 — 전엔 묶음 제목과 같은 말이라 뺐다)
@@ -225,14 +231,15 @@ function AmountField({
           aria-label={label}
           aria-invalid={invalid || undefined}
           // 숫자와 쉼표만 받는다(화면 설계 공통 기준 1번 — 저장 때 칸 오류가 생기지 않게, WHALEERP-633). 붙여 넣은 「원」 · 「₩」 · 공백은 떼고, 그 밖의
-          // 글자가 섞인 입력은 통째로 받지 않는다 — 글자만 지우면 「1,000.50」이 「100050」처럼 다른 금액이 된다
+          // 글자가 섞인 입력은 통째로 받지 않는다 — 글자만 지우면 「1,000.50」이 「100050」처럼 다른 금액이 된다. 맨 앞 「-」 하나는 모든 칸이 받는다 —
+          // 버리면 「-50000」을 칠 때 「50,000」이 남아 부호가 뒤집힌다. 정산 칸이 아니면 잘못된 입력(aria-invalid)으로 두고 저장을 막는다(WHALEERP-826)
           onChange={(e) => {
             const text = e.target.value.replace(/[\s원₩]/g, "");
-            if (/^[\d,]*$/.test(text)) onChange(text);
+            if (/^-?[\d,]*$/.test(text)) onChange(text);
           }}
           // 다 친 뒤에 쉼표를 넣는다 — 치는 중에 넣으면 커서가 끝으로 튄다
           onBlur={(e) => {
-            const amount = parseAmount(e.target.value);
+            const amount = parseAmount(e.target.value, negative);
             if (amount !== null && !Number.isNaN(amount)) onChange(formatAmount(amount));
           }}
         />
@@ -688,7 +695,7 @@ export function PayslipReview({
   // 3.3% 원천징수 두 칸(사업소득세 · 지방소득세)은 화면이 지급액계로 셈해 채운다(2026-12-11 통합테스트 사용자 지정 — api 는 아직 계산하지 않는다).
   // 사장님이 이 화면에서 직접 고친 칸만 manualTax 에 두고 그대로 둔다. 칸을 비우면 다시 셈한 값을 따른다.
   // 열 때는 모두 셈한 값으로 채운다 — 저장된 값이 지급액이 바뀌기 전 값이면 그대로 남아 지급액을 고쳐도 따라 바뀌지 않았다(2026-12-11 통합테스트 사용자 지정)
-  const amountsOf = (m: ReadonlyMap<number, string>) => new Map(items.map((i) => [i.payslipItemId, parseAmount(m.get(i.payslipItemId) ?? "")]));
+  const amountsOf = (m: ReadonlyMap<number, string>) => new Map(items.map((i) => [i.payslipItemId, parseItemAmount(i, m.get(i.payslipItemId) ?? "")]));
   // 저장된 3.3% 값이 저장된 지급액계로 셈한 값과 다르면 사장님이 직접 고쳐 저장한 칸이다 — 열 때 그 칸은 그대로 둔다. 전엔 열 때 모두 셈한 값으로 채워
   // 직접 고쳐 저장한 값이 다시 열면 사라졌다(2026-12-11 통합테스트 사용자 지정). [출퇴근으로 다시 계산] 바로 뒤에는 모두 셈한 값으로(taxRecalculated)
   const [manualTax, setManualTax] = useState<ReadonlySet<number>>(() => {
@@ -795,12 +802,12 @@ export function PayslipReview({
   }, [blockedUntil, dirty, router]);
 
   // 4대보험 줄은 근로계약의 가입 체크대로만(api 가 상세에 준 가입 여부, WHALEERP-756) — 보이지 않는 줄은 합계 · 빈 칸에서도 세지 않는다
-  const totals = payslipTotals(items, new Map(items.map((i) => [i.payslipItemId, parseAmount(texts.get(i.payslipItemId) ?? "")])), withholding, payslip);
+  const totals = payslipTotals(items, amountsOf(texts), withholding, payslip);
   const shown = items.filter((i) => isItemShown(i, withholding, payslip));
   // 미리보기 줄 — 지금 칸의 금액(저장 전 값)으로, 0 원 · 빈 칸은 직원 명세서처럼 뺀다(2026-12-11 통합테스트 사용자 지정)
   const previewLines = (list: readonly PayslipItem[]) =>
     list.flatMap((i) => {
-      const amount = parseAmount(texts.get(i.payslipItemId) ?? "");
+      const amount = parseItemAmount(i, texts.get(i.payslipItemId) ?? "");
       // 3.3% 원천징수(사업소득)에는 비과세가 없어 「(비과세)」를 붙이지 않는다(2026-12-11 통합테스트 리뷰)
       return amount === null || Number.isNaN(amount) || amount === 0 ? [] : [{ key: i.payslipItemId, name: i.itemName + (i.isTaxFree && !withholding ? "(비과세)" : ""), amount }];
     });
@@ -923,6 +930,7 @@ export function PayslipReview({
       key={item.payslipItemId}
       label={item.itemName}
       value={texts.get(item.payslipItemId) ?? ""}
+      negative={isRefundable(item)}
       help={help}
       formula={isFormula || (formulaOf(item) !== null && help.includes(formulaOf(item)!))}
       reset={reset ?? systemReset(item)}
@@ -972,7 +980,9 @@ export function PayslipReview({
         ? incomeTaxNow === null || Number.isNaN(incomeTaxNow)
           ? ""
           : `${formatAmount(incomeTaxNow)} × 10%`
-        : "직접 입력";
+        : isRefundable(item)
+          ? "환급은 마이너스(-)로 넣습니다."
+          : "직접 입력";
   // 연장근로수당 식을 기본급 · 주휴수당 줄과 같은 모양(「2 h × 10,500 원 × 1배」)으로 — api 식 「2.0시간 × 10,500원 × 1배」와 글자 모양이 달랐다(2026-12-11 통합테스트 사용자 지정).
   // 일자별 표가 있고 한 달 시급이 하나 · 칸이 계산값과 같을 때만. 시급이 둘 이상이면 api 식, 칸을 고쳤으면 「직접 입력 · 계산값 N 되돌리기」(systemReset)
   // 시간 · 시급 · 배율을 곱한 값이 금액과 꼭 같을 때만 식, 아니면(앞 달 근무 연장 가산 · 날마다 반올림) 「일자별 근무 내역 합계」(exactFormula, 2026-12-11 통합테스트 리뷰)
@@ -1108,6 +1118,8 @@ export function PayslipReview({
       hours,
     );
     if (invalid.length > 0) return setFailure({ ok: false, message: `숫자만 넣어 주세요: ${invalid.join(", ")}` });
+    // 정산 환급(음수)이 공제보다 크면 api 400 과 같은 글자로 먼저 막는다(WHALEERP-826)
+    if (totals.deduction < 0) return setFailure({ ok: false, message: NEGATIVE_DEDUCTION_TOTAL_MESSAGE });
     // 금액이 있는데 근무시간이 비었거나 0 이면 api 400 과 같은 문구로 먼저 막는다(재영 리뷰)
     if (hoursMissing.length > 0)
       return setFailure({ ok: false, message: `야간 · 휴일근로수당은 근무시간을 함께 입력해 주세요: ${hoursMissing.join(", ")}` });
