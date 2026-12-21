@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-21
+
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-826: 정산 추가 공제 7개 칸만 마이너스(-) 금액을 받고 칸 아래 「환급은 마이너스(-)로 넣습니다.」, 공제액계가 0원보다 작으면 임시저장 전에 「공제액계는 0원보다 작을 수 없습니다.」. api 타입 재생성(`amount` 설명).
+
 ## 2026-12-18
 
 * **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-829: [합계로 나눠 넣기] 창에서 같은 달 장이 그사이 바뀌어 409(`PAYSLIP_STALE` · `SPLIT_SHEETS_MISMATCH`)가 나면 창을 닫지 않고 안내와 [다시 불러오기]를 보이고, 다시 받은 뒤 같은 합계로 미리 보기를 다시 한다. 상세가 새로 그려져도(updatedAt key) 창 상태를 유지하도록 다시 받기가 끝날 때까지 모듈 변수에 맡긴다. `EditFailure` 에 api `code`.
