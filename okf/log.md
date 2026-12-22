@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+* **Update**: [기초정보관리](/master.md) - PL-37 가격 리스트 삭제 문장을 막기로 바뀐 동작에 맞춰 「선택한 점포 수를 확인받는다」 대신 「확인창으로 한 번 더 확인받는다」로 정리.
 * **Update**: [기초정보관리](/master.md) - 쓰는 점포 막기: 상품 리스트(비활성 전환 · 삭제) · 카테고리 리스트(미사용 저장 · 삭제) · 가격 리스트(삭제)를 점포가 쓰면 확인창 대신 「쓰는 점포」 팝업으로 막고, api 409 `LIST_IN_USE_BY_STORES` 도 같은 팝업. 폐점 점포만 적용된 상품 리스트는 삭제 가능, 가격 리스트 삭제는 선택 해제 대신 막기로 변경.
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) - 쓰기 실패 결과가 409 `LIST_IN_USE_BY_STORES` 의 `stores` 를 싣고(판정 · 문구 `src/lib/in-use-stores.ts`), 생성 타입을 api pichu 브랜치 openapi 로 다시 만듦(`inUseStores` · `ListInUseConflictResponseDto`).
 * **Update**: [직원 정보 관리](/screens/staff-members.md) - 출처 `api-types.generated.ts` 를 다시 생성해 갱신 시각만 맞춤. 이 화면이 쓰는 직원 타입은 그대로.
