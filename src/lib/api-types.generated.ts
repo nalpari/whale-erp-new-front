@@ -5295,6 +5295,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/lists/{id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 담은 상품 쪽 조회 — 줄은 상세의 products 와 같다. 최근에 넣은 것이 위, 한 쪽 10 · 50 · 100건 */
+        get: operations["ProductListsController_products"];
+        put?: never;
+        /** 상품 일괄 담기 — 이미 담긴 상품은 건너뛴다. 없거나 다른 BP 의 상품이 섞이면 하나도 담지 않는다(404). */
+        post: operations["ProductListsController_addProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products/lists/{id}/active": {
         parameters: {
             query?: never;
@@ -14267,8 +14285,15 @@ export interface components {
             productListId: number;
             name: string;
             isActive: boolean;
-            /** @description 담은 상품 — 최근에 넣은 것이 위 */
+            /**
+             * @deprecated
+             * @description 담은 상품 전부 — 최근에 넣은 것이 위.
+             */
             products: components["schemas"]["ProductInProductListDto"][];
+            /** @description 담은 상품 수 */
+            productCount: number;
+            /** @description 담은 상품 중 미배정 수 — 카테고리 리스트가 없으면 0 */
+            unassignedCount: number;
             categoryList: components["schemas"]["CategoryListRefDto"] | null;
             priceLists: components["schemas"]["PriceListOfProductListDto"][];
             /** @description 적용 점포 — 폐점한 점포는 조회만 */
@@ -14280,6 +14305,12 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             updatedByName: string | null;
+        };
+        ProductListProductPageResponseDto: {
+            /** @description 담은 상품 — 최근에 넣은 것이 위. 줄 모양은 상세의 products 와 같다 */
+            items: components["schemas"]["ProductInProductListDto"][];
+            /** @description 조건에 맞는 전체 건수 */
+            total: number;
         };
         CreateProductListDto: {
             /** @description 리스트명 1~50자 */
@@ -14298,6 +14329,23 @@ export interface components {
         };
         UpdateProductResponseDto: {
             /** Format: date-time */
+            updatedAt: string;
+        };
+        AddProductListProductsDto: {
+            /** @description 상세에서 받은 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 빼면 검사하지 않는다 */
+            updatedAt?: string;
+            /** @description 담을 상품 ID 1~500개 — 같은 ID 는 한 번만 센다. 이미 담긴 상품은 건너뛴다. 없거나 다른 BP 의 상품이 하나라도 있으면 아무것도 담지 않고 404 */
+            productIds: number[];
+        };
+        AddProductListProductsResponseDto: {
+            /** @description 새로 담은 상품 수 */
+            addedCount: number;
+            /** @description 이미 담겨 있어 건너뛴 상품 수(같은 ID 는 한 번만 센다) */
+            skippedCount: number;
+            /**
+             * Format: date-time
+             * @description 리스트의 새 updatedAt — 새로 담은 것이 없으면 그대로다
+             */
             updatedAt: string;
         };
         UpdateProductListStoresDto: {
@@ -14330,6 +14378,8 @@ export interface components {
             optionSetCount: number;
             /** @description 목록 이미지의 줄인 사본 주소(5분) — 이미지가 없거나 저장소가 없으면 null */
             thumbnailUrl: string | null;
+            /** @description productListId 로 고른 상품 리스트에 담겨 있는가 — productListId 를 보낼 때만 있다 */
+            isInProductList?: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -32384,6 +32434,130 @@ export interface operations {
             };
         };
     };
+    ProductListsController_products: {
+        parameters: {
+            query: {
+                /** @description 상품명 · 상품 코드에서 찾는 글자 — 공백 · 대소문자를 무시하고 들어 있으면 나온다 */
+                keyword?: string;
+                /** @description true 면 미배정만 — 이 리스트의 카테고리 리스트에서 쓰는 분류에 배정되지 않은 상품. 카테고리 리스트가 없으면 늘 빈 목록 */
+                unassignedOnly?: boolean;
+                /** @description 쪽 번호 — 1부터 */
+                page: number;
+                /** @description 한 쪽 건수 — 10 · 50 · 100, 기본 50 */
+                pageSize: 10 | 50 | 100;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductListProductPageResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_addProducts: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddProductListProductsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddProductListProductsResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ProductListsController_changeActive: {
         parameters: {
             query?: {
@@ -32648,6 +32822,10 @@ export interface operations {
                 categoryId?: number;
                 /** @description true 면 미배정만 — 표준 카테고리에 배정이 없거나 배정된 분류가 모두 미사용인 상품 */
                 unassignedOnly?: boolean;
+                /** @description 상품 리스트 ID — 주면 각 줄에 그 리스트에 담겨 있는지(isInProductList)를 싣는다. 없거나 지웠거나 다른 BP · 표준 상품 리스트면 404 */
+                productListId?: number;
+                /** @description true 면 productListId 의 리스트에 이미 담긴 상품을 빼고 total 도 뺀 수로 센다 — productListId 없이는 400 */
+                excludeInProductList?: boolean;
                 /** @description 찾는 글자 — 공백 · 대소문자를 무시하고 들어 있으면 나온다 */
                 keyword?: string;
                 /** @description 상태 — true 활성 · false 비활성, 주지 않으면 전체 */
