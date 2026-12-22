@@ -15,7 +15,9 @@
          바꾼 것: ① 이름 줄 아래 요약 띠(담은 상품 · 카테고리 미배정 · 카테고리 리스트 · 가격 리스트 · 적용 점포). ② 상품 넣기는 팝업 대신 표 위 찾기 칸에서 바로 고른다.
          ③ 「미배정만」으로 카테고리에 배정되지 않은 상품만 본다. ④ 두 단 - 왼쪽 담은 상품, 오른쪽 카테고리 리스트 · 가격 리스트 · 적용 점포(적용 점포는 가격 리스트 아래, 2026-12-22 사용자 지정).
          ⑤ 담은 상품은 보는 영역을 10줄 높이로 고정하고 쪽 이동(10개씩) · 담은 상품 안 찾기를 둔다. 추가는 찾기 칸(바로 추가)과 [전체검색](상품 일괄 검색 팝업 - 찾기 · 유형 · 추가하지 않은 상품만 · 체크해 일괄 추가) 두 가지다(2026-12-22 사용자 지정).
-         목업 상태는 ?state=base|nocat|many(통합 메뉴 - 담은 상품 64개). 화면 내용은 목업 전용 스크립트가 그린다. -->
+         2026-12-22 사용자 지정: 쓰는 점포(적용 점포 중 폐점이 아닌 점포)가 있으면 활성 → 비활성 · [삭제]를 확인창 대신 「쓰는 점포」 팝업으로 막는다(PL-19).
+            [삭제]는 늘 누를 수 있고(막힌 버튼 없음), 폐점 점포만 적용된 리스트는 삭제할 수 있다. 켜기는 막지 않는다.
+         목업 상태는 ?state=base|nocat|many(통합 메뉴 - 담은 상품 64개)|inuse(여름 메뉴 [삭제]의 「쓰는 점포」 팝업). 화면 내용은 목업 전용 스크립트가 그린다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
       <main class="main" id="main">
@@ -28,7 +30,7 @@
         <div class="content" style="display: flex; flex-direction: column; gap: var(--s-4)">
           <div class="demo">
             <b>목업 상태</b>
-            <div class="seg"><button type="button" data-go="base">여름 메뉴 (기본)</button><button type="button" data-go="nocat">가을 메뉴 · 연결 없음</button><button type="button" data-go="many">통합 메뉴 · 상품 많음</button></div>
+            <div class="seg"><button type="button" data-go="base">여름 메뉴 (기본)</button><button type="button" data-go="nocat">가을 메뉴 · 연결 없음</button><button type="button" data-go="many">통합 메뉴 · 상품 많음</button><button type="button" data-go="inuse">여름 메뉴 · 삭제 불가(쓰는 점포)</button></div>
           </div>
 
           <section class="ez-head">
@@ -177,6 +179,26 @@
         </div>
       </div>
     </div>
+    <!-- 「쓰는 점포」 팝업 - 점포가 쓰는 리스트의 끄기 · 삭제를 확인창 대신 이 팝업으로 막는다(2026-12-22 사용자 지정). 앱 InUseStoresDialog · 데모 master-parts inUseDialog 와 같은 문구 · 모양 - 폭 600 · [확인] 하나 · 점포 표는 최대 280px(열 이름 줄 고정), 점포명 가나다순 -->
+    <div class="modal" id="pop-inuse" hidden role="dialog" aria-modal="true" aria-labelledby="piu-t">
+      <div class="modal__box" style="max-width: 600px">
+        <div class="modal__head">
+          <h2 class="t-h2" id="piu-t" data-iu-title></h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body" style="gap: 12px">
+          <p style="margin: 0; word-break: keep-all" data-iu-msg></p>
+          <p class="subtle" style="margin: 0; font-size: 14px; font-weight: 500" data-iu-count></p>
+          <div class="tblwrap" style="max-height: 280px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--hairline)">
+            <table class="tbl">
+              <thead style="position: sticky; top: 0; z-index: 1"><tr><th scope="col" style="width: 70px; text-align: center">유형</th><th scope="col">점포명</th><th scope="col" style="width: 110px; text-align: center">점포코드</th><th scope="col" style="width: 80px; text-align: center">상태</th></tr></thead>
+              <tbody data-iu-rows></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal__foot"><button class="btn btn--primary" type="button" data-close>확인</button></div>
+      </div>
+    </div>
     <div class="modal" id="pop-pl-delete" hidden role="dialog" aria-modal="true" aria-labelledby="ppd-t">
       <div class="modal__box">
         <div class="modal__head">
@@ -193,7 +215,8 @@
 
     <script>
       /* 목업 전용 — 상품 리스트 데이터. 적용 점포 칸(auth.js)이 읽기 전에 고른 점포를 넣어 둔다 */
-      var ST = { nocat: "nocat", many: "many" }[new URLSearchParams(location.search).get("state")] || "base";
+      var Q_STATE = new URLSearchParams(location.search).get("state");
+      var ST = { nocat: "nocat", many: "many" }[Q_STATE] || "base";
       /* 일괄 추가 · 쪽 이동을 보려고 이 화면에서만 단위 상품을 더 둔다(84개, 데모 product-lists-detail.mjs 의 EXTRA 와 같다). 줄: [코드, 이름, 표준가격, 활성, 유형, 카테고리] */
       var EXTRA = (function () {
         var drinks = ["에스프레소", "카페모카", "카라멜 마키아토", "플랫화이트", "아인슈페너", "돌체라떼", "토피넛 라떼", "말차라떼", "고구마라떼", "초코라떼", "얼그레이 밀크티", "자몽 에이드", "레몬 에이드", "청포도 에이드", "복숭아 아이스티", "유자차", "캐모마일 티", "페퍼민트 티", "딸기 스무디", "망고 스무디", "요거트 스무디", "바닐라 쉐이크", "콜드브루 라떼", "디카페인 아메리카노", "오트 라떼", "헤이즐넛 라떼"];
@@ -209,15 +232,15 @@
         base: { name: "여름 메뉴", on: true, updated: "2026-11-12 16:08 · 정하윤", catList: "여름 카테고리", listKey: "summer",
           items: [["PD000001", "아메리카노", 3000, "on", "아이스 커피 › 아메리카노"], ["PD000002", "카페라떼", 3500, "on", "라떼 › 카페라떼"], ["PD000004", "콜드브루", 4200, "on", "아이스 커피 › 콜드브루"], ["PD000005", "흑당라떼", 4500, "on", ""], ["PD000003", "바닐라라떼", 4000, "on", ""]],
           prices: [["일반", "역세권가", "", "사용", 5, "을지로점 · 연남점 · 합정점"], ["일반", "상권 일반가", "", "사용", 5, ""], ["프로모션", "연말 감사 할인", "2026-12-15 ~ 12-31", "대기", 2, ""], ["프로모션", "8월 할인", "2026-08-01 ~ 08-31", "종료", 5, ""]],
-          picked: "ST000005 ST000006 ST000007 ST000012", stores: 4, closed: true, del: false },
+          picked: "ST000005 ST000006 ST000007 ST000012", stores: 4, closed: true, inUse: ["ST000005", "ST000006", "ST000007"] },
         nocat: { name: "가을 메뉴(준비)", on: false, updated: "2026-11-17 16:20 · 정하윤", catList: "", listKey: "fall",
           items: [["PD000001", "아메리카노", 3000, "on", ""], ["PD000002", "카페라떼", 3500, "on", ""], ["PD000010", "시즌 밤라떼", 5000, "off", ""]],
-          prices: [], picked: "", stores: 0, closed: false, del: true },
+          prices: [], picked: "", stores: 0, closed: false, inUse: [] },
         /* 통합 메뉴 - 담은 상품 64개(7개마다 하나는 카테고리 미배정) */
         many: { name: "통합 메뉴", on: true, updated: "2026-12-22 10:12 · 정하윤", catList: "통합 카테고리", listKey: "all",
           items: EXTRA.slice(0, 64).map(function (p, i) { return [p[0], p[1], p[2], p[3], i % 7 === 6 ? "" : p[5] || "세트 메뉴"]; }),
           prices: [["일반", "기본가", "", "사용", 64, ""], ["프로모션", "겨울 시즌 할인", "2026-12-01 ~ 12-31", "대기", 10, ""]],
-          picked: "ST000001 ST000002", stores: 2, closed: false, del: false }
+          picked: "ST000001 ST000002", stores: 2, closed: false, inUse: ["ST000001", "ST000002"] }
       };
       var LS = L[ST];
       document.querySelector("#l-stores [data-spick]").setAttribute("data-picked", LS.picked);
@@ -235,7 +258,7 @@
         function toast(t) { var d = document.createElement("div"); d.className = "scopetoast"; d.setAttribute("role", "status"); d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2400); }
         var only = new URLSearchParams(location.search).get("only") === "none" ? "none" : "";   /* 카테고리 화면 「모두 보기」가 ?only=none 으로 연다 */
 
-        $$("[data-go]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.go === ST); });
+        $$("[data-go]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.go === (Q_STATE === "inuse" ? "inuse" : ST)); });
 
         /* 이름 줄 */
         $("[data-name]").textContent = LS.name;
@@ -247,9 +270,34 @@
           $("[data-off-band]").hidden = on;
         }
         sw.setAttribute("aria-pressed", String(LS.on)); drawStatus();
-        $("[data-del-wrap]").innerHTML = LS.del
-          ? '<button class="btn btn--secondary btn--sm" type="button" data-open="pop-pl-delete">삭제</button>'
-          : '<button class="btn btn--secondary btn--sm" type="button" disabled title="' + LS.stores + '개 점포가 쓰는 리스트입니다. 적용 점포를 먼저 빼 주세요.">삭제</button>';
+        /* [삭제]는 늘 누를 수 있다 - 쓰는 점포(LS.inUse)가 있으면 확인창 대신 「쓰는 점포」 팝업(2026-12-22 사용자 지정) */
+        $("[data-del-wrap]").innerHTML = LS.inUse.length
+          ? '<button class="btn btn--secondary btn--sm" type="button" data-inuse-del>삭제</button>'
+          : '<button class="btn btn--secondary btn--sm" type="button" data-open="pop-pl-delete">삭제</button>';
+        /* 「쓰는 점포」 팝업 - subject: product · category · price, action: off · delete, codes: 쓰는 점포 코드(폐점 제외). 문구는 api 409 와 같다(2026-12-22 사용자 지정) */
+        var IU_STORE = { ST000001: ["모리커피 서초점", "직영", "운영"], ST000002: ["모리커피 성수점", "직영", "운영"], ST000005: ["모리커피 을지로점", "가맹", "운영"], ST000006: ["모리커피 연남점", "가맹", "운영"], ST000007: ["모리커피 청담점", "가맹", "미운영"] };
+        var IU_NAME = { product: "상품 리스트", category: "카테고리 리스트", price: "가격 리스트" };
+        var IU_NEXT = { product: "적용 점포를 먼저 빼 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
+        var IU_OFF = { product: "비활성", category: "미사용", price: "비활성" };
+        function openInUse(subject, action, codes) {
+          var rows = codes.map(function (c) { return [c].concat(IU_STORE[c]); }).sort(function (a, b) { return a[1].localeCompare(b[1], "ko"); });
+          var del = action === "delete";
+          document.querySelector("[data-iu-title]").textContent = IU_NAME[subject] + " " + (del ? "삭제" : IU_OFF[subject] + " 변경") + " 불가";
+          document.querySelector("[data-iu-msg]").textContent = "점포 " + rows.length + "곳이 쓰는 " + IU_NAME[subject] + "라 " + (del ? "삭제할 수 없습니다" : IU_OFF[subject] + "으로 바꿀 수 없습니다") + ". " + IU_NEXT[subject];
+          document.querySelector("[data-iu-count]").textContent = "쓰는 점포 " + rows.length + "곳";
+          document.querySelector("[data-iu-rows]").innerHTML = rows.map(function (r) {
+            return '<tr><td style="text-align: center"><span class="tag"' + (r[2] === "직영" ? ' style="background: #f4f9ff"' : "") + ">" + r[2] + "</span></td><td>" + r[1] + '</td><td class="mono" style="text-align: center">' + r[0] + '</td><td style="text-align: center"><span class="badge ' + (r[3] === "운영" ? "badge--info" : "badge--risk") + '">' + r[3] + "</span></td></tr>";
+          }).join("");
+          document.getElementById("pop-inuse").hidden = false;
+        }
+        /* 활성 → 비활성도 쓰는 점포가 있으면 팝업 - 스위치는 app.js 가 바꾸므로 그 전에(캡처 단계) 막는다. 켜기는 막지 않는다 */
+        window.addEventListener("click", function (e) {
+          if (e.target.closest("[data-inuse-del]")) { openInUse("product", "delete", LS.inUse); return; }
+          if (!e.target.closest("[data-status-sw]") || sw.getAttribute("aria-pressed") !== "true" || !LS.inUse.length) return;
+          e.stopPropagation(); e.preventDefault();
+          openInUse("product", "off", LS.inUse);
+        }, true);
+        if (Q_STATE === "inuse") openInUse("product", "delete", LS.inUse);
         $("[data-del-name]").textContent = "「" + LS.name + "」";
 
         /* 요약 띠 · 담은 상품 */

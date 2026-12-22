@@ -22,7 +22,7 @@ export const statusControl = (label, on) =>
 export const statusDialogs = (onTitle, offTitle, offBody = "") =>
   x.dialog("status-on", onTitle, "", ui.button("취소", { variant: "off", "data-close": true }) + ui.button("활성으로 변경", { "data-close": true, "data-status-yes": "on" })) +
   x.dialog("status-off", offTitle, offBody,ui.button("취소", { variant: "off", "data-close": true }) + ui.button("비활성으로 변경", { "data-close": true, "data-status-yes": "off" }));
-// 확인하면 스위치 · 배지 · 비활성 띠를 바꾼다. 한 번도 활성화하지 않은 상품을 활성으로 바꾸면 그때부터 삭제가 막힌다(PL-14 — [data-del-ok] 를 숨기고 [data-del-lock] 을 보인다)
+// 확인하면 스위치 · 배지 · 비활성 띠를 바꾼다. 스위치에 data-off-block="창 id" 가 있으면 끌 때 확인창 대신 그 창을 연다(상품 리스트 쓰는 점포). 한 번도 활성화하지 않은 상품을 활성으로 바꾸면 그때부터 삭제가 막힌다(PL-14 — [data-del-ok] 를 숨기고 [data-del-lock] 을 보인다)
 export const STATUS_SCRIPT = `<script>
 (() => {
   const sw = document.querySelector("[data-status-sw]");
@@ -30,7 +30,9 @@ export const STATUS_SCRIPT = `<script>
   sw.addEventListener("click", (e) => {
     const want = sw.checked;
     e.preventDefault();
-    document.getElementById(want ? "status-on" : "status-off").showModal();
+    // 끄기를 막는 창(data-off-block - 상품 리스트의 「쓰는 점포」 팝업, 2026-12-22 사용자 지정)이 있으면 확인창 대신 그 창을 연다
+    const block = !want && sw.dataset.offBlock;
+    document.getElementById(block || (want ? "status-on" : "status-off")).showModal();
   });
   document.addEventListener("click", (e) => {
     const y = e.target.closest("[data-status-yes]");

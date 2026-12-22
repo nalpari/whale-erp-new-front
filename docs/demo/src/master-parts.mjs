@@ -3,8 +3,10 @@
 // 근거 정책: 「기초정보(상품 · 카테고리 · 가격) 정책서」 PL-10 ~ 48(okf/master.md). 앱 화면은 옵션 상품 관리 · 상품 뱃지 관리 둘만 있다(2차).
 // 값은 목업과 같게 둔다 — 화면마다 다른 숫자가 나오지 않게 상품 · 리스트 · 카테고리는 여기서만 정한다.
 import * as ui from "./ui.mjs";
+import * as x from "./extra.mjs";
 import { tag } from "./config-parts.mjs";
-import { link } from "./site.mjs";
+import { STORES, link } from "./site.mjs";
+import { storeTypeTag } from "./staff-parts.mjs";
 
 export { tag };
 
@@ -215,3 +217,35 @@ export const optionUses = (optCode) => {
   });
   return [...singles, ...sets];
 };
+
+// 「쓰는 점포」 팝업 - 점포가 쓰는 리스트(상품 · 카테고리 · 가격)의 끄기 · 삭제를 확인창 대신 이 팝업으로 막는다(2026-12-22 사용자 지정).
+// 앱 components/base-info/in-use-stores.tsx 의 InUseStoresDialog 와 같은 모양 - 확인창 폭 600 · [확인] 하나 · 문구(api 409 와 같다) · 「쓰는 점포 N곳」 · 점포 표(최대 280px, 열 이름 줄 고정).
+// subject: product · category · price, action: off(상품 리스트 비활성 · 카테고리 리스트 미사용) · delete. names: 쓰는 점포 이름(폐점 제외) - 표는 점포명 가나다순
+const IN_USE_SUBJECT = { product: "상품 리스트", category: "카테고리 리스트", price: "가격 리스트" };
+const IN_USE_NEXT = { product: "적용 점포를 먼저 빼 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
+const IN_USE_OFF = { product: "비활성", category: "미사용", price: "비활성" };
+export const inUseTitle = (subject, action) => `${IN_USE_SUBJECT[subject]} ${action === "delete" ? "삭제" : `${IN_USE_OFF[subject]} 변경`} 불가`;
+export const inUseMessage = (subject, action, count) =>
+  `점포 ${count}곳이 쓰는 ${IN_USE_SUBJECT[subject]}라 ${action === "delete" ? "삭제할 수 없습니다" : `${IN_USE_OFF[subject]}으로 바꿀 수 없습니다`}. ${IN_USE_NEXT[subject]}`;
+const IN_USE_COLS = [
+  { header: "유형", width: "w-[70px]" },
+  { header: "점포명", align: "left" },
+  { header: "점포코드", width: "w-[110px]" },
+  { header: "상태", width: "w-[80px]" },
+];
+// 점포 이름 → 표 줄(유형 꼬리표 · 점포명 · 점포코드 · 운영 파랑 / 미운영 빨강 배지). 공용 STORES 에 없는 이름은 건너뛴다
+export const inUseRows = (names) =>
+  STORES.filter((s) => names.includes(s[1]))
+    .sort((a, b) => a[1].localeCompare(b[1], "ko"))
+    .map(([code, name, type, status]) => [storeTypeTag(type.replace("점포", "")), name, code, ui.badge(status === "운영" ? "on" : "off", status)]);
+export function inUseDialog(id, subject, action, names) {
+  const rows = inUseRows(names);
+  const table = `<div class="max-h-[280px] overflow-y-auto overscroll-contain border-y border-erp-thead-line [&_tbody_tr:last-child]:border-b-0 [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-[1] [&_thead]:shadow-[0_1px_0_var(--color-erp-thead-line)] [&_thead_tr]:border-y-0">${ui.dataTable(IN_USE_COLS, rows)}</div>`;
+  return x.dialog(
+    id,
+    inUseTitle(subject, action),
+    `<div class="flex flex-col gap-[12px] break-keep"><p>${inUseMessage(subject, action, rows.length)}</p><p class="text-[14px] font-medium text-erp-label">쓰는 점포 ${rows.length}곳</p>${table}</div>`,
+    ui.button("확인", { "data-close": true }),
+    "w-[600px]",
+  );
+}
