@@ -85,7 +85,8 @@ export function NoImage({ size }: { size: "size-[40px]" | "size-[64px]" | "size-
 /** 상품 이미지 - 서명 주소(5분)라 다시 받은 주소가 바뀌어도 같은 이미지면 이미 그린 것을 쓴다(점포 이미지와 같다). 주소가 없거나 깨지면 회색 칸 */
 export function ProductPicture({ url, alt = "", size }: { url: string | null; alt?: string; size: "size-[40px]" | "size-[64px]" | "size-[120px]" }) {
   const fallback = <NoImage size={size} />;
-  return url ? <StoreImagePicture key={url.split("?")[0]} url={url} alt={alt} sizeClass={size} fallback={fallback} /> : fallback;
+  // img 는 기본이 block 이라 표 칸에서 왼쪽에 붙는다 - 회색 칸과 같은 자리에 오게 inline 으로 바꾼다
+  return url ? <StoreImagePicture key={url.split("?")[0]} url={url} alt={alt} sizeClass={`inline-block align-middle ${size}`} fallback={fallback} /> : fallback;
 }
 
 /** 이름(누르면 상세) 아래 코드 한 줄 */
