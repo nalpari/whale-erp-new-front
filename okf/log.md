@@ -12,6 +12,9 @@
 ## 2026-12-21
 
 * **Update**: [기초정보관리](/master.md) — 가격 리스트 상세 거르기 이름을 「바뀐 항목」 · 「입력 항목」으로 줄이고, 둘 다 체크하면 하나라도 맞는 상품을 표시한다(AND → OR, 사용자 지정). 화면 · 목업 · 데모를 함께 수정했다.
+* **Update**: [직원 정보 관리](/screens/staff-members.md) — WHALEERP-826: 출처 `api-types.generated.ts` 를 다시 생성해(`amount` 설명) 갱신 시각만 맞춤. 이 화면이 쓰는 직원 타입은 그대로.
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-826: 정산 칸 안내 문구를 「환급은 마이너스(-)로 입력합니다.」로 바꿨다(문구 규칙 · S-LXEEFW).
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-826: 정산 추가 공제 7개 칸만 마이너스(-) 금액을 받고 칸 아래 「환급은 마이너스(-)로 넣습니다.」, 공제액계가 0원보다 작으면 임시저장 전에 「공제액계는 0원보다 작을 수 없습니다.」. api 타입 재생성(`amount` 설명).
 * **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-825: api 만 이전 버전으로 되돌려 응답에 `workBreakdown.holidays` 칸이 없어도 상세가 깨지지 않게 빈 목록으로 본다(공휴일 비고만 표시하지 않는다).
 * **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-825: 일자별 근무 내역 날짜 줄 비고 맨 앞에 플랫폼 공식 휴일 「공휴일 · 성탄절」(api `workBreakdown.holidays`, 근무하지 않은 날도), 다른 비고는 「 · 」로 뒤에 잇는다. BP 휴일 제외. api 타입 다시 생성(그사이 api 의 점포 공지 `SaveStoreNoticeDto.content` 설명 변경도 함께 들어왔다).
 * **Update**: [직원 정보 관리](/screens/staff-members.md) — WHALEERP-825: 출처 `api-types.generated.ts` 를 다시 생성해 갱신 시각만 맞춤. 이 화면이 쓰는 직원 타입은 그대로.

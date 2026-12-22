@@ -66,6 +66,24 @@ test("임시저장 본문 — 줄마다 급여 항목 id 와 금액(빈 칸은 n
   assert.deepEqual(saveItems(lines, new Map([[108, "12a"]])).invalid, ["상여"]);
 });
 
+test("정산 추가 공제 칸만 마이너스(환급)를 싣는다 — 다른 칸의 「-」는 숫자가 아니다(WHALEERP-826)", () => {
+  const settlement = item({ payslipItemId: -18, payslipItemMasterId: 18, itemCategory: "ADDITIONAL", itemCode: "YEAR_END_SETTLEMENT", itemName: "연말(중도)정산" });
+  const stock = item({ payslipItemId: -27, payslipItemMasterId: 27, itemCategory: "ADDITIONAL", itemCode: "STOCK_OPTION", itemName: "스톡옵션" });
+  const texts = new Map([
+    [-18, "-120,000"],
+    [-27, "-5,000"],
+    [112, "-1"],
+  ]);
+  assert.deepEqual(saveItems([lines[2], settlement, stock], texts), {
+    items: [
+      { payslipItemMasterId: 12, amount: Number.NaN },
+      { payslipItemMasterId: 18, amount: -120_000 },
+      { payslipItemMasterId: 27, amount: Number.NaN },
+    ],
+    invalid: ["국민연금", "스톡옵션"],
+  });
+});
+
 test("야간 · 휴일근로수당은 근무시간 칸을 분으로 싣는다 — 0.5시간 단위, 빈 칸은 null(WHALEERP-755)", () => {
   const night = item({ payslipItemId: 104, payslipItemMasterId: 4, itemCode: "NIGHT_WORK_PAY", itemName: "야간근로수당" });
   const holiday = item({ payslipItemId: 105, payslipItemMasterId: 5, itemCode: "HOLIDAY_WORK_PAY", itemName: "휴일근로수당" });
