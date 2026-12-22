@@ -118,6 +118,9 @@
          2026-12-10 회의 반영: 리스트 정보 제목 줄 [리스트 복사] - 확인창에서 새 리스트명(기본 「원래 이름 복사본」) · 붙일 상품 리스트(카테고리 리스트가 아직 없는 것만, 처음엔 안 고름 - 2026-12-14 사용자 결정)를 정하면
             분류 구조(1 · 2단계, 사용 여부, 순서) · 상품 배정 · 리스트 상태를 그대로 가진 새 리스트를 만들고 그 리스트로 바꾼다. 리스트 코드 · 분류 코드는 새로 채번한다.
             카테고리 정보만 복사하고 원래 상품 리스트 연결은 복사하지 않는다 - PL-25(1:1)를 지킨다. 고른 상품 리스트에 없는 상품의 배정은 빠진다(확인창에 한 줄로 알림).
+         2026-12-22 사용자 지정: 쓰는 점포(연결된 상품 리스트를 적용한 폐점 아닌 점포 전체 - 사용 여부와 상관없이)가 있는 카테고리 리스트는 사용 → 미사용 [저장] · [리스트 삭제]를
+            확인창 대신 「쓰는 점포」 팝업으로 막는다. 이미 미사용인 리스트 저장 · 사용 그대로 이름만 바꾸기 · 사용으로 바꾸기는 막지 않는다.
+            여름 · 기본 카테고리는 쓰는 점포가 있고, 시즌 한정 카테고리(점포에 적용하지 않은 「시즌 한정 메뉴」에 연결)는 없다 - 「리스트 삭제 확인」은 이 리스트로 연다.
          1팀 확인 필요. 화면 동작은 모두 목업 전용 스크립트다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
@@ -131,7 +134,7 @@
         <div class="content">
           <div class="tabs" data-tabs="ctab">
             <button type="button" data-tab="standard" aria-selected="true">표준 카테고리</button>
-            <button type="button" data-tab="lists" aria-selected="false">카테고리 리스트 <span class="count" data-lists-count>2</span></button>
+            <button type="button" data-tab="lists" aria-selected="false">카테고리 리스트 <span class="count" data-lists-count>3</span></button>
           </div>
 
           <div id="ctab" style="margin-top: var(--s-4)">
@@ -152,6 +155,7 @@
                 <button type="button" data-st="sub" aria-pressed="false">2단계 고름</button>
                 <button type="button" data-st="delcat" aria-pressed="false">분류 삭제 확인</button>
                 <button type="button" data-st="dellist" aria-pressed="false">리스트 삭제 확인</button>
+                <button type="button" data-st="inuselist" aria-pressed="false">리스트 삭제 불가(쓰는 점포)</button>
                 <button type="button" data-st="newlist" aria-pressed="false">리스트 등록</button>
                 <button type="button" data-st="copylist" aria-pressed="false">리스트 복사</button>
                 <button type="button" data-st="nolist" aria-pressed="false">리스트 없음</button>
@@ -164,6 +168,26 @@
       </main>
     </div>
 
+    <!-- 「쓰는 점포」 팝업 - 점포가 쓰는 리스트의 끄기 · 삭제를 확인창 대신 이 팝업으로 막는다(2026-12-22 사용자 지정). 앱 InUseStoresDialog · 데모 master-parts inUseDialog 와 같은 문구 · 모양 - 폭 600 · [확인] 하나 · 점포 표는 최대 280px(열 이름 줄 고정), 점포명 가나다순 -->
+    <div class="modal" id="pop-inuse" hidden role="dialog" aria-modal="true" aria-labelledby="piu-t">
+      <div class="modal__box" style="max-width: 600px">
+        <div class="modal__head">
+          <h2 class="t-h2" id="piu-t" data-iu-title></h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body" style="gap: 12px">
+          <p style="margin: 0; word-break: keep-all" data-iu-msg></p>
+          <p class="subtle" style="margin: 0; font-size: 14px; font-weight: 500" data-iu-count></p>
+          <div class="tblwrap" style="max-height: 280px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--hairline)">
+            <table class="tbl">
+              <thead style="position: sticky; top: 0; z-index: 1"><tr><th scope="col" style="width: 70px; text-align: center">유형</th><th scope="col">점포명</th><th scope="col" style="width: 110px; text-align: center">점포코드</th><th scope="col" style="width: 80px; text-align: center">상태</th></tr></thead>
+              <tbody data-iu-rows></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal__foot"><button class="btn btn--primary" type="button" data-close>확인</button></div>
+      </div>
+    </div>
     <!-- 삭제 확인 — 분류 · 카테고리 리스트 함께 쓴다 -->
     <div class="modal" id="pop-del" hidden role="dialog" aria-modal="true" aria-labelledby="pdel-t">
       <div class="modal__box">
@@ -252,12 +276,16 @@
             noncoffee: N("논커피", "SC0002", 1, null, [], ["latte", "season"]), latte: N("라떼", "SC0021", 2, "noncoffee", ["PD000002", "PD000003", "PD000005"]), season: N("시즌", "SC0022", 2, "noncoffee", ["PD000009", "PD000001"], [], false),
             bakery: N("베이커리", "SC0003", 1, null, ["PD000006"]) } },
           lists: {
-            summer: { name: "여름 카테고리", code: "CT000002", plist: "여름 메뉴", use: true, prefix: "CL", seq: 30, pool: ["PD000001", "PD000002", "PD000003", "PD000004", "PD000005"], order: ["ice", "latte2"], sel: "ice", nodes: {
+            /* inUse - 쓰는 점포 코드(연결된 상품 리스트를 적용한 폐점 아닌 점포, 데모 master-categories-parts 와 같다, 2026-12-22 사용자 지정) */
+            summer: { name: "여름 카테고리", code: "CT000002", plist: "여름 메뉴", use: true, inUse: ["ST000005", "ST000006", "ST000007"], prefix: "CL", seq: 30, pool: ["PD000001", "PD000002", "PD000003", "PD000004", "PD000005"], order: ["ice", "latte2"], sel: "ice", nodes: {
               ice: N("아이스 커피", "CL0001", 1, null, [], ["americano", "coldbrew2"]), americano: N("아메리카노", "CL0011", 2, "ice", ["PD000001"]), coldbrew2: N("콜드브루", "CL0012", 2, "ice", ["PD000004"]),
               latte2: N("라떼", "CL0002", 1, null, [], ["cafelatte"]), cafelatte: N("카페라떼", "CL0021", 2, "latte2", ["PD000002"]) } },
-            basic: { name: "기본 카테고리", code: "CT000001", plist: "기본 메뉴", use: true, prefix: "CL", seq: 60, pool: ["PD000001", "PD000002", "PD000003", "PD000004", "PD000005"], order: ["coffee3", "latte3"], sel: "coffee3", nodes: {
+            basic: { name: "기본 카테고리", code: "CT000001", plist: "기본 메뉴", use: true, inUse: ["ST000001", "ST000002"], prefix: "CL", seq: 60, pool: ["PD000001", "PD000002", "PD000003", "PD000004", "PD000005"], order: ["coffee3", "latte3"], sel: "coffee3", nodes: {
               coffee3: N("커피", "CL0101", 1, null, [], ["americano3", "coldbrew3"]), americano3: N("아메리카노", "CL0111", 2, "coffee3", ["PD000001"]), coldbrew3: N("콜드브루", "CL0112", 2, "coffee3", ["PD000004"]),
-              latte3: N("라떼", "CL0102", 1, null, ["PD000002", "PD000003", "PD000005"]) } }
+              latte3: N("라떼", "CL0102", 1, null, ["PD000002", "PD000003", "PD000005"]) } },
+            /* 쓰는 점포가 없는 리스트 - 점포에 적용하지 않은 상품 리스트 「시즌 한정 메뉴」에 연결. 리스트 삭제 확인창 견본이 이 리스트로 열린다 */
+            season: { name: "시즌 한정 카테고리", code: "CT000003", plist: "시즌 한정 메뉴", use: true, inUse: [], prefix: "CL", seq: 70, pool: ["PD000001", "PD000002"], order: ["season1"], sel: "season1", nodes: {
+              season1: N("시즌 음료", "CL0201", 1, null, ["PD000001", "PD000002"]) } }
           },
           cur: "summer",
           /* 카테고리 리스트가 아직 없는 상품 리스트 — 등록 때 고른다 */
@@ -465,6 +493,24 @@
           n.items.push(code); draw(k);
           toast("「" + P[code][0] + "」을(를) 「" + n.name + "」에 배정했습니다.");
         }
+        /* 「쓰는 점포」 팝업 - subject: product · category · price, action: off · delete, codes: 쓰는 점포 코드(폐점 제외). 문구는 api 409 와 같다(2026-12-22 사용자 지정) */
+        var IU_STORE = { ST000001: ["모리커피 서초점", "직영", "운영"], ST000002: ["모리커피 성수점", "직영", "운영"], ST000005: ["모리커피 을지로점", "가맹", "운영"], ST000006: ["모리커피 연남점", "가맹", "운영"], ST000007: ["모리커피 청담점", "가맹", "미운영"] };
+        var IU_NAME = { product: "상품 리스트", category: "카테고리 리스트", price: "가격 리스트" };
+        var IU_NEXT = { product: "적용 점포를 먼저 빼 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
+        var IU_OFF = { product: "비활성", category: "미사용", price: "비활성" };
+        function openInUse(subject, action, codes) {
+          var rows = codes.map(function (c) { return [c].concat(IU_STORE[c]); }).sort(function (a, b) { return a[1].localeCompare(b[1], "ko"); });
+          var del = action === "delete";
+          document.querySelector("[data-iu-title]").textContent = IU_NAME[subject] + " " + (del ? "삭제" : IU_OFF[subject] + " 변경") + " 불가";
+          document.querySelector("[data-iu-msg]").textContent = "점포 " + rows.length + "곳이 쓰는 " + IU_NAME[subject] + "라 " + (del ? "삭제할 수 없습니다" : IU_OFF[subject] + "으로 바꿀 수 없습니다") + ". " + IU_NEXT[subject];
+          document.querySelector("[data-iu-count]").textContent = "쓰는 점포 " + rows.length + "곳";
+          document.querySelector("[data-iu-rows]").innerHTML = rows.map(function (r) {
+            return '<tr><td style="text-align: center"><span class="tag"' + (r[2] === "직영" ? ' style="background: #f4f9ff"' : "") + ">" + r[2] + "</span></td><td>" + r[1] + '</td><td class="mono" style="text-align: center">' + r[0] + '</td><td style="text-align: center"><span class="badge ' + (r[3] === "운영" ? "badge--info" : "badge--risk") + '">' + r[3] + "</span></td></tr>";
+          }).join("");
+          document.getElementById("pop-inuse").hidden = false;
+        }
+        /* 쓰는 점포가 있는 리스트인가 - 등록 · 복사로 새로 만든 리스트는 점포가 없다 */
+        function inUseOf(key) { var l = S.lists[key]; return l && l.inUse && l.inUse.length ? l.inUse : null; }
         var pending = null;
         function askDel(kind, k) {
           var t = $("[data-del-title]"), m = $("[data-del-msg]"), sub = $("[data-del-sub]");
@@ -537,13 +583,15 @@
           if ((x = t.closest("[data-node-del]"))) { askDel("node", k); return; }
           if ((x = t.closest("[data-list-save]"))) {
             var l = S.lists[S.cur], li = $("[data-list-name]", sr);
+            /* 사용 → 미사용 저장은 쓰는 점포가 있으면 막는다 - 「쓰는 점포」 팝업(2026-12-22 사용자 지정) */
+            if (l.use && $("[data-list-use]", sr).getAttribute("aria-pressed") !== "true" && inUseOf(S.cur)) { openInUse("category", "off", inUseOf(S.cur)); return; }
             if (!li.value.trim()) { toast("리스트명을 입력해 주세요."); li.focus(); return; }
             /* 리스트명은 BP 안 고유(2026-12-15 사용자 결정) — 자기 자신은 빼고 본다 */
             if (Object.keys(S.lists).some(function (key) { return key !== S.cur && S.lists[key].name === li.value.trim(); })) { toast("이미 있는 리스트명입니다."); li.focus(); return; }
             l.name = li.value.trim(); l.use = $("[data-list-use]", sr).getAttribute("aria-pressed") === "true";
             draw("list"); toast("「" + l.name + "」를 저장했습니다."); return;
           }
-          if ((x = t.closest("[data-list-del]"))) { askDel("list", "list"); return; }
+          if ((x = t.closest("[data-list-del]"))) { if (inUseOf(S.cur)) openInUse("category", "delete", inUseOf(S.cur)); else askDel("list", "list"); return; }
           if ((x = t.closest("[data-list-copy]"))) { openListCopy(); return; }
           /* 스위치는 app.js 가 이 처리 뒤에 바꾼다 — 바뀐 뒤 글자를 맞춘다 */
           if ((x = t.closest("[data-node-use], [data-list-use]"))) setTimeout(function () {
@@ -824,7 +872,7 @@
         /* 목업 상태 — 표준(std) · 카테고리 리스트(list) 따로 고른다. 고르면 그 탭 데이터만 처음으로 되돌린다 */
         function demo(k, st) {
           var fresh = JSON.parse(S0);
-          $$("#pop-del, #pop-listnew, #pop-ask, #pop-listcopy").forEach(function (m) { m.hidden = true; });
+          $$("#pop-del, #pop-listnew, #pop-ask, #pop-listcopy, #pop-inuse").forEach(function (m) { m.hidden = true; });
           $$("[data-demo-" + k + "] [data-st]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.st === st); });
           adding[k] = null;
           if (k === "std") {
@@ -843,6 +891,8 @@
           } else {
             S.lists = fresh.lists; S.freePl = fresh.freePl; S.cur = "summer"; onlyMiss.list = false;
             if (st === "sub" || st === "delcat") S.lists.summer.sel = "cafelatte";
+            /* 리스트 삭제 확인은 쓰는 점포가 없는 시즌 한정 카테고리로 연다 */
+            if (st === "dellist") S.cur = "season";
             if (st === "nolist") { S.lists = {}; S.cur = null; }
             /* 리스트 많음 — 지역 · 매장형 · 시즌 리스트 28개와 카테고리 리스트가 없는 상품 리스트 12개를 더한다 */
             if (st === "manylist") {
@@ -855,6 +905,7 @@
             draw("list");
             if (st === "delcat") askDel("node", "list");
             if (st === "dellist") askDel("list", "list");
+            if (st === "inuselist") openInUse("category", "delete", inUseOf(S.cur));
             if (st === "newlist") { fillListNew(); $("#pop-listnew").hidden = false; $("#ln-name").focus(); }
             if (st === "copylist") openListCopy();
           }

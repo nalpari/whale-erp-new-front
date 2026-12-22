@@ -6,13 +6,16 @@
 // render 의 sample: base(여름 메뉴 — 카테고리 리스트 있음) · nocat(가을 메뉴(준비) — 카테고리 리스트 · 가격 리스트 · 점포 없음, product-lists-detail-nocat.mjs)
 //   · none(여름 메뉴를 미배정만 보기로 연 것 — 카테고리 화면 「모두 보기」가 여기로 온다, product-lists-detail-none.mjs)
 //   · many(통합 메뉴 — 담은 상품 64개로 쪽 이동을 보는 견본, product-lists-detail-many.mjs).
+// open: inuse-del(여름 메뉴의 [삭제]를 눌러 「쓰는 점포」 팝업이 열린 상태, product-lists-detail-inuse.mjs).
 // 근거: PL-16 ~ 18(담은 상품 넣기 · 빼기) · PL-19(점포에 매핑된 리스트는 삭제 불가, 쟁점 8) · PL-25(카테고리 리스트는 상품 리스트와 1:1) · PL-3 · PL-17(폐점 점포는 조회만).
+// 2026-12-22 사용자 지정: 쓰는 점포(적용 점포 중 폐점이 아닌 점포)가 있으면 활성 → 비활성 · [삭제]를 확인창 대신 「쓰는 점포」 팝업으로 막는다(master-parts inUseDialog).
+//   [삭제]는 늘 누를 수 있고(막힌 버튼 없음), 폐점 점포만 적용된 리스트는 삭제할 수 있다. 켜기는 막지 않는다.
 import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import * as c from "../../config-parts.mjs";
 import { erpHeader } from "../../site.mjs";
-import { blocked, noticeBand } from "../../store-parts.mjs";
-import { PRICE_LISTS, PRODUCTS, activeBadge, hint, href, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
+import { noticeBand } from "../../store-parts.mjs";
+import { PRICE_LISTS, PRODUCTS, activeBadge, hint, href, inUseDialog, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
 import * as m from "../../master-product-parts.mjs";
 
 // 일괄 추가 · 쪽 이동을 보려고 이 화면에서만 단위 상품을 더 둔다(공용 PRODUCTS 10개 + 아래 84개). 줄 모양은 PRODUCTS 와 같다
@@ -29,18 +32,19 @@ const PAGE = 10;
 
 // 담은 상품: [상품 코드, 이 리스트의 카테고리 리스트에서 배정된 카테고리(비면 미배정)]
 // 가격 리스트: [가격 리스트 id, 고른 점포]
+// inUse: 쓰는 점포(적용 점포 중 폐점이 아닌 점포) - 있으면 비활성 전환 · 삭제를 막는다(2026-12-22 사용자 지정)
 const SAMPLES = {
   base: {
     key: "summer", name: "여름 메뉴", on: true, updated: "2026-11-12 16:08 · 정하윤", catList: "여름 카테고리",
     items: [["PD000001", "아이스 커피 › 아메리카노"], ["PD000002", "라떼 › 카페라떼"], ["PD000004", "아이스 커피 › 콜드브루"], ["PD000005", ""], ["PD000003", ""]],
     prices: [["yeok", "을지로점 · 연남점 · 해운대점"], ["sangkwon", ""], ["yearend", ""], ["aug", ""]],
     picked: [["모리커피 을지로점", "ST000005", "가맹점포"], ["모리커피 연남점", "ST000006", "가맹점포"], ["모리커피 청담점", "ST000007", "가맹점포"]],
-    closed: "모리커피 해운대점", stores: 4,
+    closed: "모리커피 해운대점", stores: 4, inUse: ["모리커피 을지로점", "모리커피 연남점", "모리커피 청담점"],
   },
   nocat: {
     key: "fall", name: "가을 메뉴(준비)", on: false, updated: "2026-11-17 16:20 · 정하윤", catList: "",
     items: [["PD000001", ""], ["PD000002", ""], ["PD000010", ""]],
-    prices: [], picked: [], closed: "", stores: 0,
+    prices: [], picked: [], closed: "", stores: 0, inUse: [],
   },
   // 통합 메뉴 — 담은 상품 64개(7개마다 하나는 카테고리 미배정)
   many: {
@@ -48,7 +52,7 @@ const SAMPLES = {
     items: EXTRA.slice(0, 64).map((p, i) => [p[0], i % 7 === 6 ? "" : p[5] || "세트 메뉴"]),
     prices: [["gibon", ""], ["win", ""]],
     picked: [["모리커피 서초점", "ST000001", "직영점포"], ["모리커피 성수점", "ST000002", "직영점포"]],
-    closed: "", stores: 2,
+    closed: "", stores: 2, inUse: ["모리커피 서초점", "모리커피 성수점"],
   },
 };
 // 적용 점포 후보 — 모든 점포가 상품 리스트를 고를 수 있다(2026-12-11 사용자 결정 - 상품 방식을 없애 「단위 상품 방식」 흐림을 풀었다). 폐점 점포는 후보에 없다(이미 적용된 것만 조회)
@@ -60,18 +64,19 @@ const STORE_POOL = [
   ["모리커피 청담점", "ST000007", "가맹점포"],
 ];
 
-export const render = ({ A, R }, { sample = "base" } = {}) => {
+export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
   const onlyNone = sample === "none";
   const d = SAMPLES[onlyNone ? "base" : sample];
   const deleteId = x.dialogId();
   const has = new Map(d.items);
   const miss = d.catList ? d.items.filter(([, cat]) => !cat).length : 0;
 
-  // ── 이름 줄 — 점포에 매핑된 리스트는 삭제를 막는다(PL-19) ──
-  const del = d.stores
-    ? blocked("삭제", `${d.stores}개 점포가 쓰는 리스트입니다. 적용 점포를 먼저 빼 주세요.`)
-    : x.dialogTrigger("삭제", deleteId, "soft");
-  const head = m.detailHead(d.name, [m.statusControl("상품 리스트 상태", d.on), `<span>최종수정 <span class="text-erp-ink">${d.updated}</span></span>`], del + ui.button("목록", { href: href(R, "product-lists.html") }));
+  // ── 이름 줄 — 쓰는 점포가 있으면 [삭제]는 확인창 대신 「쓰는 점포」 팝업을 연다(PL-19, 2026-12-22 사용자 지정) ──
+  const inUse = d.inUse.length > 0;
+  const del = x.dialogTrigger("삭제", inUse ? "pl-inuse-del" : deleteId, "soft");
+  // 끄기도 쓰는 점포가 있으면 팝업 - STATUS_SCRIPT 가 data-off-block 의 창을 연다
+  const sw = m.statusControl("상품 리스트 상태", d.on).replace("data-status-sw", inUse ? 'data-status-sw data-off-block="pl-inuse-off"' : "data-status-sw");
+  const head = m.detailHead(d.name, [sw, `<span>최종수정 <span class="text-erp-ink">${d.updated}</span></span>`], del + ui.button("목록", { href: href(R, "product-lists.html") }));
   const offBand = `<div data-off-band${d.on ? " hidden" : ""}>${noticeBand("info", "비활성 상품 리스트의 상품은 부가서비스에 보이지 않습니다.")}</div>`;
 
   // ── 요약 띠 — 담은 상품 · 미배정 수는 넣기 · 빼기에 따라 바뀐다(ITEMS_SCRIPT) ──
@@ -194,14 +199,16 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
     "이 리스트의 가격 리스트와 카테고리 배정에서도 빠집니다.",
     ui.button("취소", { variant: "off", "data-close": true }) + ui.button("빼기", { "data-close": true, "data-rm-yes": true }),
   );
-  const deleteDialog = d.stores
-    ? ""
+  const deleteDialog = inUse
+    ? inUseDialog("pl-inuse-del", "product", "delete", d.inUse) + inUseDialog("pl-inuse-off", "product", "off", d.inUse)
     : x.dialog(
         deleteId,
         `「${d.name}」를 삭제하시겠습니까?`,
         c.warnBand("삭제하면 복구할 수 없습니다. 담은 상품은 지워지지 않습니다."),
         ui.button("취소", { variant: "off", "data-close": true }) + ui.button("삭제", { href: href(R, "product-lists.html") }),
       );
+  // 견본 상태 - 처음부터 「쓰는 점포」 팝업을 연다
+  const openScript = open === "inuse-del" && inUse ? `<script>document.getElementById("pl-inuse-del").showModal();</script>` : "";
   const status = m.statusDialogs("상품 리스트를 활성으로 바꾸시겠습니까?", "상품 리스트를 비활성으로 바꾸시겠습니까?", "비활성 상품 리스트의 상품은 부가서비스에 보이지 않습니다.");
 
   const body = ui.detailBody(
@@ -209,12 +216,13 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
       removeDialog +
       bulkDialog +
       deleteDialog +
-      status,
+      status +
+      openScript,
   );
   const ALL = CATALOG.map(([code, name, , price]) => [code, name, price]);
   const TITLES = { base: "상품 리스트 상세", nocat: "상품 리스트 상세 · 카테고리 리스트 없음", none: "상품 리스트 상세 · 미배정만", many: "상품 리스트 상세 · 상품 많음" };
   return {
-    title: TITLES[sample],
+    title: TITLES[sample] + (open === "inuse-del" ? " · 삭제 불가(쓰는 점포)" : ""),
     html: ui.erpFrame({
       header: erpHeader(A, R),
       title: "상품 정보 관리",
