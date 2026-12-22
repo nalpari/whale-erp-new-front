@@ -1,27 +1,68 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Button, ConfirmDialog, DataTable, FailedBand, GuideNote, NoticeBand, RoundLink, RowButton, SummaryStrip, Tag, useAction, useToast, type Column } from "@/components/common";
+import { useEffect, useState } from "react";
+import { Button, ConfirmDialog, DataTable, FailedBand, GuideNote, NoticeBand, Pagination, RoundLink, RowButton, SearchField, SummaryStrip, Tag, useAction, useToast, type Column } from "@/components/common";
 import { unknownResult, useDetail, useDialog } from "@/components/base-info/parts";
 import { useCanOpen, useMenuPermission, usePagePermission } from "@/components/site/session-gate";
 import { StoreMappingPicker, type MappingStore } from "@/components/site/store-mapping-picker";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { formatDate } from "@/lib/format";
 import { MENU_CODE } from "@/lib/menus";
-import type { ProductInProductList, ProductListDetail } from "@/lib/product-lists";
-import type { ProductChoices } from "@/lib/products";
+import type { ProductInProductList, ProductListDetail, ProductListProductPage } from "@/lib/product-lists";
+import { KEYWORD_MAX, keywordOf } from "@/lib/base-info-list";
+import { bff, isSessionExpired } from "@/lib/bff";
+import type { ProductChoices, ProductItem } from "@/lib/products";
 import { listHref, LISTS_PATH as CATEGORY_LISTS_PATH } from "../../../categories/category-model";
 import { CLOSED, isClosedOnly } from "../../product-form-model";
 import { ActiveBadge, ActiveControl, CategoryText, Chips, ClosedStores, DeleteControl, DetailHead, GrayBox, NameWithCode, Nil, ProductFrame, PromotionText, StoreChip, useBpPath, won } from "../../product-parts";
 import { ProductFinder } from "../../search-combo";
-import { changeProductListActiveAction, deleteProductListAction, setProductInListAction, updateProductListStoresAction } from "../actions";
+import { addProductsToListAction, changeProductListActiveAction, deleteProductListAction, setProductInListAction, updateProductListStoresAction } from "../actions";
 import { ListNameDialog } from "../list-name-dialog";
+import { ProductBulkDialog } from "./product-bulk-dialog";
 
 type PriceList = ProductListDetail["priceLists"][number];
 
+/** 담은 상품 한 쪽 줄 수 - 보는 영역을 10줄 높이로 고정하고 넘기며 본다(2026-12-22 사용자 지정, 데모 product-lists-detail.mjs) */
+const ITEMS_PAGE = 10;
+
+type ItemsFound = { search: string; items: ProductInProductList[]; total: number; failed: boolean };
+
+/**
+ * 담은 상품 한 쪽 - GET /products/lists/:id/products(찾기 · 미배정만 · 10개씩). 글자를 멈추고 250ms 뒤에 받는다.
+ * refreshKey(리스트 updatedAt · 건수)가 바뀌면 같은 조건이어도 다시 받는다 - 넣고 뺀 뒤. 새 쪽을 받는 동안은 앞 쪽을 그대로 표시한다
+ */
+function useListProducts(id: number, keyword: string, onlyUnassigned: boolean, page: number, refreshKey: string) {
+  const [found, setFound] = useState<ItemsFound | null>(null);
+  const search = new URLSearchParams({ page: String(page), pageSize: String(ITEMS_PAGE) });
+  const word = keywordOf(keyword);
+  if (word) search.set("keyword", word);
+  if (onlyUnassigned) search.set("unassignedOnly", "true");
+  const query = search.toString();
+  const key = `${query}#${refreshKey}`;
+  useEffect(() => {
+    let alive = true;
+    const timer = setTimeout(() => {
+      bff<ProductListProductPage>(`/products/lists/${id}/products?${query}`).then(
+        (result) => alive && setFound({ search: key, items: result.items, total: result.total, failed: false }),
+        (error: unknown) => {
+          // 만료는 bff 가 「로그인 만료」 팝업을 띄웠다
+          if (!alive || isSessionExpired(error)) return;
+          console.error("담은 상품 조회 실패", id, query, error);
+          setFound({ search: key, items: [], total: 0, failed: true });
+        },
+      );
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [id, key, query]);
+  return { items: found?.items ?? [], total: found?.total ?? 0, loading: found?.search !== key, failed: !!found?.failed && found.search === key, loaded: found !== null };
+}
+
 /** 상품 리스트 상세 - 담은 상품 · 적용 점포는 여기서 바로 고친다. 카테고리 리스트는 카테고리 정보 관리에서 고치고, 가격 리스트는 가격 정보 관리에서 고친다 */
-export function ProductListDetailView({ list, enums, backHref }: { list: ProductListDetail; enums: Record<"priceListTypes" | "promotionStatuses", EnumValue[]>; backHref: string }) {
+export function ProductListDetailView({ list, enums, backHref }: { list: ProductListDetail; enums: Record<"priceListTypes" | "promotionStatuses" | "productTypes", EnumValue[]>; backHref: string }) {
   const at = useBpPath();
   const toast = useToast();
   const can = usePagePermission();
@@ -32,6 +73,11 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
   const canCreatePrice = canOpenPrices && priceMenu.create;
   const rename = useDialog<true>();
   const removing = useDialog<ProductInProductList>();
+  const bulk = useDialog<true>();
+  const addMany = useAction(addProductsToListAction);
+  const [keyword, setKeyword] = useState("");
+  const [onlyUnassigned, setOnlyUnassigned] = useState(false);
+  const [page, setPage] = useState(1);
   const changeActive = useAction(changeProductListActiveAction, { overlay: false });
   const remove = useAction(deleteProductListAction, { overlay: false });
   const setProduct = useAction(setProductInListAction, { overlay: false });
@@ -45,10 +91,33 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
     setBusy(false);
     removing.hide();
     // 실패하면 서버 액션이 최신 내용을 다시 받는다
+    if (result.ok && isIncluded) setPage(1);
     toast(result.ok ? `「${product.name}」을(를) ${isIncluded ? "넣었습니다" : "뺐습니다"}.` : result.message);
   };
 
-  const unassigned = list.products.filter((p) => p.isUnassigned).length;
+  /** 상품 일괄 검색 팝업의 [N개 추가] - 성공하면 팝업을 닫고, 실패하면 사유를 팝업 위 띠에 보인다(그 사이 다른 관리자가 고쳤으면 화면을 다시 받아 다시 누르면 된다) */
+  const handleAddMany = async (products: ProductItem[]): Promise<string | null> => {
+    if (busy) return null;
+    setBusy(true);
+    const result = await addMany(id, products.map((p) => p.productId), list.updatedAt).catch(unknownResult("상품 추가"));
+    setBusy(false);
+    // 만료는 useAction 이 「로그인 만료」 팝업을 띄웠다
+    if (!result.ok) return result.expired ? null : result.message;
+    bulk.hide();
+    setPage(1);
+    const added = `상품 ${result.added.toLocaleString("ko-KR")}개를 추가했습니다.`;
+    toast(result.skipped ? `${added} 이미 추가된 ${result.skipped.toLocaleString("ko-KR")}개는 제외했습니다.` : added);
+    return null;
+  };
+
+  const unassigned = list.unassignedCount;
+  // 담은 상품 찾기 · 미배정만 · 쪽 이동 - api 가 거르고 나눈다(상품이 수천 개여도 한 쪽만 받는다)
+  const refreshKey = `${list.updatedAt}|${list.productCount}|${list.unassignedCount}`;
+  const items = useListProducts(id, keyword, onlyUnassigned, page, refreshKey);
+  const totalPages = Math.max(1, Math.ceil(items.total / ITEMS_PAGE));
+  // 마지막 쪽의 마지막 상품을 빼면 그 앞 쪽으로
+  if (!items.loading && !items.failed && page > totalPages) setPage(totalPages);
+  const filtered = !!keywordOf(keyword) || onlyUnassigned;
   const columns: Column<ProductInProductList>[] = [
     { header: "상품", align: "left", cell: (p) => <NameWithCode name={p.name} code={p.productCode} href={at(`/products/${p.productId}`)} /> },
     { header: "카테고리 배정", width: "w-[200px]", align: "left", cell: (p) => <CategoryText categories={p.categories} isUnassigned={p.isUnassigned} /> },
@@ -126,7 +195,7 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
         {!list.isActive && <NoticeBand tone="info" title="비활성 상품 리스트의 상품은 부가서비스에 보이지 않습니다." />}
         <SummaryStrip
           cells={[
-            { label: "담은 상품", value: `${list.products.length.toLocaleString("ko-KR")}개` },
+            { label: "담은 상품", value: `${list.productCount.toLocaleString("ko-KR")}개` },
             { label: "카테고리 미배정", value: unassigned ? <span className="text-erp-off">{unassigned.toLocaleString("ko-KR")}개</span> : "0개" },
             { label: "카테고리 리스트", value: list.categoryList?.name ?? <Nil /> },
             { label: "가격 리스트", value: `${list.priceLists.length}개` },
@@ -137,25 +206,85 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
 
       <div className="grid grid-cols-[minmax(0,7fr)_minmax(0,5fr)] items-start gap-[24px]">
         <div className="flex min-w-0 flex-col gap-[24px]">
-          <section className="flex flex-col gap-[10px]">
-            {can.update && (
-              <div className="flex w-[480px] max-w-full">
-                <ProductFinder
-                  label="리스트에 넣을 상품"
-                  placeholder="상품명 또는 상품 코드로 넣기"
-                  disabled={busy}
-                  isDisabled={(p) => list.products.some((x) => x.productId === p.productId)}
-                  asideOf={(p) => (list.products.some((x) => x.productId === p.productId) ? "담음" : won(p.standardPriceAmount))}
-                  onPick={(p) => void handleProduct(p, true)}
+          <GrayBox
+            title="담은 상품"
+            count={list.productCount}
+            action={
+              list.categoryList && (
+                <UnassignedSwitch
+                  value={onlyUnassigned}
+                  onChange={(next) => {
+                    setOnlyUnassigned(next);
+                    setPage(1);
+                  }}
                 />
+              )
+            }
+          >
+            {can.update && (
+              <div className="flex w-[480px] max-w-full gap-[6px]">
+                <div className="min-w-0 flex-1">
+                  <ProductFinder
+                    label="리스트에 넣을 상품"
+                    placeholder="상품명 또는 상품 코드로 넣기"
+                    disabled={busy}
+                    productListId={id}
+                    refreshKey={refreshKey}
+                    isDisabled={(p) => p.isInProductList === true}
+                    asideOf={(p) => (p.isInProductList ? "추가됨" : won(p.standardPriceAmount))}
+                    onPick={(p) => void handleProduct(p, true)}
+                  />
+                </div>
+                <Button variant="soft" disabled={busy} onClick={() => bulk.show(true)}>
+                  전체검색
+                </Button>
               </div>
             )}
-            <GrayBox title="담은 상품" count={list.products.length} flush>
-              <DataTable columns={columns} rows={list.products} rowKey={(p) => p.productId} empty="담은 상품이 없습니다." headVariant="plain" />
-            </GrayBox>
-          </section>
-          {/* 담은 상품만 바뀌면 고르던 점포를 지키고, 저장된 점포가 바뀌면 새로 시작한다 */}
-          <StoreBox key={list.stores.map((s) => s.storeId).join()} list={list} editable={can.update} busy={busy} onBusy={setBusy} />
+            <div className={`flex items-center justify-between gap-[12px] ${can.update ? "border-t border-erp-divider pt-[18px]" : ""}`}>
+              <div className="w-[300px]">
+                <SearchField
+                  aria-label="담은 상품 찾기"
+                  placeholder="상품명 또는 상품 코드로 찾기"
+                  maxLength={KEYWORD_MAX}
+                  value={keyword}
+                  onValueChange={(v) => {
+                    setKeyword(v);
+                    setPage(1);
+                  }}
+                />
+              </div>
+              <span className="text-[14px] text-erp-label">
+                {!items.loaded
+                  ? "불러오는 중"
+                  : filtered
+                    ? `${list.productCount.toLocaleString("ko-KR")}개 중 ${items.total.toLocaleString("ko-KR")}개`
+                    : `총 ${items.total.toLocaleString("ko-KR")}개`}
+              </span>
+            </div>
+            <div className="flex flex-col gap-[14px]">
+              {/* 보는 영역 - 열 이름 줄 42 + 10줄(46 × 10) + 위아래 선 */}
+              <div className="flex h-[504px] flex-col">
+                <DataTable
+                  columns={columns}
+                  rows={items.failed ? [] : items.items}
+                  rowKey={(p) => p.productId}
+                  scroll
+                  fillEmpty
+                  headVariant="plain"
+                  empty={
+                    items.failed
+                      ? "담은 상품을 불러오지 못했습니다. 다시 시도해 주세요."
+                      : !items.loaded
+                        ? "불러오는 중입니다."
+                        : filtered && list.productCount
+                          ? "조건에 맞는 상품이 없습니다."
+                          : "담은 상품이 없습니다."
+                  }
+                />
+              </div>
+              <Pagination page={Math.min(page, totalPages)} totalPages={totalPages} onPageChange={setPage} />
+            </div>
+          </GrayBox>
         </div>
         <div className="flex min-w-0 flex-col gap-[24px]">
           <GrayBox title="카테고리 리스트">
@@ -174,10 +303,23 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
           >
             <DataTable columns={priceColumns} rows={list.priceLists} rowKey={(p) => p.priceListId} empty="묶인 가격 리스트가 없습니다." headVariant="plain" />
           </GrayBox>
+          {/* 적용 점포는 가격 리스트 아래(2026-12-22 사용자 지정 - 전엔 담은 상품 아래). 담은 상품만 바뀌면 고르던 점포를 지키고, 저장된 점포가 바뀌면 새로 시작한다 */}
+          <StoreBox key={list.stores.map((s) => s.storeId).join()} list={list} editable={can.update} busy={busy} onBusy={setBusy} />
         </div>
       </div>
 
       {rename.target && <ListNameDialog key={rename.key} list={list} open={rename.open} onClose={rename.hide} />}
+      {bulk.target && (
+        <ProductBulkDialog
+          key={bulk.key}
+          open={bulk.open}
+          productListId={id}
+          types={enums.productTypes}
+          busy={busy}
+          onClose={bulk.hide}
+          onAdd={handleAddMany}
+        />
+      )}
       <ConfirmDialog
         open={removing.open}
         title={`「${removing.target?.name ?? ""}」을(를) 리스트에서 빼시겠습니까?`}
@@ -189,6 +331,26 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
         이 리스트의 가격 리스트와 카테고리 배정에서도 빠집니다.
       </ConfirmDialog>
     </ProductFrame>
+  );
+}
+
+/** 전체 · 미배정만 - 카테고리 리스트가 있을 때만(없으면 모두 미배정이라 가를 것이 없다). 데모 담은 상품 머리 오른쪽 */
+function UnassignedSwitch({ value, onChange }: { value: boolean; onChange: (onlyUnassigned: boolean) => void }) {
+  const item = (label: string, on: boolean, next: boolean) => (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={() => onChange(next)}
+      className="h-[26px] px-[10px] text-[13px] font-medium text-erp-label transition-colors duration-150 ease-out hover:text-erp-ink aria-pressed:bg-erp-subtle aria-pressed:font-semibold aria-pressed:text-erp-ink"
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div role="group" aria-label="담은 상품 보기" className="flex divide-x divide-erp-button-line overflow-hidden rounded-[2px] border border-erp-button-line bg-white">
+      {item("전체", !value, false)}
+      {item("미배정만", value, true)}
+    </div>
   );
 }
 

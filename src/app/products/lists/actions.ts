@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ActionFailure, ActionResult } from "@/lib/api";
 import { baseInfoFailure, failAndRefresh } from "@/lib/base-info-failure";
 import { isValidId } from "@/lib/base-info-list";
-import { changeProductListActive, createProductList, deleteProductList, renameProductList, setProductInList, updateProductListStores } from "@/lib/product-lists";
+import { addProductsToList, changeProductListActive, createProductList, deleteProductList, renameProductList, setProductInList, updateProductListStores } from "@/lib/product-lists";
 
 // 상품 리스트 등록 · 이름 · 상태 · 담은 상품 · 적용 점포 · 삭제. 메뉴 권한과 값 검사는 api 가 한다 - server action 은 공개 엔드포인트라 id 범위만 다시 본다.
 
@@ -58,6 +58,29 @@ export async function changeProductListActiveAction(id: number, isActive: boolea
 export async function setProductInListAction(id: number, productId: number, isIncluded: boolean, updatedAt: string): Promise<ActionResult> {
   if (!isValidId(productId)) return { ok: false, status: 404, message: "상품을 찾을 수 없습니다.", messages: ["상품을 찾을 수 없습니다."] };
   return saveInPlace(id, isIncluded ? "상품 넣기" : "상품 빼기", () => setProductInList(id, productId, isIncluded, updatedAt));
+}
+
+/** 한 번에 추가할 수 있는 상품 수 - api(AddProductListProductsDto)와 같다 */
+const BULK_MAX = 500;
+
+/**
+ * 상품 일괄 추가(상품 일괄 검색 팝업) - POST /products/lists/:id/products 한 번. 이미 포함된 상품은 api 가 건너뛰고 그 수를 준다.
+ * 없거나 지운 상품이 섞였으면(404) · 그 사이 다른 관리자가 고쳤으면(409) 하나도 넣지 않는다 - 화면을 다시 받는다.
+ */
+export async function addProductsToListAction(id: number, productIds: number[], updatedAt: string): Promise<ActionResult<{ added: number; skipped: number }>> {
+  if (!isValidId(id)) return NOT_FOUND;
+  const ids = [...new Set(productIds)].filter(isValidId);
+  if (!ids.length || ids.length > BULK_MAX) {
+    const message = ids.length ? `한 번에 ${BULK_MAX}개까지 추가할 수 있습니다.` : "추가할 상품을 선택해 주세요.";
+    return { ok: false, status: 400, message, messages: [message] };
+  }
+  try {
+    const result = await addProductsToList(id, { productIds: ids, updatedAt });
+    refresh();
+    return { ok: true, added: result.addedCount, skipped: result.skippedCount };
+  } catch (error) {
+    return failAndRefresh(baseInfoFailure(error, "상품 추가", { ...FEATURE, productListId: id, count: ids.length }), "상품 추가", refresh);
+  }
 }
 
 export async function updateProductListStoresAction(id: number, storeIds: number[], updatedAt: string): Promise<ActionResult> {

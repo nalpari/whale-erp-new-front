@@ -1,7 +1,15 @@
 # Bundle history
 
+## 2026-12-22
+
+* **Update**: [기초정보관리](/master.md) — 상품 리스트 상세가 api 새 창구를 씀: 담은 상품 쪽 조회 · 건수(productCount · unassignedCount), 일괄 추가 POST 한 번, 상품 찾기 isInProductList(「추가됨」) · excludeInProductList(팝업 「추가하지 않은 상품만」 추가). api 타입 다시 생성(급여명세서 항목 금액 설명 변경도 함께 들어옴).
+* **Update**: [직원 정보 관리](/screens/staff-members.md) — 출처 `api-types.generated.ts` 를 다시 생성해 갱신 시각만 맞춤. 이 화면이 쓰는 직원 타입은 그대로.
+* **Update**: [기초정보관리](/master.md) — 상품 리스트 상세 담은 상품: 보는 영역 10줄 고정 · 쪽 이동(10개씩) · 담은 상품 안 찾기, 추가는 찾기 칸 바로 추가 + [전체검색] 「상품 일괄 검색」 팝업(체크해 일괄 추가 · 페이지당 50 · 100, 10줄 영역 안 스크롤). 목업 · 데모(견본 「통합 메뉴」 64개 추가)를 먼저 반영했다.
+* **Update**: [기초정보관리](/master.md) — 상품 리스트 상세 앱 개발: 담은 상품 10줄 고정 · 쪽 이동 · 찾기 · 전체/미배정만, 「상품 일괄 검색」 팝업(유형 · 페이지당 50 · 100 · 체크 유지)과 일괄 추가 서버 액션(기존 PUT 을 차례로 호출). 「추가하지 않은 상품만」은 api 조건 대기. 적용 점포를 오른쪽 가격 리스트 아래로 옮김(화면 · 목업 · 데모, 사용자 지정).
+
 ## 2026-12-21
 
+* **Update**: [기초정보관리](/master.md) — 가격 리스트 상세 거르기 이름을 「바뀐 항목」 · 「입력 항목」으로 줄이고, 둘 다 체크하면 하나라도 맞는 상품을 표시한다(AND → OR, 사용자 지정). 화면 · 목업 · 데모를 함께 수정했다.
 * **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-825: api 만 이전 버전으로 되돌려 응답에 `workBreakdown.holidays` 칸이 없어도 상세가 깨지지 않게 빈 목록으로 본다(공휴일 비고만 표시하지 않는다).
 * **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-825: 일자별 근무 내역 날짜 줄 비고 맨 앞에 플랫폼 공식 휴일 「공휴일 · 성탄절」(api `workBreakdown.holidays`, 근무하지 않은 날도), 다른 비고는 「 · 」로 뒤에 잇는다. BP 휴일 제외. api 타입 다시 생성(그사이 api 의 점포 공지 `SaveStoreNoticeDto.content` 설명 변경도 함께 들어왔다).
 * **Update**: [직원 정보 관리](/screens/staff-members.md) — WHALEERP-825: 출처 `api-types.generated.ts` 를 다시 생성해 갱신 시각만 맞춤. 이 화면이 쓰는 직원 타입은 그대로.
