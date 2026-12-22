@@ -3,43 +3,46 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, ConfirmDialog, DataTable, FailedBand, GuideNote, NoticeBand, Pagination, RoundLink, RowButton, SearchField, SummaryStrip, Tag, useAction, useToast, type Column } from "@/components/common";
-import { unknownResult, useDetail, useDialog } from "@/components/base-info/parts";
+import { unknownResult, useDetail, useDialog, useRefreshOnClose } from "@/components/base-info/parts";
 import { useCanOpen, useMenuPermission, usePagePermission } from "@/components/site/session-gate";
 import { StoreMappingPicker, type MappingStore } from "@/components/site/store-mapping-picker";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { formatDate } from "@/lib/format";
 import { MENU_CODE } from "@/lib/menus";
-import type { ProductInProductList, ProductListDetail, ProductListProductPage } from "@/lib/product-lists";
+import type { ProductInProductList, ProductListProductPage, ProductListView } from "@/lib/product-lists";
 import { KEYWORD_MAX, keywordOf } from "@/lib/base-info-list";
 import { bff, isSessionExpired } from "@/lib/bff";
-import type { ProductChoices, ProductItem } from "@/lib/products";
+import type { ProductChoices } from "@/lib/products";
 import { listHref, LISTS_PATH as CATEGORY_LISTS_PATH } from "../../../categories/category-model";
 import { CLOSED, isClosedOnly } from "../../product-form-model";
 import { ActiveBadge, ActiveControl, CategoryText, Chips, ClosedStores, DeleteControl, DetailHead, GrayBox, NameWithCode, Nil, ProductFrame, PromotionText, StoreChip, useBpPath, won } from "../../product-parts";
 import { ProductFinder } from "../../search-combo";
 import { addProductsToListAction, changeProductListActiveAction, deleteProductListAction, setProductInListAction, updateProductListStoresAction } from "../actions";
 import { ListNameDialog } from "../list-name-dialog";
-import { ProductBulkDialog } from "./product-bulk-dialog";
+import { LoadFailed, ProductBulkDialog, type BulkAddOutcome } from "./product-bulk-dialog";
 
-type PriceList = ProductListDetail["priceLists"][number];
+type PriceList = ProductListView["priceLists"][number];
 
 /** 담은 상품 한 쪽 줄 수 - 보는 영역을 10줄 높이로 고정하고 넘기며 본다(2026-12-22 사용자 지정, 데모 product-lists-detail.mjs) */
 const ITEMS_PAGE = 10;
 
-type ItemsFound = { search: string; items: ProductInProductList[]; total: number; failed: boolean };
+/** 받은 한 쪽 - 실패면 줄 · 건수가 없다(실패를 0건으로 보이지 않게) */
+type ItemsFound = { search: string } & ({ failed: false; items: ProductInProductList[]; total: number } | { failed: true });
 
 /**
  * 담은 상품 한 쪽 - GET /products/lists/:id/products(찾기 · 미배정만 · 10개씩). 글자를 멈추고 250ms 뒤에 받는다.
- * refreshKey(리스트 updatedAt · 건수)가 바뀌면 같은 조건이어도 다시 받는다 - 넣고 뺀 뒤. 새 쪽을 받는 동안은 앞 쪽을 그대로 표시한다
+ * refreshKey(리스트 updatedAt · 건수)가 바뀌면 같은 조건이어도 다시 받는다 - 넣고 뺀 뒤. retry 는 [다시 불러오기].
+ * status 는 받는 중 · 받음 · 실패 하나다. 받는 중에도 앞에서 받은 쪽(rows)을 그대로 표시한다 - 앞이 실패였으면 rows 는 null
  */
 function useListProducts(id: number, keyword: string, onlyUnassigned: boolean, page: number, refreshKey: string) {
   const [found, setFound] = useState<ItemsFound | null>(null);
+  const [retry, setRetry] = useState(0);
   const search = new URLSearchParams({ page: String(page), pageSize: String(ITEMS_PAGE) });
   const word = keywordOf(keyword);
   if (word) search.set("keyword", word);
   if (onlyUnassigned) search.set("unassignedOnly", "true");
   const query = search.toString();
-  const key = `${query}#${refreshKey}`;
+  const key = `${query}#${refreshKey}#${retry}`;
   useEffect(() => {
     let alive = true;
     const timer = setTimeout(() => {
@@ -49,7 +52,7 @@ function useListProducts(id: number, keyword: string, onlyUnassigned: boolean, p
           // 만료는 bff 가 「로그인 만료」 팝업을 띄웠다
           if (!alive || isSessionExpired(error)) return;
           console.error("담은 상품 조회 실패", id, query, error);
-          setFound({ search: key, items: [], total: 0, failed: true });
+          setFound({ search: key, failed: true });
         },
       );
     }, 250);
@@ -58,11 +61,13 @@ function useListProducts(id: number, keyword: string, onlyUnassigned: boolean, p
       clearTimeout(timer);
     };
   }, [id, key, query]);
-  return { items: found?.items ?? [], total: found?.total ?? 0, loading: found?.search !== key, failed: !!found?.failed && found.search === key, loaded: found !== null };
+  const status: "loading" | "ready" | "failed" = found?.search !== key ? "loading" : found.failed ? "failed" : "ready";
+  const got = found && !found.failed ? found : null;
+  return { status, rows: got?.items ?? null, total: got?.total ?? 0, reload: () => setRetry((n) => n + 1) };
 }
 
 /** 상품 리스트 상세 - 담은 상품 · 적용 점포는 여기서 바로 고친다. 카테고리 리스트는 카테고리 정보 관리에서 고치고, 가격 리스트는 가격 정보 관리에서 고친다 */
-export function ProductListDetailView({ list, enums, backHref }: { list: ProductListDetail; enums: Record<"priceListTypes" | "promotionStatuses" | "productTypes", EnumValue[]>; backHref: string }) {
+export function ProductListDetailView({ list, enums, backHref }: { list: ProductListView; enums: Record<"priceListTypes" | "promotionStatuses" | "productTypes", EnumValue[]>; backHref: string }) {
   const at = useBpPath();
   const toast = useToast();
   const can = usePagePermission();
@@ -74,7 +79,9 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
   const rename = useDialog<true>();
   const removing = useDialog<ProductInProductList>();
   const bulk = useDialog<true>();
-  const addMany = useAction(addProductsToListAction);
+  // 결과를 모르는 실패(5xx · 끊김)는 서버 액션이 다시 받지 않는다(팝업 입력을 지키려고) - 팝업을 닫을 때 다시 받는다(다른 기초정보 팝업과 같다)
+  const bulkClose = useRefreshOnClose(bulk.hide);
+  const addMany = useAction(addProductsToListAction, { overlay: false });
   const [keyword, setKeyword] = useState("");
   const [onlyUnassigned, setOnlyUnassigned] = useState(false);
   const [page, setPage] = useState(1);
@@ -95,29 +102,35 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
     toast(result.ok ? `「${product.name}」을(를) ${isIncluded ? "넣었습니다" : "뺐습니다"}.` : result.message);
   };
 
-  /** 상품 일괄 검색 팝업의 [N개 추가] - 성공하면 팝업을 닫고, 실패하면 사유를 팝업 위 띠에 보인다(그 사이 다른 관리자가 고쳤으면 화면을 다시 받아 다시 누르면 된다) */
-  const handleAddMany = async (products: ProductItem[]): Promise<string | null> => {
-    if (busy) return null;
+  /** 상품 일괄 검색 팝업의 [N개 추가] - 성공하면 팝업을 닫고, 실패하면 팝업이 사유를 띠로 보인다(그 사이 다른 관리자가 고쳤으면 화면을 다시 받아 다시 누르면 된다) */
+  const handleAddMany = async (productIds: number[]): Promise<BulkAddOutcome> => {
     setBusy(true);
-    const result = await addMany(id, products.map((p) => p.productId), list.updatedAt).catch(unknownResult("상품 추가"));
+    const result = await addMany(id, productIds, list.updatedAt).catch(unknownResult("상품 추가"));
     setBusy(false);
-    // 만료는 useAction 이 「로그인 만료」 팝업을 띄웠다
-    if (!result.ok) return result.expired ? null : result.message;
+    if (!result.ok) {
+      // 만료는 useAction 이 「로그인 만료」 팝업을 띄웠다
+      if (result.expired) return { kind: "ignored" };
+      bulkClose.markStale(result);
+      return { kind: "failed", message: result.message, status: result.status };
+    }
     bulk.hide();
     setPage(1);
-    const added = `상품 ${result.added.toLocaleString("ko-KR")}개를 추가했습니다.`;
-    toast(result.skipped ? `${added} 이미 추가된 ${result.skipped.toLocaleString("ko-KR")}개는 제외했습니다.` : added);
-    return null;
+    const added = result.added.toLocaleString("ko-KR");
+    const skipped = result.skipped.toLocaleString("ko-KR");
+    toast(!result.added ? "선택한 상품은 모두 이미 추가되어 있습니다." : result.skipped ? `상품 ${added}개를 추가했습니다. 이미 추가된 ${skipped}개는 제외했습니다.` : `상품 ${added}개를 추가했습니다.`);
+    return { kind: "added" };
   };
 
   const unassigned = list.unassignedCount;
-  // 담은 상품 찾기 · 미배정만 · 쪽 이동 - api 가 거르고 나눈다(상품이 수천 개여도 한 쪽만 받는다)
+  // 담은 상품 찾기 · 미배정만 · 쪽 이동 - api 가 거르고 나눈다(상품이 수천 개여도 한 쪽만 받는다 - 상세의 담은 상품 전부는 page.tsx 가 빼고 넘긴다)
   const refreshKey = `${list.updatedAt}|${list.productCount}|${list.unassignedCount}`;
-  const items = useListProducts(id, keyword, onlyUnassigned, page, refreshKey);
+  // 카테고리 리스트가 풀리면 전환이 숨으므로 미배정만도 끈다
+  const unassignedOnly = onlyUnassigned && !!list.categoryList;
+  const items = useListProducts(id, keyword, unassignedOnly, page, refreshKey);
   const totalPages = Math.max(1, Math.ceil(items.total / ITEMS_PAGE));
   // 마지막 쪽의 마지막 상품을 빼면 그 앞 쪽으로
-  if (!items.loading && !items.failed && page > totalPages) setPage(totalPages);
-  const filtered = !!keywordOf(keyword) || onlyUnassigned;
+  if (items.status === "ready" && page > totalPages) setPage(totalPages);
+  const filtered = !!keywordOf(keyword) || unassignedOnly;
   const columns: Column<ProductInProductList>[] = [
     { header: "상품", align: "left", cell: (p) => <NameWithCode name={p.name} code={p.productCode} href={at(`/products/${p.productId}`)} /> },
     { header: "카테고리 배정", width: "w-[200px]", align: "left", cell: (p) => <CategoryText categories={p.categories} isUnassigned={p.isUnassigned} /> },
@@ -212,7 +225,7 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
             action={
               list.categoryList && (
                 <UnassignedSwitch
-                  value={onlyUnassigned}
+                  value={unassignedOnly}
                   onChange={(next) => {
                     setOnlyUnassigned(next);
                     setPage(1);
@@ -254,31 +267,35 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
                 />
               </div>
               <span className="text-[14px] text-erp-label">
-                {!items.loaded
-                  ? "불러오는 중"
-                  : filtered
-                    ? `${list.productCount.toLocaleString("ko-KR")}개 중 ${items.total.toLocaleString("ko-KR")}개`
-                    : `총 ${items.total.toLocaleString("ko-KR")}개`}
+                {items.status === "failed"
+                  ? "-"
+                  : items.status === "loading"
+                    ? "불러오는 중"
+                    : filtered
+                      ? `${list.productCount.toLocaleString("ko-KR")}개 중 ${items.total.toLocaleString("ko-KR")}개`
+                      : `총 ${items.total.toLocaleString("ko-KR")}개`}
               </span>
             </div>
-            <div className="flex flex-col gap-[14px]">
+            <div className="flex flex-col gap-[12px]">
               {/* 보는 영역 - 열 이름 줄 42 + 10줄(46 × 10) + 위아래 선 */}
               <div className="flex h-[504px] flex-col">
                 <DataTable
                   columns={columns}
-                  rows={items.failed ? [] : items.items}
+                  rows={items.status === "failed" ? [] : (items.rows ?? [])}
                   rowKey={(p) => p.productId}
                   scroll
                   fillEmpty
                   headVariant="plain"
                   empty={
-                    items.failed
-                      ? "담은 상품을 불러오지 못했습니다. 다시 시도해 주세요."
-                      : !items.loaded
-                        ? "불러오는 중입니다."
-                        : filtered && list.productCount
-                          ? "조건에 맞는 상품이 없습니다."
-                          : "담은 상품이 없습니다."
+                    items.status === "failed" ? (
+                      <LoadFailed text="담은 상품을 불러오지 못했습니다." onRetry={items.reload} />
+                    ) : items.status === "loading" ? (
+                      "불러오는 중입니다."
+                    ) : filtered && list.productCount ? (
+                      "조건에 맞는 상품이 없습니다."
+                    ) : (
+                      "담은 상품이 없습니다."
+                    )
                   }
                 />
               </div>
@@ -314,9 +331,10 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
           key={bulk.key}
           open={bulk.open}
           productListId={id}
+          refreshKey={refreshKey}
           types={enums.productTypes}
           busy={busy}
-          onClose={bulk.hide}
+          onClose={bulkClose.close}
           onAdd={handleAddMany}
         />
       )}
@@ -334,7 +352,7 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
   );
 }
 
-/** 전체 · 미배정만 - 카테고리 리스트가 있을 때만(없으면 모두 미배정이라 가를 것이 없다). 데모 담은 상품 머리 오른쪽 */
+/** 전체 · 미배정만 - 카테고리 리스트가 있을 때만(없으면 api 가 미배정을 세지 않아 미배정만은 늘 빈 목록이다). 데모 담은 상품 머리 오른쪽 */
 function UnassignedSwitch({ value, onChange }: { value: boolean; onChange: (onlyUnassigned: boolean) => void }) {
   const item = (label: string, on: boolean, next: boolean) => (
     <button
@@ -355,7 +373,7 @@ function UnassignedSwitch({ value, onChange }: { value: boolean; onChange: (only
 }
 
 /** 지울 수 없는 이유 - 적용한 점포가 있다(api 409 와 같은 문구). 폐점한 점포는 뺄 수 없으니 비활성으로 이끈다 */
-function blockedReasonOf({ isDeletable, stores }: ProductListDetail): string | undefined {
+function blockedReasonOf({ isDeletable, stores }: ProductListView): string | undefined {
   if (isDeletable) return undefined;
   return isClosedOnly(stores)
     ? `폐점한 점포 ${stores.length}개에 적용했던 리스트라 삭제할 수 없습니다. 비활성으로 바꿔 주세요.`
@@ -366,7 +384,7 @@ function blockedReasonOf({ isDeletable, stores }: ProductListDetail): string | u
  * 적용 점포 - 고른 점포 전체를 한 번에 저장한다. 폐점한 점포는 조회만 되고 보내지 않아도 남는다.
  * busy 는 담은 상품과 같이 쓴다 - 상품을 넣는 중에 저장하면 옛 updatedAt 을 보내 혼자 쓰는데도 409 가 난다.
  */
-function StoreBox({ list, editable, busy, onBusy }: { list: ProductListDetail; editable: boolean; busy: boolean; onBusy: (busy: boolean) => void }) {
+function StoreBox({ list, editable, busy, onBusy }: { list: ProductListView; editable: boolean; busy: boolean; onBusy: (busy: boolean) => void }) {
   const toast = useToast();
   const save = useAction(updateProductListStoresAction, { overlay: false });
   const { detail: choices, failed: choicesFailed } = useDetail<ProductChoices>("/products/choices");

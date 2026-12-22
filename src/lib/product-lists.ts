@@ -7,6 +7,8 @@ export type ProductListItem = Schemas["ProductListItemDto"];
 export type ProductListPage = Schemas["ProductListPageResponseDto"];
 export type ProductListDetail = Schemas["ProductListDetailResponseDto"];
 export type ProductInProductList = Schemas["ProductInProductListDto"];
+/** 화면에 넘기는 상세 - 담은 상품 전부(products, deprecated)는 빼고 넘긴다. 담은 상품은 쪽 조회(GET /products/lists/:id/products)로 받는다 */
+export type ProductListView = Omit<ProductListDetail, "products">;
 export type ProductListProductPage = Schemas["ProductListProductPageResponseDto"];
 export type AddProductListProducts = Schemas["AddProductListProductsResponseDto"];
 
@@ -38,7 +40,7 @@ export async function setProductInList(id: number, productId: number, isIncluded
   await (isIncluded ? send(path, "PUT") : send(`${path}?${new URLSearchParams({ updatedAt })}`, "DELETE"));
 }
 
-/** POST /products/lists/:id/products - 상품 일괄 추가(1~500개). 이미 포함된 상품은 건너뛰고, 없거나 다른 BP 의 상품이 섞이면 하나도 넣지 않는다(404). 그 사이 다른 관리자가 고쳤으면 409 */
+/** POST /products/lists/:id/products - 상품 일괄 추가(1~500개). 이미 포함된 상품은 건너뛴다. 없거나 다른 BP 의 상품이 섞였거나 리스트가 없어졌으면 하나도 넣지 않는다(404). 그 사이 다른 관리자가 고쳤으면 409 */
 export async function addProductsToList(id: number, input: Schemas["AddProductListProductsDto"]): Promise<AddProductListProducts> {
   return send<AddProductListProducts>(`/products/lists/${id}/products`, "POST", input);
 }
