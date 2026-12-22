@@ -88,6 +88,8 @@ export function ProductBulkDialog({
   const items = loading ? [] : (found?.items ?? []);
   const total = found?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  // 다시 받아 건수가 줄었으면(추가 실패 뒤 상세를 다시 받았을 때) 마지막 쪽으로 - 빈 쪽을 「조건에 맞는 상품이 없습니다」로 보이지 않게
+  if (!loading && !loadFailed && page > totalPages) setPage(totalPages);
   const isIncluded = (p: ProductItem) => p.isInProductList === true;
   const pickable = items.filter((p) => !isIncluded(p));
   const pickedHere = pickable.filter((p) => picked.has(p.productId)).length;
@@ -111,10 +113,11 @@ export function ProductBulkDialog({
     setFailed("");
     const outcome = await onAdd([...picked.keys()]);
     if (outcome.kind !== "failed") return;
-    // 없는 상품이 섞였다 - 다시 받은 목록에서 다시 선택하게 비운다
+    // 없는 상품이 섞였다 - 선택을 비우고 목록을 다시 받는다. 리스트는 그대로라(updatedAt · 건수) refreshKey 로는 다시 받지 않는다
     if (outcome.status === 404) {
       setPicked(new Map());
-      setFailed(`${outcome.message} 선택을 해제했습니다. 목록에서 다시 선택해 주세요.`);
+      setRetry((n) => n + 1);
+      setFailed(`${outcome.message.replace(/\.?$/, ".")} 선택을 해제했습니다. 목록에서 다시 선택해 주세요.`);
     } else setFailed(outcome.message);
   };
 
