@@ -5,8 +5,8 @@
    0원은 모든 가격(표준 · 일반 · 프로모션 · 부가서비스별)에 넣을 수 있고 「0원 무료」로 보인다 — 빈 칸(다음 순위 가격)과 다르다.
    일괄 적용 — 체크한 상품 × 고른 칸에 정액(기준가 − 값) · 정률(기준가 × (1 − 값%)) · 지정가, 원 미만은 버린다. 일반 가격 리스트의 기준가는 표준가격이다.
    바꾼 것: 부가서비스 칸은 접어 두고(따로 정한 칸은 칩으로) 펼쳐서 고친다 · 「판매 가격」 열에 실제 가격과 표준가(기준가) 대비 비율 · 체크하면 나타나는 일괄 적용 줄(적용 전 미리보기) ·
-   바꾼 칸은 파란 테두리로만 알린다(「이전 값」 글자는 두지 않는다, 2026-12-01 사용자 지정) · 상품 찾기 · 입력 항목만 보기.
-   2026-12-09 기초정보 회의 반영: 입력 칸 「기본 가격」 → 「적용 가격」, 그 결과 칸 「적용 가격」 → 「판매 가격」, 「바뀐 칸만 보기」 → 「바뀐 항목만 보기」(저장값에서 바꾼 상품) + 옆에 「입력 항목만 보기」(값이 있는 상품).
+   바꾼 칸은 파란 테두리로만 알린다(「이전 값」 글자는 두지 않는다, 2026-12-01 사용자 지정) · 상품 찾기 · 바뀐 항목 · 입력 항목.
+   2026-12-09 기초정보 회의 반영: 입력 칸 「기본 가격」 → 「적용 가격」, 그 결과 칸 「적용 가격」 → 「판매 가격」, 「바뀐 칸만 보기」 → 「바뀐 항목만 보기」(저장값에서 바꾼 상품) + 옆에 「입력 항목만 보기」(값이 있는 상품). 2026-12-21 사용자 지정: 이름을 「바뀐 항목」 · 「입력 항목」으로 줄이고, 둘 다 체크하면 하나라도 맞는 상품을 보인다(OR).
    프로모션은 「표준가격」 열을 「기준가격」으로 부르고 도구 줄 [기준가격] 선택칸에서 표준가격 · 같은 상품 리스트의 일반 가격 리스트 중 하나를 고른다 —
    일괄 적용 · 미리보기 · 「기준가 대비 %」가 고른 기준가격으로 셈한다. 고른 일반 가격 리스트에 값이 없는 상품은 표준가격이 기준가격이다.
    items[].gen — { 일반 가격 리스트 이름: 그 리스트의 적용 가격(비면 null) }. 프로모션만 쓴다(첫 상품의 키 순서가 선택지 순서).
@@ -60,9 +60,9 @@
       '<div class="inputwrap"><span data-icon="search" data-icon-done="1">' + ic("search", 15) + '</span><input class="input" data-pg-q placeholder="상품명 · 상품 코드" autocomplete="off" aria-label="상품 찾기" /></div>' +
       (promo ? '<span class="pg-ref">기준가격<select class="select" data-pg-ref aria-label="기준가격"' + (ro ? " disabled" : "") + '><option value="">표준가격</option>' +
         refNames.map(function (n) { return '<option value="' + esc(n) + '"' + (n === ui.ref ? " selected" : "") + '>일반 가격 · ' + esc(n) + "</option>"; }).join("") + "</select></span>" : "") +
-      /* 바뀐 항목만 보기 — 저장된 값에서 바꾼 상품만. 입력 항목만 보기 — 적용 가격 · 부가서비스별 가격 중 값이 있는 상품은 모두(2026-12-09 사용자 지정) */
-      (opt.isNew ? "" : '<label><span class="check" role="checkbox" aria-checked="false" tabindex="0" data-pg-only>' + ic("check", 11) + "</span>바뀐 항목만 보기</label>" +
-        '<label><span class="check" role="checkbox" aria-checked="false" tabindex="0" data-pg-filled>' + ic("check", 11) + "</span>입력 항목만 보기</label>") +
+      /* 바뀐 항목 — 저장된 값에서 바꾼 상품. 입력 항목 — 적용 가격 · 부가서비스별 가격 중 값이 있는 상품은 모두(2026-12-09 사용자 지정). 둘 다 체크하면 하나라도 맞는 상품(2026-12-21 사용자 지정) */
+      (opt.isNew ? "" : '<label><span class="check" role="checkbox" aria-checked="false" tabindex="0" data-pg-only>' + ic("check", 11) + "</span>바뀐 항목</label>" +
+        '<label><span class="check" role="checkbox" aria-checked="false" tabindex="0" data-pg-filled>' + ic("check", 11) + "</span>입력 항목</label>") +
       (promo ? '<button class="btn btn--secondary btn--sm" type="button" data-pg-open></button>' : "") +
       '<span class="pg-count" data-pg-count></span></div>' +
       /* 빈 칸 규칙 안내 — 칸 안 플레이스홀더 대신 표 위 한 줄(PL-34, 2026-12-10 회의) */
@@ -99,7 +99,7 @@
     }
     function visible() {
       var q = ui.q.trim().toLowerCase();
-      return rows.filter(function (r) { return (!q || r.name.toLowerCase().indexOf(q) > -1 || r.code.toLowerCase().indexOf(q) > -1) && (!ui.onlyChg || changed(r).length) && (!ui.onlyFilled || hasInput(r)); });
+      return rows.filter(function (r) { return (!q || r.name.toLowerCase().indexOf(q) > -1 || r.code.toLowerCase().indexOf(q) > -1) && ((!ui.onlyChg && !ui.onlyFilled) || (ui.onlyChg && changed(r).length) || (ui.onlyFilled && hasInput(r))); });
     }
     function body() {
       var vs = visible();

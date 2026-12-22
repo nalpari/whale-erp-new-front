@@ -83,7 +83,7 @@ export const VBAR = '<span class="h-[11px] w-px shrink-0 bg-[#d9d9d9]"></span>';
 
 // ── 가격 표(목업 PriceGrid) ──
 // 상품마다 표준가격(프로모션은 기준가격) · 적용 가격 · 비고 · 부가서비스별 가격(접으면 따로 정한 칸만 꼬리표, 펼치면 다섯 칸). 상세는 최종수정 열도 둔다.
-// 2026-12-09 기초정보 회의: 입력 칸 「기본 가격」을 「적용 가격」으로, 그 결과 칸은 「판매 가격」으로, 「바뀐 칸만 보기」는 「바뀐 항목만 보기」(저장값에서 바꾼 상품)로 두고 옆에 「입력 항목만 보기」(값이 있는 상품)를 더했다.
+// 2026-12-09 기초정보 회의: 입력 칸 「기본 가격」을 「적용 가격」으로, 그 결과 칸은 「판매 가격」으로, 「바뀐 칸만 보기」는 「바뀐 항목만 보기」(저장값에서 바꾼 상품)로 두고 옆에 「입력 항목만 보기」(값이 있는 상품)를 더했다. 2026-12-21 사용자 지정: 이름을 「바뀐 항목」 · 「입력 항목」으로 줄이고 둘 다 체크하면 하나라도 맞는 상품을 보인다(OR).
 // 프로모션은 「표준가격」 열을 「기준가격」으로 부르고, 표 위 [기준가격] 선택칸에서 표준가격 · 같은 상품 리스트의 일반 가격 리스트 중 하나를 고른다 —
 // 일괄 적용(정액 · 정률)과 「기준가 대비 %」가 고른 기준가격으로 셈한다. 고른 일반 가격 리스트에 값이 없는 상품은 표준가격이 기준가격이다.
 // 0원은 모든 가격(표준 · 일반 · 프로모션 · 부가서비스별)에 넣을 수 있고 「무료」로 보인다 — 빈 칸(다음 순위 가격)과 다르다.
@@ -93,7 +93,7 @@ export const VBAR = '<span class="h-[11px] w-px shrink-0 bg-[#d9d9d9]"></span>';
 // 「판매 가격」 열은 「비고」로 바꾸고 금액은 빼 설명(「표준가 대비 +10%」 · 무료)만 둔다. 적용 가격이 빈 줄은 비고도 비운다(2026-12-11). 프로모션의 기준가격은 저장한다(DETAIL ref).
 // 상품을 체크하면 일괄 적용 줄(정액 할인 · 정률 할인 · 지정가, 원 미만 버림)이 열리고, 바꾼 칸은 파란 테두리로 알린다(「이전 값」 글자는 두지 않는다, 2026-12-01 사용자 지정).
 // 겉 틀은 여기서 그리고 줄 · 머리는 GRID_SCRIPT 가 그린다. 표는 erp.js 의 목록 거르기가 잡지 않게 DOMContentLoaded 뒤에 그린다.
-// head: { title, right } — 표 위 제목 줄. ro 는 고칠 수 없는 표(종료된 프로모션), isNew 는 등록 화면(바뀐 칸 표시 · 입력 항목만 보기 없음)
+// head: { title, right } — 표 위 제목 줄. ro 는 고칠 수 없는 표(종료된 프로모션), isNew 는 등록 화면(바뀐 칸 표시 · 바뀐 항목 · 입력 항목 없음)
 export const gridShell = (A, { title, right = "", ro = false, isNew = false }) => {
   const sel = ro
     ? ""
@@ -111,8 +111,8 @@ export const gridShell = (A, { title, right = "", ro = false, isNew = false }) =
     `<div data-pg-tools class="flex items-center gap-[12px]">` +
     `<label class="w-[240px] shrink-0"><span class="sr-only">상품 찾기</span><input type="text" data-pg-q placeholder="상품명 · 상품 코드로 찾기" autocomplete="off" class="${ui.FIELD}"></label>` +
     `<label data-pg-refbox hidden class="flex shrink-0 items-center gap-[8px] text-[14px] font-medium text-erp-label">기준가격<span class="w-[200px]">${ui.select(["표준가격"], { "data-pg-ref": true, "aria-label": "기준가격" })}</span></label>` +
-    // 바뀐 항목만 보기 — 저장된 값에서 바꾼 상품만. 입력 항목만 보기 — 적용 가격 · 부가서비스별 가격 중 값이 있는 상품은 모두(둘 다 켜면 둘 다 맞는 것, 2026-12-09 사용자 지정)
-    (isNew || ro ? "" : ui.checkbox(A, "바뀐 항목만 보기", false, { "data-pg-only": true }) + ui.checkbox(A, "입력 항목만 보기", false, { "data-pg-filled": true })) +
+    // 바뀐 항목 — 저장된 값에서 바꾼 상품. 입력 항목 — 적용 가격 · 부가서비스별 가격 중 값이 있는 상품은 모두(2026-12-09 사용자 지정). 둘 다 체크하면 하나라도 맞는 상품(2026-12-21 사용자 지정)
+    (isNew || ro ? "" : ui.checkbox(A, "바뀐 항목", false, { "data-pg-only": true }) + ui.checkbox(A, "입력 항목", false, { "data-pg-filled": true })) +
     ui.button("부가서비스별 가격 펼치기", { variant: "outline", "data-pg-open": true }) +
     `<span data-pg-count class="ml-auto text-[14px] text-erp-label"></span></div>` +
     // 빈 칸 규칙 안내 — 칸 안 플레이스홀더 대신 표 위 한 줄(GuideNote 모양, 문구는 유형마다 GRID_SCRIPT 가 채운다, 2026-12-10 회의)
@@ -181,7 +181,7 @@ window.PriceGrid = (() => {
     const rowOf = (t) => { const tr = t.closest("tr[data-code]"); return tr && rows.find((r) => r.code === tr.dataset.code); };
     const visible = () => {
       const q = st.q.trim().toLowerCase();
-      return rows.filter((r) => (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q)) && (!st.only || changed(r).length) && (!st.filled || hasInput(r)));
+      return rows.filter((r) => (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q)) && ((!st.only && !st.filled) || (st.only && changed(r).length) || (st.filled && hasInput(r))));
     };
     // 비고 — 표준가(기준가) 대비 비율이나 어떤 가격이 쓰이는지. 금액은 두지 않는다(2026-12-10 회의 — 전엔 「판매 가격」 열에 금액 + 설명)
     const eff = (r) => {

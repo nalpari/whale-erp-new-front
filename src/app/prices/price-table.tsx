@@ -63,7 +63,7 @@ export function PriceTable({
   onEdit: (next: Map<number, PriceCells>) => void;
   isPromotion: boolean;
   editable: boolean;
-  /** 상세 - 「바뀐 항목만 보기」 · 바뀐 칸 표시 · 최종수정 열(일반) */
+  /** 상세 - 「바뀐 항목」 · 바뀐 칸 표시 · 최종수정 열(일반) */
   detail: boolean;
   /** 프로모션의 기준가격. null = 표준가격 */
   referenceId: number | null;
@@ -76,8 +76,8 @@ export function PriceTable({
   const canOpenProducts = useCanOpen("/products");
   const serviceColumns = serviceColumnsOf(services);
   const [keyword, setKeyword] = useState("");
-  const [changedOnly, setChangedOnly] = useState(false);
-  const [filledOnly, setFilledOnly] = useState(false);
+  const [showChanged, setShowChanged] = useState(false);
+  const [showFilled, setShowFilled] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [target, setTarget] = useState<BulkTarget>("BASE");
@@ -91,11 +91,12 @@ export function PriceTable({
   const reference = generalLists.find((l) => l.priceListId === referenceId);
   const isChanged = (row: PriceRow) => detail && !isSameCells(row, cellsOf(row, edits));
   const needle = keyword.trim().toLowerCase();
+  // 둘 다 체크하면 하나라도 맞는 상품(OR) - 둘 다 맞는 것만 보이면 저장된 가격을 비운 상품이 숨는다(2026-12-21 사용자 지정)
+  const isPicked = (row: PriceRow) => (!showChanged && !showFilled) || (showChanged && isChanged(row)) || (showFilled && hasAnyPrice(cellsOf(row, edits)));
   const visible = rows.filter(
     (r) =>
       (!needle || r.name.toLowerCase().includes(needle) || r.productCode.toLowerCase().includes(needle)) &&
-      (!changedOnly || isChanged(r)) &&
-      (!filledOnly || hasAnyPrice(cellsOf(r, edits))),
+      isPicked(r),
   );
   const filled = rows.filter((r) => hasAnyPrice(cellsOf(r, edits))).length;
   const withServices = rows.filter((r) => hasServicePrice(cellsOf(r, edits))).length;
@@ -310,8 +311,8 @@ export function PriceTable({
         )}
         {detail && editable && (
           <>
-            <Checkbox label="바뀐 항목만 보기" checked={changedOnly} onChange={(e) => setChangedOnly(e.target.checked)} />
-            <Checkbox label="입력 항목만 보기" checked={filledOnly} onChange={(e) => setFilledOnly(e.target.checked)} />
+            <Checkbox label="바뀐 항목" checked={showChanged} onChange={(e) => setShowChanged(e.target.checked)} />
+            <Checkbox label="입력 항목" checked={showFilled} onChange={(e) => setShowFilled(e.target.checked)} />
           </>
         )}
         {isPromotion && (
