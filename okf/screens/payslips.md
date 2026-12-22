@@ -4,12 +4,12 @@ title: 급여명세서 관리 화면 (구현)
 description: /payslips 목록(급여명세서 작성 팝업 포함)과 /payslips/[payslipId] 검토 화면. 데이터는 급여명세서 api(GET /payslips · GET /payslips/:id · GET /payslips/candidates · POST /payslips · POST /payslips/bulk · POST /payslips/:id/split-deductions)이고, api 에 칸이 없어 뺀 것과 아직 동작이 없는 버튼.
 tags: [staff, payroll, screen]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-21T02:09:04Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-21T06:46:57Z }
 sources:
   - id: payslips-lib
     resource: ../../src/lib/payslips.ts
-    title: 타입(생성한 api 타입) · 조회 조건 · api 쿼리 · 달 · 합계 · 금액 미입력 판정(isAmountMissing)
-    last_modified: 2026-12-18T02:37:34Z
+    title: 타입(생성한 api 타입) · 조회 조건 · api 쿼리 · 달 · 합계 · 금액 미입력 판정(isAmountMissing) · 정산 환급(REFUNDABLE_ITEM_CODES · isRefundable · parseItemAmount)
+    last_modified: 2026-12-21T05:45:33Z
   - id: payslips-api
     resource: ../../src/lib/payslips-api.ts
     title: GET /payslips · GET /payslips/:id 호출(404 → null)
@@ -37,11 +37,11 @@ sources:
   - id: payslip-edit
     resource: ../../src/app/payslips/[payslipId]/payslip-edit.ts
     title: 검토 화면 고칠 거리 — 임시저장 본문(야간 · 휴일근로수당 근무시간 · 상여 종류) · 추가 공제 · 상여 줄 붙이기 · 떼기 · 지난 명세서 불러오기 · 막힌 확정 판정 · 다시 보기 간격(server action actions.ts)
-    last_modified: 2026-12-11T09:24:53Z
+    last_modified: 2026-12-21T05:45:33Z
   - id: payslip-review
     resource: ../../src/app/payslips/[payslipId]/payslip-review.tsx
     title: 검토 화면 — 머리 버튼 · 요약 띠 · 일자별 근무 내역 표 · 동작 버튼 줄 · 지급 | 공제 두 칸(제목 줄 스위치 · 근무시간 칸 · 지급액계 · 공제액계) · 실지급액 줄 · 확인창(공제 항목 추가 · 지급 항목 추가) · 나눈 장의 [합계로 나눠 넣기] 버튼 · 공제 안내(WHALEERP-821)
-    last_modified: 2026-12-18T04:38:04Z
+    last_modified: 2026-12-21T06:46:57Z
   - id: payslip-split-siblings
     resource: ../../src/app/payslips/[payslipId]/split-siblings.tsx
     title: 나눈 장의 「같은 달 명세서」 상자(WHALEERP-821) — 장마다 기간 · 형태 · 상태 · 금액, 합계 줄, 다른 장 링크
@@ -162,10 +162,11 @@ page 가 `updatedAt` 을 `PayslipReview` 의 key 로 줘 금액 칸 · 스위치
 같은 규칙이고, 결과를 모르면 목록을 다시 받는다 — 오류 화면으로 가지 않아 입력하던 값이 남는다.
 
 * **임시저장**(`PUT /payslips/:id`) — 줄마다 급여 항목 id 와 금액(빈 칸 null — 0 과 다르다), 가산 · 3.3% 스위치, 상세의 `updatedAt`.
-  금액 칸은 숫자와 쉼표만 받는다(화면 설계 공통 기준 1번 · WHALEERP-633) — 붙여 넣은 「원」 · 「₩」 · 공백은 떼고, 그 밖의 글자(소수점 · 빼기 등)가 섞인 입력은 통째로 받지 않는다(글자만 지우면 다른 금액이 된다). 그래도 숫자가 아닌 칸이 있으면 보내지 않고 그 이름을 알린다. 상태는 그대로다. 3.3% 는 파트타이머만 보낸다.
+  금액 칸은 숫자와 쉼표만 받는다(화면 설계 공통 기준 1번 · WHALEERP-633) — 붙여 넣은 「원」 · 「₩」 · 공백은 떼고, 그 밖의 글자(소수점 등)가 섞인 입력은 통째로 받지 않는다(글자만 지우면 다른 금액이 된다). 맨 앞 「-」 하나는 모든 칸이 받는다 — 정산 7개 칸이 아니면 잘못된 입력으로 칸이 빨개지고 저장을 막는다(아래 정산 환급, WHALEERP-826 — 「-」를 버리면 「-50000」이 「50,000」으로 부호가 뒤집힌다). 그래도 숫자가 아닌 칸이 있으면 보내지 않고 그 이름을 알린다. 상태는 그대로다. 3.3% 는 파트타이머만 보낸다.
   식대 · 자가운전보조금 칸은 월 비과세 상한(api `GET /payslips/tax-free-limits` — 공통코드 `TAX_FREE_LIMIT`, 근로계약 작성과 같은 값)을 넘는 값을 받지 않는다 — 안내 문구 없이 칸이 그대로다(WHALEERP-817, 2026-12-09 사용자 지정). 육아수당은 상한이 없다. 상한을 받지 못하면(수정 권한 없음 · 실패) 막지 않고 api 가 저장 때 본다. 지난 명세서 불러오기도 상한을 넘는 지난 값은 채우지 않는다(판정 `overTaxFreeLimitAmount`, `payslip-edit.ts`).
 * **항목 추가** — 확인창 「공제 항목 추가」([닫기] · [추가])는 `GET /payslips/additional-items`(추가 공제)를 체크 목록으로 보이고, 체크한 것을 한꺼번에 빈 칸으로 붙인다. [추가]하면 붙이고 창을 닫는다 — 다시 열면 붙은 항목은 체크 · 잠금 + 「추가됨」으로 보이고, 체크는 열 때마다 비운다(2026-12-09 사용자 결정. 11-19 엔 닫지 않고 이어 붙였고, 그 전엔 드롭다운으로 하나씩 · 붙일 때마다 닫힘). 붙인 추가 공제는
   항목 이름 줄 오른쪽 끝 「빼기」로 뗀다. 둘 다 임시저장해야 남는다(api 는 실은 추가 공제가 곧 붙은 목록이다).
+* **정산 환급**(WHALEERP-826, S-LXEEFW) — 추가 공제 가운데 정산 7개(연말(중도)정산 · 연말(중도)정산 소득세 · 연말(중도)정산 주민세 · 건강보험정산 · 장기요양보험정산 · 고용보험정산 · 국민연금정산, `REFUNDABLE_ITEM_CODES` · `isRefundable`)만 칸 맨 앞 「-」를 받고, 칸 아래에 회색으로 「환급은 마이너스(-)로 입력합니다.」(`deductionHelp`). 금액 읽기는 `parseItemAmount`(정산이면 `parseAmount(text, true)` — 「-0」은 0, 그 밖의 칸은 「-」를 쳐도 NaN 이라 칸이 빨개지고 [임시저장]이 「숫자만 넣어 주세요」로 막는다). 음수는 공제액계에 그대로 더하고(`payslipTotals`), 공제액계가 0원보다 작으면 [임시저장]이 api 에 보내지 않고 「공제액계는 0원보다 작을 수 없습니다.」(api 400 `NEGATIVE_DEDUCTION_TOTAL` 과 같은 글자). 실지급액이 음수인 것은 막지 않는다. 미리보기 줄은 「-120,000 원」처럼 부호를 붙여 보인다. [합계로 나눠 넣기]도 몫을 넣어 공제액계가 0원보다 작아지는 장이 있으면 api 400 문장(그 장 기간 포함)을 창에 그대로 보인다.
 * **지급 항목 추가**(WHALEERP-796 · 2026-12-11 통합테스트) — 「지급 항목」 도구 줄의 [지급 항목 추가](정직원 · 파트타이머 같다, 전엔 정직원 「상여 추가」)가
   확인창 「지급 항목 추가」를 연다. 표(항목 · 구분 · 상태) 한 목록에 수당(추가근로 · 야간근로 · 휴일근로 · 연차수당, [수당] 꼬리표)과 상여 종류([상여] 꼬리표)를 둔다.
   지급 항목에는 기본급 · 주휴수당 · 연장근로수당 · 비과세만 늘 보이고, 네 수당은 금액 · 시간을 넣었거나 여기서 붙인 것만 줄로 보인다(줄은 늘 있어 [빼기]는 값을 비워 숨긴다).
