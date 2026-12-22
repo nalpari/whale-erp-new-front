@@ -6,7 +6,21 @@ import { ApiError, codeOf } from "./api-error.ts";
  * 화면이 받는 쓰기 결과. 실패의 status 는 api 가 알린 4xx(또는 401)일 때만 있다(기초정보관리는 api 가 거절한 503 도 싣는다 - base-info-failure.ts) — 없으면 결과를 모르는 실패(5xx · 연결 실패)다.
  * messages 는 검증 실패(400)의 문장 목록(줄마다 나눠 보일 때), code 는 api 오류 본문의 업무 code 다.
  */
-export type ActionFailure = { ok: false; status?: number; message: string; messages: string[]; code?: string; expired?: true };
+export type ActionFailure = { ok: false; status?: number; message: string; messages: string[]; code?: string; stores?: InUseStore[]; expired?: true };
+
+/** 409 `LIST_IN_USE_BY_STORES` 의 쓰는 점포 한 줄 - 기초정보 리스트(상품 · 카테고리 · 가격)를 점포가 쓰고 있어 끄기 · 삭제를 막았다. 이름순, 폐점 · 삭제 점포는 오지 않는다 */
+export type InUseStore = { storeId: number; storeCode: string; name: string; storeTypeCode: string; storeStatusCode: string };
+export const LIST_IN_USE_BY_STORES = "LIST_IN_USE_BY_STORES";
+
+/** api 오류 본문의 쓰는 점포. 모양이 맞지 않는 줄은 뺀다 */
+function inUseStoresOf(body: unknown): InUseStore[] {
+  const stores = (body as { stores?: unknown } | null)?.stores;
+  if (!Array.isArray(stores)) return [];
+  return stores.filter(
+    (s): s is InUseStore =>
+      typeof s === "object" && s !== null && typeof s.storeId === "number" && typeof s.name === "string" && typeof s.storeCode === "string" && typeof s.storeTypeCode === "string" && typeof s.storeStatusCode === "string",
+  );
+}
 export type ActionResult<T = object> = ({ ok: true } & T) | ActionFailure;
 
 /** 로그에서 기능을 가르는 이름과 대상(id 등). 결과 모름은 api 로그와 맞춰 봐야 해 함께 남긴다 */
@@ -45,7 +59,8 @@ export function failureOf(error: unknown, what: string, log: ActionLog = {}, opt
     if (error.status === 401) return { ok: false, status: 401, message: SESSION_EXPIRED, messages: [SESSION_EXPIRED] };
     if (error.status < 500) {
       const code = codeOf(error.body);
-      return { ok: false, status: error.status, message: error.message, messages: error.messages, ...(code === undefined ? {} : { code }) };
+      const stores = code === LIST_IN_USE_BY_STORES ? { stores: inUseStoresOf(error.body) } : {};
+      return { ok: false, status: error.status, message: error.message, messages: error.messages, ...(code === undefined ? {} : { code }), ...stores };
     }
   }
   const { feature, ...target } = log;
