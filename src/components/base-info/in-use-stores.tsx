@@ -10,7 +10,7 @@ import type { StoreStatus } from "@/lib/store-types";
 
 // 점포가 쓰는 기초정보 리스트(상품 · 카테고리 · 가격)의 끄기 · 삭제를 막는 「쓰는 점포」 팝업(2026-12-22 사용자 지정). 판정 · 문구는 lib/in-use-stores.ts
 
-export { inUseBlockOf, inUseConflictOf, type InUseBlock } from "@/lib/in-use-stores";
+export { inUseBlockOf, inUseConflictOf, inUseOffBlockOf, type InUseBlock } from "@/lib/in-use-stores";
 
 const COLUMNS: Column<InUseStore>[] = [
   { header: "유형", width: "w-[70px]", cell: (s) => <StoreTypeTag storeTypeCode={s.storeTypeCode} /> },

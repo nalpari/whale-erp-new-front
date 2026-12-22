@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { Badge, Blocked, Button, ConfirmDialog, FailedBand, NoticeBand, PageBar, useToast } from "@/components/common";
 import { ActiveToggle, LinkTabs, unknownResult } from "@/components/base-info/parts";
-import { inUseBlockOf, inUseConflictOf, InUseStoresDialog, type InUseBlock } from "@/components/base-info/in-use-stores";
+import { inUseBlockOf, inUseConflictOf, inUseOffBlockOf, InUseStoresDialog, type InUseBlock } from "@/components/base-info/in-use-stores";
 import { StoreImagePicture } from "@/app/stores/store-image-picture";
 import { useCurrentBp, usePagePermission } from "@/components/site/session-gate";
 import { StoreTypeTag } from "@/components/site/store-type-tag";
@@ -156,7 +156,7 @@ export function ActiveControl({ subject, isActive, disabled, offNote, inUseStore
         checked={shown}
         disabled={disabled}
         onChange={() => {
-          const block = isActive && inUseStores ? inUseBlockOf("product", "off", inUseStores) : null;
+          const block = inUseOffBlockOf("product", isActive, false, inUseStores);
           if (block) return setBlocked(block);
           setFailed("");
           setAsking(true);
@@ -230,8 +230,8 @@ export function ClosedStores({ stores }: { stores: ProductStore[] }) {
 
 /**
  * 상세의 [삭제] - 확인창을 거쳐 지우고 목록으로 간다. 지울 수 없으면(blockedReason) 막고 이유를 말풍선으로 띄운다.
- * 상세를 연 뒤 지울 수 없게 된 것(409)은 확인창을 닫고 이유를 알린 뒤 화면을 새로 받는다 - 새 상세가 버튼을 막고, 이유가 풀리면 함께 풀린다. 이미 지워졌으면(404) 목록으로 보낸다.
- * inUseStores(상품 리스트의 쓰는 점포)가 있으면 버튼을 막지 않고, 누르면 확인창 대신 「쓰는 점포」 팝업을 띄운다 - api 409 LIST_IN_USE_BY_STORES 도 같은 팝업이다.
+ * 상세를 연 뒤 지울 수 없게 된 것(409)은 확인창을 닫고 이유를 알린 뒤 화면을 새로 받는다 - blockedReason 을 쓰는 화면(상품 · 옵션 상품 · 뱃지)은 새 상세가 버튼을 막고, 이유가 풀리면 함께 풀린다. 이미 지워졌으면(404) 목록으로 보낸다.
+ * inUseStores 를 쓰는 화면(상품 리스트)은 버튼을 막지 않고, 누르면 확인창 대신 「쓰는 점포」 팝업을 띄운다 - api 409 LIST_IN_USE_BY_STORES 도 같은 팝업이고, 409 뒤 새 상세로 다음 누름부터 미리 막는다.
  */
 export function DeleteControl({ title, gone, blockedReason, inUseStores, listHref, onDelete, children }: { title: string; gone: string; blockedReason?: string; inUseStores?: InUseStore[]; listHref: string; onDelete: () => Promise<ActionResult>; children: ReactNode }) {
   const router = useRouter();
@@ -264,7 +264,7 @@ export function DeleteControl({ title, gone, blockedReason, inUseStores, listHre
           variant="soft"
           disabled={!!blockedReason}
           onClick={() => {
-            const block = inUseStores ? inUseBlockOf("product", "delete", inUseStores) : null;
+            const block = inUseBlockOf("product", "delete", inUseStores);
             if (block) return setBlocked(block);
             setFailed("");
             setAsking(true);

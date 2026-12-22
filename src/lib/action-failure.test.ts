@@ -22,6 +22,8 @@ test("409 LIST_IN_USE_BY_STORES 는 쓰는 점포를 싣고, 모양이 맞지 �
   assert.deepEqual(r.stores, [store]);
   // 다른 code · code 없는 409(동시 수정 · 이름 중복)는 stores 를 싣지 않는다
   assert.equal("stores" in failureOf(new ApiError(409, "그 사이 고쳤습니다", ["그 사이 고쳤습니다"], { stores: [store] }), "삭제"), false);
+  // stores 가 배열이 아니면 빈 목록(팝업은 문구만)
+  assert.deepEqual(failureOf(new ApiError(409, "막힘", ["막힘"], { code: "LIST_IN_USE_BY_STORES", stores: { storeId: 3 } }), "삭제").stores, []);
 });
 
 test("401 은 고정 문구다", () => {

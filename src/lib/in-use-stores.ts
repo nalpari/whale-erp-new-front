@@ -4,8 +4,9 @@ import { LIST_IN_USE_BY_STORES, type ActionResult, type InUseStore } from "./act
 
 /** 막힌 리스트 - 상품 리스트 · 카테고리 리스트 · 가격 리스트 */
 export type InUseSubject = "product" | "category" | "price";
-/** 막힌 동작 - 끄기(상품 리스트 비활성 · 카테고리 리스트 미사용) · 삭제. 가격 리스트는 끄기가 없다 */
-export type InUseAction = "off" | "delete";
+/** 리스트마다 막는 동작 - 끄기(상품 리스트 비활성 · 카테고리 리스트 미사용) · 삭제. 가격 리스트는 끄기가 없다 */
+export type InUseActions = { product: "off" | "delete"; category: "off" | "delete"; price: "delete" };
+export type InUseAction = InUseActions[InUseSubject];
 
 /** 팝업에 그릴 것 - 문구와 쓰는 점포 */
 export type InUseBlock = { action: InUseAction; subject: InUseSubject; message: string; stores: InUseStore[] };
@@ -21,23 +22,28 @@ const NEXT_STEP: Record<InUseSubject, string> = {
 const offWord = (subject: InUseSubject) => (subject === "category" ? "미사용" : "비활성");
 
 /** 팝업 제목 - 확인창 제목(「상품 리스트 비활성 변경」)과 같은 모양에 「불가」 */
-export function inUseTitle(subject: InUseSubject, action: InUseAction): string {
+export function inUseTitle<S extends InUseSubject>(subject: S, action: InUseActions[S]): string {
   return `${SUBJECT_NAME[subject]} ${action === "delete" ? "삭제" : `${offWord(subject)} 변경`} 불가`;
 }
 
-/** api 409 와 같은 문구 - 「점포 N곳이 쓰는 상품 리스트라 삭제할 수 없습니다. 적용 점포를 먼저 빼 주세요.」 */
-export function inUseMessage(subject: InUseSubject, action: InUseAction, count: number): string {
+/** api 409 와 같은 문구 - 「점포 N곳이 쓰는 상품 리스트라 삭제할 수 없습니다. 적용 점포를 먼저 빼 주세요.」. 점포 수를 모르면(0) 「점포가 쓰는 …」 */
+export function inUseMessage<S extends InUseSubject>(subject: S, action: InUseActions[S], count: number): string {
   const verb = action === "delete" ? "삭제할 수 없습니다" : `${offWord(subject)}으로 바꿀 수 없습니다`;
-  return `점포 ${count}곳이 쓰는 ${SUBJECT_NAME[subject]}라 ${verb}. ${NEXT_STEP[subject]}`;
+  return `${count > 0 ? `점포 ${count}곳이` : "점포가"} 쓰는 ${SUBJECT_NAME[subject]}라 ${verb}. ${NEXT_STEP[subject]}`;
 }
 
 /** 상세 응답의 쓰는 점포로 미리 막는다 - 없으면 null(막지 않는다). 칸이 없는 옛 api 응답도 막지 않고 서버 판정에 맡긴다 */
-export function inUseBlockOf(subject: InUseSubject, action: InUseAction, stores: InUseStore[] | undefined): InUseBlock | null {
+export function inUseBlockOf<S extends InUseSubject>(subject: S, action: InUseActions[S], stores: InUseStore[] | undefined): InUseBlock | null {
   return stores?.length ? { subject, action, message: inUseMessage(subject, action, stores.length), stores } : null;
 }
 
+/** 저장 전 끄기 막기 - 켜져 있던 리스트를 끌 때만 막는다. 켜기 · 꺼진 채 저장 · 켜진 채 이름만 바꾸기는 막지 않는다 */
+export function inUseOffBlockOf(subject: "product" | "category", wasActive: boolean, willBeActive: boolean, stores: InUseStore[] | undefined): InUseBlock | null {
+  return wasActive && !willBeActive ? inUseBlockOf(subject, "off", stores) : null;
+}
+
 /** 저장 결과가 쓰는 점포 409 인가 - 그렇다면 api 문구와 점포로 팝업을 그린다. code 없는 409(동시 수정 · 이름 중복)는 null */
-export function inUseConflictOf(subject: InUseSubject, action: InUseAction, result: ActionResult<object>): InUseBlock | null {
+export function inUseConflictOf<S extends InUseSubject>(subject: S, action: InUseActions[S], result: ActionResult<object>): InUseBlock | null {
   if (result.ok || result.code !== LIST_IN_USE_BY_STORES) return null;
   const stores = result.stores ?? [];
   return { subject, action, message: result.message || inUseMessage(subject, action, stores.length), stores };
