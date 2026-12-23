@@ -746,7 +746,7 @@ VIEW_NOTE = {
 
 # 그림 끌어 옮기기: 마우스로 그림을 잡고 끌면 가로는 그림 영역이, 세로는 페이지가 스크롤된다.
 # 1팀 ERD 모든 장에 붙인다.
-DRAG_PAN_SLUGS = {"index", "auth", "store", "bp", "system", "facility"}
+DRAG_PAN_SLUGS = {"index", "auth", "store", "bp", "system", "facility", "product", "pricing"}
 DRAG_PAN_CSS = """
 .diagram.pan{cursor:grab}
 .diagram.pan.dragging{cursor:grabbing;user-select:none}
