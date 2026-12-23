@@ -1902,7 +1902,8 @@
   }
 
   function initFilters() {
-    const sets = [...$$("table").filter((t) => t.tHead && t.tBodies[0] && !t.closest("dialog, aside[aria-label]")), ...$$("[data-filter-items]")];
+    // data-own-filter 상자 안 표는 화면이 직접 거른다(점포 상품 관리 상품 표 — 상품 리스트 · 노출 상태로 줄을 숨기는데 이 공통 거르기가 다시 보이게 했다)
+    const sets = [...$$("table").filter((t) => t.tHead && t.tBodies[0] && !t.closest("dialog, aside[aria-label], [data-own-filter]")), ...$$("[data-filter-items]")];
     if (!sets.length) return;
     const run = () => sets.forEach(applyFilter);
     document.addEventListener("input", (e) => e.target.matches("input, select") && !e.target.closest("dialog") && run());
@@ -2065,7 +2066,7 @@
     initWhen($$("[data-when]"));
     $$("[data-workplan]").forEach(initWorkPlan);
     $$('nav[aria-label="페이지"]').forEach(initPagination);
-    $$("button[popovertarget]:not([data-week-label])").forEach(initDate);
+    $$("button[popovertarget]:not([data-week-label]):not([data-plain-pop])").forEach(initDate); // data-plain-pop 은 날짜판이 아닌 띄움 상자(복사 방식 안내)
     $$("[data-weeks]").forEach(initWeeks);
     $$("[data-floors]").forEach(initFloors);
   };

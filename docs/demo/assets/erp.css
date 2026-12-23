@@ -261,6 +261,9 @@
   .inset-y-0 {
     inset-block: 0px;
   }
+  .-top-\[4px\] {
+    top: calc(4px * -1);
+  }
   .-top-\[5px\] {
     top: calc(5px * -1);
   }
@@ -287,6 +290,9 @@
   }
   .top-\[2px\] {
     top: 2px;
+  }
+  .top-\[3px\] {
+    top: 3px;
   }
   .top-\[4px\] {
     top: 4px;
@@ -461,6 +467,9 @@
   }
   .right-\[32px\] {
     right: 32px;
+  }
+  .-bottom-\[4px\] {
+    bottom: calc(4px * -1);
   }
   .bottom-0 {
     bottom: 0px;
@@ -1036,6 +1045,9 @@
   .h-\[11px\] {
     height: 11px;
   }
+  .h-\[12px\] {
+    height: 12px;
+  }
   .h-\[14\.61px\] {
     height: 14.61px;
   }
@@ -1233,6 +1245,9 @@
   }
   .max-h-\[60dvh\] {
     max-height: 60dvh;
+  }
+  .max-h-\[85dvh\] {
+    max-height: 85dvh;
   }
   .max-h-\[180px\] {
     max-height: 180px;
@@ -1621,6 +1636,9 @@
   .w-\[560px\] {
     width: 560px;
   }
+  .w-\[600px\] {
+    width: 600px;
+  }
   .w-\[640px\] {
     width: 640px;
   }
@@ -1981,6 +1999,9 @@
   }
   .grid-cols-\[64px_1fr\] {
     grid-template-columns: 64px 1fr;
+  }
+  .grid-cols-\[64px_minmax\(0\,1fr\)\] {
+    grid-template-columns: 64px minmax(0,1fr);
   }
   .grid-cols-\[72px_minmax\(0\,1fr\)\] {
     grid-template-columns: 72px minmax(0,1fr);
@@ -3530,6 +3551,9 @@
   }
   .pl-\[24px\] {
     padding-left: 24px;
+  }
+  .pl-\[28px\] {
+    padding-left: 28px;
   }
   .pl-\[32px\] {
     padding-left: 32px;
@@ -5364,6 +5388,9 @@
   }
   .\[\&\:placeholder-shown\:\:-webkit-datetime-edit-year-field\]\:text-\[\#999\]:placeholder-shown::-webkit-datetime-edit-year-field {
     color: #999;
+  }
+  .\[\&\:popover-open\]\:flex:popover-open {
+    display: flex;
   }
   .\[\&\>\*\]\:shrink-0 > * {
     flex-shrink: 0;
