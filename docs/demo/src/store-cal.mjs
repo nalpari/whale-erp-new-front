@@ -387,9 +387,23 @@ export function spCal(o) {
     var segs = [], cur = START;
     cover.forEach(function (c) { if (c.from > cur) segs.push({ from: cur, to: add(c.from, -1), on: true }); segs.push({ from: c.from, to: c.to, on: false }); cur = add(c.to, 1); });
     if (cur <= END) segs.push({ from: cur, to: END, on: true });
+    /* 지난 기본(이력) - 기본을 바꾸기 전 날들은 그때의 기본으로 흐리게, 누르지 않는다(PL-3) */
+    (o.pastBases || []).forEach(function (pb) {
+      segs = segs.flatMap(function (s) {
+        if (!s.on || s.past) return [s];
+        var f = pb.from && pb.from > s.from ? pb.from : s.from, t = pb.to < s.to ? pb.to : s.to;
+        if (f > t) return [s];
+        var out = [];
+        if (f > s.from) out.push({ from: s.from, to: add(f, -1), on: true });
+        out.push({ from: f, to: t, on: true, past: pb });
+        if (t < s.to) out.push({ from: add(t, 1), to: s.to, on: true });
+        return out;
+      });
+    });
     var baseLbl = b && b.list ? '<span class="ga__seg__in"><span class="gb__name">' + esc(b.list) + '</span><span class="gb__tags">' + barTags(b, true) + "</span></span>" : "기본 상품 리스트가 없습니다";
     var baseHtml = segs.map(function (s) {
       var w = X(add(s.to, 1)) - X(s.from);
+      if (s.past) return '<div class="ga__seg ga__seg--past" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="지난 기본 ' + esc(s.past.list) + " " + md(s.from) + " ~ " + md(s.to) + ' - 기본을 바꾸기 전 값이라 변경할 수 없습니다"><span>' + (w > 60 ? '<span class="ga__seg__in"><span class="gb__name">' + esc(s.past.list) + '</span><span class="ga__seg__sub">지난 기본 · ' + esc(s.past.normal || STDP) + (s.past.promo ? " · " + esc(s.past.promo) : "") + "</span></span>" : "") + "</span></div>";
       return s.on
         ? '<div class="ga__seg ga__seg--on' + (b && b.list ? "" : " ga__seg--none") + '" data-c-base style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="기본 ' + md(s.from) + " ~ " + md(s.to) + ' - 누르면 위 기본 칸으로"><span>' + (w > 60 ? baseLbl : "") + "</span>" + (b ? promoBand(b, s.from, s.to, X(s.from)) : "") + "</div>"
         : '<div class="ga__seg ga__seg--off" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="이 기간엔 기간 상품 리스트로 판매"><span>' + (w > 110 ? "기간 리스트로 판매" : "") + "</span></div>";
@@ -1066,6 +1080,9 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .spd-ed .spd-fld--list .spd-fixed--text { min-width: 160px; }
 .gb.is-ro { cursor: pointer; }
 .ga__seg--none { color: var(--e-empty); font-weight: 400; }
+/* 지난 기본 - 기본을 바꾸기 전 값(PL-3). 지금 기본과 같은 칸에 흐린 글자, 누르지 않는다 */
+.ga__seg--past { background: var(--e-thead); border: 1px solid #dfe3ea; color: var(--e-label); font-weight: 500; cursor: default; }
+.ga__seg__sub { font-size: 12px; font-weight: 400; color: var(--e-label); overflow: hidden; text-overflow: ellipsis; }
 .ga__lg { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .ga__lg--base { background: var(--e-subtle); border: 1px solid #dfe3ea; }
 /* 기간 카드 상태 - 카드 바탕 · 테두리와 같은 색(2026-12-15 사용자 지정) */

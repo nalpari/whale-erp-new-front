@@ -254,6 +254,9 @@
       .ga__seg__in .gb__name { font-size: 15px; }
       .ga__seg--on { background: var(--e-subtle); border: 1px solid #dfe3ea; transition: border-color 0.15s var(--e-ease); color: var(--e-ink); font-weight: 500; cursor: pointer; }
       .ga__seg--on:hover { border-color: var(--e-brand); }
+      /* 지난 기본 - 기본을 바꾸기 전 값(PL-3). 흐린 글자, 누르지 않는다 */
+      .ga__seg--past { background: var(--e-thead); border: 1px solid #dfe3ea; color: var(--e-label); font-weight: 500; cursor: default; }
+      .ga__seg__sub { font-size: 12px; font-weight: 400; color: var(--e-label); overflow: hidden; text-overflow: ellipsis; }
       .ga__seg--off { background: repeating-linear-gradient(135deg, #fff 0 5px, var(--e-thead) 5px 10px); border: 1px dashed #d9dee6; color: #b5bcc6; }
       .ga__seg > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; position: sticky; left: 14px; }
       /* 프로모션 날 띠 - 막대 바닥에서 4px 띄운 둥근 파란 막대(프로모션 칸과 같은 파랑) */
@@ -959,9 +962,23 @@
           var segs = [], cur = START;
           cover.forEach(function (c) { if (c.from > cur) segs.push({ from: cur, to: add(c.from, -1), on: true }); segs.push({ from: c.from, to: c.to, on: false }); cur = add(c.to, 1); });
           if (cur <= END) segs.push({ from: cur, to: END, on: true });
+          /* 지난 기본(이력) - 기본을 바꾸기 전 날들은 그때의 기본으로 흐리게, 누르지 않는다(PL-3) */
+          (o.pastBases ? o.pastBases() : []).forEach(function (pb) {
+            segs = segs.flatMap(function (s) {
+              if (!s.on || s.past) return [s];
+              var f = pb.from && pb.from > s.from ? pb.from : s.from, t = pb.to < s.to ? pb.to : s.to;
+              if (f > t) return [s];
+              var out = [];
+              if (f > s.from) out.push({ from: s.from, to: add(f, -1), on: true });
+              out.push({ from: f, to: t, on: true, past: pb });
+              if (t < s.to) out.push({ from: add(t, 1), to: s.to, on: true });
+              return out;
+            });
+          });
           var baseLbl = b && b.list ? '<span class="ga__seg__in"><span class="gb__name">' + esc(b.list) + '</span><span class="gb__tags">' + barTags(b, true) + "</span></span>" : "기본 상품 리스트가 없습니다";
           var baseHtml = segs.map(function (s) {
             var w = X(add(s.to, 1)) - X(s.from);
+            if (s.past) return '<div class="ga__seg ga__seg--past" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="지난 기본 ' + esc(s.past.list) + " " + md(s.from) + " ~ " + md(s.to) + ' - 기본을 바꾸기 전 값이라 변경할 수 없습니다"><span>' + (w > 60 ? '<span class="ga__seg__in"><span class="gb__name">' + esc(s.past.list) + '</span><span class="ga__seg__sub">지난 기본 · ' + esc(s.past.normal || STDP) + (s.past.promo ? " · " + esc(s.past.promo) : "") + "</span></span>" : "") + "</span></div>";
             return s.on
               ? '<div class="ga__seg ga__seg--on' + (b && b.list ? "" : " ga__seg--none") + '" data-c-base style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="기본 ' + md(s.from) + " ~ " + md(s.to) + ' - 누르면 위 기본 칸으로"><span>' + (w > 60 ? baseLbl : "") + "</span>" + (b ? promoBand(b, s.from, s.to, X(s.from)) : "") + "</div>"
               : '<div class="ga__seg ga__seg--off" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="이 기간엔 기간 상품 리스트로 판매"><span>' + (w > 110 ? "기간 리스트로 판매" : "") + "</span></div>";
@@ -1442,6 +1459,8 @@
         function simpleCat(list) { return { key: list, catName: list.replace(" 메뉴", "") + " 카테고리", use: true, tree: tree([["커피", 0, [["아메리카노", 1], ["카페라떼", 1]]], ["시즌", 2]]) }; }
         function euljiro(many) {
           var s = { key: "euljiro", name: "모리커피 을지로점", code: "ST000005", type: "가맹",
+            /* 11-09 까지는 기본이 표준 상품 리스트였다 - 지난 기본은 이력이라 바꿀 수 없다(PL-3, 2026-12-23 1팀 결정) */
+            pastBases: [{ list: STD, normal: "", promo: "", from: null, to: "2026-11-09" }],
             apply: { base: { list: "여름 메뉴", normal: "역세권가", promo: "" }, periods: [
               /* 같은 상품 리스트를 기간마다 다른 프로모션 · 일반 가격으로 건 견본 - 상품 탭의 가격 기준일로 어느 기간의 가격인지 고른다(2026-12-18 사용자 지정) */
               { list: "기본 메뉴", from: "2026-11-17", to: "2026-11-30", normal: "", promo: "11월 감사제 — 진행 중" },
@@ -1596,6 +1615,7 @@
         var CAL = spCal({
           root: function () { return $("[data-cal]"); },
           today: TODAY, std: STD, price: PRICE, priceHref: "prices.html",
+          pastBases: function () { return store().pastBases || []; },
           choices: function () { return listChoices(store()); },
           draft: function () { return S.draft; },
           readonly: function () { return S.role !== "bp"; },

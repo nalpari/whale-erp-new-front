@@ -268,6 +268,8 @@ const storeOf = (sample, R) => {
   const st = {
     code: s[0], name: s[1], type: "가맹",
     // 기본 메뉴를 기간마다 다른 프로모션 · 일반 가격으로 세 번 건다 — 상품 탭은 가격 기준일로 어느 줄의 가격인지 고른다(2026-12-18 사용자 지정)
+    // 11-09 까지는 기본이 표준 상품 리스트였다 — 지난 기본은 이력이라 바꿀 수 없다(PL-3, 2026-12-23 1팀 결정)
+    pastBases: [{ list: STD, normal: "", promo: "", from: null, to: "2026-11-09" }],
     apply: {
       base: { list: SUMMER, normal: "역세권가", promo: "" },
       periods: [
@@ -605,6 +607,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
     ch: CH,
     price: PRICE,
     saved: st.apply,
+    pastBases: st.pastBases || [],
     // 처음 그릴 초안(고치는 중 견본은 저장된 것과 다르다) · 고를 수 있는 상품 리스트 · 표준 상품 리스트 이름
     draft,
     choices: listChoices(st.mapped),
@@ -778,6 +781,7 @@ function client() {
       root: () => $("[data-cal]", ap),
       today: D.today,
       std: D.std,
+      pastBases: D.pastBases,
       price: D.price,
       choices: () => D.choices,
       draft: () => draft,
