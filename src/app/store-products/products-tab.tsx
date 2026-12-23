@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useState, useTransition } from "react";
-import { Badge, Checkbox, RowButton, SearchField, Select, Tag, Toggle, useAction, useToast } from "@/components/common";
+import { Fragment, useState, useTransition, type ReactNode } from "react";
+import { Badge, Checkbox, DateField, RowButton, SearchField, Select, Tag, Toggle, useAction, useToast } from "@/components/common";
 import type { EnumValue } from "@/lib/enums";
 import { labelOf } from "@/lib/enums";
 import type { StoreProductOptionRow, StoreProductRow, StoreProductRows, StoreProductSettingInput } from "@/lib/store-products";
@@ -11,6 +10,7 @@ import { useBpPath } from "../products/product-parts";
 import { shortDate } from "./apply-labels";
 import { saveStoreProductSettingsAction } from "./actions";
 import { ChannelChips } from "./channel-chips";
+import { GuardedLink } from "./guarded-link";
 import { countRows, emptyText, filterRows, reasonLink, type RowFilter } from "./product-rows-model";
 
 const FILTERS: { key: RowFilter; label: string }[] = [
@@ -25,26 +25,31 @@ const offCodesOf = (services: { serviceCode: string; isOnSale: boolean }[]) => s
 const Nil = () => <span className="text-erp-muted">-</span>;
 const Divider = () => <span className="mx-[6px] h-[14px] w-px bg-[#d9d9d9]" aria-hidden="true" />;
 
-// 상품 탭(데모 productsPanel) — 고른 상품 리스트의 상품 줄: 노출 · 적용 가격 · 프로모션 가격 · 품절 · 판매 채널 · 옵션.
+// 상품 탭(데모 productsPanel) — 고른 상품 리스트의 상품 줄: 노출 · 적용 가격 · 프로모션 가격(가격 기준일에 걸린 줄의 값) · 품절 · 판매 채널 · 옵션.
 // 품절 · 채널은 바꾸면 바로 저장하고 줄을 다시 받는다. 가맹 역할도 바꾼다, 폐점은 막힌다(canWrite).
 export function ProductsTab({
   storeId,
   canWrite,
+  confirmLeave,
   lists,
   rows,
   services,
   reasons,
   promotionStatuses,
   onPickList,
+  onPickDate,
 }: {
   storeId: number;
   canWrite: boolean;
+  /** 저장하지 않은 일정이 있으면 묻는다 — 상품 · 리스트 · 카테고리 화면으로 가는 링크에 쓴다 */
+  confirmLeave: () => boolean;
   lists: { productListId: number; label: string }[];
   rows: StoreProductRows;
   services: EnumValue[];
   reasons: EnumValue[];
   promotionStatuses: EnumValue[];
   onPickList: (productListId: number) => void;
+  onPickDate: (date: string) => void;
 }) {
   const router = useRouter();
   const at = useBpPath();
@@ -78,8 +83,8 @@ export function ProductsTab({
     const items = picked.map((productId) =>
       act === "sold" || act === "unsold" ? { productId, isSoldOut: act === "sold" } : { productId, services: channels.map((serviceCode) => ({ serviceCode, isOnSale: act === "on" })) },
     );
-    const what = { sold: "품절로 바꿨습니다.", unsold: "품절을 풀었습니다.", on: `${channelText(bulkChannel)} 판매를 켰습니다.`, off: `${channelText(bulkChannel)} 판매를 껐습니다.` }[act];
-    void submit(items, `${items.length}개 상품을 ${what}`).then(() => setPicked([]));
+    const what = { sold: "품절을 설정했습니다.", unsold: "품절을 해제했습니다.", on: `${channelText(bulkChannel)} 판매를 켰습니다.`, off: `${channelText(bulkChannel)} 판매를 껐습니다.` }[act];
+    void submit(items, `${items.length}개 상품의 ${what}`).then(() => setPicked([]));
   };
 
   if (rows.items.length === 0)
@@ -88,7 +93,7 @@ export function ProductsTab({
         <ListPick lists={lists} value={rows.productListId} onPick={onPickList} />
         <div className="flex min-h-[220px] flex-col items-center justify-center gap-[6px] rounded-[2px] border border-erp-thead-line text-center text-[14px]">
           <p className="font-medium text-erp-ink">이 점포에 보이는 상품이 없습니다.</p>
-          <p className="text-erp-label">{rows.isStandard ? "대상 점포가 전체이거나 이 점포를 고른 단위 상품이 없습니다." : "상품 리스트에 담긴 상품이 없습니다."}</p>
+          <p className="text-erp-label">{rows.isStandard ? "대상 점포가 전체이거나 이 점포를 선택한 단위 상품이 없습니다." : "상품 리스트에 등록된 상품이 없습니다."}</p>
         </div>
       </div>
     );
@@ -102,9 +107,9 @@ export function ProductsTab({
           return (
             <p key={reason}>
               {labelOf(reasons, reason)}{" "}
-              <Link href={at(link.href)} className="text-erp-link hover:underline">
+              <GuardedLink confirmLeave={confirmLeave} href={at(link.href)} className="text-erp-link hover:underline">
                 {link.label}
-              </Link>
+              </GuardedLink>
             </p>
           );
         })
@@ -134,7 +139,7 @@ export function ProductsTab({
       label={<span className="sr-only">{name} 품절</span>}
       checked={checked}
       disabled={!canWrite || busy}
-      onChange={(e) => void submit([{ ...input, isSoldOut: e.target.checked }], `${name}${e.target.checked ? " 품절로 바꿨습니다." : " 품절을 풀었습니다."}`)}
+      onChange={(e) => void submit([{ ...input, isSoldOut: e.target.checked }], `${name}${e.target.checked ? " 품절을 설정했습니다." : " 품절을 해제했습니다."}`)}
     />
   );
   const chips = (name: string, input: StoreProductSettingInput, off: string[]) => (
@@ -179,7 +184,9 @@ export function ProductsTab({
 
   return (
     <div className="flex flex-col gap-[12px]">
-      <ListPick lists={lists} value={rows.productListId} onPick={onPickList} note />
+      <ListPick lists={lists} value={rows.productListId} onPick={onPickList}>
+        <PriceDate rows={rows} onPick={onPickDate} />
+      </ListPick>
       <div className="flex items-center gap-[10px]">
         <div className="w-[260px]">
           <SearchField value={keyword} onValueChange={setKeyword} placeholder="상품명 · 상품 코드" aria-label="상품 찾기" onClear={() => setKeyword("")} />
@@ -230,7 +237,7 @@ export function ProductsTab({
             판매 끄기
           </RowButton>
           <button type="button" onClick={() => setPicked([])} className="ml-auto text-erp-link hover:underline">
-            선택 풀기
+            선택 해제
           </button>
         </div>
       )}
@@ -283,9 +290,9 @@ export function ProductsTab({
                     <td className="px-[10px] py-[8px] text-left">
                       <div className="flex min-w-0 flex-col gap-[2px] leading-[1.3]">
                         <span className="flex items-center gap-[6px]">
-                          <Link href={at(`/products/${row.productId}`)} className="truncate text-erp-link hover:underline">
+                          <GuardedLink confirmLeave={confirmLeave} href={at(`/products/${row.productId}`)} className="truncate text-erp-link hover:underline">
                             {row.name}
-                          </Link>
+                          </GuardedLink>
                           {row.isSoldOut && <Badge tone="off">품절</Badge>}
                         </span>
                         <span className="truncate text-[12px] text-erp-label">
@@ -297,7 +304,7 @@ export function ProductsTab({
                     <td className="px-[10px] py-[8px] text-left">{visibility(row)}</td>
                     <td className="pr-[18px] text-right">
                       {won(row.priceAmount)}
-                      <span className="block text-[12px] text-erp-label">{row.priceSource === "GENERAL" ? "일반 가격" : "표준가격"}</span>
+                      <span className="block truncate text-[12px] text-erp-label">{row.priceSource === "GENERAL" ? `일반 가격 · ${rows.priceSchedule?.generalPriceListName ?? ""}` : "표준가격"}</span>
                     </td>
                     <td className="pr-[18px] text-right">{promotion(row)}</td>
                     <td className="text-center">{soldToggle(row.name, row.isSoldOut, input)}</td>
@@ -326,13 +333,13 @@ export function ProductsTab({
   );
 }
 
-/** 상품 리스트 선택칸 — 상품 · 카테고리 분류 탭 공통(데모 pickList). note 면 오른쪽에 품절 · 판매 상태 안내 */
-export function ListPick({ lists, value, onPick, note }: { lists: { productListId: number; label: string }[]; value: number; onPick: (productListId: number) => void; note?: boolean }) {
+/** 상품 리스트 선택칸 — 상품 · 카테고리 분류 탭 공통(데모 pickList). 상품 탭은 오른쪽에 가격 기준일을 붙인다 */
+export function ListPick({ lists, value, onPick, children }: { lists: { productListId: number; label: string }[]; value: number; onPick: (productListId: number) => void; children?: ReactNode }) {
   return (
     <div className="flex items-center gap-[10px]">
       <label className="flex items-center gap-[10px]">
         <span className="text-[14px] font-medium whitespace-nowrap text-erp-label">상품 리스트</span>
-        <span className="w-[360px]">
+        <span className="w-[240px]">
           <Select value={value} onChange={(e) => onPick(Number(e.target.value))}>
             {lists.map((l) => (
               <option key={l.productListId} value={l.productListId}>
@@ -342,7 +349,30 @@ export function ListPick({ lists, value, onPick, note }: { lists: { productListI
           </Select>
         </span>
       </label>
-      {note && <p className="ml-auto text-[13px] text-erp-label">품절 · 판매 상태는 점포 상품마다 하나입니다 — 같은 상품이 다른 상품 리스트에도 있으면 함께 바뀝니다.</p>}
+      {children}
     </div>
+  );
+}
+
+// 가격 기준일(PL-40) — 같은 상품 리스트를 기간마다 다른 가격으로 걸 수 있어, 두 가격 열은 이 날짜에 걸린 줄의 값이다.
+function PriceDate({ rows, onPick }: { rows: StoreProductRows; onPick: (date: string) => void }) {
+  const schedule = rows.priceSchedule;
+  const tag = !schedule ? "적용 기간 아님" : schedule.listRole === "DEFAULT" ? "기본" : `기간 ${shortDate(schedule.startDate)} ~ ${shortDate(schedule.endDate)}`;
+  return (
+    <>
+      <span className="ml-[8px] text-[14px] font-medium whitespace-nowrap text-erp-label">가격 기준일</span>
+      <div className="w-[150px] shrink-0">
+        {/* 지우는 중(빈 값)에는 옮기지 않는다 — 다시 받으면 치던 칸이 덮인다 */}
+        <DateField aria-label="가격 기준일" value={rows.priceDate} onChange={(date) => date && date !== rows.priceDate && onPick(date)} />
+      </div>
+      <p role="status" className="flex min-w-0 flex-1 items-center gap-[10px] text-[14px] whitespace-nowrap text-erp-label">
+        <span className={`rounded-[2px] border border-erp-thead-line px-[6px] py-px font-medium text-erp-sub ${schedule ? "bg-erp-on-bg" : "bg-erp-thead-bg"}`}>{tag}</span>
+        <span>
+          적용 가격 <b className="font-semibold text-erp-ink">{schedule?.generalPriceListName ?? "표준가격"}</b>
+        </span>
+        <span className="h-[11px] w-px shrink-0 bg-[#d9d9d9]" aria-hidden="true" />
+        <span className="min-w-0 truncate">프로모션 {schedule?.promotionPriceListName ? <b className="font-semibold text-erp-ink">{schedule.promotionPriceListName}</b> : "없음"}</span>
+      </p>
+    </>
   );
 }

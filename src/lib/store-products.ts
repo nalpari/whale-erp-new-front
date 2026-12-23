@@ -36,9 +36,9 @@ export async function saveStoreApply(storeId: number, input: SaveStoreApplyInput
   return send(`/store-products/${storeId}`, "PUT", input);
 }
 
-/** GET /store-products/:storeId/products?productListId= — 그 점포에 적용된 상품 리스트의 상품 줄 */
-export async function getStoreProductRows(storeId: number, productListId: number): Promise<StoreProductRows> {
-  return request(`/store-products/${storeId}/products?${new URLSearchParams({ productListId: String(productListId) })}`, { headers: await authHeaders() });
+/** GET /store-products/:storeId/products?productListId=&priceDate= — 그 점포에 적용된 상품 리스트의 상품 줄. 가격은 기준일에 걸린 줄의 값, 빼면 api 가 날짜를 정한다 */
+export async function getStoreProductRows(storeId: number, productListId: number, priceDate: string | null): Promise<StoreProductRows> {
+  return request(`/store-products/${storeId}/products?${new URLSearchParams({ productListId: String(productListId), ...(priceDate && { priceDate }) })}`, { headers: await authHeaders() });
 }
 
 /** PUT /store-products/:storeId/settings — 보낸 칸만 바뀐다(품절 · 채널을 빼면 그대로). 한 번에 1,000줄까지 */

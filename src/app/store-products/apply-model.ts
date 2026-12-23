@@ -3,7 +3,12 @@
 import { periodState, shortDate } from "./apply-labels.ts";
 
 export type DraftRow = { productListId: number | null; startDate: string | null; endDate: string | null; generalPriceListId: number | null; promotionPriceListId: number | null };
+/** 달력에 놓는 조합 — 날짜 없는 줄 */
+export type Combo = Pick<DraftRow, "productListId" | "generalPriceListId" | "promotionPriceListId">;
 export type Draft = { base: DraftRow; periods: DraftRow[] };
+
+/** 일반 가격 리스트를 걸지 않았을 때의 이름 — 상품 정보의 표준가격으로 판다 */
+export const STANDARD_PRICE = "표준가";
 
 type SavedRow = { productListId: number; startDate: string | null; endDate: string | null; generalPriceListId: number | null; promotionPriceListId: number | null };
 
@@ -28,7 +33,7 @@ export function periodErrors(periods: DraftRow[], names: Map<number, string>): {
     const name = `${(r.productListId !== null && names.get(r.productListId)) || "상품 리스트 선택 전"}(${shortDate(r.startDate)} ~ ${shortDate(r.endDate)})`;
     if (r.startDate && r.endDate && r.endDate < r.startDate) {
       bad[i] = "rev";
-      messages.push(`${name}: 종료일은 시작일 이후로 골라 주세요.`);
+      messages.push(`${name}: 종료일은 시작일 이후로 선택해 주세요.`);
     } else if (bad[i]) messages.push(`${name}: 다른 기간 상품 리스트와 기간이 겹칩니다.`);
   });
   return { bad, messages };
@@ -50,13 +55,6 @@ export function addDays(date: string, n: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
-}
-
-/** 프로모션 선택지 — 기본 줄은 모두, 기간 줄은 그 기간과 겹치는 것만(날짜를 다 고르기 전이면 없음) */
-export function promotionChoices<T extends { startDate: string; endDate: string }>(promotions: T[], row: DraftRow, isBase: boolean): T[] {
-  if (isBase) return promotions;
-  if (!row.startDate || !row.endDate) return [];
-  return promotions.filter((x) => x.startDate <= row.endDate! && x.endDate >= row.startDate!);
 }
 
 export type YearRow = { key: "base" | number; kind: "기본" | "기간"; from: string; to: string; days: number; productListName: string; general: string; promotion: string; state: string; original?: { from: string; to: string } };
@@ -85,4 +83,44 @@ export function yearRows(d: Draft, year: number, describe: (row: DraftRow) => De
   }
   if (cursor <= last && cursor.startsWith(String(year))) base(cursor, last);
   return rows;
+}
+
+/** 지난 날짜 규칙의 문구 — api schedule-rules PAST_MESSAGES 와 같다 */
+export const PAST_MESSAGES = {
+  ended: "종료된 기간은 변경하거나 삭제할 수 없습니다.",
+  running: "진행 중인 기간은 시작일 · 상품 리스트 · 가격을 변경하거나 삭제할 수 없습니다.",
+  runningEnd: "진행 중인 기간의 종료일은 오늘 이후로 선택해 주세요.",
+  start: "지난 날짜에는 기간을 등록하거나 옮길 수 없습니다. 시작일은 오늘 이후로 선택해 주세요.",
+} as const;
+
+const sameStart = (row: DraftRow, s: DraftRow) =>
+  row.productListId === s.productListId && row.startDate === s.startDate && row.generalPriceListId === s.generalPriceListId && row.promotionPriceListId === s.promotionPriceListId;
+
+/** 저장된 지난 기간이면 그 상태 — ended 는 보기만, running 은 종료일만 오늘 이후로 바꾼다(2026-12-23 사용자 결정) */
+export function lockOf(row: DraftRow, saved: DraftRow[], today: string): "ended" | "running" | null {
+  if (!row.startDate || row.startDate >= today) return null;
+  const s = saved.find((s) => sameStart(row, s) && !!s.endDate && (s.endDate >= today || s.endDate === row.endDate));
+  return !s ? null : s.endDate! < today ? "ended" : "running";
+}
+
+/** 지난 날짜 오류 — api pastError 와 같은 규칙. bad 는 칠할 줄, 삭제처럼 줄이 없는 오류는 messages 에만 */
+export function pastErrors(periods: DraftRow[], saved: DraftRow[], today: string): { bad: number[]; messages: string[] } {
+  const messages = new Set<string>();
+  const bad: number[] = [];
+  for (const s of saved) {
+    if (!s.startDate || !s.endDate || s.startDate >= today) continue;
+    const kept = periods.filter((row) => sameStart(row, s));
+    if (s.endDate < today) {
+      if (!kept.some((row) => row.endDate === s.endDate)) messages.add(PAST_MESSAGES.ended);
+    } else if (!kept.length) messages.add(PAST_MESSAGES.running);
+    else if (!kept.some((row) => !!row.endDate && row.endDate >= today)) messages.add(PAST_MESSAGES.runningEnd);
+  }
+  periods.forEach((row, i) => {
+    const lock = lockOf(row, saved, today);
+    if (row.startDate && row.startDate < today && !lock) {
+      bad.push(i);
+      messages.add(PAST_MESSAGES.start);
+    } else if (lock === "running" && (!row.endDate || row.endDate < today)) bad.push(i);
+  });
+  return { bad, messages: [...messages] };
 }

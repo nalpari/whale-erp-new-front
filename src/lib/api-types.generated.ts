@@ -5770,7 +5770,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 점포 상품 줄 — 그 점포 점포 적용에 있는 상품 리스트의 상품(가격 · 노출 · 품절 · 판매 채널 · 옵션 줄). 아니면 400 */
+        /** 점포 상품 줄 — 그 점포 점포 적용에 있는 상품 리스트의 상품(가격 · 노출 · 품절 · 판매 채널 · 옵션 줄). 가격은 priceDate 에 걸린 줄로. 적용에 없는 리스트는 400 */
         get: operations["StoreProductsController_products"];
         put?: never;
         post?: never;
@@ -15189,6 +15189,16 @@ export interface components {
         SaveStoreApplyResponseDto: {
             updatedAt: string;
         };
+        StoreProductPriceScheduleDto: {
+            listRole: components["schemas"]["ProductListRole"];
+            /** @description YYYY-MM-DD — 기본 줄은 null */
+            startDate: string | null;
+            endDate: string | null;
+            /** @description null 이면 표준가격 */
+            generalPriceListName: string | null;
+            /** @description 줄에 고른 프로모션 — 기준일이 프로모션 기간 밖이어도 이름은 나간다 */
+            promotionPriceListName: string | null;
+        };
         /** @enum {string} */
         StoreProductHiddenReason: "PRODUCT_INACTIVE" | "LIST_INACTIVE" | "NOT_TARGET_STORE" | "UNCATEGORIZED" | "CATEGORY_OFF_AT_STORE";
         StoreProductPromotionDto: {
@@ -15228,9 +15238,9 @@ export interface components {
             name: string;
             /** @description 「1단계 › 2단계」 */
             categoryPaths: string[];
-            /** @description 일반 가격 리스트 줄의 기본 가격, 비면 표준가격 */
+            /** @description 가격 기준일의 일반 가격 리스트 줄 기본 가격, 비거나 그 날 이 리스트가 걸려 있지 않으면 표준가격 */
             priceAmount: number;
-            /** @description 프로모션 가격 리스트에 그 상품 가격이 있을 때만 */
+            /** @description 가격 기준일이 프로모션 기간 안이고 그 프로모션에 이 상품 가격이 있을 때만. status 는 오늘 기준 */
             promotion: components["schemas"]["StoreProductPromotionDto"] | null;
             /** @description 설정이 없으면 false */
             isSoldOut: boolean;
@@ -15241,6 +15251,10 @@ export interface components {
         StoreProductRowsResponseDto: {
             productListId: number;
             isStandard: boolean;
+            /** @description 실제로 쓴 가격 기준일 YYYY-MM-DD */
+            priceDate: string;
+            /** @description 그 날 이 상품 리스트가 걸려 있지 않으면 null — 가격은 표준가격, 프로모션 없음 */
+            priceSchedule: components["schemas"]["StoreProductPriceScheduleDto"] | null;
             /** @description 판매 채널 — GET /enums/SalesService 값 전부 */
             serviceCodes: string[];
             /** @description 상품 코드순 */
@@ -15300,6 +15314,12 @@ export interface components {
             categories?: components["schemas"]["StoreCategoryInputDto"][];
         };
         CopyStoreApplyDto: {
+            /**
+             * @description 상품 리스트 일정 적용 시작 — TODAY 오늘부터(대상의 진행 중 기간은 어제로 끝낸다), TOMORROW 익일부터(오늘로 끝낸다).
+             *     대상의 지난 기간은 늘 유지하고, 시작일 전에 끝나는 원본 기간은 옮기지 않는다(2026-12-23)
+             * @enum {string}
+             */
+            applyFrom: "TODAY" | "TOMORROW";
             /** @description 원본 점포 조회 응답의 updatedAt 그대로(처음이면 null) — 다르면 409 */
             updatedAt: string | null;
             /** @description 대상 점포 — 관리 범위 안 · 같은 BP · 본사 · 폐점 · 원본이 아닌 점포. 아니면(중복 포함) 400 */
@@ -35020,6 +35040,8 @@ export interface operations {
     StoreProductsController_products: {
         parameters: {
             query: {
+                /** @description 가격 기준일 YYYY-MM-DD(한국 날짜) — 빼면 기본 상품 리스트는 오늘, 기간 상품 리스트는 첫 기간의 시작일 */
+                priceDate?: string;
                 productListId: number;
             };
             header?: {

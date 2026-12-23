@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addDays, draftKey, draftOf, periodErrors, promotionChoices, toSaveInput, yearRows, type DraftRow } from "./apply-model.ts";
+import { addDays, draftKey, draftOf, lockOf, PAST_MESSAGES, pastErrors, periodErrors, toSaveInput, yearRows, type DraftRow } from "./apply-model.ts";
 
 const p = (productListId: number | null, startDate: string | null, endDate: string | null): DraftRow => ({ productListId, startDate, endDate, generalPriceListId: null, promotionPriceListId: null });
 const NAMES = new Map([[1, "여름 메뉴"], [2, "기본 메뉴"]]);
@@ -11,7 +11,7 @@ test("기간 오류 - 데모 ERROR_DRAFT: 두 줄 겹침 + 한 줄 종료일 앞
   assert.deepEqual(r.messages, [
     "기본 메뉴(12.20 ~ 12.31): 다른 기간 상품 리스트와 기간이 겹칩니다.",
     "기본 메뉴(12.28 ~ 01.05): 다른 기간 상품 리스트와 기간이 겹칩니다.",
-    "여름 메뉴(02.10 ~ 02.01): 종료일은 시작일 이후로 골라 주세요.",
+    "여름 메뉴(02.10 ~ 02.01): 종료일은 시작일 이후로 선택해 주세요.",
   ]);
 });
 
@@ -45,16 +45,6 @@ test("날짜 더하기 - 해 넘김 · 빼기", () => {
   assert.equal(addDays("2026-03-01", -1), "2026-02-28");
 });
 
-test("프로모션 선택지 - 기본 줄은 모두, 기간 줄은 기간과 겹치는 것만", () => {
-  const promos = [
-    { priceListId: 1, name: "연말", startDate: "2026-12-15", endDate: "2026-12-31" },
-    { priceListId: 2, name: "신년", startDate: "2027-01-01", endDate: "2027-01-10" },
-  ];
-  assert.deepEqual(promotionChoices(promos, p(1, null, null), true).map((x) => x.priceListId), [1, 2]);
-  assert.deepEqual(promotionChoices(promos, p(1, "2026-12-01", "2026-12-15"), false).map((x) => x.priceListId), [1]);
-  assert.deepEqual(promotionChoices(promos, p(1, null, null), false), []);
-});
-
 test("yearRows — 기간 없음이면 기본 한 줄 365일, 기간 하나면 기본 · 기간 · 기본", () => {
   const describe = (r: DraftRow) => ({ productListName: String(r.productListId), general: "표준가격", promotion: "-" });
   const base: DraftRow = { productListId: 1, startDate: null, endDate: null, generalPriceListId: null, promotionPriceListId: null };
@@ -75,4 +65,21 @@ test("yearRows — 해 넘는 기간은 그 해 안만 + 원래 기간, 겹친 �
   const b = { ...base, productListId: 3, startDate: "2027-05-05", endDate: "2027-05-20" };
   const both = yearRows({ base, periods: [a, b] }, 2027, describe, "2026-12-18");
   assert.deepEqual(both.map((r) => [r.kind, r.from, r.to]), [["기본", "2027-01-01", "2027-04-30"], ["기간", "2027-05-01", "2027-05-10"], ["기간", "2027-05-05", "2027-05-20"], ["기본", "2027-05-21", "2027-12-31"]]);
+});
+
+test("지난 날짜 - 종료는 그대로, 진행 중은 종료일만 오늘 이후, 새 줄은 오늘부터(2026-12-23, api pastError 와 같다)", () => {
+  const today = "2026-12-23";
+  const p = (productListId: number, startDate: string, endDate: string): DraftRow => ({ productListId, startDate, endDate, generalPriceListId: null, promotionPriceListId: null });
+  const ended = p(2, "2026-12-05", "2026-12-20");
+  const running = p(3, "2026-12-21", "2027-01-11");
+  const future = p(2, "2027-01-16", "2027-01-28");
+  const saved = [ended, running, future];
+  assert.equal(lockOf(ended, saved, today), "ended");
+  assert.equal(lockOf({ ...running, endDate: "2027-02-01" }, saved, today), "running");
+  assert.equal(lockOf(future, saved, today), null);
+  assert.deepEqual(pastErrors([ended, running], saved, today), { bad: [], messages: [] });
+  assert.deepEqual(pastErrors([running], saved, today).messages, [PAST_MESSAGES.ended]);
+  assert.deepEqual(pastErrors([ended, { ...running, endDate: "2026-12-22" }], saved, today), { bad: [1], messages: [PAST_MESSAGES.runningEnd] });
+  assert.deepEqual(pastErrors([ended, running, p(9, "2026-12-01", "2026-12-03")], saved, today), { bad: [2], messages: [PAST_MESSAGES.start] });
+  assert.deepEqual(pastErrors([p(9, "2026-12-23", "2026-12-30")], [], today), { bad: [], messages: [] });
 });

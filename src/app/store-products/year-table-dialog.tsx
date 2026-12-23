@@ -8,7 +8,7 @@ import { yearRows, type Draft, type DraftRow } from "./apply-model";
 
 const dotted = (date: string) => date.replaceAll("-", ".");
 
-// [연도별 표로 보기](데모 spCal 연도별 표) — 고른 해를 기본 · 기간 줄로 빈틈없이. 줄을 누르면 창을 닫고 편집 칸이 그 줄을 연다. 가맹도 연다.
+// [연도별 표로 보기](데모 spCal 연도별 표) — 선택한 해를 기본 · 기간 줄로 빈틈없이. 줄을 누르면 창을 닫고 달력의 그 자리로 간다. 가맹도 연다.
 export function YearTableDialog({
   draft,
   describe,
@@ -22,7 +22,8 @@ export function YearTableDialog({
   today: string;
   isDirty: boolean;
   onClose: () => void;
-  onPick: (key: Selected) => void;
+  /** 누른 줄과 이 해 안에서 시작하는 날 */
+  onPick: (key: Selected, from: string) => void;
 }) {
   const thisYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(thisYear);
@@ -31,7 +32,7 @@ export function YearTableDialog({
   return (
     <WideDialog
       open
-      title="연도별 표"
+      title="연도별 상품 리스트 일정"
       onClose={onClose}
       titleAside={
         <div className="w-[120px]">
@@ -68,7 +69,7 @@ export function YearTableDialog({
                 <td className="h-[46px] text-center">{i + 1}</td>
                 <td className="text-center">{r.kind}</td>
                 <td className="px-[10px] text-center">
-                  <button type="button" className="hover:underline" onClick={() => onPick(r.key)}>
+                  <button type="button" className="hover:underline" onClick={() => onPick(r.key, r.from)}>
                     {dotted(r.from)} ~ {dotted(r.to)}
                   </button>
                   {r.original && <span className="block text-[12px] text-erp-label">원래 {dotted(r.original.from)} ~ {dotted(r.original.to)}</span>}

@@ -14,16 +14,8 @@ export function periodState(row: Dated, today: string): "종료" | "진행 중" 
 /** 'YYYY-MM-DD' → 'MM.DD' */
 export const shortDate = (date: string | null) => (date ? date.slice(5).replace("-", ".") : "");
 
-/** 적용에 건 상품 리스트 — 기본 먼저, 다음 기간 시작일순, 같은 리스트는 한 번(그 리스트가 처음 나온 줄의 글자) */
-export function appliedLists(apply: { base: Row; periods: Row[] }, today: string): { productListId: number; label: string }[] {
+/** 적용에 건 상품 리스트 — 기본 먼저, 다음 기간 시작일순. 같은 리스트를 기간 여럿에 걸어도 이름만 한 번(어느 기간의 가격인지는 가격 기준일로 고른다) */
+export function appliedLists(apply: { base: Row; periods: Row[] }): { productListId: number; label: string }[] {
   const periods = [...apply.periods].sort((a, b) => (a.startDate ?? "").localeCompare(b.startDate ?? ""));
-  const seen = new Set<number>();
-  const out: { productListId: number; label: string }[] = [];
-  for (const [i, row] of [apply.base, ...periods].entries()) {
-    if (seen.has(row.productListId)) continue;
-    seen.add(row.productListId);
-    const label = i === 0 ? `${row.productListName} — 기본` : `${row.productListName} — 기간 ${shortDate(row.startDate)} ~ ${shortDate(row.endDate)} · ${periodState(row, today)}`;
-    out.push({ productListId: row.productListId, label });
-  }
-  return out;
+  return [...new Map([apply.base, ...periods].map((row) => [row.productListId, row.productListName]))].map(([productListId, label]) => ({ productListId, label }));
 }

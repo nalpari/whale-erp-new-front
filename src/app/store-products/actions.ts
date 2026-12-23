@@ -38,7 +38,7 @@ export async function saveStoreApplyAction(storeId: number, input: SaveStoreAppl
     refresh();
     return { ok: true, ...saved };
   } catch (error) {
-    return baseInfoFailure(error, "점포 적용 저장", { ...FEATURE, storeId });
+    return baseInfoFailure(error, "상품 리스트 일정 저장", { ...FEATURE, storeId });
   }
 }
 

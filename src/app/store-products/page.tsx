@@ -10,7 +10,7 @@ import { NoStoreProductsStores, TITLE } from "./store-products-frame";
 import { StoreProductsView } from "./store-products-view";
 
 // 기초정보관리 「점포 상품 관리」. 데모 docs/demo/src/pages/master/store-products.mjs, 정책서 PL-38 ~ 43.
-// 점포 · 탭 · 상품 리스트는 주소(?store=&tab=&list=)에 두고, 이 서버 화면이 그 조합의 자료를 받는다 — 바꾸면 주소를 옮겨 다시 받는다.
+// 점포 · 탭 · 상품 리스트는 주소(?store=&tab=&list=&date=)에 두고, 이 서버 화면이 그 조합의 자료를 받는다 — 바꾸면 주소를 옮겨 다시 받는다.
 export default async function StoreProductsPage({ searchParams }: { searchParams: Promise<RawSearch> }) {
   const query = parseStoreProductsQuery(await searchParams);
   const loaded = await getStoreProductStores().catch((e: unknown) => {
@@ -29,14 +29,16 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     );
   const stores = loaded.items;
   if (stores.length === 0) return <NoStoreProductsStores />;
-  if (query.store === null || !stores.some((s) => s.storeId === query.store)) redirect(await bpHref(storeProductsHref({ ...query, store: stores[0].storeId, list: null })));
+  if (query.store === null || !stores.some((s) => s.storeId === query.store)) redirect(await bpHref(storeProductsHref({ ...query, store: stores[0].storeId, list: null, date: null })));
 
   const today = kstToday();
   const apply = await getStoreApply(query.store);
-  const lists = appliedLists(apply, today);
+  const lists = appliedLists(apply);
   const list = lists.find((l) => l.productListId === query.list)?.productListId ?? lists[0].productListId;
+  // 주소의 리스트가 더는 걸려 있지 않아 기본 리스트로 바뀌면 기준일도 새로 맞춘다
+  const date = query.list === null || list === query.list ? query.date : null;
   const [rows, categories, services, reasons, promotionStatuses] = await Promise.all([
-    query.tab === "products" ? getStoreProductRows(query.store, list) : null,
+    query.tab === "products" ? getStoreProductRows(query.store, list, date) : null,
     query.tab === "categories" ? getStoreCategories(query.store, list) : null,
     getEnum("SalesService"),
     getEnum("StoreProductHiddenReason"),
@@ -45,7 +47,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   return (
     <StoreProductsView
       key={`${query.store}-${apply.updatedAt}`}
-      query={{ ...query, list }}
+      query={{ ...query, list, date }}
       stores={stores}
       apply={apply}
       lists={lists}
