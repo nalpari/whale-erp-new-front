@@ -212,6 +212,9 @@
 .spd-ed .spd-fld--list .spd-fixed--text { min-width: 160px; }
 .gb.is-ro { cursor: pointer; }
 .ga__seg--none { color: var(--e-empty); font-weight: 400; }
+/* 지난 기본 - 기본을 바꾸기 전 값(PL-3). 지금 기본과 같은 칸에 흐린 글자, 누르지 않는다 */
+.ga__seg--past { background: var(--e-thead); border: 1px solid #dfe3ea; color: var(--e-label); font-weight: 500; cursor: default; }
+.ga__seg__sub { font-size: 12px; font-weight: 400; color: var(--e-label); overflow: hidden; text-overflow: ellipsis; }
 .ga__lg { box-sizing: border-box; display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .ga__lg--base { background: var(--e-subtle); border: 1px solid #dfe3ea; }
 /* 기간 카드 상태 - 카드 바탕 · 테두리와 같은 색(2026-12-15 사용자 지정) */

@@ -2,10 +2,11 @@
 
 import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { baseSegments, calendarRange, clampSpan, clipSpan, dayDiff, monthFirst, moveRange, overlapSpans, packRows, resizeRange, spanOf, type Span } from "./apply-cal";
+import { baseSegments, calendarRange, clampSpan, clipSpan, dayDiff, monthFirst, moveRange, overlapSpans, packRows, resizeRange, spanOf, splitByPastBase, type Span } from "./apply-cal";
+import type { BaseHistory } from "@/lib/store-products";
 import { periodState } from "./apply-labels";
 import { ApplyMinimap, type MiniBar } from "./apply-minimap";
-import { addDays, type Draft, type DraftRow } from "./apply-model";
+import { addDays, STANDARD_PRICE, type Draft, type DraftRow } from "./apply-model";
 import s from "./apply.module.css";
 
 /** 하루 칸 폭. 막대 한 줄 높이(막대 150 + 사이 10) */
@@ -44,6 +45,7 @@ const LEGEND = [
 export function ApplyCalendar({
   ref,
   draft,
+  pastBases,
   describe,
   promotionOf,
   isPromotionWarned,
@@ -61,6 +63,8 @@ export function ApplyCalendar({
 }: {
   ref: Ref<CalendarHandle>;
   draft: Draft;
+  /** 지난 기본(api baseHistories) — 그 날들의 기본 줄은 이 값으로 보이고 바꿀 수 없다(PL-3) */
+  pastBases: BaseHistory[];
   describe: (row: DraftRow) => { productListName: string; general: string; promotion: string };
   promotionOf: (row: DraftRow) => PromotionInfo | undefined;
   /** 프로모션이 그 기간과 맞지 않는가 */
@@ -281,8 +285,22 @@ export function ApplyCalendar({
               className={`${s.ga__lane} ${s["ga__lane--base"]} ${dropClass("base")}`}
               {...(readonly ? {} : { "data-drop": "base", tabIndex: dropping ? 0 : -1, role: "group", "aria-label": "기본 줄, 놓으면 기본이 바뀝니다" })}
             >
-              {baseSegments(spans, start, end).map((seg) => {
+              {splitByPastBase(baseSegments(spans, start, end), pastBases).map((seg) => {
                 const w = width(seg);
+                const past = seg.past === undefined ? null : pastBases[seg.past];
+                if (seg.isBase && past)
+                  return (
+                    <div key={seg.from} className={`${s.ga__seg} ${s["ga__seg--past"]}`} style={{ left: left(seg.from), width: w - 2 }} title={`지난 기본 ${past.productListName} ${spanText(seg)} - 기본을 바꾸기 전 값이라 변경할 수 없습니다`}>
+                      <span>
+                        {w > 60 && (
+                          <span className={s.ga__seg__in}>
+                            <span className={s.gb__name}>{past.productListName}</span>
+                            <span className={s.ga__seg__sub}>지난 기본 · {[past.generalPriceListName ?? STANDARD_PRICE, past.promotionPriceListName].filter(Boolean).join(" · ")}</span>
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  );
                 return seg.isBase ? (
                   <div
                     key={seg.from}

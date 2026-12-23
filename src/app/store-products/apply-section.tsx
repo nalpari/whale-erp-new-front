@@ -284,6 +284,7 @@ export function ApplySection({
               <ApplyCalendar
                 ref={calendar}
                 draft={draft}
+                pastBases={apply.baseHistories}
                 describe={describe}
                 promotionOf={promotionOf}
                 isPromotionWarned={isPromotionWarned}
@@ -370,6 +371,7 @@ export function ApplySection({
       {yearOpen && (
         <YearTableDialog
           draft={draft}
+          pastBases={apply.baseHistories}
           describe={describe}
           today={today}
           isDirty={isDirty}

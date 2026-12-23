@@ -123,3 +123,24 @@ export function clampSpan(span: Span, origin: Span, mode: "move" | "from" | "to"
   if (span.from >= today) return span;
   return mode === "move" ? moveRange(span, dayDiff(span.from, today)) : { from: today, to: maxDate(span.to, today) };
 }
+
+/** 지난 기본 — 이 날짜 범위에는 이 기본을 썼다(api baseHistories, 종료일순 · 이어 붙음, startDate 가 비면 처음부터) */
+export type PastBase = { startDate: string | null; endDate: string };
+
+/** 기본 조각을 지난 기본의 경계에서 나눈다 — 나뉜 조각의 past 는 그 날을 품은 지난 기본의 자리, 없으면 지금 기본 */
+export function splitByPastBase<T extends Span>(segments: T[], histories: PastBase[]): (T & { past?: number })[] {
+  const out: (T & { past?: number })[] = [];
+  for (const seg of segments) {
+    let cursor = seg.from;
+    histories.forEach((h, past) => {
+      const from = maxDate(cursor, h.startDate ?? cursor);
+      const to = minDate(seg.to, h.endDate);
+      if (from > to) return;
+      if (from > cursor) out.push({ ...seg, from: cursor, to: addDays(from, -1) });
+      out.push({ ...seg, from, to, past });
+      cursor = addDays(to, 1);
+    });
+    if (cursor <= seg.to) out.push({ ...seg, from: cursor });
+  }
+  return out;
+}

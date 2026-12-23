@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { baseSegments, calendarRange, clampSpan, dayDiff, dayIndexAt, isPromotionOut, monthFirst, moveRange, nextFreeDate, overlapSpans, packRows, resizeRange, spanOf, todayRows } from "./apply-cal.ts";
+import { baseSegments, calendarRange, clampSpan, dayDiff, dayIndexAt, isPromotionOut, monthFirst, moveRange, nextFreeDate, overlapSpans, packRows, resizeRange, spanOf, splitByPastBase, todayRows } from "./apply-cal.ts";
 
 const TODAY = "2026-12-18";
 const row = (startDate: string | null, endDate: string | null) => ({ productListId: 1, startDate, endDate, generalPriceListId: null, promotionPriceListId: null });
@@ -89,4 +89,23 @@ test("clampSpan - 지난 날짜에 닿지 않게", () => {
   assert.deepEqual(clampSpan({ from: "2026-12-21", to: "2026-12-22" }, run, "to", "running", today), { from: "2026-12-21", to: "2026-12-23" });
   assert.deepEqual(clampSpan({ from: "2026-12-25", to: "2027-01-15" }, run, "move", "running", today), run);
   assert.deepEqual(clampSpan({ from: "2026-12-25", to: "2027-01-15" }, run, "move", "ended", today), run);
+});
+
+test("splitByPastBase — 지난 기본의 경계에서 나누고 그 뒤는 지금 기본", () => {
+  const histories = [
+    { startDate: null, endDate: "2026-12-10" },
+    { startDate: "2026-12-11", endDate: "2026-12-22" },
+  ];
+  assert.deepEqual(splitByPastBase([{ from: "2026-12-01", to: "2026-12-31", isBase: true }], histories), [
+    { from: "2026-12-01", to: "2026-12-10", isBase: true, past: 0 },
+    { from: "2026-12-11", to: "2026-12-22", isBase: true, past: 1 },
+    { from: "2026-12-23", to: "2026-12-31", isBase: true },
+  ]);
+  // 지난 기본과 겹치지 않는 조각은 그대로
+  assert.deepEqual(splitByPastBase([{ from: "2026-12-24", to: "2026-12-26" }], histories), [{ from: "2026-12-24", to: "2026-12-26" }]);
+  // 조각 안에서 끝나는 지난 기본
+  assert.deepEqual(splitByPastBase([{ from: "2026-12-20", to: "2026-12-25" }], histories), [
+    { from: "2026-12-20", to: "2026-12-22", past: 1 },
+    { from: "2026-12-23", to: "2026-12-25" },
+  ]);
 });

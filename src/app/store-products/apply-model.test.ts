@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addDays, draftKey, draftOf, lockOf, PAST_MESSAGES, pastErrors, periodErrors, toSaveInput, yearRows, type DraftRow } from "./apply-model.ts";
+import { addDays, draftKey, draftOf, lockOf, PAST_MESSAGES, pastErrors, periodErrors, STANDARD_PRICE, toSaveInput, yearRows, type Draft, type DraftRow } from "./apply-model.ts";
 
 const p = (productListId: number | null, startDate: string | null, endDate: string | null): DraftRow => ({ productListId, startDate, endDate, generalPriceListId: null, promotionPriceListId: null });
 const NAMES = new Map([[1, "여름 메뉴"], [2, "기본 메뉴"]]);
@@ -82,4 +82,17 @@ test("지난 날짜 - 종료는 그대로, 진행 중은 종료일만 오늘 이
   assert.deepEqual(pastErrors([ended, { ...running, endDate: "2026-12-22" }], saved, today), { bad: [1], messages: [PAST_MESSAGES.runningEnd] });
   assert.deepEqual(pastErrors([ended, running, p(9, "2026-12-01", "2026-12-03")], saved, today), { bad: [2], messages: [PAST_MESSAGES.start] });
   assert.deepEqual(pastErrors([p(9, "2026-12-23", "2026-12-30")], [], today), { bad: [], messages: [] });
+});
+
+test("yearRows — 지난 기본이 있던 날은 그 값으로 나눈다(PL-3)", () => {
+  const d: Draft = { base: { productListId: 1, startDate: null, endDate: null, generalPriceListId: null, promotionPriceListId: null }, periods: [] };
+  const describe = () => ({ productListName: "여름 메뉴", general: "A", promotion: "-" });
+  const rows = yearRows(d, 2026, describe, "2026-12-23", [{ productListName: "표준", startDate: null, endDate: "2026-12-22", generalPriceListName: null, promotionPriceListName: null }]);
+  assert.deepEqual(
+    rows.map((r) => [r.from, r.to, r.productListName, r.general]),
+    [
+      ["2026-01-01", "2026-12-22", "표준", STANDARD_PRICE],
+      ["2026-12-23", "2026-12-31", "여름 메뉴", "A"],
+    ],
+  );
 });

@@ -15166,8 +15166,21 @@ export interface components {
             base: components["schemas"]["ScheduleRowDto"];
             /** @description 시작일순 */
             periods: components["schemas"]["ScheduleRowDto"][];
+            /** @description 종료일순 — 기본을 바꾸기 전에 쓴 기본들 */
+            baseHistories: components["schemas"]["BaseHistoryDto"][];
             /** @description 표준 맨 위, 다음은 매핑된 활성 리스트 이름순 */
             choices: components["schemas"]["ApplyChoiceDto"][];
+        };
+        /** @description 지난 기본 — 이 기간에는 이 상품 리스트 · 가격 리스트가 기본이었다(PL-3). 다음 이력이나 지금 기본은 종료일 다음 날부터다 */
+        BaseHistoryDto: {
+            productListId: number;
+            productListName: string;
+            /** @description YYYY-MM-DD — 비면 처음부터 */
+            startDate: string | null;
+            /** @description YYYY-MM-DD */
+            endDate: string;
+            generalPriceListName: string | null;
+            promotionPriceListName: string | null;
         };
         ScheduleInputDto: {
             /** @description 일반 가격 리스트 — 비우면 표준가격. 표준 상품 리스트에는 고를 수 없다 */

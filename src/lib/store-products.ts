@@ -7,6 +7,7 @@ type Schemas = components["schemas"];
 export type StoreProductStore = Schemas["StoreProductStoreDto"];
 export type StoreApply = Schemas["StoreApplyResponseDto"];
 export type ScheduleRow = Schemas["ScheduleRowDto"];
+export type BaseHistory = Schemas["BaseHistoryDto"];
 export type ApplyChoice = Schemas["ApplyChoiceDto"];
 export type StoreProductRows = Schemas["StoreProductRowsResponseDto"];
 export type StoreProductRow = Schemas["StoreProductRowDto"];

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button, GuideNote, Select } from "@/components/common";
 import { WideDialog } from "@/components/site/wide-dialog";
+import type { BaseHistory } from "@/lib/store-products";
 import type { Selected } from "./apply-calendar";
 import { yearRows, type Draft, type DraftRow } from "./apply-model";
 
@@ -11,6 +12,7 @@ const dotted = (date: string) => date.replaceAll("-", ".");
 // [연도별 표로 보기](데모 spCal 연도별 표) — 선택한 해를 기본 · 기간 줄로 빈틈없이. 줄을 누르면 창을 닫고 달력의 그 자리로 간다. 가맹도 연다.
 export function YearTableDialog({
   draft,
+  pastBases,
   describe,
   today,
   isDirty,
@@ -18,6 +20,8 @@ export function YearTableDialog({
   onPick,
 }: {
   draft: Draft;
+  /** 지난 기본(api baseHistories) */
+  pastBases: BaseHistory[];
   describe: (row: DraftRow) => { productListName: string; general: string; promotion: string };
   today: string;
   isDirty: boolean;
@@ -28,7 +32,7 @@ export function YearTableDialog({
   const thisYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(thisYear);
   const years = [...new Set([thisYear - 1, thisYear, thisYear + 1, ...draft.periods.flatMap((r) => [r.startDate, r.endDate]).filter((d): d is string => !!d).map((d) => Number(d.slice(0, 4)))])].sort();
-  const rows = yearRows(draft, year, describe, today);
+  const rows = yearRows(draft, year, describe, today, pastBases);
   return (
     <WideDialog
       open

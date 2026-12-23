@@ -1,5 +1,6 @@
 // 점포 적용 초안(달력 · 편집 칸이 고치는 값)과 그 규칙. node --test 가 직접 읽는다.
 // 저장 규칙의 최종 판정은 api(schedule-rules.ts)다. 화면은 데모처럼 기간 오류를 미리 칠하고 저장을 막는다(D2, 2026-12-18).
+import { splitByPastBase } from "./apply-cal.ts";
 import { periodState, shortDate } from "./apply-labels.ts";
 
 export type DraftRow = { productListId: number | null; startDate: string | null; endDate: string | null; generalPriceListId: number | null; promotionPriceListId: number | null };
@@ -59,11 +60,12 @@ export function addDays(date: string, n: number): string {
 
 export type YearRow = { key: "base" | number; kind: "기본" | "기간"; from: string; to: string; days: number; productListName: string; general: string; promotion: string; state: string; original?: { from: string; to: string } };
 type Described = { productListName: string; general: string; promotion: string };
+type PastBaseRow = { productListName: string; startDate: string | null; endDate: string; generalPriceListName: string | null; promotionPriceListName: string | null };
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
 
 /** 연도별 표 — 그 해 1/1 ~ 12/31 을 기간 줄과 그 사이의 기본 줄로 빈틈없이. 해를 넘는 기간은 그 해 안만 + original, 겹친 날은 두 기간 줄에 모두 */
-export function yearRows(d: Draft, year: number, describe: (row: DraftRow) => Described, today: string): YearRow[] {
+export function yearRows(d: Draft, year: number, describe: (row: DraftRow) => Described, today: string, pastBases: PastBaseRow[] = []): YearRow[] {
   const first = `${year}-01-01`;
   const last = `${year}-12-31`;
   const periods = d.periods
@@ -71,7 +73,13 @@ export function yearRows(d: Draft, year: number, describe: (row: DraftRow) => De
     .filter(({ row }) => row.startDate && row.endDate && row.startDate <= row.endDate && row.startDate <= last && row.endDate >= first)
     .sort((a, b) => a.row.startDate!.localeCompare(b.row.startDate!));
   const rows: YearRow[] = [];
-  const base = (from: string, to: string) => rows.push({ key: "base", kind: "기본", from, to, days: daysBetween(from, to), ...describe(d.base), state: periodState({ startDate: from, endDate: to }, today) });
+  // 지난 기본이 있던 날은 그 값으로(PL-3)
+  const base = (from: string, to: string) =>
+    splitByPastBase([{ from, to }], pastBases).forEach((seg) => {
+      const past = seg.past === undefined ? null : pastBases[seg.past];
+      const described = past ? { productListName: past.productListName, general: past.generalPriceListName ?? STANDARD_PRICE, promotion: past.promotionPriceListName ?? "-" } : describe(d.base);
+      rows.push({ key: "base", kind: "기본", from: seg.from, to: seg.to, days: daysBetween(seg.from, seg.to), ...described, state: periodState({ startDate: seg.from, endDate: seg.to }, today) });
+    });
   let cursor = first;
   for (const { row, key } of periods) {
     const from = row.startDate! < first ? first : row.startDate!;
