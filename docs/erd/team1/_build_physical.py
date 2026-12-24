@@ -166,6 +166,8 @@ LOGICAL_ONLY = {"facility_repairs", "facility_repair_parts",
                 "product_option_sets", "product_options", "product_store_mappings", "product_lists", "product_list_items",
                 "category_lists", "categories", "category_products", "price_lists", "price_list_items",
                 "price_list_item_service_prices", "price_change_histories", "store_master_data_settings",
+                # 기초정보 변경 이력(2026-12-24 사용자 결정, api 20261224131121_team1_base_info_histories)
+                "product_change_histories", "price_list_histories",
                 "store_product_lists", "product_list_schedules", "store_product_settings", "store_product_service_settings", "store_category_settings"}
 
 # 타입·기본값 개별 지정
@@ -567,14 +569,14 @@ LAYOUT = {
                  "full": {"facility", "facility_doc", "repair", "repair_part"}},
     # 기초정보관리 — 논리 모델만이라 물리 보기에서도 논리 칸으로 그린다(LOGICAL_ONLY)
     "product": {"cols": {"store_ref": 0, "p_store": 0, "p_image": 0, "plist": 0, "plist_item": 0, "product": 1, "p_badge": 1, "badge": 1,
-                         "component": 2, "opt_set": 2, "opt": 2, "fav": 3, "opt_product": 3},
+                         "component": 2, "opt_set": 2, "opt": 2, "prod_hist": 2, "fav": 3, "opt_product": 3},
                 "full": {"p_store", "p_image", "plist", "product", "p_badge", "badge", "plist_item", "component", "opt_set", "opt",
-                         "fav", "opt_product"}},
+                         "prod_hist", "fav", "opt_product"}},
     "pricing": {"cols": {"cat_list": 0, "category": 0, "cat_product": 0, "plist_ref": 1, "price_list": 1,
                          "price_item": 1, "service_price": 1, "store_cat": 1, "store_plist": 2, "store_schedule": 2, "product_ref": 2,
-                         "price_hist": 2, "store_ref": 3, "store_setting": 3, "store_product": 3, "store_service": 3},
+                         "price_hist": 2, "pl_hist": 2, "store_ref": 3, "store_setting": 3, "store_product": 3, "store_service": 3},
                 "full": {"cat_list", "category", "cat_product", "price_list", "price_item", "service_price",
-                         "store_cat", "store_plist", "store_schedule", "price_hist", "store_setting", "store_product", "store_service"}},
+                         "store_cat", "store_plist", "store_schedule", "price_hist", "pl_hist", "store_setting", "store_product", "store_service"}},
 }
 
 # 관계 연결점·꺾는 위치 지정 (영역, 관계 순번) → dict. 자동 배치로 선이 박스를 지나갈 때만 쓴다.
@@ -593,6 +595,10 @@ REL_FIX = {
     ("product", 2): {"at_a": 436, "at_b": 500, "mid": (0, 52)},
     ("product", 12): {"at_a": 468, "mid": (0, 84)},
     ("system", 4): {"mid": (2, GAP_X - 32)},   # BP 휴일 → 휴일 예외 점포: 두 박스 왼쪽 바깥으로 돈다
+    # 가격 리스트 → 가격 리스트 이력: 오른쪽 아래 끝에서 나가 가격 변경 이력 세로선 안쪽으로 내려간다(2026-12-24)
+    ("pricing", 11): {"at_a": 540, "at_b": 1300, "mid": (1, 40)},
+    # 단위 상품 → 상품 변경 이력: 오른쪽 아래 끝에서 나가 옵션 SET 선(기본 꺾는 자리)보다 안쪽으로 내려간다 - 같은 세로선이면 한 줄로 읽혔다(2026-12-24 리뷰)
+    ("product", 14): {"at_a": 476, "at_b": 1150, "mid": (1, 36)},
 }
 
 COMPACT_KEEP = {"bp_code", "store_code", "role_code", "menu_code", "login_id", "name", "trade_name",
