@@ -9,7 +9,7 @@ export function spCal(o) {
            choices() 고를 수 있는 상품 리스트(맨 위 표준), draft() 고치는 중인 점포 적용({ base, periods }), readonly() 보기만(가맹 역할),
            storeName() 연도별 표 창 제목 옆 점포 이름, dirty() 저장하지 않은 변경이 있는지(연도별 표 안내),
            onChange() 초안을 바꾼 뒤 - 화면이 오류 띠 · 저장 표시 · 상품 탭을 다시 그리고 render() 를 부른다, toast(글), priceHref(가격 리스트 만들기 링크) }
-     왼쪽 「상품 리스트 고르기」에서 리스트를 누르면 그 리스트에 붙은 일반 가격 · 프로모션만 펼쳐지고(PL-34), 조합 카드 한 장을 끌어 달력에 놓는다 -
+     왼쪽 「상품 리스트 선택」에서 리스트를 누르면 그 리스트에 붙은 일반 가격 · 프로모션만 펼쳐지고(PL-34), 조합 카드 한 장을 끌어 달력에 놓는다 -
      기간 줄의 날짜 위에 놓으면 그 날부터 7일짜리 기간, 기본 줄에 놓으면 기본이 그 조합으로 바뀐다. 막대 가운데를 끌면 옮기고 양 끝을 끌면 늘리고 줄인다.
      일반 가격은 늘 맨 앞 「표준가」(상품 정보의 표준가격)가 기본이고, 표준 상품 리스트는 표준가격 고정이다. 프로모션은 하나만 고른다. */
   var DAY = 86400000, TODAY = o.today, STD = o.std, STDP = "표준가", DAYW = 16, ROWH = 160;
@@ -39,6 +39,10 @@ export function spCal(o) {
   function box() { return o.root(); }
   function draft() { return o.draft(); }
   function readonly() { return !!o.readonly(); }
+  /* 지난 날짜는 바꾸지 않는다(2026-12-23 사용자 결정) - 처음 본 값으로 가른다: 종료된 기간은 보기만, 진행 중은 종료일만 오늘 이후로 */
+  var ORIG = new WeakMap();
+  function lockOf(p) { if (!ORIG.has(p)) ORIG.set(p, { from: p.from, to: p.to }); var x = ORIG.get(p); return !x.from || x.from >= TODAY ? null : x.to < TODAY ? "ended" : "running"; }
+  function pastBad(p) { var k = lockOf(p); return k === "running" ? !!p.to && p.to < TODAY : !k && !!p.from && p.from < TODAY; }
   function toast(m) { if (o.toast) o.toast(m); }
   var liveEl = null;
   function live(m) {
@@ -86,7 +90,7 @@ export function spCal(o) {
   function badSet() {
     var b = [];
     overlaps().forEach(function (x) { b.push(x.a, x.b); });
-    draft().periods.forEach(function (p) { if (p.from && p.to && p.to < p.from) b.push(p); });
+    draft().periods.forEach(function (p) { if ((p.from && p.to && p.to < p.from) || pastBad(p)) b.push(p); });
     return b;
   }
 
@@ -103,10 +107,11 @@ export function spCal(o) {
     var html = '<span class="spd-now__dot"></span><span>' + (cur || (b && b.list) ? "오늘(" + md(TODAY) + ") " + (cur ? what(cur) : what(b, true)) + " 판매 중" : "오늘(" + md(TODAY) + ") 판매하는 상품 리스트가 없습니다") + "</span>", next;
     if (cur) {
       var after = add(cur.to, 1), nx = ps.filter(function (p) { return p.from <= after && after <= p.to && p !== cur; })[0];
-      next = md(after) + "부터 <b>" + esc(nx ? nx.list : b && b.list ? b.list : "기본 없음") + "</b>" + (nx || !(b && b.list) ? "" : "(기본)");
+      var nb = (o.draft() || {}).nextBase, bb = nb && nb.list && after >= nb.from ? nb : b; /* 예정된 기본이 그날부터면 그 기본(PL-3) */
+      next = md(after) + "부터 <b>" + esc(nx ? nx.list : bb && bb.list ? bb.list : "기본 없음") + "</b>" + (nx || !(bb && bb.list) ? "" : bb === nb ? "(예정된 기본)" : "(기본)");
     } else {
       var up = ps.filter(function (p) { return p.from > TODAY; })[0];
-      next = up ? md(up.from) + "부터 <b>" + esc(up.list) + "</b> (" + days(up.from, up.to) + "일)" : "잡힌 기간이 없어 늘 기본으로 판매";
+      next = up ? md(up.from) + "부터 <b>" + esc(up.list) + "</b> (" + days(up.from, up.to) + "일)" : "설정된 기간이 없어 늘 기본으로 판매";
     }
     $("[data-c-now]", box()).innerHTML = html + '<span class="spd-now__sep"></span><span class="spd-now__next">' + next + "</span>";
   }
@@ -129,13 +134,13 @@ export function spCal(o) {
       var out = !!row && outOf(r, row, isBase);
       return opt(r.name, r.short + " (" + mdy(r.from) + " ~ " + mdy(r.to) + ")" + (out ? " · " + (isBase ? "종료" : "기간 밖") : ""), cur === r.name, (out || r.off) && cur !== r.name);
     }).join("");
-    return fld("promo", "프로모션", selBox(attrs, "프로모션", opts, !rs.length), row && promoOut(row, isBase) ? (isBase ? "이미 끝난 프로모션입니다" : "프로모션 기간 밖") : "");
+    return fld("promo", "프로모션", selBox(attrs, "프로모션", opts, !rs.length), row && promoOut(row, isBase) ? (isBase ? "종료된 프로모션입니다" : "프로모션 기간 밖") : "");
   }
   /* 보기만(가맹 역할) - 같은 자리에 글자로 */
   function textField(mod, lbl, v) { return fld(mod, lbl, '<span class="spd-fixed spd-fixed--text">' + (v ? esc(v) : '<span style="color:var(--e-empty)">-</span>') + "</span>"); }
   function edFields(row, pid) {
     var isBase = pid === "base";
-    if (readonly()) {
+    if (readonly() || (!isBase && lockOf(row))) {
       var pm = promoFind(row.list, row.promo);
       return '<div class="spd-ed">' + textField("list", "상품 리스트", row.list) + textField("normal", "일반 가격", row.list ? (isStd(row.list) ? "표준가격 고정" : row.normal || STDP) : "") +
         textField("promo", "프로모션", row.promo ? shortOf(row.list, row.promo) + (pm ? " (" + mdy(pm.from) + " ~ " + mdy(pm.to) + ")" : "") : row.list ? "없음" : "") + "</div>";
@@ -143,11 +148,11 @@ export function spCal(o) {
     var at = ' data-c-pid="' + pid + '"', cs = choices().slice();
     if (row.list && cs.indexOf(row.list) < 0) cs.push(row.list);
     var list = selBox(' data-c-ed="list"' + at, isBase ? "기본 상품 리스트" : "상품 리스트", (row.list ? "" : opt("", "선택", true, true)) + cs.map(function (n) { return opt(n, n, n === row.list); }).join(""));
-    return '<div class="spd-ed">' + fld("list", "상품 리스트", list, isBase && !row.list ? "기본 상품 리스트를 골라 주세요." : "") +
+    return '<div class="spd-ed">' + fld("list", "상품 리스트", list, isBase && !row.list ? "기본 상품 리스트를 선택해 주세요." : "") +
       normalField(row.list, ' data-c-ed="normal"' + at, row.normal) + promoField(row.list, ' data-c-ed="promo"' + at, row.promo, row, isBase) + "</div>";
   }
 
-  /* ── 상품 리스트 고르기 상자 ── */
+  /* ── 상품 리스트 선택 상자 ── */
   function pickOf(list) { if (!S.pick[list]) S.pick[list] = { normal: "", promo: "" }; return S.pick[list]; }
   function comboOf(list) { var k = pickOf(list); return { list: list, normal: isStd(list) ? "" : k.normal, promo: k.promo }; }
   function comboText(c) { return c.list + " · " + (isStd(c.list) ? STDP : c.normal || STDP) + (c.promo ? " · " + shortOf(c.list, c.promo) : ""); }
@@ -189,7 +194,7 @@ export function spCal(o) {
   function drop(el, item, date) {
     var t = el.getAttribute("data-c-drop"), row, isBase = false;
     if (t === "new") {
-      var from = date || nextFree(), to = add(from, 6);
+      var from = date ? maxD(date, TODAY) : nextFree(), to = add(from, 6);
       row = { list: item.list, from: from, to: to, normal: item.normal, promo: item.promo };
       draft().periods.push(row); S.sel = row;
       live(comboText(item) + " 기간을 " + md(from) + " ~ " + md(to) + "로 만들었습니다.");
@@ -205,7 +210,7 @@ export function spCal(o) {
     if (isBase) hlBase();
     if (promoOut(row, isBase)) {
       var pm = promoFind(row.list, row.promo);
-      toast(pm.short + "(" + md(pm.from) + " ~ " + md(pm.to) + ")" + (isBase ? "은 이미 끝난 프로모션입니다." : "은 이 기간과 겹치지 않습니다 - 프로모션 기간 밖"));
+      toast(pm.short + "(" + md(pm.from) + " ~ " + md(pm.to) + ")" + (isBase ? "은 종료된 프로모션입니다." : "은 이 기간과 겹치지 않습니다 - 프로모션 기간 밖"));
     }
   }
   function targets() { var a = $("[data-c-a]", box()); return a ? $$("[data-c-drop]", a) : []; }
@@ -295,7 +300,7 @@ export function spCal(o) {
     if (p.promo) {
       var pm = promoFind(p.list, p.promo), when = pm ? "<em>" + md(pm.from) + " ~ " + md(pm.to) + "</em>" : "", nm = esc(shortOf(p.list, p.promo));
       t += promoOut(p, isBase)
-        ? '<span class="gb__tag gb__tag--warn" title="' + nm + " " + (pm ? md(pm.from) + " ~ " + md(pm.to) : "") + (isBase ? ' - 이미 끝난 프로모션입니다' : ' - 이 기간과 겹치지 않습니다') + '"><b>프로모션</b><span>' + nm + "</span>" + when + "</span>"
+        ? '<span class="gb__tag gb__tag--warn" title="' + nm + " " + (pm ? md(pm.from) + " ~ " + md(pm.to) : "") + (isBase ? ' - 종료된 프로모션입니다' : ' - 이 기간과 겹치지 않습니다') + '"><b>프로모션</b><span>' + nm + "</span>" + when + "</span>"
         : '<span class="gb__tag gb__tag--promo"><b>프로모션</b><span>' + nm + "</span>" + when + "</span>";
     } else t += '<span class="gb__none">프로모션 없음</span>';
     return t;
@@ -383,9 +388,31 @@ export function spCal(o) {
     var segs = [], cur = START;
     cover.forEach(function (c) { if (c.from > cur) segs.push({ from: cur, to: add(c.from, -1), on: true }); segs.push({ from: c.from, to: c.to, on: false }); cur = add(c.to, 1); });
     if (cur <= END) segs.push({ from: cur, to: END, on: true });
+    /* 지난 기본(이력) - 기본을 바꾸기 전 날들은 그때의 기본으로 흐리게, 누르지 않는다(PL-3) */
+    (o.pastBases || []).forEach(function (pb) {
+      segs = segs.flatMap(function (s) {
+        if (!s.on || s.past) return [s];
+        var f = pb.from && pb.from > s.from ? pb.from : s.from, t = pb.to < s.to ? pb.to : s.to;
+        if (f > t) return [s];
+        var out = [];
+        if (f > s.from) out.push({ from: s.from, to: add(f, -1), on: true });
+        out.push({ from: f, to: t, on: true, past: pb });
+        if (t < s.to) out.push({ from: add(t, 1), to: s.to, on: true });
+        return out;
+      });
+    });
+    /* 예정된 기본(익일부터 복사로 받은 기본) - 시작일부터는 그 기본으로, 「MM-DD부터」. 오늘 기본을 바꿔 저장하면 취소된다(PL-3, 2026-12-24 결정) */
+    var nb = (o.draft() || {}).nextBase;
+    if (nb && nb.list) segs = segs.flatMap(function (s) {
+      if (!s.on || s.past || s.to < nb.from) return [s];
+      if (s.from >= nb.from) return [Object.assign({}, s, { next: nb })];
+      return [{ from: s.from, to: add(nb.from, -1), on: true }, { from: nb.from, to: s.to, on: true, next: nb }];
+    });
     var baseLbl = b && b.list ? '<span class="ga__seg__in"><span class="gb__name">' + esc(b.list) + '</span><span class="gb__tags">' + barTags(b, true) + "</span></span>" : "기본 상품 리스트가 없습니다";
     var baseHtml = segs.map(function (s) {
       var w = X(add(s.to, 1)) - X(s.from);
+      if (s.next) return '<div class="ga__seg ga__seg--on" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="예정된 기본 ' + esc(s.next.list) + " " + md(s.next.from) + '부터 - 오늘 기본을 바꿔 저장하면 취소됩니다"><span>' + (w > 60 ? '<span class="ga__seg__in"><span class="gb__name">' + esc(s.next.list) + '</span><span class="ga__seg__sub">' + md(s.next.from) + "부터 · 예정된 기본</span></span>" : "") + "</span></div>";
+      if (s.past) return '<div class="ga__seg ga__seg--past" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="지난 기본 ' + esc(s.past.list) + " " + md(s.from) + " ~ " + md(s.to) + ' - 기본을 바꾸기 전 값이라 변경할 수 없습니다"><span>' + (w > 60 ? '<span class="ga__seg__in"><span class="gb__name">' + esc(s.past.list) + '</span><span class="ga__seg__sub">지난 기본 · ' + esc(s.past.normal || STDP) + (s.past.promo ? " · " + esc(s.past.promo) : "") + "</span></span>" : "") + "</span></div>";
       return s.on
         ? '<div class="ga__seg ga__seg--on' + (b && b.list ? "" : " ga__seg--none") + '" data-c-base style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="기본 ' + md(s.from) + " ~ " + md(s.to) + ' - 누르면 위 기본 칸으로"><span>' + (w > 60 ? baseLbl : "") + "</span>" + (b ? promoBand(b, s.from, s.to, X(s.from)) : "") + "</div>"
         : '<div class="ga__seg ga__seg--off" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="이 기간엔 기간 상품 리스트로 판매"><span>' + (w > 110 ? "기간 리스트로 판매" : "") + "</span></div>";
@@ -394,13 +421,13 @@ export function spCal(o) {
     var nrow = pack(xs), laneH = nrow ? nrow * ROWH + 24 : ROWH + 8; /* 막대 아래는 24px 만. 끄는 동안에도 늘리지 않는다 - 차 있는 날짜에 새 기간을 놓으면 겹침 오류라 빈 줄이 필요 없다(2026-12-14) */
     var bars = xs.map(function (x) {
       var p = x.p, c = clip(lo(p), hi(p)); if (!c) return "";
-      var st = state(p), w = X(add(c.to, 1)) - X(c.from), isBad = bad.indexOf(p) >= 0, rev = p.to < p.from;
+      var st = state(p), w = X(add(c.to, 1)) - X(c.from), isBad = bad.indexOf(p) >= 0, rev = p.to < p.from || pastBad(p), lk = lockOf(p);
       var badge = w < 130 ? "" : '<span class="spd-badge spd-badge--' + (isBad ? "bad" : st) + '">' + (rev ? "날짜 확인" : isBad ? "겹침" : STATE_TXT[st]) + "</span>";
-      return '<div class="gb' + (st === "now" ? " is-now" : st === "soon" ? " is-soon" : st === "end" ? " is-end" : "") + (isBad ? " is-bad" : "") + (S.sel === p ? " is-sel" : "") + (ro ? " is-ro" : "") + '" tabindex="0" role="button"' +
-        ' title="' + (rev ? "종료일이 시작일보다 앞섭니다" : isBad ? "다른 기간과 겹칩니다" : STATE_TXT[st]) + '" aria-label="' + esc(p.list) + " " + STATE_TXT[st] + " " + md(p.from) + " ~ " + md(p.to) + (ro ? ", Enter 로 보기" : ", Enter 로 고르기, 화살표로 옮기기, Shift+화살표로 끝 날 바꾸기") + '"' +
+      return '<div class="gb' + (st === "now" ? " is-now" : st === "soon" ? " is-soon" : st === "end" ? " is-end" : "") + (isBad ? " is-bad" : "") + (S.sel === p ? " is-sel" : "") + (ro || lk === "ended" ? " is-ro" : "") + '" tabindex="0" role="button"' +
+        ' title="' + (rev ? "종료일이 시작일보다 앞섭니다" : isBad ? "다른 기간과 겹칩니다" : STATE_TXT[st]) + '" aria-label="' + esc(p.list) + " " + STATE_TXT[st] + " " + md(p.from) + " ~ " + md(p.to) + (ro ? ", Enter 로 보기" : ", Enter 로 선택, 화살표로 옮기기, Shift+화살표로 끝 날 바꾸기") + '"' +
         ' data-c-bar="' + x.i + '"' + (ro ? "" : ' data-c-drop="any" data-c-pid="' + x.i + '"') + ' style="left:' + X(c.from) + "px;width:" + (w + 1) + "px;top:" + (10 + ROW[x.i] * ROWH) + 'px">' +
         promoBand(p, c.from, c.to, X(c.from)) +
-        (ro ? "" : '<span class="gb__h gb__h--l" data-c-h="l" aria-hidden="true"></span><span class="gb__h gb__h--r" data-c-h="r" aria-hidden="true"></span>') +
+        (ro || lk ? "" : '<span class="gb__h gb__h--l" data-c-h="l" aria-hidden="true"></span>') + (ro || lk === "ended" ? "" : '<span class="gb__h gb__h--r" data-c-h="r" aria-hidden="true"></span>') +
         '<span class="gb__top"><span class="gb__name">' + esc(p.list) + "</span>" + badge + '</span><span class="gb__date">' + md(p.from) + " ~ " + md(p.to) + " · " + (rev ? "날짜 확인" : days(p.from, p.to) + "일") + '</span><span class="gb__tags">' + barTags(p) + "</span></div>";
     }).join("");
     var hatch = overlaps().map(function (v) { var c = clip(v.from, v.to); return c ? '<div class="ga__hatch" style="left:' + X(c.from) + "px;width:" + (X(add(c.to, 1)) - X(c.from)) + 'px" title="' + md(v.from) + " ~ " + md(v.to) + ' 기간이 겹칩니다"></div>' : ""; }).join("");
@@ -414,7 +441,7 @@ export function spCal(o) {
       '<div class="ga__head">' + head + "</div>" + grid +
       '<div class="ga__lane ga__lane--base"' + (ro ? "" : ' data-c-drop="any" data-c-pid="base"') + ">" + baseHtml + "</div>" +
       '<div class="ga__lane ga__lane--per"' + (ro ? "" : ' data-c-drop="new"') + ' style="height:' + laneH + 'px">' + bars + hatch +
-      (xs.length ? "" : '<div class="ga__empty">' + (ro ? "걸어 둔 기간 상품 리스트가 없습니다." : "조합 카드를 날짜 위에 놓으면 그 날부터 7일짜리 기간이 생깁니다.") + "</div>") + "</div>" +
+      (xs.length ? "" : '<div class="ga__empty"><span>' + (ro ? "설정된 기간 상품 리스트가 없습니다." : "카드를 날짜에 끌어 놓으면 그 날부터 7일 동안 판매합니다.") + "</span></div>") + "</div>" +
       '<div class="ga__now" style="left:' + (X(TODAY) + DAYW / 2) + 'px"><span>오늘 ' + md(TODAY) + "</span></div>" +
       "</div></div></div>" +
       '<div class="ga__info">' + infoA() + "</div></div>";
@@ -453,18 +480,20 @@ export function spCal(o) {
   /* 막대를 누르면 뜨는 정보 줄 - 윗줄 상태 · 기간 · 버튼, 아랫줄 상품 리스트 · 일반 가격 · 프로모션(2026-12-11 사용자 지정 - 기간을 위로) */
   function infoA() {
     var ro = readonly();
-    if (!S.sel) return '<span class="ga__info__hint">' + (ro ? "막대를 누르면 그 기간의 상품 리스트 · 가격을 여기서 봅니다." : "막대를 누르면 여기서 상품 리스트 · 가격 · 기간을 고칩니다. 막대 가운데를 끌면 옮기고, 양 끝을 끌면 늘리고 줄입니다.") + "</span>";
+    if (!S.sel) return '<span class="ga__info__hint">' + (ro ? "막대를 누르면 그 기간의 상품 리스트 · 가격을 여기서 볼 수 있습니다." : "막대를 누르면 여기서 상품 리스트 · 가격 · 기간을 수정합니다. 막대 가운데를 끌면 옮기고, 양 끝을 끌면 늘리고 줄입니다.") + "</span>";
     var r = S.sel, i = draft().periods.indexOf(r), isBad = badSet().indexOf(r) >= 0, rev = r.to < r.from;
     var badge = '<span class="spd-badge spd-badge--' + (isBad ? "bad" : state(r)) + '">' + (rev ? "날짜 확인" : isBad ? "겹침" : STATE_TXT[state(r)]) + "</span>";
     var len = '<span class="lbl">' + (rev ? "종료일이 시작일보다 앞섭니다" : days(r.from, r.to) + "일") + "</span>";
-    var dates = ro
+    var lk = lockOf(r);
+    var dates = ro || lk === "ended"
       ? '<span class="lbl">기간</span><b>' + r.from + " ~ " + r.to + "</b> " + len
-      : '<span class="lbl">기간</span><input type="date" class="spd-date" min="2000-01-01" max="2099-12-31" data-c-date="from" data-c-pid="' + i + '" value="' + r.from + '" aria-label="시작일" /> ~ <input type="date" class="spd-date" min="2000-01-01" max="2099-12-31" data-c-date="to" data-c-pid="' + i + '" value="' + r.to + '" aria-label="종료일" /> ' + len;
+      : '<span class="lbl">기간</span>' + (lk === "running" ? "<b>" + r.from + "</b>" : '<input type="date" class="spd-date" min="2000-01-01" max="2099-12-31" data-c-date="from" data-c-pid="' + i + '" value="' + r.from + '" aria-label="시작일" />') + ' ~ <input type="date" class="spd-date" min="2000-01-01" max="2099-12-31" data-c-date="to" data-c-pid="' + i + '" value="' + r.to + '" aria-label="종료일" /> ' + len;
     return '<div class="ga__info__row">' + badge + dates +
-      '<span class="ga__info__end">' + (ro ? "" : '<button type="button" class="spd-btn-sm" data-c-remove="' + i + '">기간 빼기</button> ') + '<button type="button" class="spd-btn-sm" data-c-close>닫기</button></span></div>' +
+      '<span class="ga__info__end">' + (lk && !ro ? '<span class="lbl">' + (lk === "ended" ? "종료된 기간은 변경할 수 없습니다." : "진행 중인 기간은 종료일만 변경할 수 있습니다.") + "</span> " : "") + (ro || lk ? "" : '<button type="button" class="spd-btn-sm" data-c-remove="' + i + '">기간 삭제</button> ') + '<button type="button" class="spd-btn-sm" data-c-close>닫기</button></span></div>' +
       '<div class="ga__info__row ga__info__row--ed">' + edFields(r, String(i)) + "</div>";
   }
-  function focusBar(p) { var b = $('[data-c-bar="' + draft().periods.indexOf(p) + '"]', box()); if (b) b.focus(); }
+  // 마우스로 누른 뒤에는 키보드 포커스 테두리를 그리지 않는다(mouse=true)
+  function focusBar(p, mouse) { var b = $('[data-c-bar="' + draft().periods.indexOf(p) + '"]', box()); if (b) b.focus({ focusVisible: !mouse }); }
 
   /* ── 사건 - 문서에 한 번만 건다(그릴 자리는 그때마다 o.root() 로 찾는다) ── */
   function inBox(t) { var b = box(); return !!(b && t && b.contains(t)); }
@@ -520,7 +549,8 @@ export function spCal(o) {
     var bar = e.target.closest(".gb");
     if (!bar || e.target.closest("button")) return;
     var p = draft().periods[+bar.getAttribute("data-c-bar")];
-    if (readonly()) { S.sel = p; render(); focusBar(p); return; }
+    var lk = lockOf(p), mode = e.target.getAttribute("data-c-h") || "m";
+    if (readonly() || lk === "ended" || (lk === "running" && mode !== "r")) { S.sel = S.sel === p ? null : p; render(); focusBar(p, true); return; }
     e.preventDefault(); bar.setPointerCapture(e.pointerId);
     M = { bar: bar, p: p, mode: e.target.getAttribute("data-c-h") || "m", x0: e.clientX, from: p.from, to: p.to, moved: false };
   });
@@ -549,6 +579,9 @@ export function spCal(o) {
     if (M.mode === "m") { f = add(M.from, dd); t2 = add(M.to, dd); }
     else if (M.mode === "l") { f = minD(add(M.from, dd), M.to); }
     else { t2 = maxD(add(M.to, dd), M.from); }
+    /* 지난 날짜에 닿지 않게 - 옮기기는 길이를 지키고, 진행 중은 종료일만 오늘까지 */
+    if (lockOf(M.p) === "running") t2 = maxD(t2, TODAY);
+    else if (f < TODAY) { if (M.mode === "m") t2 = add(t2, days(f, TODAY) - 1); f = TODAY; if (t2 < f) t2 = f; }
     M.p.from = f; M.p.to = t2;
     var c2 = clip(lo(M.p), hi(M.p)) || { from: f, to: f };
     M.bar.style.left = X(c2.from) + "px"; M.bar.style.width = (X(add(c2.to, 1)) - X(c2.from) + 1) + "px";
@@ -567,9 +600,10 @@ export function spCal(o) {
     }
     if (!M) return;
     var m = M; M = null; hideBubble(); eatNextClick();
-    S.sel = m.p;
+    // 고른 막대를 다시 누르면 선택 해제(옮긴 막대는 늘 선택)
+    S.sel = !m.moved && S.sel === m.p ? null : m.p;
     if (m.moved) { live(m.p.list + " " + md(m.p.from) + " ~ " + md(m.p.to)); changed(); } else render();
-    focusBar(m.p);
+    focusBar(m.p, true);
   });
   document.addEventListener("keydown", function (e) {
     if (!inBox(e.target)) return;
@@ -591,11 +625,12 @@ export function spCal(o) {
     var bar = e.target.closest(".gb");
     if (!bar) return;
     var p = draft().periods[+bar.getAttribute("data-c-bar")];
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); S.sel = p; render(); focusBar(p); return; }
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); S.sel = S.sel === p ? null : p; render(); focusBar(p); return; }
     if (readonly() || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     e.preventDefault();
-    var k = e.key === "ArrowRight" ? 1 : -1;
-    if (e.shiftKey) p.to = maxD(add(p.to, k), p.from); else { p.from = add(p.from, k); p.to = add(p.to, k); }
+    var k = e.key === "ArrowRight" ? 1 : -1, lk = lockOf(p);
+    if (lk === "ended" || (lk === "running" && !e.shiftKey) || (!lk && !e.shiftKey && add(p.from, k) < TODAY)) return;
+    if (e.shiftKey) p.to = maxD(add(p.to, k), lk === "running" ? maxD(p.from, TODAY) : p.from); else { p.from = add(p.from, k); p.to = add(p.to, k); }
     S.sel = p; changed(); focusBar(p);
     live(p.list + " " + md(p.from) + " ~ " + md(p.to));
   });
@@ -623,7 +658,7 @@ export function spCal(o) {
     if (rm) {
       var p = draft().periods[+rm.getAttribute("data-c-remove")];
       draft().periods.splice(+rm.getAttribute("data-c-remove"), 1); S.sel = null;
-      toast(p.list + " 기간(" + md(p.from) + " ~ " + md(p.to) + ")을 뺐습니다."); changed(); return;
+      toast(p.list + " 기간(" + md(p.from) + " ~ " + md(p.to) + ")을 삭제했습니다."); changed(); return;
     }
     if (t.closest("[data-c-close]")) { S.sel = null; render(); return; }
     if (t.closest("[data-c-base]")) { hlBase(!readonly()); return; }
@@ -681,7 +716,14 @@ export function spCal(o) {
     });
     for (var k = 0, s = -1; k <= n; k++) {
       if (k < n && !cov[k]) { if (s < 0) s = k; continue; }
-      if (s >= 0) { rows.push({ kind: "base", p: b, from: add(ys, s), to: add(ys, k - 1) }); s = -1; }
+      if (s >= 0) {
+        var f = add(ys, s), t = add(ys, k - 1), nb = (o.draft() || {}).nextBase;
+        if (nb && nb.list && t >= nb.from) {
+          if (f < nb.from) rows.push({ kind: "base", p: b, from: f, to: add(nb.from, -1) });
+          rows.push({ kind: "base", p: nb, from: maxD(f, nb.from), to: t });
+        } else rows.push({ kind: "base", p: b, from: f, to: t });
+        s = -1;
+      }
     }
     rows.sort(function (a, c) { return a.from < c.from ? -1 : a.from > c.from ? 1 : a.kind === "base" ? -1 : 1; });
     return rows;
@@ -755,20 +797,21 @@ export function spCal(o) {
   function render() {
     var el = box(); if (!el) return;
     if (S.sel && draft().periods.indexOf(S.sel) < 0) S.sel = null;
+    draft().periods.forEach(lockOf); /* 처음 본 값을 기억한다 */
     range();
     var ro = readonly();
     el.innerHTML = '<div class="spd-now" data-c-now></div>' +
       '<div class="spd-board' + (ro ? " spd-board--ro" : "") + '">' +
-      (ro ? "" : '<aside class="spd-pal" aria-labelledby="spd-pal-h"><div class="spd-pal__head"><h3 id="spd-pal-h">상품 리스트 고르기</h3>' +
+      (ro ? "" : '<aside class="spd-pal" aria-labelledby="spd-pal-h"><div class="spd-pal__head"><h3 id="spd-pal-h">상품 리스트 선택</h3>' +
         '<input class="spd-pal__q" type="search" placeholder="상품 리스트 이름 찾기" aria-label="상품 리스트 찾기" autocomplete="off" data-c-q value="' + esc(S.q) + '" />' +
-        "<p>누르면 붙은 가격이 펼쳐집니다. 일반 가격은 표준가가 기본입니다. 고른 조합 카드를 달력에 끌어 놓습니다.</p></div><div class=\"spd-pal__body\" data-c-pal></div></aside>") +
+        "<p>① 상품 리스트를 눌러 가격을 선택하세요.<br>② 아래 카드를 달력 날짜로 끌어 놓으세요.</p></div><div class=\"spd-pal__body\" data-c-pal></div></aside>") +
       '<div class="spd-work"><section class="spd-base" data-c-base-box aria-labelledby="spd-base-h" tabindex="-1"></section><div data-c-a></div></div></div>';
     renderNow(); renderPal(); renderBase(); renderA();
     var pal = $("[data-c-pal]", el); if (pal) pal.scrollTop = S.palTop;
   }
   /* 점포 · 권한을 바꾸면 고른 막대 · 펼친 리스트 · 달력 자리를 처음으로 */
   function reset() { S.sel = null; S.q = ""; S.open = null; S.pick = {}; S.scroll = null; S.palTop = 0; START = null; END = null; }
-  return { render: render, reset: reset };
+  return { render: render, reset: reset, lockOf: lockOf };
 }
 
 export const SPCAL_CSS = `:root {
@@ -785,10 +828,10 @@ export const SPCAL_CSS = `:root {
 .spd-now__next { color: var(--e-label); }
 .spd-now__next b { color: var(--e-ink); }
 
-/* 판 - 왼쪽 상품 리스트 고르기 · 오른쪽 조합 */
+/* 판 - 왼쪽 상품 리스트 선택 · 오른쪽 조합 */
 .spd-board { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 18px; align-items: start; }
 
-/* 상품 리스트 고르기 상자 */
+/* 상품 리스트 선택 상자 */
 .spd-pal { position: sticky; top: var(--spc-sticky); border: 1px solid var(--e-panel); border-radius: 4px; background: #fff; display: flex; flex-direction: column; max-height: var(--spc-maxh); }
 .spd-pal__head { padding: 12px 14px 10px; border-bottom: 1px solid var(--e-panel); display: flex; flex-direction: column; gap: 8px; }
 .spd-pal__head h3 { margin: 0; font-size: 15px; font-weight: 600; }
@@ -927,21 +970,22 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .ga__grid--m { background: var(--e-strong); }
 .ga__lane { position: relative; border-bottom: 1px solid var(--e-line); }
 .ga__lane--base { height: 130px; }
-.ga__seg { position: absolute; z-index: 1; top: 10px; height: 110px; border-radius: 2px; display: flex; align-items: center; padding: 0 10px; font-size: 12.5px; overflow: hidden; white-space: nowrap; }
+.ga__seg { position: absolute; z-index: 1; top: 10px; height: 110px; border-radius: 2px; display: flex; align-items: center; padding: 0 10px; font-size: 12.5px; overflow: clip; white-space: nowrap; }
 /* 기본 막대 안 - 위 리스트 이름, 아래 가격 · 프로모션 칸(기간 막대와 같은 모양) */
 .ga__seg__in { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ga__seg__in .gb__name { font-size: 15px; }
 .ga__seg--on { background: var(--e-subtle); border: 1px solid #dfe3ea; transition: border-color 0.15s var(--e-ease); color: var(--e-ink); font-weight: 500; cursor: pointer; }
 .ga__seg--on:hover { border-color: var(--e-brand); }
 .ga__seg--off { background: repeating-linear-gradient(135deg, #fff 0 5px, var(--e-thead) 5px 10px); border: 1px dashed #d9dee6; color: #b5bcc6; }
-.ga__seg > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; position: sticky; left: 4px; }
+.ga__seg > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; position: sticky; left: 14px; }
 /* 프로모션 날 띠 - 막대 바닥에서 4px 띄운 둥근 파란 막대(프로모션 칸과 같은 파랑) */
 .ga__promo { position: absolute; bottom: 4px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #7ea6f2, #5e8ce9); box-shadow: 0 0 0 2px #fff; pointer-events: none; }
 .ga__seg .ga__promo { box-shadow: none; }
 .ga__lane--per { min-height: 72px; }
 .gb__date { font-size: 13px; color: var(--e-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; z-index: 1; }
 .gb.is-end .gb__date { color: var(--e-empty); }
-.ga__empty { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: 13px; color: var(--e-empty); pointer-events: none; }
+.ga__empty { position: absolute; inset: 0; display: flex; align-items: center; font-size: 13px; color: var(--e-empty); pointer-events: none; }
+.ga__empty > span { position: sticky; left: calc(50% - 140px); }
 .ga__now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--e-brand); pointer-events: none; z-index: 0; }
 .ga__now span { position: absolute; top: 2px; left: 4px; font-size: 11px; font-weight: 600; color: #fff; background: var(--e-brand); padding: 0 4px; border-radius: 2px; white-space: nowrap; }
 .ga__hatch { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(239, 99, 99, 0.22) 0 4px, transparent 4px 8px); border-left: 1px solid var(--e-off); border-right: 1px solid var(--e-off); pointer-events: none; z-index: 2; }
@@ -1004,7 +1048,9 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .gb.is-now .gb__tag--promo { background: #fff; }
 .gb.is-end { background: var(--e-thead); color: var(--e-empty); border-color: var(--e-line); }
 .gb.is-bad { border-color: var(--e-off); background: var(--e-off-bg); }
-.gb.is-sel { outline: 2px solid var(--e-brand); outline-offset: 1px; }
+/* 고른 막대는 연회청 바탕 · 흰 글자로 표시한다 - 바깥 테두리는 조절 선과 겹쳐 보였고, 옅은 회청 바탕은 진행 중(연한 파랑)과 갈리지 않았다(2026-12-23 사용자 지정). 상태는 꼬리표 글자로 보이고, 겹친 막대는 빨간 바탕을 유지한다 */
+.gb.is-sel:not(.is-bad) { background: var(--e-soft); border-color: var(--e-brand); }
+.gb.is-sel:not(.is-bad) .gb__name, .gb.is-sel:not(.is-bad) .gb__date { color: #fff; }
 .gb.is-moving { cursor: grabbing; z-index: 4; box-shadow: 0 6px 16px rgba(40, 47, 55, 0.16); transition: none; }
 /* 막대 머리 줄 - 왼쪽 리스트 이름, 오른쪽 위 상태(예정 · 진행 중 · 종료) */
 .gb__top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; position: relative; z-index: 1; }
@@ -1026,7 +1072,7 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .gb__none { font-size: 13px; color: var(--e-empty); }
 .gb__h { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
 .gb__h::after { content: ""; position: absolute; top: 12px; bottom: 12px; left: 3px; width: 2px; border-radius: 1px; background: var(--e-soft); opacity: 0; transition: opacity 0.15s var(--e-ease); }
-.gb:hover .gb__h::after, .gb.is-sel .gb__h::after { opacity: 1; }
+.gb:hover .gb__h::after { opacity: 1; }
 .gb__h--l { left: 0; } .gb__h--r { right: 0; }
 .gb .ga__promo { z-index: 0; }
 /* 막대를 누르면 뜨는 정보 줄 */
@@ -1050,6 +1096,9 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .spd-ed .spd-fld--list .spd-fixed--text { min-width: 160px; }
 .gb.is-ro { cursor: pointer; }
 .ga__seg--none { color: var(--e-empty); font-weight: 400; }
+/* 지난 기본 - 기본을 바꾸기 전 값(PL-3). 지금 기본과 같은 칸에 흐린 글자, 누르지 않는다 */
+.ga__seg--past { background: var(--e-thead); border: 1px solid #dfe3ea; color: var(--e-label); font-weight: 500; cursor: default; }
+.ga__seg__sub { font-size: 12px; font-weight: 400; color: var(--e-label); overflow: hidden; text-overflow: ellipsis; }
 .ga__lg { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .ga__lg--base { background: var(--e-subtle); border: 1px solid #dfe3ea; }
 /* 기간 카드 상태 - 카드 바탕 · 테두리와 같은 색(2026-12-15 사용자 지정) */
