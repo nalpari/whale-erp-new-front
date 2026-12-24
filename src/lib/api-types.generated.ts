@@ -15190,7 +15190,7 @@ export interface components {
             location: components["schemas"]["CustomerConsentStateResponseDto"];
         };
         /**
-         * @description 탈퇴 때 고른 사유. 이용중이면 빈 배열. 직접입력 글은 저장하지 않는다.
+         * @description 탈퇴할 때 선택한 사유. 이용중이면 빈 배열. 직접입력 글은 저장하지 않는다.
          * @enum {string}
          */
         CustomerWithdrawalReason: "STORE_SHORTAGE" | "APP_INCONVENIENT" | "OTHER_SERVICE" | "REJOIN" | "DIRECT_INPUT";
@@ -15213,7 +15213,7 @@ export interface components {
             status: components["schemas"]["CustomerStatus"];
             /** @description 수신 동의. 탈퇴 회원은 null. */
             consents: components["schemas"]["CustomerConsentStatesResponseDto"] | null;
-            /** @description 탈퇴 때 고른 사유. 이용중이면 빈 배열. 직접입력 글은 저장하지 않는다. */
+            /** @description 탈퇴할 때 선택한 사유. 이용중이면 빈 배열. 직접입력 글은 저장하지 않는다. */
             withdrawalReasons: components["schemas"]["CustomerWithdrawalReason"][];
             customerId: number;
             /**
