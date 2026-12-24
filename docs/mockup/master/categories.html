@@ -496,7 +496,7 @@
         /* 「쓰는 점포」 팝업 - subject: product · category · price, action: off · delete, codes: 쓰는 점포 코드(폐점 제외). 문구는 api 409 와 같다(2026-12-22 사용자 지정) */
         var IU_STORE = { ST000001: ["모리커피 서초점", "직영", "운영"], ST000002: ["모리커피 성수점", "직영", "운영"], ST000005: ["모리커피 을지로점", "가맹", "운영"], ST000006: ["모리커피 연남점", "가맹", "운영"], ST000007: ["모리커피 청담점", "가맹", "미운영"] };
         var IU_NAME = { product: "상품 리스트", category: "카테고리 리스트", price: "가격 리스트" };
-        var IU_NEXT = { product: "적용 점포를 먼저 빼 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
+        var IU_NEXT = { product: "적용 점포를 먼저 빼 주세요. 판매 중인 점포는 점포의 상품 리스트 선택부터 바꿔 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요. 판매 중인 점포는 점포의 상품 리스트 선택부터 바꿔 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
         var IU_OFF = { product: "비활성", category: "미사용", price: "비활성" };
         function openInUse(subject, action, codes) {
           var rows = codes.map(function (c) { return [c].concat(IU_STORE[c]); }).sort(function (a, b) { return a[1].localeCompare(b[1], "ko"); });

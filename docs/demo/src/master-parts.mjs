@@ -222,11 +222,12 @@ export const optionUses = (optCode) => {
 // 앱 components/base-info/in-use-stores.tsx 의 InUseStoresDialog 와 같은 모양 - 확인창 폭 600 · [확인] 하나 · 문구(api 409 와 같다) · 「쓰는 점포 N곳」 · 점포 표(최대 280px, 열 이름 줄 고정).
 // subject: product · category · price, action: off(상품 리스트 비활성 · 카테고리 리스트 미사용) · delete. names: 쓰는 점포 이름(폐점 제외) - 표는 점포명 가나다순
 const IN_USE_SUBJECT = { product: "상품 리스트", category: "카테고리 리스트", price: "가격 리스트" };
-const IN_USE_NEXT = { product: "적용 점포를 먼저 빼 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
+const IN_USE_NEXT = { product: "적용 점포를 먼저 빼 주세요. 판매 중인 점포는 점포의 상품 리스트 선택부터 바꿔 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요. 판매 중인 점포는 점포의 상품 리스트 선택부터 바꿔 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
 const IN_USE_OFF = { product: "비활성", category: "미사용", price: "비활성" };
-export const inUseTitle = (subject, action) => `${IN_USE_SUBJECT[subject]} ${action === "delete" ? "삭제" : `${IN_USE_OFF[subject]} 변경`} 불가`;
+// action: off · delete · remove(상품 리스트 적용 점포 빼기 - 판매 중인 점포, 2026-12-24 앱 in-use-stores.ts 와 같은 문구)
+export const inUseTitle = (subject, action) => (action === "remove" ? "적용 점포 빼기 불가" : `${IN_USE_SUBJECT[subject]} ${action === "delete" ? "삭제" : `${IN_USE_OFF[subject]} 변경`} 불가`);
 export const inUseMessage = (subject, action, count) =>
-  `점포 ${count}곳이 쓰는 ${IN_USE_SUBJECT[subject]}라 ${action === "delete" ? "삭제할 수 없습니다" : `${IN_USE_OFF[subject]}으로 바꿀 수 없습니다`}. ${IN_USE_NEXT[subject]}`;
+  action === "remove" ? `점포 ${count}곳이 이 상품 리스트로 판매하고 있어 뺄 수 없습니다. 점포의 상품 리스트 선택을 먼저 바꿔 주세요.` : `점포 ${count}곳이 쓰는 ${IN_USE_SUBJECT[subject]}라 ${action === "delete" ? "삭제할 수 없습니다" : `${IN_USE_OFF[subject]}으로 바꿀 수 없습니다`}. ${IN_USE_NEXT[subject]}`;
 const IN_USE_COLS = [
   { header: "유형", width: "w-[70px]" },
   { header: "점포명", align: "left" },
@@ -244,7 +245,7 @@ export function inUseDialog(id, subject, action, names) {
   return x.dialog(
     id,
     inUseTitle(subject, action),
-    `<div class="flex flex-col gap-[12px] break-keep"><p>${inUseMessage(subject, action, rows.length)}</p><p class="text-[14px] font-medium text-erp-label">쓰는 점포 ${rows.length}곳</p>${table}</div>`,
+    `<div class="flex flex-col gap-[12px] break-keep"><p>${inUseMessage(subject, action, rows.length)}</p><p class="text-[14px] font-medium text-erp-label">${action === "remove" ? "판매 중인 점포" : "쓰는 점포"} ${rows.length}곳</p>${table}</div>`,
     ui.button("확인", { "data-close": true }),
     "w-[600px]",
   );
