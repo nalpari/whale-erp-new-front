@@ -4,8 +4,8 @@ import { LIST_IN_USE_BY_STORES, type ActionResult, type InUseStore } from "./act
 
 /** 막힌 리스트 - 상품 리스트 · 카테고리 리스트 · 가격 리스트 */
 export type InUseSubject = "product" | "category" | "price";
-/** 리스트마다 막는 동작 - 끄기(상품 리스트 비활성 · 카테고리 리스트 미사용) · 삭제. 가격 리스트는 끄기가 없다 */
-export type InUseActions = { product: "off" | "delete"; category: "off" | "delete"; price: "delete" };
+/** 리스트마다 막는 동작 - 끄기(상품 리스트 비활성 · 카테고리 리스트 미사용) · 삭제 · 적용 점포 빼기(상품 리스트만, 2026-12-24). 가격 리스트는 끄기가 없다 */
+export type InUseActions = { product: "off" | "delete" | "remove"; category: "off" | "delete"; price: "delete" };
 export type InUseAction = InUseActions[InUseSubject];
 
 /** 팝업에 그릴 것 - 문구와 쓰는 점포 */
@@ -21,15 +21,33 @@ const NEXT_STEP: Record<InUseSubject, string> = {
 /** 끄기의 이름 - 상품 리스트는 비활성, 카테고리 리스트는 미사용 */
 const offWord = (subject: InUseSubject) => (subject === "category" ? "미사용" : "비활성");
 
-/** 팝업 제목 - 확인창 제목(「상품 리스트 비활성 변경」)과 같은 모양에 「불가」 */
+/** 팝업 제목 - 확인창 제목(「상품 리스트 비활성 변경」)과 같은 모양에 「불가」. 적용 점포 빼기는 「적용 점포 빼기 불가」 */
 export function inUseTitle<S extends InUseSubject>(subject: S, action: InUseActions[S]): string {
+  if (action === "remove") return "적용 점포 빼기 불가";
   return `${SUBJECT_NAME[subject]} ${action === "delete" ? "삭제" : `${offWord(subject)} 변경`} 불가`;
 }
 
 /** api 409 와 같은 문구 - 「점포 N곳이 쓰는 상품 리스트라 삭제할 수 없습니다. 적용 점포를 먼저 빼 주세요.」. 점포 수를 모르면(0) 「점포가 쓰는 …」 */
 export function inUseMessage<S extends InUseSubject>(subject: S, action: InUseActions[S], count: number): string {
+  if (action === "remove") return `${count > 0 ? `점포 ${count}곳이` : "점포가"} 이 상품 리스트로 판매하고 있어 뺄 수 없습니다. 점포의 상품 리스트 선택을 먼저 바꿔 주세요.`;
   const verb = action === "delete" ? "삭제할 수 없습니다" : `${offWord(subject)}으로 바꿀 수 없습니다`;
   return `${count > 0 ? `점포 ${count}곳이` : "점포가"} 쓰는 ${SUBJECT_NAME[subject]}라 ${verb}. ${NEXT_STEP[subject]}`;
+}
+
+/** 팝업 점포 표 위 이름 - 적용 점포 빼기는 막힌 점포가 이 리스트로 판매 중인 점포다 */
+export function inUseStoresLabel(action: InUseAction, count: number): string {
+  return `${action === "remove" ? "판매 중인 점포" : "쓰는 점포"} ${count.toLocaleString("ko-KR")}곳`;
+}
+
+/**
+ * 적용 점포 빼기가 막힌 뒤 선택 - 막힌 점포 중 저장 전(saved)에 있고 지금 선택(current)에 없는 것을 다시 넣는다.
+ * 순서는 저장 전 순서를 따르고, 저장 전에 없던 점포(그사이 새로 선택)는 그 앞에 그대로 둔다. 다시 넣을 것이 없으면 current 를 그대로 돌려준다
+ */
+export function restoreBlocked<T extends { storeId: number }>(current: T[], saved: T[], blocked: { storeId: number }[]): T[] {
+  const has = (list: { storeId: number }[], id: number) => list.some((s) => s.storeId === id);
+  if (!saved.some((s) => has(blocked, s.storeId) && !has(current, s.storeId))) return current;
+  const added = current.filter((s) => !has(saved, s.storeId));
+  return [...added, ...saved.filter((s) => has(current, s.storeId) || has(blocked, s.storeId))];
 }
 
 /** 상세 응답의 쓰는 점포로 미리 막는다 - 없으면 null(막지 않는다). 칸이 없는 옛 api 응답도 막지 않고 서버 판정에 맡긴다 */

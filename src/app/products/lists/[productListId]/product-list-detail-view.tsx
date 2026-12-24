@@ -14,6 +14,8 @@ import { KEYWORD_MAX, keywordOf } from "@/lib/base-info-list";
 import { bff, isSessionExpired } from "@/lib/bff";
 import type { ProductChoices } from "@/lib/products";
 import { listHref, LISTS_PATH as CATEGORY_LISTS_PATH } from "../../../categories/category-model";
+import { inUseConflictOf, InUseStoresDialog, type InUseBlock } from "@/components/base-info/in-use-stores";
+import { restoreBlocked } from "@/lib/in-use-stores";
 import { CLOSED } from "../../product-form-model";
 import { ActiveBadge, ActiveControl, CategoryText, Chips, ClosedStores, DeleteControl, DetailHead, GrayBox, NameWithCode, Nil, ProductFrame, PromotionText, StoreChip, useBpPath, won } from "../../product-parts";
 import { ProductFinder } from "../../search-combo";
@@ -376,6 +378,8 @@ function UnassignedSwitch({ value, onChange }: { value: boolean; onChange: (only
 /**
  * 적용 점포 - 고른 점포 전체를 한 번에 저장한다. 폐점한 점포는 조회만 되고 보내지 않아도 남는다.
  * busy 는 담은 상품과 같이 쓴다 - 상품을 넣는 중에 저장하면 옛 updatedAt 을 보내 혼자 쓰는데도 409 가 난다.
+ * 이 리스트로 판매 중인 점포(기본 줄 · 끝나지 않은 기간 줄)를 빼면 api 가 409 LIST_IN_USE_BY_STORES 로 막는다 - 「판매 중인 점포」 팝업을 띄우고
+ * 막힌 점포를 다시 체크한다. 저장된 것이 없어 리스트의 updatedAt 도 그대로라 다시 저장할 때 같은 값을 보낸다(2026-12-24).
  */
 function StoreBox({ list, editable, busy, onBusy }: { list: ProductListView; editable: boolean; busy: boolean; onBusy: (busy: boolean) => void }) {
   const toast = useToast();
@@ -385,6 +389,7 @@ function StoreBox({ list, editable, busy, onBusy }: { list: ProductListView; edi
   const saved = list.stores.filter((s) => s.storeStatusCode !== CLOSED);
   const [picked, setPicked] = useState<MappingStore[]>(saved);
   const [failed, setFailed] = useState("");
+  const [blocked, setBlocked] = useState<InUseBlock | null>(null);
   const changed = picked.length !== saved.length || picked.some((s) => !saved.some((x) => x.storeId === s.storeId));
 
   const handleSave = async () => {
@@ -393,6 +398,14 @@ function StoreBox({ list, editable, busy, onBusy }: { list: ProductListView; edi
     const result = await save(list.productListId, picked.map((s) => s.storeId), list.updatedAt).catch(unknownResult("적용 점포 저장"));
     onBusy(false);
     if (result.ok) return toast("saved");
+    // code 로 가른다 - code 없는 409 는 다른 관리자가 먼저 고친 것이다
+    const block = inUseConflictOf("product", "remove", result);
+    if (block) {
+      setBlocked(block);
+      // 막힌 점포를 다시 체크한다 - 저장 전 점포(saved)에 있는 것만, 저장 전 순서로. 저장을 기다리는 동안 바꾼 선택도 유지되게 지금 값(cur)에서 셈한다
+      setPicked((cur) => restoreBlocked(cur, saved, block.stores));
+      return;
+    }
     // 다른 관리자가 먼저 고쳤으면 서버 액션이 최신 내용을 받는다 - 점포가 바뀌었으면 이 상자가 새로 그려져 띠가 사라지므로 토스트로도 알린다
     if (result.status === 409 || result.status === 404) toast(result.message);
     setFailed(result.message);
@@ -418,7 +431,7 @@ function StoreBox({ list, editable, busy, onBusy }: { list: ProductListView; edi
           />
           {closed.length > 0 && <ClosedStores stores={closed} />}
           <div className="flex items-center gap-[12px]">
-            <GuideNote>점포를 빼면 그 점포의 이 리스트 기간 줄은 빠지고, 이 리스트가 기본이던 점포는 기본 상품 리스트가 표준 상품 리스트로 돌아갑니다.</GuideNote>
+            <GuideNote>이 리스트로 판매 중인 점포(기본 상품 리스트이거나 적용 기간이 끝나지 않은 점포)는 뺄 수 없습니다. 점포의 상품 리스트 선택을 먼저 바꿔 주세요.</GuideNote>
             <span className="ml-auto shrink-0">
               <Button disabled={!changed || busy} onClick={() => void handleSave()}>
                 저장
@@ -435,6 +448,7 @@ function StoreBox({ list, editable, busy, onBusy }: { list: ProductListView; edi
       ) : (
         <p className="text-[14px] text-erp-muted">적용한 점포가 없습니다.</p>
       )}
+      <InUseStoresDialog block={blocked} onClose={() => setBlocked(null)} />
     </GrayBox>
   );
 }
