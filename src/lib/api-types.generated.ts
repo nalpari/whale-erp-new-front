@@ -14315,6 +14315,22 @@ export interface components {
             /** @description 공통코드 STORE_TYPE */
             storeTypeCode: string;
         };
+        InUseStoreDto: {
+            storeId: number;
+            /** @example ST000001 */
+            storeCode: string;
+            name: string;
+            /**
+             * @description 공통코드 STORE_TYPE
+             * @example DIRECT
+             */
+            storeTypeCode: string;
+            /**
+             * @description 공통코드 STORE_STATUS — 폐점은 오지 않는다
+             * @example OPERATING
+             */
+            storeStatusCode: string;
+        };
         ProductListDetailResponseDto: {
             productListId: number;
             name: string;
@@ -14332,7 +14348,9 @@ export interface components {
             priceLists: components["schemas"]["PriceListOfProductListDto"][];
             /** @description 적용 점포 — 폐점한 점포는 조회만 */
             stores: components["schemas"]["ProductStoreDto"][];
-            /** @description 지울 수 있는가 — 적용 점포가 있으면 false */
+            /** @description 쓰는 점포 — 적용 점포 중 폐점 · 삭제하지 않은 것, 이름순. 있으면 비활성 전환 · 삭제가 409 `LIST_IN_USE_BY_STORES` 다 */
+            inUseStores: components["schemas"]["InUseStoreDto"][];
+            /** @description 지울 수 있는가 — 쓰는 점포가 있으면 false. 폐점 점포만 남았으면 true */
             isDeletable: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -14364,6 +14382,18 @@ export interface components {
         UpdateProductResponseDto: {
             /** Format: date-time */
             updatedAt: string;
+        };
+        ListInUseConflictResponseDto: {
+            statusCode: number;
+            error: string;
+            message: string;
+            /**
+             * @description 쓰는 점포가 있을 때만
+             * @example LIST_IN_USE_BY_STORES
+             */
+            code?: string;
+            /** @description 쓰는 점포 — 이름순 */
+            stores?: components["schemas"]["InUseStoreDto"][];
         };
         AddProductListProductsDto: {
             /** @description 상세에서 받은 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 빼면 검사하지 않는다 */
@@ -14798,6 +14828,8 @@ export interface components {
             categories: components["schemas"]["CategoryNodeDto"][];
             /** @description 상품 등록순 — [등록순으로]는 이 순서로 productIds 를 보낸다 */
             products: components["schemas"]["CategoryPoolProductDto"][];
+            /** @description 쓰는 점포 — 연결된 상품 리스트를 적용한, 폐점 · 삭제하지 않은 점포. 이름순. 있으면 미사용 저장 · 삭제가 409 `LIST_IN_USE_BY_STORES` 다. 표준 카테고리는 늘 빈 목록 */
+            inUseStores: components["schemas"]["InUseStoreDto"][];
             /**
              * Format: date-time
              * @description 이 트리의 모든 저장에 그대로 돌려보낸다 — 분류 하나만 바꿔도 이 값이 바뀐다
@@ -15027,6 +15059,8 @@ export interface components {
             isEditable: boolean;
             /** @description 이 리스트를 건 점포 — 기본 줄과 기간 줄(지난 기간 포함)을 점포당 한 번, 폐점 포함 · 지운 점포 제외, 이름순 */
             stores: components["schemas"]["PriceStoreDto"][];
+            /** @description 쓰는 점포 — 기본 줄이나 적용 기간이 끝나지 않은 기간 줄로 이 리스트를 고른, 폐점 · 삭제하지 않은 점포. 이름순. 있으면 삭제가 409 `LIST_IN_USE_BY_STORES` 다 */
+            inUseStores: components["schemas"]["InUseStoreDto"][];
             /** @description 상품 리스트에 담은 상품 전부 — 먼저 등록한 상품이 위 */
             items: components["schemas"]["PriceItemDto"][];
             /** @description 기준가격 선택지 — 일반이면 늘 빈 배열 */
@@ -32570,12 +32604,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 적용 점포가 있음(폐점한 점포 포함) */
+            /** @description 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`). 폐점 점포만 남았으면 지운다 */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ListInUseConflictResponseDto"];
+                };
             };
             /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
             503: {
@@ -32760,12 +32796,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            /** @description 비활성으로 바꾸는데 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 보낸 updatedAt 뒤에 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ListInUseConflictResponseDto"];
+                };
             };
             /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
             503: {
@@ -33887,12 +33925,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 이미 있는 리스트명 · 그 사이 다른 관리자가 고침 */
+            /** @description 미사용으로 바꾸는데 연결된 상품 리스트를 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 이미 있는 리스트명 · 그 사이 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ListInUseConflictResponseDto"];
+                };
             };
             /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
             503: {
@@ -33947,12 +33987,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            /** @description 연결된 상품 리스트를 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 보낸 updatedAt 뒤에 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ListInUseConflictResponseDto"];
+                };
             };
             /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
             503: {
@@ -34721,12 +34763,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            /** @description 기본 줄이나 끝나지 않은 기간 줄로 고른 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 보낸 updatedAt 뒤에 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ListInUseConflictResponseDto"];
+                };
             };
             /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
             503: {

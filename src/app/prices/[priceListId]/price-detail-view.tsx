@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type TransitionStartFunction } from "react";
 import { Badge, Blocked, Button, ConfirmDialog, DateField, FailedBand, FieldMessage, NoticeBand, SummaryStrip, Tag, useAction, useToast } from "@/components/common";
 import { unknownResult } from "@/components/base-info/parts";
+import { inUseBlockOf, inUseConflictOf, InUseStoresDialog, type InUseBlock } from "@/components/base-info/in-use-stores";
 import { usePagePermission } from "@/components/site/session-gate";
 import type { ActionResult } from "@/lib/api";
 import { labelOf, type EnumValue } from "@/lib/enums";
@@ -377,16 +378,20 @@ function PriceSection({
   );
 }
 
-/** [삭제] - 확인창을 거쳐 지우고 목록으로 간다. 끝난 프로모션도 지울 수 있다. 고른 점포는 선택이 풀린다 */
+/**
+ * [삭제] - 확인창을 거쳐 지우고 목록으로 간다. 끝난 프로모션도 지울 수 있다.
+ * 쓰는 점포(inUseStores - 기본 줄이나 적용 기간이 끝나지 않은 기간 줄로 선택한 점포)가 있으면 확인창 대신 「쓰는 점포」 팝업으로 막는다 - api 409 LIST_IN_USE_BY_STORES 도 같은 팝업이다.
+ * 지울 수 있을 때 남은 선택(지난 기간 줄 · 폐점 점포)은 api 가 해제한다
+ */
 function DeleteControl({ detail, updatedAt, saving, listHref }: { detail: PriceListDetail; updatedAt: string; saving: Saving; listHref: string }) {
   const router = useRouter();
   const toast = useToast();
   const remove = useAction(deletePriceListAction, { kind: "delete" });
   const [asking, setAsking] = useState(false);
+  const [blocked, setBlocked] = useState<InUseBlock | null>(null);
   const [failed, setFailed] = useState("");
   const { busy, start: startTransition } = saving;
   const stores = detail.stores.length;
-  const fallback = detail.priceListType === "PROMOTION" ? "일반 가격" : "표준가격";
   const handleConfirm = () =>
     startTransition(async () => {
       setFailed("");
@@ -398,7 +403,9 @@ function DeleteControl({ detail, updatedAt, saving, listHref }: { detail: PriceL
         router.refresh();
       } else if (result.status === 409) {
         setAsking(false);
-        toast(result.message);
+        const conflict = inUseConflictOf("price", "delete", result);
+        if (conflict) setBlocked(conflict);
+        else toast(result.message);
         router.refresh();
       } else setFailed(result.message);
     });
@@ -408,16 +415,19 @@ function DeleteControl({ detail, updatedAt, saving, listHref }: { detail: PriceL
         variant="soft"
         disabled={busy && !asking}
         onClick={() => {
+          const block = inUseBlockOf("price", "delete", detail.inUseStores);
+          if (block) return setBlocked(block);
           setFailed("");
           setAsking(true);
         }}
       >
         삭제
       </Button>
+      <InUseStoresDialog block={blocked} onClose={() => setBlocked(null)} />
       <ConfirmDialog open={asking} title={`${detail.name}${objectParticle(detail.name)} 삭제하시겠습니까?`} confirmLabel="삭제" busy={busy} onConfirm={handleConfirm} onCancel={() => setAsking(false)}>
         <div className="flex flex-col gap-[12px]">
           {failed && <FailedBand message={failed} />}
-          <p>{stores ? `이 리스트를 고른 점포 ${stores}곳은 선택이 풀리고 ${fallback}이 적용됩니다.` : "이 리스트를 고른 점포가 없습니다. 삭제하면 목록에서 사라집니다."}</p>
+          <p>{stores ? `적용 기간이 끝났거나 폐점한 점포 ${stores}곳의 이 리스트 선택이 함께 해제됩니다. 삭제하면 복구할 수 없습니다.` : "이 리스트를 선택한 점포가 없습니다. 삭제하면 복구할 수 없습니다."}</p>
         </div>
       </ConfirmDialog>
     </>

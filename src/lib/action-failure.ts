@@ -1,12 +1,32 @@
 // 서버 액션(쓰기 요청)의 실패 결과와 그 판정. next/* 를 import 하지 않는다 — node --test 가 이 파일을 직접 읽는다.
 // Next 내부 오류(redirect · notFound)를 다시 던지는 일은 api.ts 의 actionFailure 가 먼저 한다.
 import { ApiError, codeOf } from "./api-error.ts";
+import type { components } from "./api-types.generated.ts";
 
 /**
  * 화면이 받는 쓰기 결과. 실패의 status 는 api 가 알린 4xx(또는 401)일 때만 있다(기초정보관리는 api 가 거절한 503 도 싣는다 - base-info-failure.ts) — 없으면 결과를 모르는 실패(5xx · 연결 실패)다.
  * messages 는 검증 실패(400)의 문장 목록(줄마다 나눠 보일 때), code 는 api 오류 본문의 업무 code 다.
  */
-export type ActionFailure = { ok: false; status?: number; message: string; messages: string[]; code?: string; expired?: true };
+export type ActionFailure = { ok: false; status?: number; message: string; messages: string[]; code?: string; stores?: InUseStore[]; expired?: true };
+
+/** 409 `LIST_IN_USE_BY_STORES` 의 쓰는 점포 한 줄 - 기초정보 리스트(상품 · 카테고리 · 가격)를 점포가 쓰고 있어 끄기 · 삭제를 막았다. 이름순, 폐점 · 삭제 점포는 오지 않는다 */
+export type InUseStore = components["schemas"]["InUseStoreDto"];
+export const LIST_IN_USE_BY_STORES = "LIST_IN_USE_BY_STORES";
+
+/** api 오류 본문의 쓰는 점포. 모양이 맞지 않는 줄은 빼고 서버 로그에 기록한다 - api 문구의 「점포 N곳」과 표 줄 수가 어긋난 까닭을 찾을 수 있게 */
+function inUseStoresOf(body: unknown, log: ActionLog): InUseStore[] {
+  const raw = (body as { stores?: unknown } | null)?.stores;
+  if (!Array.isArray(raw)) {
+    console.error("LIST_IN_USE_BY_STORES 본문에 stores 배열이 없음", log);
+    return [];
+  }
+  const stores = raw.filter(
+    (s): s is InUseStore =>
+      typeof s === "object" && s !== null && typeof s.storeId === "number" && typeof s.name === "string" && typeof s.storeCode === "string" && typeof s.storeTypeCode === "string" && typeof s.storeStatusCode === "string",
+  );
+  if (stores.length !== raw.length) console.error("LIST_IN_USE_BY_STORES 점포 줄 모양 불일치", { ...log, dropped: raw.length - stores.length });
+  return stores;
+}
 export type ActionResult<T = object> = ({ ok: true } & T) | ActionFailure;
 
 /** 로그에서 기능을 가르는 이름과 대상(id 등). 결과 모름은 api 로그와 맞춰 봐야 해 함께 남긴다 */
@@ -45,7 +65,8 @@ export function failureOf(error: unknown, what: string, log: ActionLog = {}, opt
     if (error.status === 401) return { ok: false, status: 401, message: SESSION_EXPIRED, messages: [SESSION_EXPIRED] };
     if (error.status < 500) {
       const code = codeOf(error.body);
-      return { ok: false, status: error.status, message: error.message, messages: error.messages, ...(code === undefined ? {} : { code }) };
+      const stores = code === LIST_IN_USE_BY_STORES ? { stores: inUseStoresOf(error.body, log) } : {};
+      return { ok: false, status: error.status, message: error.message, messages: error.messages, ...(code === undefined ? {} : { code }), ...stores };
     }
   }
   const { feature, ...target } = log;

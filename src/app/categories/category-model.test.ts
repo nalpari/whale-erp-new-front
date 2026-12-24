@@ -38,6 +38,7 @@ const tree = (over: Partial<CategoryTree> = {}): CategoryTree => ({
   products: [product(3), product(1), product(2), product(4)],
   updatedAt: "2026-12-17T00:00:00.000Z",
   updatedByName: null,
+  inUseStores: [],
   ...over,
 });
 

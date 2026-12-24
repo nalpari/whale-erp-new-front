@@ -6,6 +6,10 @@
 
 ## 2026-12-22
 
+* **Update**: [기초정보관리](/master.md) - PL-37 가격 리스트 삭제 문장을 막기로 바뀐 동작에 맞춰 「선택한 점포 수를 확인받는다」 대신 「확인창으로 한 번 더 확인받는다」로 정리.
+* **Update**: [기초정보관리](/master.md) - 쓰는 점포 막기: 상품 리스트(비활성 전환 · 삭제) · 카테고리 리스트(미사용 저장 · 삭제) · 가격 리스트(삭제)를 점포가 쓰면 확인창 대신 「쓰는 점포」 팝업으로 막고, api 409 `LIST_IN_USE_BY_STORES` 도 같은 팝업. 폐점 점포만 적용된 상품 리스트는 삭제 가능, 가격 리스트 삭제는 선택 해제 대신 막기로 변경.
+* **Update**: [Whale ERP Frontend](/whale-erp-front.md) - 쓰기 실패 결과가 409 `LIST_IN_USE_BY_STORES` 의 `stores` 를 싣고(판정 · 문구 `src/lib/in-use-stores.ts`), 생성 타입을 api pichu 브랜치 openapi 로 다시 만듦(`inUseStores` · `ListInUseConflictResponseDto`).
+* **Update**: [직원 정보 관리](/screens/staff-members.md) - 출처 `api-types.generated.ts` 를 다시 생성해 갱신 시각만 맞춤. 이 화면이 쓰는 직원 타입은 그대로.
 * **Update**: [기초정보 관리](/master.md) 상품 리스트 상세 담은 상품 - 일괄 검색 팝업의 「이 쪽 모두 선택」을 선택 열 머리 칸으로 옮기고, 500개 상한 · 조회 실패 「-」 · [다시 불러오기] · 추가 중 Esc 막기 · 404 때 선택 해제를 적었다(코드 리뷰 반영).
 
 * **Update**: [기초정보관리](/master.md) — 상품 리스트 상세가 api 새 창구를 씀: 담은 상품 쪽 조회 · 건수(productCount · unassignedCount), 일괄 추가 POST 한 번, 상품 찾기 isInProductList(「추가됨」) · excludeInProductList(팝업 「추가하지 않은 상품만」 추가). api 타입 다시 생성(급여명세서 항목 금액 설명 변경도 함께 들어옴).

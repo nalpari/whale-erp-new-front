@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>카테고리 정보 관리 · 카테고리 리스트 · Whale ERP 데모</title>
-<link rel="stylesheet" href="../assets/erp.css?v=ab9cb1b4">
-<script src="../assets/erp.js?v=ab9cb1b4" defer></script>
+<link rel="stylesheet" href="../assets/erp.css?v=f3f6166a">
+<script src="../assets/erp.js?v=f3f6166a" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=REM:wght@800&display=swap">
 </head>
 <body>
@@ -156,6 +156,8 @@
 
   /* ---------- 확인창 ---------- */
   let askFn = null, pending = null;
+  /* 쓰는 점포 팝업 - 리스트에 쓰는 점포가 있으면 그 팝업(action: off · delete), action 없이 부르면 있는지만 본다 */
+  function inUseOf(key, action) { const l = S.lists[key]; if (!l || !(l.inUse || []).length) return null; return document.getElementById("cat-inuse-" + key + "-" + (action || "delete")); }
   function ask(title, msg, sub, yes, fn) {
     $("[data-ask-title]").textContent = title; $("[data-ask-msg]").textContent = msg; $("[data-ask-sub]").textContent = sub || "";
     $("[data-ask-yes]").textContent = yes; askFn = fn; $("#cat-ask").showModal();
@@ -254,13 +256,15 @@
     if (t.closest("[data-node-del]")) return askDel("node");
     if (t.closest("[data-list-save]")) {
       const l = S.lists[S.cur], inp = $("[data-list-name]");
+      // 사용 → 미사용 저장은 쓰는 점포가 있으면 막는다 - 「쓰는 점포」 팝업(2026-12-22 사용자 지정)
+      if (l.use && !$("[data-list-use]").checked && inUseOf(S.cur)) return inUseOf(S.cur, "off").showModal();
       if (!inp.value.trim()) { $("[data-list-err]").innerHTML = fill(T.err, { T: "리스트명을 입력해 주세요." }); return inp.focus(); }
       // 리스트명은 BP 안 고유(2026-12-15 사용자 결정) — 자기 자신은 빼고 본다
       if (Object.entries(S.lists).some(([k, o]) => k !== S.cur && o.name === inp.value.trim())) { $("[data-list-err]").innerHTML = fill(T.err, { T: "이미 있는 리스트명입니다." }); return inp.focus(); }
       l.name = inp.value.trim(); l.use = $("[data-list-use]").checked;
       draw(); return toast("「" + l.name + "」를 저장했습니다.");
     }
-    if (t.closest("[data-list-del]")) return askDel("list");
+    if (t.closest("[data-list-del]")) return inUseOf(S.cur) ? inUseOf(S.cur, "delete").showModal() : askDel("list");
   });
   document.addEventListener("change", (e) => {
     if (e.target.matches("[data-node-use]")) useText($("[data-node-usetext]"), e.target.checked);
@@ -542,6 +546,7 @@
   const open = () => {
     if (D.open === "del-node") askDel("node");
     if (D.open === "del-list") askDel("list");
+    if (D.open === "inuse-del") inUseOf(S.cur, "delete").showModal();
     if (D.open === "subblock") addSub(sc().sel);
     if (D.open === "new-list") { fillListNew(); $("#cat-list-new").showModal(); $("#cat-ln-name").focus(); }
     if (D.open === "copy-list") { fillListCopy(); $("#cat-list-copy").showModal(); $("#cat-lc-name").focus(); }

@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { Badge, Blocked, Button, ConfirmDialog, FailedBand, NoticeBand, PageBar, useToast } from "@/components/common";
 import { ActiveToggle, LinkTabs, unknownResult } from "@/components/base-info/parts";
+import { inUseBlockOf, inUseConflictOf, inUseOffBlockOf, InUseStoresDialog, type InUseBlock } from "@/components/base-info/in-use-stores";
 import { StoreImagePicture } from "@/app/stores/store-image-picture";
 import { useCurrentBp, usePagePermission } from "@/components/site/session-gate";
 import { StoreTypeTag } from "@/components/site/store-type-tag";
-import type { ActionResult } from "@/lib/action-failure";
+import type { ActionResult, InUseStore } from "@/lib/action-failure";
 import { bpPath } from "@/lib/bp-path";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import type { ProductCategory, ProductDetail, ProductStore, ProductTabCounts } from "@/lib/products";
@@ -126,9 +127,13 @@ export function DetailHead({ name, meta, children }: { name: ReactNode; meta: Re
   );
 }
 
-/** 상세의 상태 스위치 - 누르면 확인창을 거쳐 저장한다(노출이 바로 바뀌어서다). 실패하면 확인창 안에 이유를 보인다 */
-export function ActiveControl({ subject, isActive, disabled, offNote, onSave }: { subject: string; isActive: boolean; disabled: boolean; offNote: string; onSave: (next: boolean) => Promise<ActionResult> }) {
+/**
+ * 상세의 상태 스위치 - 누르면 확인창을 거쳐 저장한다(노출이 바로 바뀌어서다). 실패하면 확인창 안에 이유를 보인다.
+ * inUseStores(상품 리스트의 쓰는 점포)가 있으면 끄려 할 때 확인창 대신 「쓰는 점포」 팝업을 띄우고, 확인창을 연 뒤 api 가 같은 이유로 막으면(409) 확인창을 닫고 그 팝업을 띄운다
+ */
+export function ActiveControl({ subject, isActive, disabled, offNote, inUseStores, onSave }: { subject: string; isActive: boolean; disabled: boolean; offNote: string; inUseStores?: InUseStore[]; onSave: (next: boolean) => Promise<ActionResult> }) {
   const [asking, setAsking] = useState(false);
+  const [blocked, setBlocked] = useState<InUseBlock | null>(null);
   const [failed, setFailed] = useState("");
   const [busy, startTransition] = useTransition();
   const [shown, setShown] = useOptimistic(isActive);
@@ -138,8 +143,11 @@ export function ActiveControl({ subject, isActive, disabled, offNote, onSave }: 
       setFailed("");
       setShown(!isActive);
       const result = await onSave(!isActive).catch(unknownResult("상태 변경"));
-      if (result.ok) setAsking(false);
-      else setFailed(result.message);
+      // 409 뒤 새 상세(inUseStores)는 서버 액션의 failAndRefresh(revalidatePath)가 함께 보내 다음 누름은 미리 막힌다
+      const conflict = inUseConflictOf("product", "off", result);
+      if (result.ok || conflict) setAsking(false);
+      if (conflict) setBlocked(conflict);
+      else if (!result.ok) setFailed(result.message);
     });
   return (
     <>
@@ -148,10 +156,13 @@ export function ActiveControl({ subject, isActive, disabled, offNote, onSave }: 
         checked={shown}
         disabled={disabled}
         onChange={() => {
+          const block = inUseOffBlockOf("product", isActive, false, inUseStores);
+          if (block) return setBlocked(block);
           setFailed("");
           setAsking(true);
         }}
       />
+      <InUseStoresDialog block={blocked} onClose={() => setBlocked(null)} />
       <ConfirmDialog open={asking} title={`${subject} ${word} 변경`} confirmLabel={`${word}으로 변경`} busy={busy} onConfirm={handleConfirm} onCancel={() => setAsking(false)}>
         <div className="flex flex-col gap-[12px]">
           {failed && <FailedBand message={failed} />}
@@ -219,26 +230,30 @@ export function ClosedStores({ stores }: { stores: ProductStore[] }) {
 
 /**
  * 상세의 [삭제] - 확인창을 거쳐 지우고 목록으로 간다. 지울 수 없으면(blockedReason) 막고 이유를 말풍선으로 띄운다.
- * 상세를 연 뒤 지울 수 없게 된 것(409)은 확인창을 닫고 이유를 알린 뒤 화면을 새로 받는다 - 새 상세가 버튼을 막고, 이유가 풀리면 함께 풀린다. 이미 지워졌으면(404) 목록으로 보낸다.
+ * 상세를 연 뒤 지울 수 없게 된 것(409)은 확인창을 닫고 이유를 알린 뒤 화면을 새로 받는다 - blockedReason 을 쓰는 화면(상품 · 옵션 상품 · 뱃지)은 새 상세가 버튼을 막고, 이유가 풀리면 함께 풀린다. 이미 지워졌으면(404) 목록으로 보낸다.
+ * inUseStores 를 쓰는 화면(상품 리스트)은 버튼을 막지 않고, 누르면 확인창 대신 「쓰는 점포」 팝업을 띄운다 - api 409 LIST_IN_USE_BY_STORES 도 같은 팝업이고, 409 뒤 새 상세로 다음 누름부터 미리 막는다.
  */
-export function DeleteControl({ title, gone, blockedReason, listHref, onDelete, children }: { title: string; gone: string; blockedReason?: string; listHref: string; onDelete: () => Promise<ActionResult>; children: ReactNode }) {
+export function DeleteControl({ title, gone, blockedReason, inUseStores, listHref, onDelete, children }: { title: string; gone: string; blockedReason?: string; inUseStores?: InUseStore[]; listHref: string; onDelete: () => Promise<ActionResult>; children: ReactNode }) {
   const router = useRouter();
   const at = useBpPath();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
+  const [blocked, setBlocked] = useState<InUseBlock | null>(null);
   const [failed, setFailed] = useState("");
   const [busy, startTransition] = useTransition();
   const handleConfirm = () =>
     startTransition(async () => {
       setFailed("");
       const result = await onDelete().catch(unknownResult("삭제"));
+      const conflict = inUseConflictOf("product", "delete", result);
       if (result.ok || (result.status === 404 && isGoneMessage(result.message))) {
         setAsking(false);
         toast(result.ok ? "deleted" : gone);
         router.push(at(listHref));
       } else if (result.status === 409) {
         setAsking(false);
-        toast(result.message);
+        if (conflict) setBlocked(conflict);
+        else toast(result.message);
         router.refresh();
       } else setFailed(result.message);
     });
@@ -249,6 +264,8 @@ export function DeleteControl({ title, gone, blockedReason, listHref, onDelete, 
           variant="soft"
           disabled={!!blockedReason}
           onClick={() => {
+            const block = inUseBlockOf("product", "delete", inUseStores);
+            if (block) return setBlocked(block);
             setFailed("");
             setAsking(true);
           }}
@@ -256,6 +273,7 @@ export function DeleteControl({ title, gone, blockedReason, listHref, onDelete, 
           삭제
         </Button>
       </Blocked>
+      <InUseStoresDialog block={blocked} onClose={() => setBlocked(null)} />
       <ConfirmDialog open={asking} title={title} confirmLabel="삭제" busy={busy} onConfirm={handleConfirm} onCancel={() => setAsking(false)}>
         <div className="flex flex-col gap-[12px]">
           {failed && <FailedBand message={failed} />}

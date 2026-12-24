@@ -14,7 +14,7 @@ import { KEYWORD_MAX, keywordOf } from "@/lib/base-info-list";
 import { bff, isSessionExpired } from "@/lib/bff";
 import type { ProductChoices } from "@/lib/products";
 import { listHref, LISTS_PATH as CATEGORY_LISTS_PATH } from "../../../categories/category-model";
-import { CLOSED, isClosedOnly } from "../../product-form-model";
+import { CLOSED } from "../../product-form-model";
 import { ActiveBadge, ActiveControl, CategoryText, Chips, ClosedStores, DeleteControl, DetailHead, GrayBox, NameWithCode, Nil, ProductFrame, PromotionText, StoreChip, useBpPath, won } from "../../product-parts";
 import { ProductFinder } from "../../search-combo";
 import { addProductsToListAction, changeProductListActiveAction, deleteProductListAction, setProductInListAction, updateProductListStoresAction } from "../actions";
@@ -176,6 +176,7 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
               isActive={list.isActive}
               disabled={!can.update}
               offNote="비활성 상품 리스트의 상품은 부가서비스에 보이지 않습니다."
+              inUseStores={list.inUseStores}
               onSave={async (next) => {
                 const result = await changeActive(id, next);
                 if (result.ok) toast(`${next ? "활성" : "비활성"}으로 변경되었습니다.`);
@@ -189,7 +190,7 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
             <DeleteControl
               title="이 상품 리스트를 삭제하시겠습니까?"
               gone="이미 지워진 상품 리스트입니다."
-              blockedReason={blockedReasonOf(list)}
+              inUseStores={list.inUseStores}
               listHref={backHref}
               onDelete={() => remove(id)}
             >
@@ -370,14 +371,6 @@ function UnassignedSwitch({ value, onChange }: { value: boolean; onChange: (only
       {item("미배정만", value, true)}
     </div>
   );
-}
-
-/** 지울 수 없는 이유 - 적용한 점포가 있다(api 409 와 같은 문구). 폐점한 점포는 뺄 수 없으니 비활성으로 이끈다 */
-function blockedReasonOf({ isDeletable, stores }: ProductListView): string | undefined {
-  if (isDeletable) return undefined;
-  return isClosedOnly(stores)
-    ? `폐점한 점포 ${stores.length}개에 적용했던 리스트라 삭제할 수 없습니다. 비활성으로 바꿔 주세요.`
-    : `${stores.length}개 점포가 쓰는 리스트입니다. 적용 점포를 먼저 빼 주세요.`;
 }
 
 /**

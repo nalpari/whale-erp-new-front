@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { Badge, Button, ConfirmDialog, NoticeBand, RequiredMark, useAction, useToast } from "@/components/common";
 import { useDialog } from "@/components/base-info/parts";
+import { inUseBlockOf, inUseConflictOf, inUseOffBlockOf, InUseStoresDialog, type InUseBlock } from "@/components/base-info/in-use-stores";
+import type { InUseActions } from "@/lib/in-use-stores";
 import { useCanOpen, usePagePermission } from "@/components/site/session-gate";
 import type { CategoryListItem, CategoryTree } from "@/lib/categories";
 import { useBpPath } from "../../products/product-parts";
@@ -125,7 +127,10 @@ function ListPicker({ items, tree }: { items: CategoryListItem[]; tree: Category
 
 const FIELD_ID = "category-list-name";
 
-/** 「리스트 정보」 - 리스트명 · 상태를 [저장]으로 저장한다. 상품 리스트는 등록한 뒤 바꿀 수 없다(PL-25) */
+/**
+ * 「리스트 정보」 - 리스트명 · 상태를 [저장]으로 저장한다. 상품 리스트는 등록한 뒤 바꿀 수 없다(PL-25).
+ * 연결된 상품 리스트를 쓰는 점포(inUseStores)가 있으면 사용 → 미사용 저장 · 삭제를 확인창 대신 「쓰는 점포」 팝업으로 막는다 - api 409 LIST_IN_USE_BY_STORES 도 같은 팝업이다
+ */
 function ListInfo({ tree, saving, save, taken, onCopy, onDeleted }: { tree: CategoryTree; saving: boolean; save: SaveTree; taken: string[]; onCopy: () => void; onDeleted: () => void }) {
   const router = useRouter();
   const at = useBpPath();
@@ -136,7 +141,14 @@ function ListInfo({ tree, saving, save, taken, onCopy, onDeleted }: { tree: Cate
   const remove = useAction(deleteCategoryListAction, { overlay: false });
   const form = useNameAndUse(tree, "리스트명을 입력해 주세요.");
   const [asking, setAsking] = useState(false);
+  const [blocked, setBlocked] = useState<InUseBlock | null>(null);
   const { categoryListId, productList } = tree;
+  /** 쓰는 점포 409 면 팝업을 띄우고 true. 새 트리(inUseStores)는 서버 액션의 failAndRefresh(revalidatePath)가 함께 보내 다음 누름은 미리 막힌다 */
+  const showConflict = (action: InUseActions["category"], failure: Parameters<typeof inUseConflictOf>[2]) => {
+    const conflict = inUseConflictOf("category", action, failure);
+    if (conflict) setBlocked(conflict);
+    return conflict !== null;
+  };
 
   const handleSave = () => {
     const focus = () => document.getElementById(FIELD_ID)?.focus();
@@ -148,11 +160,14 @@ function ListInfo({ tree, saving, save, taken, onCopy, onDeleted }: { tree: Cate
       return true;
     };
     if (taken.includes(value.name)) return void failTaken();
+    // 사용 → 미사용만 막는다 - 이미 미사용인 리스트의 저장 · 사용 그대로 이름만 바꾸기는 막지 않는다
+    const block = inUseOffBlockOf("category", tree.isActive, value.isActive, tree.inUseStores);
+    if (block) return setBlocked(block);
     save({
       what: "저장",
       call: (updatedAt) => update(categoryListId, { ...value, updatedAt }),
       onOk: () => toast(`「${value.name}」를 저장했습니다.`),
-      onFail: (failure) => failure.message === NAME_TAKEN && failTaken(),
+      onFail: (failure) => showConflict("off", failure) || (failure.message === NAME_TAKEN && failTaken()),
     });
   };
   const handleDelete = () =>
@@ -165,9 +180,9 @@ function ListInfo({ tree, saving, save, taken, onCopy, onDeleted }: { tree: Cate
         toast(`「${tree.name}」를 삭제했습니다.`);
         router.replace(at(LISTS_PATH));
       },
-      onFail: () => {
+      onFail: (failure) => {
         setAsking(false);
-        return false;
+        return showConflict("delete", failure);
       },
     });
 
@@ -181,7 +196,15 @@ function ListInfo({ tree, saving, save, taken, onCopy, onDeleted }: { tree: Cate
           </Button>
         )}
         {can.delete && (
-          <Button variant="soft" disabled={saving} onClick={() => setAsking(true)}>
+          <Button
+            variant="soft"
+            disabled={saving}
+            onClick={() => {
+              const block = inUseBlockOf("category", "delete", tree.inUseStores);
+              if (block) setBlocked(block);
+              else setAsking(true);
+            }}
+          >
             리스트 삭제
           </Button>
         )}
@@ -212,6 +235,7 @@ function ListInfo({ tree, saving, save, taken, onCopy, onDeleted }: { tree: Cate
         분류 {nodesOf(tree).length.toLocaleString("ko-KR")}개와 배정된 상품 {assignedProductIds(tree).size.toLocaleString("ko-KR")}개의 배정이 함께 지워집니다.
         <Sub>상품 자체는 지워지지 않습니다. 삭제하면 복구할 수 없습니다.</Sub>
       </ConfirmDialog>
+      <InUseStoresDialog block={blocked} onClose={() => setBlocked(null)} />
     </section>
   );
 }
