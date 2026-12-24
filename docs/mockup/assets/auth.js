@@ -944,6 +944,8 @@
       if (!f) close();
     });
     if (clear) clear.addEventListener("click", function () { picked = []; draw(); q.focus(); });
+    /* 화면이 점포를 다시 넣는다 - box.dispatchEvent(new CustomEvent("spick:add", { detail: [코드…] })). 저장이 막혀 뺀 점포를 되돌릴 때(상품 리스트 적용 점포, 2026-12-24) */
+    box.addEventListener("spick:add", function (e) { (e.detail || []).forEach(function (c) { if (byCode(c) && picked.indexOf(c) < 0) picked.push(c); }); draw(); });
     /* 검색 필터는 [일괄검색]이 묶음 밖 「점포」 라벨 줄에 있어 같은 .field 에서도 찾는다 */
     var field = box.closest(".field");
     var bulkBtn = box.querySelector("[data-spick-bulk]") || (field && field.querySelector("[data-spick-bulk]"));
