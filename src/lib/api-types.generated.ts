@@ -5770,7 +5770,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 상세. 가리지 않는다 — 연 관리자와 시각을 customer_view_logs 에 남기고, 남기지 못하면 상세도 주지 않는다. */
+        /** 상세. 가리지 않는다 — 연 관리자와 시각을 customer_view_logs 에 기록하고, 기록하지 못하면 상세도 주지 않는다. */
         get: operations["CustomersController_detail"];
         put?: never;
         post?: never;
@@ -34918,7 +34918,7 @@ export interface operations {
                 status?: "ACTIVE" | "WITHDRAWN";
                 /**
                  * @description 검색 기준. 검색어와 함께 줘야 검색한다 — 하나만 주면 검색하지 않는다. 회원코드는 일치, 이름 · 이메일 · 휴대폰번호는
-                 *     포함(휴대폰번호는 숫자만 견준다). 이름 · 이메일 · 휴대폰번호는 이용중 회원에서만 찾는다(탈퇴 회원은 지워졌다).
+                 *     포함(휴대폰번호는 숫자만 견준다). 이름 · 이메일 · 휴대폰번호는 이용중 회원에서만 찾는다(탈퇴 회원의 개인정보는 삭제됐다).
                  */
                 searchType?: "CODE" | "NAME" | "EMAIL" | "PHONE";
                 /** @description 검색어. 대소문자 구분 없음. */
