@@ -30,7 +30,7 @@
 
 ## API 계약 (api 작업이 만들고 front 작업이 쓴다)
 
-모든 경로는 `X-Bp-Code-Id` 탭 BP 규칙, `:storeId` 는 `parseRouteId`. 응답 DTO 이름은 이대로 둔다(front 가 생성 타입 이름으로 쓴다).
+모든 경로는 `X-Bp-Code-Id` 탭 BP 규칙, `:storeId` 는 `parseRouteId`. 응답 DTO 이름은 이대로 유지한다(front 가 생성 타입 이름으로 쓴다).
 
 | 메서드 · 경로 | 권한 | 요청 | 응답 |
 |---|---|---|---|

@@ -123,7 +123,7 @@ ul.chk li::before{content:"";position:absolute;left:0;top:9px;width:16px;height:
 </div></section>
 
 <section class="sec band" id="api-design"><div class="wrap">
-  <h2>api 설계: 한 컨트롤러, 점포 id 를 경로에 둔다</h2>
+  <h2>api 설계: 한 컨트롤러, 점포 id 를 경로에 넣는다</h2>
   <p>모두 <code>X-Bp-Code-Id</code> 탭 BP 규칙(<code>baseInfoBpId</code>)을 따르고, 점포는 <code>canManageStore</code> 로 본다. 본사 점포는 404. 쓰기는 모두 <code>baseInfoWrite('products')</code> 안에서, 화면이 받은 <code>updatedAt</code>(<code>store_master_data_settings.updated_at</code>)으로 충돌을 409 로 막는다 — 이 표가 점포 적용 한 벌의 버전이다.</p>
   <div class="tbl"><table class="stack">
     <thead><tr><th>메서드 · 경로</th><th>권한</th><th>하는 일</th></tr></thead>
@@ -140,7 +140,7 @@ ul.chk li::before{content:"";position:absolute;left:0;top:9px;width:16px;height:
   </table></div>
 
   <h3>노출 판정을 하나로 — <code>src/base-info/store-visibility.ts</code></h3>
-  <p>DB 를 읽지 않는 순수 함수로 둔다. 점포 상품 관리는 채널 다섯 · 이유를, 픽업은 <code>PICK_UP_ORDER</code> 하나의 <code>isVisible</code> 을 쓴다.</p>
+  <p>DB 를 읽지 않는 순수 함수로 만든다. 점포 상품 관리는 채널 다섯 · 이유를, 픽업은 <code>PICK_UP_ORDER</code> 하나의 <code>isVisible</code> 을 쓴다.</p>
   <button class="copy" type="button" data-copy="vis">Copy</button>
 <pre id="vis"><code>export type HiddenReason =
   | 'PRODUCT_INACTIVE'      // 상품 비활성(PL-13)
