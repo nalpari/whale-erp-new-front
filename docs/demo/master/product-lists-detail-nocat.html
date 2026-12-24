@@ -277,12 +277,17 @@
   const box = document.querySelector("#l-stores [data-spick]");
   const list = box.querySelector("[data-spick-list]");
   const saved = {};
+  // 저장 전 순서 - 다시 넣은 점포를 앱 restoreBlocked 와 같이 이 순서로 놓고, 저장 전에 없던 점포(새로 선택)는 그 앞에 유지한다
+  const order = [...list.querySelectorAll("[data-code]")].map((li) => li.dataset.code);
   (window.PL_SELLING || []).forEach((c) => { const li = list.querySelector('[data-code="' + c + '"]'); if (li) saved[c] = li.outerHTML; });
   document.querySelector("[data-store-save]").addEventListener("click", () => {
     const has = (c) => !!list.querySelector('[data-code="' + c + '"]');
     const back = Object.keys(saved).filter((c) => !has(c));
     if (!back.length) { window.erpToast ? window.erpToast("저장되었습니다.") : null; return; }
     back.forEach((c) => list.insertAdjacentHTML("beforeend", saved[c]));
+    const chips = [...list.querySelectorAll("[data-code]")];
+    const at = (c) => chips.find((li) => li.dataset.code === c);
+    [...chips.filter((li) => !order.includes(li.dataset.code)), ...order.map(at).filter(Boolean)].forEach((li) => list.appendChild(li));
     const n = list.querySelectorAll("[data-code]").length;
     const count = box.querySelector("[data-spick-count]");
     count.textContent = n + count.textContent.replace(/^\d+/, "");

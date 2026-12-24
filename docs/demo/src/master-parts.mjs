@@ -222,7 +222,7 @@ export const optionUses = (optCode) => {
 // 앱 components/base-info/in-use-stores.tsx 의 InUseStoresDialog 와 같은 모양 - 확인창 폭 600 · [확인] 하나 · 문구(api 409 와 같다) · 「쓰는 점포 N곳」 · 점포 표(최대 280px, 열 이름 줄 고정).
 // subject: product · category · price, action: off(상품 리스트 비활성 · 카테고리 리스트 미사용) · delete. names: 쓰는 점포 이름(폐점 제외) - 표는 점포명 가나다순
 const IN_USE_SUBJECT = { product: "상품 리스트", category: "카테고리 리스트", price: "가격 리스트" };
-const IN_USE_NEXT = { product: "적용 점포를 먼저 빼 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
+const IN_USE_NEXT = { product: "적용 점포를 먼저 빼 주세요. 판매 중인 점포는 점포의 상품 리스트 선택부터 바꿔 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요. 판매 중인 점포는 점포의 상품 리스트 선택부터 바꿔 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
 const IN_USE_OFF = { product: "비활성", category: "미사용", price: "비활성" };
 // action: off · delete · remove(상품 리스트 적용 점포 빼기 - 판매 중인 점포, 2026-12-24 앱 in-use-stores.ts 와 같은 문구)
 export const inUseTitle = (subject, action) => (action === "remove" ? "적용 점포 빼기 불가" : `${IN_USE_SUBJECT[subject]} ${action === "delete" ? "삭제" : `${IN_USE_OFF[subject]} 변경`} 불가`);
