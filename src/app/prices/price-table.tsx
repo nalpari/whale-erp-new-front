@@ -143,8 +143,8 @@ export function PriceTable({
     ...(editable
       ? [
           {
-            header: "선택",
-            srHeader: "보이는 상품 모두 선택",
+            // 열 이름 자리는 비우고 머리 칸 체크 상자(아래 표 감싸기)가 대신 선다 - 공통 표의 열 이름은 글자뿐이다
+            header: "",
             width: "w-[52px]",
             cell: (r: PriceRow) => (
               <Checkbox
@@ -220,16 +220,16 @@ export function PriceTable({
       ? [
           {
             header: "부가서비스별 가격",
-            width: "w-[260px]",
+            width: "w-[300px]",
             align: "left",
             cell: (r: PriceRow) => {
               const cells = cellsOf(r, edits);
               const chips = serviceColumns.filter((s) => cells.services[s.code] !== undefined);
               if (!chips.length) return null;
               return (
-                <span className="flex min-w-0 flex-wrap gap-[4px] text-[12px]">
+                <span className="flex min-w-0 flex-wrap gap-[6px] text-[14px] font-medium text-erp-sub">
                   {chips.map((s) => (
-                    <span key={s.code} className={`rounded-[2px] border px-[4px] ${detail && cells.services[s.code] !== r.services[s.code] ? "border-erp-on bg-erp-on-bg" : "border-erp-thead-line bg-erp-thead-bg"}`}>
+                    <span key={s.code} className={`rounded-[2px] border px-[6px] py-px whitespace-nowrap ${detail && cells.services[s.code] !== r.services[s.code] ? "border-erp-on bg-erp-on-bg" : "border-erp-thead-line bg-erp-thead-bg"}`}>
                       {s.label} {cells.services[s.code] === 0 ? "무료" : amountText(cells.services[s.code])}
                     </span>
                   ))}
@@ -379,19 +379,31 @@ export function PriceTable({
         </div>
       )}
 
-      {editable && visible.length > 0 && (
-        <div className="-mb-[6px]">
-          <Checkbox label="보이는 상품 모두 선택" checked={allVisibleChecked} indeterminate={!allVisibleChecked && someVisibleChecked} onChange={(e) => toggleVisible(e.target.checked)} />
-        </div>
-      )}
-
-      <DataTable
-        columns={columns}
-        rows={visible}
-        rowKey={(r) => r.productId}
-        empty={rows.length ? "조건에 맞는 상품이 없습니다." : "상품 리스트에 담긴 상품이 없습니다."}
-        minWidth={expanded ? "min-w-[1240px]" : undefined}
-      />
+      <div className="relative">
+        {/* 보이는 상품 모두 선택 - 선택 열 머리 칸 위에 겹쳐 둔다(목업 · 데모와 같은 자리).
+            일부만 선택이면 중간 표시이고 누르면 모두 선택한다. 보이는 상품이 없으면 막는다(2026-12-23 사용자 지정, 전엔 표 위 줄).
+            가로는 줄 체크 상자와 같은 시작선 - 줄 칸은 왼쪽 여백 10px 에서 시작하고(가운데가 아니다) 열 폭도 표 폭에 따라 늘어난다. 0.5px 은 겹친 표 테두리 반 칸.
+            탭 순서 · 화면 낭독 순서가 표보다 먼저이게 표 앞에 두고 z-[1] 로 표 위에 그린다 */}
+        {editable && (
+          <span className="absolute top-0 left-[0.5px] z-[1] flex h-[42px] items-center pl-[10px]">
+            <Checkbox
+              label=""
+              aria-label="보이는 상품 모두 선택"
+              checked={allVisibleChecked}
+              indeterminate={!allVisibleChecked && someVisibleChecked}
+              disabled={visible.length === 0}
+              onChange={(e) => toggleVisible(e.target.checked)}
+            />
+          </span>
+        )}
+        <DataTable
+          columns={columns}
+          rows={visible}
+          rowKey={(r) => r.productId}
+          empty={rows.length ? "조건에 맞는 상품이 없습니다." : "상품 리스트에 담긴 상품이 없습니다."}
+          minWidth={expanded ? "min-w-[1240px]" : undefined}
+        />
+      </div>
     </section>
   );
 }

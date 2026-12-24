@@ -140,6 +140,8 @@ window.PriceGrid = (() => {
   const FIELD = ${JSON.stringify(ui.FIELD)};
   const CHECK = ${JSON.stringify(ui.checkbox(A, "", false, { "data-slot": true }))};
   const TAG = ${JSON.stringify(tag("@"))};
+  // 부가서비스별 가격 꼬리표 - 14px 500 · 좌우 6px(2026-12-23 사용자 지정, 전엔 앱이 12px 이라 눈에 잘 띄지 않았다)
+  const SVC_TAG = TAG.replace("px-[4px]", "px-[6px]");
   const won = (n) => Number(n).toLocaleString("ko-KR");
   const num = (v) => { const d = String(v == null ? "" : v).replace(/\\D/g, ""); return d === "" ? null : +d; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -204,7 +206,7 @@ window.PriceGrid = (() => {
     };
     function head() {
       // 열 폭 — 상품 열이 남는 폭을 갖는다(체크 · 상품 · 표준가격(기준가격) · 적용 가격 · 비고 · 부가서비스 · 최종수정)
-      const cols = [...(ro ? [] : ["w-[52px]"]), "", "w-[110px]", "w-[150px]", "w-[150px]", ...(!promo ? [] : st.open ? SVC.map(() => "w-[124px]") : ["w-[260px]"]), ...(opt.showUpd ? ["w-[200px]"] : [])];
+      const cols = [...(ro ? [] : ["w-[52px]"]), "", "w-[110px]", "w-[150px]", "w-[150px]", ...(!promo ? [] : st.open ? SVC.map(() => "w-[124px]") : ["w-[300px]"]), ...(opt.showUpd ? ["w-[200px]"] : [])];
       $("[data-pg-cols]").innerHTML = cols.map((c) => (c ? '<col class="' + c + '">' : "<col>")).join("");
       const th = (t, right) => '<th scope="col" class="px-[10px] font-medium text-erp-thead-text' + (right ? " pr-[18px] text-right" : "") + '">' + t + "</th>";
       $("[data-pg-head]").innerHTML = '<tr class="h-[42px] border-y border-erp-thead-line bg-erp-thead-bg">' +
@@ -225,7 +227,7 @@ window.PriceGrid = (() => {
           '<td class="px-[10px]">' + input(r, "base") + "</td>" +
           '<td data-eff class="px-[10px] leading-[1.4]">' + eff(r) + "</td>" +
           (!promo ? "" : st.open ? SVC.map((s) => '<td class="px-[10px]">' + input(r, s) + "</td>").join("")
-            : '<td class="px-[10px]">' + (set.length ? '<span class="flex flex-wrap gap-[4px]">' + set.map((s) => TAG.replace("@", s + " " + (r.svc[s] === 0 ? "무료" : won(r.svc[s])))).join("") + "</span>" : "") + "</td>") + // 비면 빈 칸(2026-12-10 회의 — 전엔 「적용 가격과 같음」)
+            : '<td class="px-[10px]">' + (set.length ? '<span class="flex flex-wrap gap-[6px]">' + set.map((s) => SVC_TAG.replace("@", s + " " + (r.svc[s] === 0 ? "무료" : won(r.svc[s])))).join("") + "</span>" : "") + "</td>") + // 비면 빈 칸(2026-12-10 회의 — 전엔 「적용 가격과 같음」)
           (opt.showUpd ? '<td class="truncate px-[10px] text-center text-erp-label">' + (r.upd || '<span class="text-erp-muted">-</span>') + "</td>" : "") + "</tr>";
       }).join("");
       $("[data-pg-empty]").hidden = vs.length > 0;
