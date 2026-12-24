@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>상품 상세 · 세트 상품 · Whale ERP 데모</title>
-<link rel="stylesheet" href="../assets/erp.css?v=e44a9147">
-<script src="../assets/erp.js?v=e44a9147" defer></script>
+<link rel="stylesheet" href="../assets/erp.css?v=42f4a827">
+<script src="../assets/erp.js?v=42f4a827" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=REM:wght@800&display=swap">
 </head>
 <body>
@@ -31,7 +31,9 @@
   sw.addEventListener("click", (e) => {
     const want = sw.checked;
     e.preventDefault();
-    document.getElementById(want ? "status-on" : "status-off").showModal();
+    // 끄기를 막는 창(data-off-block - 상품 리스트의 「쓰는 점포」 팝업, 2026-12-22 사용자 지정)이 있으면 확인창 대신 그 창을 연다
+    const block = !want && sw.dataset.offBlock;
+    document.getElementById(block || (want ? "status-on" : "status-off")).showModal();
   });
   document.addEventListener("click", (e) => {
     const y = e.target.closest("[data-status-yes]");

@@ -19,6 +19,9 @@ export default async function ProductListDetailPage({ params, searchParams }: Pa
         <NoticeBand title={list.denied} />
       </ProductFrame>
     );
-  const [priceListTypes, promotionStatuses] = await Promise.all([getEnum("PriceListType"), getEnum("PromotionStatus")]);
-  return <ProductListDetailView list={list} enums={{ priceListTypes, promotionStatuses }} backHref={backHrefOf(search.back, LISTS_PATH)} />;
+  const [priceListTypes, promotionStatuses, productTypes] = await Promise.all([getEnum("PriceListType"), getEnum("PromotionStatus"), getEnum("ProductType")]);
+  // 담은 상품 전부(products, deprecated)는 화면에 넘기지 않는다 - 수천 개면 화면을 받을 때마다 통째로 실려 간다. 화면은 쪽 조회로 받는다
+  const { products, ...view } = list;
+  void products;
+  return <ProductListDetailView list={view} enums={{ priceListTypes, promotionStatuses, productTypes }} backHref={backHrefOf(search.back, LISTS_PATH)} />;
 }

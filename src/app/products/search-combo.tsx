@@ -133,22 +133,23 @@ export function SearchCombo({
 
 type Found = { search: string; items: ProductItem[]; total: number; failed: boolean };
 
-/** 상품 찾기 - 글자를 멈추고 250ms 뒤에 한 쪽(50개)을 받는다. extra 는 더할 api 조건(상품 유형 등) */
-function useProductSearch(keyword: string, extra: string) {
+/** 상품 찾기 - 글자를 멈추고 250ms 뒤에 한 쪽(50개)을 받는다. extra 는 더할 api 조건(상품 유형 등). refreshKey 가 바뀌면 같은 조건이어도 다시 받는다(상품 리스트에 넣은 뒤 「추가됨」) */
+function useProductSearch(keyword: string, extra: string, refreshKey = "") {
   const [found, setFound] = useState<Found | null>(null);
   const search = new URLSearchParams(`${extra}&page=1&pageSize=50`);
   const word = keywordOf(keyword);
   if (word) search.set("keyword", word);
-  const key = search.toString();
+  const query = search.toString();
+  const key = `${query}#${refreshKey}`;
   useEffect(() => {
     let alive = true;
     const timer = setTimeout(() => {
-      bff<ProductPage>(`/products?${key}`).then(
+      bff<ProductPage>(`/products?${query}`).then(
         (page) => alive && setFound({ search: key, items: page.items, total: page.total, failed: false }),
         (error: unknown) => {
           // 만료는 bff 가 「로그인 만료」 팝업을 띄웠다
           if (!alive || isSessionExpired(error)) return;
-          console.error("상품 찾기 실패", key, error);
+          console.error("상품 찾기 실패", query, error);
           setFound({ search: key, items: [], total: 0, failed: true });
         },
       );
@@ -157,7 +158,7 @@ function useProductSearch(keyword: string, extra: string) {
       alive = false;
       clearTimeout(timer);
     };
-  }, [key]);
+  }, [key, query]);
   return { items: found?.items ?? [], total: found?.total ?? 0, loading: found?.search !== key, failed: !!found?.failed && found.search === key };
 }
 
@@ -166,6 +167,8 @@ export function ProductFinder({
   id,
   label,
   onlySingle,
+  productListId,
+  refreshKey,
   asideOf,
   isDisabled,
   onPick,
@@ -174,6 +177,10 @@ export function ProductFinder({
   id?: string;
   label: string;
   onlySingle?: boolean;
+  /** 주면 줄마다 그 상품 리스트에 포함됐는지(isInProductList)를 받는다 */
+  productListId?: number;
+  /** 바뀌면 같은 검색어여도 다시 받는다 */
+  refreshKey?: string;
   asideOf: (product: ProductItem) => ReactNode;
   isDisabled?: (product: ProductItem) => boolean;
   onPick: (product: ProductItem) => void;
@@ -183,7 +190,10 @@ export function ProductFinder({
   "aria-describedby"?: string;
 }) {
   const [keyword, setKeyword] = useState("");
-  const { items, total, loading, failed } = useProductSearch(keyword, onlySingle ? "productType=SINGLE" : "");
+  const extra = new URLSearchParams();
+  if (onlySingle) extra.set("productType", "SINGLE");
+  if (productListId !== undefined) extra.set("productListId", String(productListId));
+  const { items, total, loading, failed } = useProductSearch(keyword, extra.toString(), refreshKey);
   return (
     <SearchCombo
       {...field}

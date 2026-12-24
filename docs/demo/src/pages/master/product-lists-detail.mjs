@@ -1,31 +1,58 @@
 // 상품 정보 관리 · 상품 리스트 상세. 목업 docs/mockup/master/product-lists-detail.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
 // 틀은 DESIGN.md 「상세 화면 틀」 — 이름 줄(이름 · 상태 스위치 · 최종수정 + [삭제] [목록]) → 요약 띠 → 두 단.
-// 왼쪽은 담은 상품(표 위 찾기 칸에서 바로 넣기 · 줄마다 [빼기] · 미배정만 보기)과 적용 점포, 오른쪽은 카테고리 리스트 · 가격 리스트 확인 상자.
+// 적용 점포는 오른쪽 가격 리스트 아래다(2026-12-22 사용자 지정 - 전엔 담은 상품 아래).
+// 왼쪽은 담은 상품(찾기 칸에서 바로 추가 · [전체검색] 팝업에서 체크해 일괄 추가 · 줄마다 [빼기] · 미배정만 보기)과 적용 점포, 오른쪽은 카테고리 리스트 · 가격 리스트 확인 상자.
+// 담은 상품은 보는 영역을 10줄 높이로 고정하고 쪽 이동(10개씩)과 담은 상품 안 찾기를 둔다 - 상품이 수천 개여도 화면이 늘어나지 않게(2026-12-22 사용자 지정).
 // render 의 sample: base(여름 메뉴 — 카테고리 리스트 있음) · nocat(가을 메뉴(준비) — 카테고리 리스트 · 가격 리스트 · 점포 없음, product-lists-detail-nocat.mjs)
-//   · none(여름 메뉴를 미배정만 보기로 연 것 — 카테고리 화면 「모두 보기」가 여기로 온다, product-lists-detail-none.mjs).
+//   · none(여름 메뉴를 미배정만 보기로 연 것 — 카테고리 화면 「모두 보기」가 여기로 온다, product-lists-detail-none.mjs)
+//   · many(통합 메뉴 — 담은 상품 64개로 쪽 이동을 보는 견본, product-lists-detail-many.mjs).
+// open: inuse-del(여름 메뉴의 [삭제]를 눌러 「쓰는 점포」 팝업이 열린 상태, product-lists-detail-inuse.mjs).
 // 근거: PL-16 ~ 18(담은 상품 넣기 · 빼기) · PL-19(점포에 매핑된 리스트는 삭제 불가, 쟁점 8) · PL-25(카테고리 리스트는 상품 리스트와 1:1) · PL-3 · PL-17(폐점 점포는 조회만).
+// 2026-12-22 사용자 지정: 쓰는 점포(적용 점포 중 폐점이 아닌 점포)가 있으면 활성 → 비활성 · [삭제]를 확인창 대신 「쓰는 점포」 팝업으로 막는다(master-parts inUseDialog).
+//   [삭제]는 늘 누를 수 있고(막힌 버튼 없음), 폐점 점포만 적용된 리스트는 삭제할 수 있다. 켜기는 막지 않는다.
 import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import * as c from "../../config-parts.mjs";
 import { erpHeader } from "../../site.mjs";
-import { blocked, noticeBand } from "../../store-parts.mjs";
-import { PRICE_LISTS, PRODUCTS, activeBadge, hint, href, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
+import { noticeBand } from "../../store-parts.mjs";
+import { PRICE_LISTS, PRODUCTS, activeBadge, hint, href, inUseDialog, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
 import * as m from "../../master-product-parts.mjs";
+
+// 일괄 추가 · 쪽 이동을 보려고 이 화면에서만 단위 상품을 더 둔다(공용 PRODUCTS 10개 + 아래 84개). 줄 모양은 PRODUCTS 와 같다
+const DRINKS = ["에스프레소", "카페모카", "카라멜 마키아토", "플랫화이트", "아인슈페너", "돌체라떼", "토피넛 라떼", "말차라떼", "고구마라떼", "초코라떼", "얼그레이 밀크티", "자몽 에이드", "레몬 에이드", "청포도 에이드", "복숭아 아이스티", "유자차", "캐모마일 티", "페퍼민트 티", "딸기 스무디", "망고 스무디", "요거트 스무디", "바닐라 쉐이크", "콜드브루 라떼", "디카페인 아메리카노", "오트 라떼", "헤이즐넛 라떼"];
+const BAKERY = ["소금빵", "버터 크루아상", "통단팥빵", "글레이즈드 도넛", "뉴욕 치즈케이크", "초코 브라우니", "블루베리 머핀", "스콘", "에그 타르트", "마들렌", "휘낭시에", "바게트 샌드위치", "햄치즈 샌드위치", "클럽 샌드위치", "베이글", "크림치즈 베이글", "티라미수", "당근 케이크", "레드벨벳 케이크", "마카롱 3구", "초코칩 쿠키", "시나몬 롤", "프레첼", "치아바타"];
+const SETS = ["모닝 세트(아메리카노 + 베이글)", "브런치 세트(라떼 + 샌드위치)", "디저트 세트(아메리카노 + 케이크)", "커플 세트(음료 2 + 케이크)", "픽업 세트(아메리카노 4잔)", "베이커리 박스 6구", "오후의 티 세트", "패밀리 세트"];
+const EXTRA = [
+  ...DRINKS.flatMap((n, i) => [[n + "(R)", "SINGLE", 3800 + (i % 6) * 300, i % 4 ? "커피 › 에스프레소" : "논커피 › 라떼"], [n + "(L)", "SINGLE", 4300 + (i % 6) * 300, i % 4 ? "커피 › 에스프레소" : "논커피 › 라떼"]]),
+  ...BAKERY.map((n, i) => [n, "SINGLE", 2800 + (i % 8) * 400, "베이커리"]),
+  ...SETS.map((n, i) => [n, "SET", 8900 + i * 1000, ""]),
+].map(([name, type, price, cat], i) => [`PD${String(101 + i).padStart(6, "0")}`, name, type, price, i % 9 !== 8, cat, 0, "2026-12-01", type === "SET" ? "set" : "act"]);
+const CATALOG = [...PRODUCTS, ...EXTRA];
+const PAGE = 10;
 
 // 담은 상품: [상품 코드, 이 리스트의 카테고리 리스트에서 배정된 카테고리(비면 미배정)]
 // 가격 리스트: [가격 리스트 id, 고른 점포]
+// inUse: 쓰는 점포(적용 점포 중 폐점이 아닌 점포) - 있으면 비활성 전환 · 삭제를 막는다(2026-12-22 사용자 지정)
 const SAMPLES = {
   base: {
     key: "summer", name: "여름 메뉴", on: true, updated: "2026-11-12 16:08 · 정하윤", catList: "여름 카테고리",
     items: [["PD000001", "아이스 커피 › 아메리카노"], ["PD000002", "라떼 › 카페라떼"], ["PD000004", "아이스 커피 › 콜드브루"], ["PD000005", ""], ["PD000003", ""]],
     prices: [["yeok", "을지로점 · 연남점 · 해운대점"], ["sangkwon", ""], ["yearend", ""], ["aug", ""]],
     picked: [["모리커피 을지로점", "ST000005", "가맹점포"], ["모리커피 연남점", "ST000006", "가맹점포"], ["모리커피 청담점", "ST000007", "가맹점포"]],
-    closed: "모리커피 해운대점", stores: 4,
+    closed: "모리커피 해운대점", stores: 4, inUse: ["모리커피 을지로점", "모리커피 연남점", "모리커피 청담점"],
   },
   nocat: {
     key: "fall", name: "가을 메뉴(준비)", on: false, updated: "2026-11-17 16:20 · 정하윤", catList: "",
     items: [["PD000001", ""], ["PD000002", ""], ["PD000010", ""]],
-    prices: [], picked: [], closed: "", stores: 0,
+    prices: [], picked: [], closed: "", stores: 0, inUse: [],
+  },
+  // 통합 메뉴 — 담은 상품 64개(7개마다 하나는 카테고리 미배정)
+  many: {
+    key: "all", name: "통합 메뉴", on: true, updated: "2026-12-22 10:12 · 정하윤", catList: "통합 카테고리",
+    items: EXTRA.slice(0, 64).map((p, i) => [p[0], i % 7 === 6 ? "" : p[5] || "세트 메뉴"]),
+    prices: [["gibon", ""], ["win", ""]],
+    picked: [["모리커피 서초점", "ST000001", "직영점포"], ["모리커피 성수점", "ST000002", "직영점포"]],
+    closed: "", stores: 2, inUse: ["모리커피 서초점", "모리커피 성수점"],
   },
 };
 // 적용 점포 후보 — 모든 점포가 상품 리스트를 고를 수 있다(2026-12-11 사용자 결정 - 상품 방식을 없애 「단위 상품 방식」 흐림을 풀었다). 폐점 점포는 후보에 없다(이미 적용된 것만 조회)
@@ -37,18 +64,19 @@ const STORE_POOL = [
   ["모리커피 청담점", "ST000007", "가맹점포"],
 ];
 
-export const render = ({ A, R }, { sample = "base" } = {}) => {
+export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
   const onlyNone = sample === "none";
   const d = SAMPLES[onlyNone ? "base" : sample];
   const deleteId = x.dialogId();
   const has = new Map(d.items);
   const miss = d.catList ? d.items.filter(([, cat]) => !cat).length : 0;
 
-  // ── 이름 줄 — 점포에 매핑된 리스트는 삭제를 막는다(PL-19) ──
-  const del = d.stores
-    ? blocked("삭제", `${d.stores}개 점포가 쓰는 리스트입니다. 적용 점포를 먼저 빼 주세요.`)
-    : x.dialogTrigger("삭제", deleteId, "soft");
-  const head = m.detailHead(d.name, [m.statusControl("상품 리스트 상태", d.on), `<span>최종수정 <span class="text-erp-ink">${d.updated}</span></span>`], del + ui.button("목록", { href: href(R, "product-lists.html") }));
+  // ── 이름 줄 — 쓰는 점포가 있으면 [삭제]는 확인창 대신 「쓰는 점포」 팝업을 연다(PL-19, 2026-12-22 사용자 지정) ──
+  const inUse = d.inUse.length > 0;
+  const del = x.dialogTrigger("삭제", inUse ? "pl-inuse-del" : deleteId, "soft");
+  // 끄기도 쓰는 점포가 있으면 팝업 - STATUS_SCRIPT 가 data-off-block 의 창을 연다
+  const sw = m.statusControl("상품 리스트 상태", d.on).replace("data-status-sw", inUse ? 'data-status-sw data-off-block="pl-inuse-off"' : "data-status-sw");
+  const head = m.detailHead(d.name, [sw, `<span>최종수정 <span class="text-erp-ink">${d.updated}</span></span>`], del + ui.button("목록", { href: href(R, "product-lists.html") }));
   const offBand = `<div data-off-band${d.on ? " hidden" : ""}>${noticeBand("info", "비활성 상품 리스트의 상품은 부가서비스에 보이지 않습니다.")}</div>`;
 
   // ── 요약 띠 — 담은 상품 · 미배정 수는 넣기 · 빼기에 따라 바뀐다(ITEMS_SCRIPT) ──
@@ -69,7 +97,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
     { header: "상태", width: "w-[80px]" },
     { header: "", width: "w-[70px]" },
   ];
-  const order = [...d.items.map(([code]) => PRODUCTS.find((p) => p[0] === code)), ...PRODUCTS.filter((p) => !has.has(p[0]))];
+  const order = [...d.items.map(([code]) => CATALOG.find((p) => p[0] === code)), ...CATALOG.filter((p) => !has.has(p[0]))];
   const rows = order
     .map(([code, name, , price, on, , , , s]) => {
       const inList = has.has(code);
@@ -78,13 +106,17 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
       const cells = [nameWithCode(name, code, productHref(R, s)), d.catList ? (cat || unassignedBadge()) : nil, won(price), activeBadge(on), ui.rowButton("빼기", { "data-rm": code, "data-name": name })];
       return ui
         .tableRow(cols, cells)
-        .replace("<tr ", `<tr data-item="${code}" data-name="${name}"${inList ? " data-in" : ""}${unassigned ? " data-unassigned" : ""}${!inList || (onlyNone && !unassigned) ? " hidden" : ""} `);
+        .replace("<tr ", `<tr data-item="${code}" data-name="${name}"${inList ? " data-in" : ""}${unassigned ? " data-unassigned" : ""} hidden `);
     })
     .join("");
   const visible = d.items.filter(([, cat]) => !onlyNone || (d.catList && !cat)).length;
-  const table = m
+  // 보는 영역은 열 이름 줄 42 + 10줄(46 × 10)로 고정한다 - 줄이 적은 쪽도 틀 높이가 같다(DESIGN.md 「줄이 있어도 표 틀이 … 채운다」)
+  const table = `<div class="h-[503px] overflow-hidden border border-erp-thead-line">${m
     .plainTable(cols, [], "")
-    .replace(/<tbody class="text-erp-ink">[\s\S]*<\/tbody>/, `<tbody class="text-erp-ink" data-items>${rows}<tr data-items-empty${visible ? " hidden" : ""} class="h-[92px] border-b border-erp-thead-line"><td colspan="5" class="text-center text-erp-muted">${d.items.length ? "조건에 맞는 상품이 없습니다." : "담은 상품이 없습니다."}</td></tr></tbody>`);
+    .replace("border-x border-erp-thead-line ", "")
+    .replace(/<tbody class="text-erp-ink">[\s\S]*<\/tbody>/, `<tbody class="text-erp-ink" data-items>${rows}<tr data-items-empty${visible ? " hidden" : ""} class="h-[92px] border-b border-erp-thead-line"><td colspan="5" class="text-center text-erp-muted">${d.items.length ? "조건에 맞는 상품이 없습니다." : "담은 상품이 없습니다."}</td></tr></tbody>`)}</div>`;
+  // 쪽 이동 - 공통 모양을 쓰되 이름을 바꿔 erp.js 의 번호 강조(nav[aria-label="페이지"])가 붙지 않게 한다. 번호는 스크립트가 다시 그린다
+  const pager = (label) => ui.pagination(A, 1, 1).replace('aria-label="페이지"', `aria-label="${label}" data-pager`);
   // 미배정만 보기 — 카테고리 리스트가 있을 때만(없으면 모두 미배정이라 가를 것이 없다)
   const segBtn = (label, v, on) =>
     `<button type="button" data-only="${v}" aria-pressed="${on}" class="h-[26px] px-[10px] text-[13px] font-medium text-erp-label transition-colors duration-150 ease-out hover:text-erp-ink aria-pressed:bg-erp-subtle aria-pressed:font-semibold aria-pressed:text-erp-ink">${label}</button>`;
@@ -93,13 +125,43 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
     : "";
   // 상품 넣기 — 찾기 칸에서 바로 고른다. 이미 담은 상품은 흐리게 보이고 고를 수 없다.
   // 칸을 label 로 감싼다 — erp.js 목록 거르기가 이 영역을 폼으로 보고 적용 점포 찾기 칸으로 담은 상품 표를 거르지 않게
-  const finder = `<div class="relative w-[480px] max-w-full" data-add-ac><label class="block">${ui.textField({ role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": "add-ac-list", "aria-label": "상품 넣기", placeholder: "상품명 또는 상품 코드로 넣기", autocomplete: "off" })}</label><div id="add-ac-list" role="listbox" aria-label="넣을 수 있는 단위 상품" hidden class="absolute top-[calc(100%+4px)] right-0 left-0 z-20 max-h-[288px] overflow-y-auto overscroll-contain rounded-[2px] border border-[#ebebeb] bg-white p-[6px] shadow-[0_2px_6px_rgba(40,47,55,0.08)]"></div></div>`;
+  const finder = `<div class="relative min-w-0 flex-1" data-add-ac><label class="block">${ui.textField({ role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": "add-ac-list", "aria-label": "상품 넣기", placeholder: "상품명 또는 상품 코드로 넣기", autocomplete: "off" })}</label><div id="add-ac-list" role="listbox" aria-label="넣을 수 있는 단위 상품" hidden class="absolute top-[calc(100%+4px)] right-0 left-0 z-20 max-h-[288px] overflow-y-auto overscroll-contain rounded-[2px] border border-[#ebebeb] bg-white p-[6px] shadow-[0_2px_6px_rgba(40,47,55,0.08)]"></div></div>`;
+  // 추가 줄 - 찾기 칸(바로 추가) · [전체검색](일괄 추가 팝업). 아래 줄은 담은 상품 안 찾기 · 건수
+  const addRow = `<div class="flex items-center gap-[6px]"><div class="flex w-[480px] max-w-full min-w-0 gap-[6px]">${finder}${x.dialogTrigger("전체검색", "pl-bulk", "soft")}</div></div>`;
+  const findRow = `<div class="flex items-center justify-between gap-[12px] border-t border-erp-divider pt-[18px]"><label class="block w-[300px]">${ui.searchField(A, { placeholder: "상품명 또는 상품 코드로 찾기", label: "담은 상품 찾기" }).replace('type="search"', 'type="search" data-items-q')}</label><span class="text-[14px] text-erp-label" data-items-count></span></div>`;
   const items = m.box(
     `담은 상품${m.count(`<span data-n-items>${d.items.length}</span>`)}`,
     seg,
-    `${finder}<div>${table}</div>`,
+    `${addRow}${findRow}<div class="flex flex-col gap-[14px]">${table}${pager("담은 상품 페이지")}</div>`,
     { id: "l-items" },
   );
+
+  // ── 일괄 추가 팝업 - 단위 상품 전체를 찾아 체크해 한 번에 추가한다. 한 쪽 건수는 다른 목록처럼 50 · 100(처음 50)이고, 보는 영역은 10줄 높이 그대로 두고 그 안에서 스크롤한다(열 이름 줄 고정, 2026-12-22 사용자 지정). 이미 담은 상품은 「추가됨」으로 막는다. 쪽을 넘기거나 다시 찾아도 체크는 유지한다 ──
+  const bulkCols = [
+    { header: `<span class="inline-flex align-middle">${ui.checkbox(A, "", false, { "data-bulk-page": "", "aria-label": "이 쪽 상품 모두 선택" })}</span>`, width: "w-[52px]" },
+    { header: "상품", align: "left" },
+    { header: "유형", width: "w-[80px]" },
+    { header: "표준가격", width: "w-[110px]", align: "right" },
+    { header: "상태", width: "w-[80px]" },
+  ];
+  const bulkRows = CATALOG.map(([code, name, type, price, on]) => {
+    const inList = has.has(code);
+    return ui
+      .tableRow(bulkCols, [
+        `<span class="inline-flex align-middle">${ui.checkbox(A, "", false, { "data-bulk-check": code, "aria-label": `${name} 선택`, ...(inList && { disabled: true }) })}</span>`,
+        `<span class="flex min-w-0 items-center gap-[8px]">${nameWithCode(name, code)}<span data-bulk-added class="shrink-0"${inList ? "" : " hidden"}>${tag("추가됨")}</span></span>`,
+        type === "SET" ? "세트" : "단일",
+        won(price),
+        activeBadge(on),
+      ])
+      .replace("<tr ", `<tr data-bulk-row="${code}" data-type="${type}" data-search="${name} ${code}" hidden `);
+  }).join("");
+  const bulkTable = `<div class="h-[503px] overflow-y-auto overscroll-contain border border-erp-thead-line [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-[1]" data-bulk-scroll>${ui
+    .dataTable(bulkCols, [], "")
+    .replace("border-x border-erp-thead-line ", "")
+    .replace(/<tbody class="text-erp-ink">[\s\S]*<\/tbody>/, `<tbody class="text-erp-ink" data-bulk-rows>${bulkRows}<tr data-bulk-empty hidden class="h-[92px] border-b border-erp-thead-line"><td colspan="5" class="text-center text-erp-muted">조건에 맞는 상품이 없습니다.</td></tr></tbody>`)}</div>`;
+  const bulkTools = `<div class="flex items-center gap-[6px]"><label class="block w-[300px]">${ui.searchField(A, { placeholder: "상품명 또는 상품 코드로 찾기", label: "추가할 상품 찾기" }).replace('type="search"', 'type="search" data-bulk-q')}</label><label class="block w-[140px]">${ui.select(["전체 유형", "단일", "세트"], { "aria-label": "상품 유형", "data-bulk-type": "" })}</label><span class="ml-[6px]">${ui.checkbox(A, "추가하지 않은 상품만", false, { "data-bulk-new": "" })}</span><span class="ml-auto text-[14px] text-erp-label" data-bulk-total></span><div class="w-[80px] shrink-0">${ui.select(["50", "100"], { "aria-label": "페이지당 건수", "data-bulk-size": "" })}</div></div>`;
+  const bulkDialog = `<dialog id="pl-bulk" aria-labelledby="pl-bulk-t" class="m-auto w-[860px] max-w-[calc(100vw-32px)] rounded-[2px] border border-[#ebebeb] bg-white p-[23px] font-erp tracking-[-0.025em] text-erp-ink shadow-[0_2px_6px_rgba(40,47,55,0.08)] backdrop:bg-erp-nav/40"><h2 id="pl-bulk-t" class="text-[18px] font-semibold">상품 일괄 검색</h2><div class="mt-[12px] flex flex-col gap-[12px] text-[14px]">${bulkTools}${bulkTable}${pager("상품 일괄 검색 페이지")}</div><div class="mt-[24px] flex items-center gap-[6px]"><span class="text-[14px] text-erp-label">선택한 상품 <b class="font-semibold text-erp-ink" data-bulk-n>0</b>개</span><button type="button" data-bulk-clear class="ml-[4px] text-[13px] text-erp-link underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-40" disabled>선택 해제</button><span class="ml-auto"></span>${ui.button("취소", { variant: "off", "data-close": true })}${ui.button("추가", { "data-bulk-add": true, disabled: true }).replace('class="', 'class="disabled:pointer-events-none disabled:opacity-40 ')}</div></dialog>`;
 
   // ── 왼쪽: 적용 점포 — 폐점 점포는 이미 적용된 것만 조회로 남는다 ──
   const stores = m.box(
@@ -137,35 +199,39 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
     "이 리스트의 가격 리스트와 카테고리 배정에서도 빠집니다.",
     ui.button("취소", { variant: "off", "data-close": true }) + ui.button("빼기", { "data-close": true, "data-rm-yes": true }),
   );
-  const deleteDialog = d.stores
-    ? ""
+  const deleteDialog = inUse
+    ? inUseDialog("pl-inuse-del", "product", "delete", d.inUse) + inUseDialog("pl-inuse-off", "product", "off", d.inUse)
     : x.dialog(
         deleteId,
         `「${d.name}」를 삭제하시겠습니까?`,
         c.warnBand("삭제하면 복구할 수 없습니다. 담은 상품은 지워지지 않습니다."),
         ui.button("취소", { variant: "off", "data-close": true }) + ui.button("삭제", { href: href(R, "product-lists.html") }),
       );
+  // 견본 상태 - 처음부터 「쓰는 점포」 팝업을 연다
+  const openScript = open === "inuse-del" && inUse ? `<script>document.getElementById("pl-inuse-del").showModal();</script>` : "";
   const status = m.statusDialogs("상품 리스트를 활성으로 바꾸시겠습니까?", "상품 리스트를 비활성으로 바꾸시겠습니까?", "비활성 상품 리스트의 상품은 부가서비스에 보이지 않습니다.");
 
   const body = ui.detailBody(
-    `<div class="flex flex-col gap-[12px]">${head}${offBand}${strip}</div><div class="grid grid-cols-[7fr_5fr] items-start gap-[24px]"><div class="flex min-w-0 flex-col gap-[24px]">${items}${stores}</div><div class="flex min-w-0 flex-col gap-[24px]">${category}${prices}</div></div>` +
+    `<div class="flex flex-col gap-[12px]">${head}${offBand}${strip}</div><div class="grid grid-cols-[7fr_5fr] items-start gap-[24px]"><div class="flex min-w-0 flex-col gap-[24px]">${items}</div><div class="flex min-w-0 flex-col gap-[24px]">${category}${prices}${stores}</div></div>` +
       removeDialog +
+      bulkDialog +
       deleteDialog +
-      status,
+      status +
+      openScript,
   );
-  const ALL = PRODUCTS.map(([code, name, , price]) => [code, name, price]);
-  const TITLES = { base: "상품 리스트 상세", nocat: "상품 리스트 상세 · 카테고리 리스트 없음", none: "상품 리스트 상세 · 미배정만" };
+  const ALL = CATALOG.map(([code, name, , price]) => [code, name, price]);
+  const TITLES = { base: "상품 리스트 상세", nocat: "상품 리스트 상세 · 카테고리 리스트 없음", none: "상품 리스트 상세 · 미배정만", many: "상품 리스트 상세 · 상품 많음" };
   return {
-    title: TITLES[sample],
+    title: TITLES[sample] + (open === "inuse-del" ? " · 삭제 불가(쓰는 점포)" : ""),
     html: ui.erpFrame({
       header: erpHeader(A, R),
       title: "상품 정보 관리",
-      body: body + m.STATUS_SCRIPT + `<script>window.PL_ALL = ${JSON.stringify(ALL)};</script>` + ITEMS_SCRIPT,
+      body: body + m.STATUS_SCRIPT + `<script>window.PL_ALL = ${JSON.stringify(ALL)}; window.PL_PAGE = ${PAGE};</script>` + ITEMS_SCRIPT,
     }),
   };
 };
 
-// 담은 상품 — 넣기(찾기 칸 · ↑↓ · Enter) · 빼기(확인창) · 전체/미배정만. 줄 수 · 요약 띠 숫자를 함께 고친다
+// 담은 상품 — 넣기(찾기 칸 · ↑↓ · Enter · [전체검색] 팝업) · 빼기(확인창) · 전체/미배정만 · 담은 상품 찾기 · 쪽 이동(10개씩). 줄 수 · 요약 띠 숫자를 함께 고친다
 const ITEMS_SCRIPT = `<script>
 (() => {
   const tbody = document.querySelector("[data-items]");
@@ -176,16 +242,39 @@ const ITEMS_SCRIPT = `<script>
   let only = document.querySelector('[data-only][aria-pressed="true"]')?.dataset.only || "";
   let found = [];
   let at = -1;
+  const qInput = document.querySelector("[data-items-q]");
+  const countEl = document.querySelector("[data-items-count]");
+  const PAGE = window.PL_PAGE;
+  let page = 1;
   const rowOf = (code) => tbody.querySelector('[data-item="' + code + '"]');
   const inRows = () => [...tbody.querySelectorAll("[data-item][data-in]")];
+  // 쪽 이동 - 번호는 지금 쪽 둘레 10개까지(공통 Pagination 과 같다). 한 쪽뿐이어도 1을 보인다
+  const ON = "bg-erp-subtle font-semibold text-erp-ink", OFF = "bg-white text-erp-muted hover:border-erp-brand hover:text-erp-ink";
+  const NUM = "size-[38px] rounded-[2px] border border-erp-subtle transition-[background-color,border-color,color] duration-150 ease-out ";
+  window.plPager = (nav, cur, last, go) => {
+    const start = Math.max(1, Math.min(cur - 5, last - 9));
+    const nums = Array.from({ length: Math.min(10, last) }, (_, i) => start + i);
+    nav.querySelector("ol").innerHTML = nums.map((n) => '<li><button type="button" data-n="' + n + '"' + (n === cur ? ' aria-current="page"' : "") + ' class="' + NUM + (n === cur ? ON : OFF) + '">' + n + "</button></li>").join("");
+    nav.firstElementChild.disabled = cur <= 1;
+    nav.lastElementChild.disabled = cur >= last;
+    nav.onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b || b.disabled) return;
+      go(b.dataset.n ? +b.dataset.n : b === nav.firstElementChild ? cur - 1 : cur + 1);
+    };
+  };
+  const nav = document.querySelector('[data-pager][aria-label="담은 상품 페이지"]');
   const draw = () => {
-    let shown = 0;
-    tbody.querySelectorAll("[data-item]").forEach((tr) => {
-      const show = tr.hasAttribute("data-in") && (only !== "none" || tr.hasAttribute("data-unassigned"));
-      tr.hidden = !show;
-      if (show) shown++;
-    });
+    const q = qInput.value.trim().toLowerCase();
+    const hits = inRows().filter((tr) => (only !== "none" || tr.hasAttribute("data-unassigned")) && (!q || (tr.dataset.name + " " + tr.dataset.item).toLowerCase().includes(q)));
+    const last = Math.max(1, Math.ceil(hits.length / PAGE));
+    page = Math.min(page, last);
+    const shownRows = hits.slice((page - 1) * PAGE, page * PAGE);
+    tbody.querySelectorAll("[data-item]").forEach((tr) => (tr.hidden = !shownRows.includes(tr)));
+    const shown = shownRows.length;
     const n = inRows().length;
+    countEl.textContent = hits.length === n ? "총 " + n.toLocaleString("ko-KR") + "개" : n.toLocaleString("ko-KR") + "개 중 " + hits.length.toLocaleString("ko-KR") + "개";
+    window.plPager(nav, page, last, (p) => { page = p; draw(); });
     emptyRow.hidden = shown > 0;
     emptyRow.firstElementChild.textContent = n ? "조건에 맞는 상품이 없습니다." : "담은 상품이 없습니다.";
     document.querySelectorAll("[data-n-items]").forEach((el) => (el.textContent = n));
@@ -208,7 +297,7 @@ const ITEMS_SCRIPT = `<script>
       ? found
           .map(([code, name, price], i) => {
             const have = rowOf(code).hasAttribute("data-in");
-            return '<div role="option" id="add-ac-' + i + '" data-i="' + i + '" aria-selected="false"' + (have ? ' aria-disabled="true"' : "") + ' class="flex items-center gap-[10px] rounded-[2px] px-[10px] py-[8px] text-[14px] text-erp-ink aria-selected:bg-erp-thead-bg ' + (have ? "cursor-default opacity-45" : "cursor-pointer hover:bg-erp-thead-bg") + '"><span class="min-w-0 flex-1 truncate">' + name + '</span><span class="shrink-0 text-[12px] text-erp-muted">' + code + '</span><span class="w-[64px] shrink-0 text-right text-[12px] text-erp-label">' + (have ? "담음" : price.toLocaleString("ko-KR") + "원") + "</span></div>";
+            return '<div role="option" id="add-ac-' + i + '" data-i="' + i + '" aria-selected="false"' + (have ? ' aria-disabled="true"' : "") + ' class="flex items-center gap-[10px] rounded-[2px] px-[10px] py-[8px] text-[14px] text-erp-ink aria-selected:bg-erp-thead-bg ' + (have ? "cursor-default opacity-45" : "cursor-pointer hover:bg-erp-thead-bg") + '"><span class="min-w-0 flex-1 truncate">' + name + '</span><span class="shrink-0 text-[12px] text-erp-muted">' + code + '</span><span class="w-[64px] shrink-0 text-right text-[12px] text-erp-label">' + (have ? "추가됨" : price.toLocaleString("ko-KR") + "원") + "</span></div>";
           })
           .join("")
       : '<p class="px-[10px] py-[14px] text-center text-[13px] text-erp-label">맞는 단위 상품이 없습니다.</p>';
@@ -229,9 +318,23 @@ const ITEMS_SCRIPT = `<script>
     tbody.prepend(tr);
     input.value = "";
     close();
+    page = 1;
     draw();
     window.erpToast?.("「" + p[1] + "」을(를) 넣었습니다.");
   };
+  qInput.addEventListener("input", () => { page = 1; draw(); });
+  // 일괄 추가 팝업에서 [추가]를 누르면 체크한 상품을 맨 위로 옮긴다
+  window.plAddMany = (codes) => {
+    codes.slice().reverse().forEach((code) => {
+      const tr = rowOf(code);
+      if (!tr || tr.hasAttribute("data-in")) return;
+      tr.setAttribute("data-in", "");
+      tbody.prepend(tr);
+    });
+    page = 1;
+    draw();
+  };
+  window.plHas = (code) => rowOf(code).hasAttribute("data-in");
   input.addEventListener("input", open);
   input.addEventListener("focus", open);
   input.addEventListener("keydown", (e) => {
@@ -269,7 +372,7 @@ const ITEMS_SCRIPT = `<script>
     if (e.target.closest("[data-rm-yes]") && rm) {
       const tr = rowOf(rm);
       tr.removeAttribute("data-in");
-      tbody.append(tr);
+      tbody.insertBefore(tr, emptyRow);
       draw();
       window.erpToast?.("「" + tr.dataset.name + "」을(를) 뺐습니다.");
       rm = null;
@@ -278,11 +381,80 @@ const ITEMS_SCRIPT = `<script>
     const o = e.target.closest("[data-only]");
     if (o) {
       only = o.dataset.only;
+      page = 1;
       document.querySelectorAll("[data-only]").forEach((x) => x.setAttribute("aria-pressed", String(x === o)));
       draw();
     }
   });
   draw();
+})();
+
+// 일괄 추가 팝업 - 찾기 · 유형 · 추가하지 않은 상품만 · 쪽 이동(10개씩) · 쪽 단위 모두 선택. 체크는 쪽 · 찾기와 상관없이 유지한다
+(() => {
+  const dlg = document.getElementById("pl-bulk");
+  const rows = [...dlg.querySelectorAll("[data-bulk-row]")];
+  const q = dlg.querySelector("[data-bulk-q]"), type = dlg.querySelector("[data-bulk-type]"), onlyNew = dlg.querySelector("[data-bulk-new]");
+  const pageBox = dlg.querySelector("[data-bulk-page]"), nav = dlg.querySelector("[data-pager]");
+  const addBtn = dlg.querySelector("[data-bulk-add]"), clearBtn = dlg.querySelector("[data-bulk-clear]");
+  const size = dlg.querySelector("[data-bulk-size]"), scroller = dlg.querySelector("[data-bulk-scroll]");
+  let PAGE = +size.value;
+  const picked = new Set();
+  let page = 1, shownRows = [];
+  const boxOf = (tr) => tr.querySelector("[data-bulk-check]");
+  const sync = () => {
+    rows.forEach((tr) => {
+      const have = window.plHas(tr.dataset.bulkRow), b = boxOf(tr);
+      b.disabled = have;
+      b.checked = !have && picked.has(tr.dataset.bulkRow);
+      tr.querySelector("[data-bulk-added]").hidden = !have;
+      tr.classList.toggle("text-erp-muted", have);
+    });
+  };
+  const draw = () => {
+    const term = q.value.trim().toLowerCase(), t = type.value === "단일" ? "SINGLE" : type.value === "세트" ? "SET" : "";
+    const hits = rows.filter((tr) => (!term || tr.dataset.search.toLowerCase().includes(term)) && (!t || tr.dataset.type === t) && (!onlyNew.checked || !window.plHas(tr.dataset.bulkRow)));
+    const last = Math.max(1, Math.ceil(hits.length / PAGE));
+    page = Math.min(page, last);
+    shownRows = hits.slice((page - 1) * PAGE, page * PAGE);
+    scroller.scrollTop = 0;
+    rows.forEach((tr) => (tr.hidden = !shownRows.includes(tr)));
+    dlg.querySelector("[data-bulk-empty]").hidden = hits.length > 0;
+    dlg.querySelector("[data-bulk-total]").textContent = "총 " + hits.length.toLocaleString("ko-KR") + "개";
+    window.plPager(nav, page, last, (p) => { page = p; draw(); });
+    const can = shownRows.filter((tr) => !boxOf(tr).disabled);
+    const on = can.filter((tr) => boxOf(tr).checked).length;
+    pageBox.disabled = !can.length;
+    pageBox.checked = can.length > 0 && on === can.length;
+    pageBox.indeterminate = on > 0 && on < can.length;
+    dlg.querySelector("[data-bulk-n]").textContent = picked.size;
+    addBtn.disabled = picked.size === 0;
+    addBtn.textContent = picked.size ? picked.size + "개 추가" : "추가";
+    clearBtn.disabled = picked.size === 0;
+  };
+  // 열 때마다 처음 상태로 - 이미 담은 상품을 다시 읽는다
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest('[data-dialog="pl-bulk"]')) return;
+    picked.clear(); q.value = ""; type.selectedIndex = 0; onlyNew.checked = false; page = 1; size.selectedIndex = 0; PAGE = +size.value;
+    sync(); draw();
+  }, true);
+  dlg.addEventListener("change", (e) => {
+    const b = e.target.closest("[data-bulk-check]");
+    if (b) { b.checked ? picked.add(b.dataset.bulkCheck) : picked.delete(b.dataset.bulkCheck); return draw(); }
+    if (e.target === pageBox) {
+      shownRows.filter((tr) => !boxOf(tr).disabled).forEach((tr) => { boxOf(tr).checked = pageBox.checked; pageBox.checked ? picked.add(tr.dataset.bulkRow) : picked.delete(tr.dataset.bulkRow); });
+      return draw();
+    }
+    if (e.target === size) { PAGE = +size.value; page = 1; return draw(); }
+    if (e.target === type || e.target === onlyNew) { page = 1; draw(); }
+  });
+  q.addEventListener("input", () => { page = 1; draw(); });
+  clearBtn.addEventListener("click", () => { picked.clear(); sync(); draw(); });
+  addBtn.addEventListener("click", () => {
+    const codes = rows.map((tr) => tr.dataset.bulkRow).filter((c) => picked.has(c));
+    window.plAddMany(codes);
+    dlg.close();
+    window.erpToast?.("상품 " + codes.length + "개를 추가했습니다.");
+  });
 })();
 </script>`;
 

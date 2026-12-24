@@ -62,7 +62,7 @@ export function ProductListName({ productList }: { productList: { productListId:
 export function PriceFrame({ actions, children }: { actions?: ReactNode; children: ReactNode }) {
   return (
     <>
-      <PageBar title={TITLE}>{actions}</PageBar>
+      <PageBar title={TITLE}>{actions && <div className="flex shrink-0 items-center gap-[6px]">{actions}</div>}</PageBar>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-[24px]">
         <div className="flex flex-col gap-[24px] rounded-[4px] border border-erp-panel-line bg-white p-[24px]">{children}</div>
       </div>

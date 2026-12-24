@@ -4,17 +4,22 @@
 // 트리 · 설정 · 배정은 값이 바뀔 때마다 다시 그려야 해서 처음 값(JSON)을 화면 끝 스크립트가 그린다. 생김새는 ui.mjs 부품의 마크업을 틀(__자리__)로 받아 쓴다.
 // 2026-12-09 기초정보 회의 반영: 배정 상품 표 「순서」 열 · [등록순으로] · 순서 안내, 표준 카테고리 미배정은 분류가 삭제되었거나 미사용인 상품도 센다.
 // 2026-12-10 회의 반영: 리스트 정보 제목 줄 [리스트 복사] — 분류 구조 · 상품 배정을 그대로 가진 새 카테고리 리스트를 만든다(상품 리스트를 바꾸면 그 리스트에 없는 상품의 배정은 빠진다).
-// render 의 state: 고른 분류(sel) · 처음 열린 확인창(open: del-node · subblock · del-list · new-list · copy-list) · 비우기(empty: 분류 없음 · 리스트 없음).
+// 2026-12-22 사용자 지정: 쓰는 점포(연결된 상품 리스트를 적용한 폐점 아닌 점포 전체 - 사용 여부와 상관없이)가 있는 카테고리 리스트는 사용 → 미사용 [저장] · [리스트 삭제]를
+//   확인창 대신 「쓰는 점포」 팝업(master-parts inUseDialog)으로 막는다. 이미 미사용인 리스트 저장 · 사용 그대로 이름만 바꾸기 · 사용으로 바꾸기는 막지 않는다.
+//   여름 · 기본 카테고리는 쓰는 점포가 있고, 시즌 한정 카테고리는 없다(리스트 삭제 확인창 견본).
+// render 의 state: 고른 분류(sel) · 처음 열린 확인창(open: del-node · subblock · del-list(시즌 한정 카테고리) · inuse-del(여름 카테고리 「쓰는 점포」 팝업) · new-list · copy-list) · 비우기(empty: 분류 없음 · 리스트 없음).
 import * as ui from "./ui.mjs";
 import * as x from "./extra.mjs";
 import { req } from "./biz-form.mjs";
 import { erpHeader } from "./site.mjs";
-import { CATEGORIES, PRODUCTS, PRODUCT_LISTS, categoriesOf, err, href, linkTabs, nameWithCode, productHref, tag } from "./master-parts.mjs";
+import { CATEGORIES, PRODUCTS, PRODUCT_LISTS, categoriesOf, err, href, inUseDialog, linkTabs, nameWithCode, productHref, tag } from "./master-parts.mjs";
 
 // 카테고리 리스트 — 상품 리스트와 1:1(PL-25). 이름 · 코드 · 분류는 목업과 같다. 상품 범위(pool)는 그 상품 리스트의 상품
+// inUse: 쓰는 점포 - 연결된 상품 리스트를 적용한 폐점 아닌 점포(상품 리스트 상세의 쓰는 점포와 같다, 2026-12-22 사용자 지정)
 const LISTS = {
   summer: {
     code: "CT000002", prefix: "CL", seq: 30, sel: "s0",
+    inUse: ["모리커피 을지로점", "모리커피 연남점", "모리커피 청담점"],
     order: ["s0", "s1"],
     nodes: {
       s0: ["아이스 커피", "CL0001", 1, null, [], ["s0_0", "s0_1"]],
@@ -27,6 +32,7 @@ const LISTS = {
   },
   basic: {
     code: "CT000001", prefix: "CL", seq: 60, sel: "b0",
+    inUse: ["모리커피 서초점", "모리커피 성수점"],
     order: ["b0", "b1"],
     nodes: {
       b0: ["커피", "CL0101", 1, null, [], ["b0_0", "b0_1"]],
@@ -36,6 +42,13 @@ const LISTS = {
     },
     pool: ["PD000001", "PD000002", "PD000003", "PD000004", "PD000005"],
   },
+};
+// 쓰는 점포가 없는 카테고리 리스트 - 이 화면에서만 쓴다(점포에 적용하지 않은 상품 리스트 「시즌 한정 메뉴」에 연결). 리스트 삭제 확인창 견본이 이 리스트로 열린다
+const SEASON = {
+  name: "시즌 한정 카테고리", plist: "시즌 한정 메뉴", code: "CT000003", prefix: "CL", seq: 70, sel: "t0", inUse: [],
+  order: ["t0"],
+  nodes: { t0: ["시즌 음료", "CL0201", 1, null, ["PD000001", "PD000002"]] },
+  pool: ["PD000001", "PD000002"],
 };
 // 카테고리 리스트가 아직 없는 상품 리스트의 상품(등록 때 고른다)
 const FREE_POOL = { fall: ["PD000001", "PD000002", "PD000010"] };
@@ -131,8 +144,9 @@ export function render({ A, R }, { tab = "std", sel, open = "", empty = false } 
   if (!(isList && empty))
     PRODUCT_LISTS.filter(([key]) => LISTS[key]).forEach(([key, plist, , , catList]) => {
       const l = LISTS[key];
-      lists[key] = { name: catList, plist, code: l.code, use: true, prefix: l.prefix, seq: l.seq, pool: l.pool, order: l.order, sel: l.sel, nodes: Object.fromEntries(Object.entries(l.nodes).map(([id, n]) => [id, node(n)])) };
+      lists[key] = { name: catList, plist, code: l.code, use: true, inUse: l.inUse, prefix: l.prefix, seq: l.seq, pool: l.pool, order: l.order, sel: l.sel, nodes: Object.fromEntries(Object.entries(l.nodes).map(([id, n]) => [id, node(n)])) };
     });
+  if (!(isList && empty)) lists.season = { ...SEASON, use: true, nodes: Object.fromEntries(Object.entries(SEASON.nodes).map(([id, n]) => [id, node(n)])) };
   if (isList && sel && lists.summer) lists.summer.sel = sel;
   const freePl = PRODUCT_LISTS.filter(([key]) => !LISTS[key]).map(([key, name]) => ({ key, name, pool: FREE_POOL[key] ?? [] }));
   if (isList && empty) PRODUCT_LISTS.filter(([key]) => LISTS[key]).forEach(([key, name]) => freePl.push({ key, name, pool: LISTS[key].pool }));
@@ -176,7 +190,8 @@ export function render({ A, R }, { tab = "std", sel, open = "", empty = false } 
     miss: isList ? href(R, "product-lists-detail.html") : href(R, "products-unassigned.html"),
     std,
     lists,
-    cur: Object.keys(lists)[0] ?? null,
+    // 리스트 삭제 확인창 견본은 쓰는 점포가 없는 시즌 한정 카테고리로 연다
+    cur: open === "del-list" && lists.season ? "season" : (Object.keys(lists)[0] ?? null),
     freePl,
     C,
     T,
@@ -290,7 +305,12 @@ export function render({ A, R }, { tab = "std", sel, open = "", empty = false } 
             `<div id="cat-lc-list" role="listbox" aria-label="상품 리스트" class="flex max-h-[180px] flex-col overflow-y-auto rounded-[2px] border border-erp-field-line p-[4px]"></div><div data-lc-plerr></div><div data-lc-drop></div></div></div>`,
           ui.button("취소", { variant: "off", "data-close": true }) + ui.button("복사", { "data-lc-yes": true, "data-toast": "" }),
           "w-[460px]",
-        )
+        ) +
+        // 「쓰는 점포」 팝업 - 처음 리스트마다 미사용 · 삭제 두 개(등록 · 복사로 새로 만든 리스트는 점포가 없어 두지 않는다)
+        Object.entries(lists)
+          .filter(([, l]) => l.inUse.length)
+          .map(([key, l]) => inUseDialog(`cat-inuse-${key}-off`, "category", "off", l.inUse) + inUseDialog(`cat-inuse-${key}-delete`, "category", "delete", l.inUse))
+          .join("")
       : "");
 
   const body =
@@ -452,6 +472,8 @@ const SCRIPT = `<script>
 
   /* ---------- 확인창 ---------- */
   let askFn = null, pending = null;
+  /* 쓰는 점포 팝업 - 리스트에 쓰는 점포가 있으면 그 팝업(action: off · delete), action 없이 부르면 있는지만 본다 */
+  function inUseOf(key, action) { const l = S.lists[key]; if (!l || !(l.inUse || []).length) return null; return document.getElementById("cat-inuse-" + key + "-" + (action || "delete")); }
   function ask(title, msg, sub, yes, fn) {
     $("[data-ask-title]").textContent = title; $("[data-ask-msg]").textContent = msg; $("[data-ask-sub]").textContent = sub || "";
     $("[data-ask-yes]").textContent = yes; askFn = fn; $("#cat-ask").showModal();
@@ -550,13 +572,15 @@ const SCRIPT = `<script>
     if (t.closest("[data-node-del]")) return askDel("node");
     if (t.closest("[data-list-save]")) {
       const l = S.lists[S.cur], inp = $("[data-list-name]");
+      // 사용 → 미사용 저장은 쓰는 점포가 있으면 막는다 - 「쓰는 점포」 팝업(2026-12-22 사용자 지정)
+      if (l.use && !$("[data-list-use]").checked && inUseOf(S.cur)) return inUseOf(S.cur, "off").showModal();
       if (!inp.value.trim()) { $("[data-list-err]").innerHTML = fill(T.err, { T: "리스트명을 입력해 주세요." }); return inp.focus(); }
       // 리스트명은 BP 안 고유(2026-12-15 사용자 결정) — 자기 자신은 빼고 본다
       if (Object.entries(S.lists).some(([k, o]) => k !== S.cur && o.name === inp.value.trim())) { $("[data-list-err]").innerHTML = fill(T.err, { T: "이미 있는 리스트명입니다." }); return inp.focus(); }
       l.name = inp.value.trim(); l.use = $("[data-list-use]").checked;
       draw(); return toast("「" + l.name + "」를 저장했습니다.");
     }
-    if (t.closest("[data-list-del]")) return askDel("list");
+    if (t.closest("[data-list-del]")) return inUseOf(S.cur) ? inUseOf(S.cur, "delete").showModal() : askDel("list");
   });
   document.addEventListener("change", (e) => {
     if (e.target.matches("[data-node-use]")) useText($("[data-node-usetext]"), e.target.checked);
@@ -838,6 +862,7 @@ const SCRIPT = `<script>
   const open = () => {
     if (D.open === "del-node") askDel("node");
     if (D.open === "del-list") askDel("list");
+    if (D.open === "inuse-del") inUseOf(S.cur, "delete").showModal();
     if (D.open === "subblock") addSub(sc().sel);
     if (D.open === "new-list") { fillListNew(); $("#cat-list-new").showModal(); $("#cat-ln-name").focus(); }
     if (D.open === "copy-list") { fillListCopy(); $("#cat-list-copy").showModal(); $("#cat-lc-name").focus(); }

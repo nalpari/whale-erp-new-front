@@ -7,6 +7,7 @@ import {
   formatAmount,
   isBonusLine,
   parseAmount,
+  parseItemAmount,
   type PayslipAdditionalItem,
   type PayslipBonusType,
   type PayslipBonusTypes,
@@ -169,7 +170,7 @@ export function saveItems(
 ): { items: { payslipItemMasterId: number; amount: number | null; workMinutes?: number | null; bonusTypeCode?: string }[]; invalid: string[] } {
   const invalid: string[] = [];
   const items = lines.map((l) => {
-    const amount = parseAmount(texts.get(l.payslipItemId) ?? "");
+    const amount = parseItemAmount(l, texts.get(l.payslipItemId) ?? "");
     if (Number.isNaN(amount)) invalid.push(l.itemName);
     if (l.bonusTypeCode != null) return { payslipItemMasterId: l.payslipItemMasterId, amount, bonusTypeCode: l.bonusTypeCode };
     if (!hasHours(l)) return { payslipItemMasterId: l.payslipItemMasterId, amount };

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>가격 리스트 등록 · 프로모션 · Whale ERP 데모</title>
-<link rel="stylesheet" href="../assets/erp.css?v=e44a9147">
-<script src="../assets/erp.js?v=e44a9147" defer></script>
+<link rel="stylesheet" href="../assets/erp.css?v=42f4a827">
+<script src="../assets/erp.js?v=42f4a827" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=REM:wght@800&display=swap">
 </head>
 <body>
@@ -73,7 +73,7 @@ window.PriceGrid = (() => {
     const rowOf = (t) => { const tr = t.closest("tr[data-code]"); return tr && rows.find((r) => r.code === tr.dataset.code); };
     const visible = () => {
       const q = st.q.trim().toLowerCase();
-      return rows.filter((r) => (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q)) && (!st.only || changed(r).length) && (!st.filled || hasInput(r)));
+      return rows.filter((r) => (!q || r.name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q)) && ((!st.only && !st.filled) || (st.only && changed(r).length) || (st.filled && hasInput(r))));
     };
     // 비고 — 표준가(기준가) 대비 비율이나 어떤 가격이 쓰이는지. 금액은 두지 않는다(2026-12-10 회의 — 전엔 「판매 가격」 열에 금액 + 설명)
     const eff = (r) => {

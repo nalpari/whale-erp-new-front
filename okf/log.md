@@ -10,6 +10,28 @@
 * **Update**: [기초정보관리](/master.md) — 점포 상품 관리 [다른 점포에 복사]: 적용 시작(오늘부터 · 익일부터)을 선택하고 대상의 지난 기간은 유지한다(사용자 결정). api `applyFrom` · `fromDate`, 화면 선택칸과 예시 안내 창, 데모 · 목업.
 * **Update**: [기초정보관리](/master.md) — 점포 상품 관리: 지난 날짜는 바꾸지 않는다(사용자 결정) — 종료 기간은 보기만, 진행 중은 종료일만 오늘 이후로, 새 · 예정 기간은 오늘부터. api `pastError` · 화면 · 데모 · 목업. 고른 막대는 연회청 바탕 · 흰 글자로. 데모의 A · B안은 삭제.
 * **Update**: [기초정보관리](/master.md) — 점포 상품 관리 배치를 C안 위쪽 탭(상품 리스트 일정 | 상품 | 카테고리 분류)으로 정했다(사용자 결정). 화면 · 목업을 바꾸고 데모에 C안을 더했다. 고른 기간 막대는 바탕색으로, 다시 누르면 선택 해제. 복사 결과의 같은 문장은 한 번만, api 오류 문구는 「선택해 주세요」.
+## 2026-12-22
+
+* **Update**: [기초정보관리](/master.md) - PL-37 가격 리스트 삭제 문장을 막기로 바뀐 동작에 맞춰 「선택한 점포 수를 확인받는다」 대신 「확인창으로 한 번 더 확인받는다」로 정리.
+* **Update**: [기초정보관리](/master.md) - 쓰는 점포 막기: 상품 리스트(비활성 전환 · 삭제) · 카테고리 리스트(미사용 저장 · 삭제) · 가격 리스트(삭제)를 점포가 쓰면 확인창 대신 「쓰는 점포」 팝업으로 막고, api 409 `LIST_IN_USE_BY_STORES` 도 같은 팝업. 폐점 점포만 적용된 상품 리스트는 삭제 가능, 가격 리스트 삭제는 선택 해제 대신 막기로 변경.
+* **Update**: [Whale ERP Frontend](/whale-erp-front.md) - 쓰기 실패 결과가 409 `LIST_IN_USE_BY_STORES` 의 `stores` 를 싣고(판정 · 문구 `src/lib/in-use-stores.ts`), 생성 타입을 api pichu 브랜치 openapi 로 다시 만듦(`inUseStores` · `ListInUseConflictResponseDto`).
+* **Update**: [직원 정보 관리](/screens/staff-members.md) - 출처 `api-types.generated.ts` 를 다시 생성해 갱신 시각만 맞춤. 이 화면이 쓰는 직원 타입은 그대로.
+* **Update**: [기초정보 관리](/master.md) 상품 리스트 상세 담은 상품 - 일괄 검색 팝업의 「이 쪽 모두 선택」을 선택 열 머리 칸으로 옮기고, 500개 상한 · 조회 실패 「-」 · [다시 불러오기] · 추가 중 Esc 막기 · 404 때 선택 해제를 적었다(코드 리뷰 반영).
+
+* **Update**: [기초정보관리](/master.md) — 상품 리스트 상세가 api 새 창구를 씀: 담은 상품 쪽 조회 · 건수(productCount · unassignedCount), 일괄 추가 POST 한 번, 상품 찾기 isInProductList(「추가됨」) · excludeInProductList(팝업 「추가하지 않은 상품만」 추가). api 타입 다시 생성(급여명세서 항목 금액 설명 변경도 함께 들어옴).
+* **Update**: [직원 정보 관리](/screens/staff-members.md) — 출처 `api-types.generated.ts` 를 다시 생성해 갱신 시각만 맞춤. 이 화면이 쓰는 직원 타입은 그대로.
+* **Update**: [기초정보관리](/master.md) — 상품 리스트 상세 담은 상품: 보는 영역 10줄 고정 · 쪽 이동(10개씩) · 담은 상품 안 찾기, 추가는 찾기 칸 바로 추가 + [전체검색] 「상품 일괄 검색」 팝업(체크해 일괄 추가 · 페이지당 50 · 100, 10줄 영역 안 스크롤). 목업 · 데모(견본 「통합 메뉴」 64개 추가)를 먼저 반영했다.
+* **Update**: [기초정보관리](/master.md) — 상품 리스트 상세 앱 개발: 담은 상품 10줄 고정 · 쪽 이동 · 찾기 · 전체/미배정만, 「상품 일괄 검색」 팝업(유형 · 페이지당 50 · 100 · 체크 유지)과 일괄 추가 서버 액션(기존 PUT 을 차례로 호출). 「추가하지 않은 상품만」은 api 조건 대기. 적용 점포를 오른쪽 가격 리스트 아래로 옮김(화면 · 목업 · 데모, 사용자 지정).
+
+## 2026-12-21
+
+* **Update**: [기초정보관리](/master.md) — 가격 리스트 상세 거르기 이름을 「바뀐 항목」 · 「입력 항목」으로 줄이고, 둘 다 체크하면 하나라도 맞는 상품을 표시한다(AND → OR, 사용자 지정). 화면 · 목업 · 데모를 함께 수정했다.
+* **Update**: [직원 정보 관리](/screens/staff-members.md) — WHALEERP-826: 출처 `api-types.generated.ts` 를 다시 생성해(`amount` 설명) 갱신 시각만 맞춤. 이 화면이 쓰는 직원 타입은 그대로.
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-826: 정산 칸 안내 문구를 「환급은 마이너스(-)로 입력합니다.」로 바꿨다(문구 규칙 · S-LXEEFW).
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-826: 정산 추가 공제 7개 칸만 마이너스(-) 금액을 받고 칸 아래 「환급은 마이너스(-)로 넣습니다.」, 공제액계가 0원보다 작으면 임시저장 전에 「공제액계는 0원보다 작을 수 없습니다.」. api 타입 재생성(`amount` 설명).
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-825: api 만 이전 버전으로 되돌려 응답에 `workBreakdown.holidays` 칸이 없어도 상세가 깨지지 않게 빈 목록으로 본다(공휴일 비고만 표시하지 않는다).
+* **Update**: [급여명세서](/screens/payslips.md) — WHALEERP-825: 일자별 근무 내역 날짜 줄 비고 맨 앞에 플랫폼 공식 휴일 「공휴일 · 성탄절」(api `workBreakdown.holidays`, 근무하지 않은 날도), 다른 비고는 「 · 」로 뒤에 잇는다. BP 휴일 제외. api 타입 다시 생성(그사이 api 의 점포 공지 `SaveStoreNoticeDto.content` 설명 변경도 함께 들어왔다).
+* **Update**: [직원 정보 관리](/screens/staff-members.md) — WHALEERP-825: 출처 `api-types.generated.ts` 를 다시 생성해 갱신 시각만 맞춤. 이 화면이 쓰는 직원 타입은 그대로.
 
 ## 2026-12-18
 

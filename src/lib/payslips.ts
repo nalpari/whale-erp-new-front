@@ -151,15 +151,40 @@ export function monthLabel(month: string): string {
 /** 「2,840,000」 */
 export const formatAmount = (n: number) => n.toLocaleString("ko-KR");
 
-/** 입력칸 글자 → 원. 쉼표 · 공백을 지우고 숫자만이면 그 값, 비었으면 null(아직 넣지 않음), 그 밖은 NaN. */
-export function parseAmount(text: string): number | null {
+/**
+ * 입력칸 글자 → 원. 쉼표 · 공백을 지우고 숫자만이면 그 값, 비었으면 null(아직 넣지 않음), 그 밖은 NaN. negative 면 맨 앞 「-」 하나를
+ * 받는다 — 정산 추가 공제 칸만(parseItemAmount, WHALEERP-826). 다른 칸의 「-」는 지금처럼 NaN
+ */
+export function parseAmount(text: string, negative = false): number | null {
   const digits = text.replace(/[,\s]/g, "");
   if (digits === "") return null;
-  if (!/^\d+$/.test(digits)) return NaN;
+  if (!(negative ? /^-?\d+$/ : /^\d+$/).test(digits)) return NaN;
   // 아주 긴 숫자는 Infinity — JSON 에서 null 이 되어 바뀜 스냅샷이 빈 칸과 같아지므로 잘못된 입력으로 본다(PR #336 재검사)
   const amount = Number(digits);
-  return Number.isFinite(amount) ? amount : NaN;
+  // 「-0」은 0 — -0 은 0 과 같게 셈하지만 글자로 「-0」이 된다
+  return Number.isFinite(amount) ? amount || 0 : NaN;
 }
+
+/**
+ * 마이너스(돌려받는 환급분)를 받는 추가 공제 — 정산 7개만. 음수는 공제액계에 그대로 더하고, 공제액계가 0원보다 작으면 저장하지 않는다(api 400
+ * NEGATIVE_DEDUCTION_TOTAL). 장기요양보험산정 · 퇴사자유보금 · 스톡옵션은 0 이상만(WHALEERP-826, S-LXEEFW · api REFUNDABLE_ITEM_CODES)
+ */
+export const REFUNDABLE_ITEM_CODES: ReadonlySet<string> = new Set([
+  "YEAR_END_SETTLEMENT",
+  "YEAR_END_INCOME_TAX",
+  "YEAR_END_LOCAL_TAX",
+  "HEALTH_INSURANCE_SETTLEMENT",
+  "LONG_TERM_CARE_SETTLEMENT",
+  "EMPLOYMENT_INSURANCE_SETTLEMENT",
+  "NATIONAL_PENSION_SETTLEMENT",
+]);
+export const isRefundable = (item: Pick<PayslipItem, "itemCode">) => REFUNDABLE_ITEM_CODES.has(item.itemCode);
+
+/** 줄의 입력칸 글자 → 원 — 정산 추가 공제 칸만 마이너스를 받는다(parseAmount) */
+export const parseItemAmount = (item: Pick<PayslipItem, "itemCode">, text: string) => parseAmount(text, isRefundable(item));
+
+/** 공제액계가 0원보다 작을 때 — api 400 NEGATIVE_DEDUCTION_TOTAL 과 같은 글자(WHALEERP-826) */
+export const NEGATIVE_DEDUCTION_TOTAL_MESSAGE = "공제액계는 0원보다 작을 수 없습니다.";
 
 /** 줄의 금액. 넣지 않았으면 null — 0 과 다르다(금액 미입력). */
 export function itemAmount(item: Pick<PayslipItem, "adjustedAmount" | "calculatedAmount" | "isEntered">): number | null {

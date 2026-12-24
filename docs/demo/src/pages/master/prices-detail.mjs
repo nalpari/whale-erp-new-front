@@ -2,16 +2,18 @@
 // 일반 · 프로모션 상세를 한 화면으로 합쳤다. 생김새는 상세 화면 틀(DESIGN.md) — 이름 줄 + 버튼, 요약 띠, (프로모션) 기간, 가격 표.
 // render 의 id: yeok(이 화면) · gibon · sangkwon(일반) · win(대기) · nov(진행 중) · aug(종료) — prices-detail-<id>.mjs.
 // state: base · edited(앞 두 상품 적용 가격 +100, prices-detail-edited.mjs) · bulk(앞 세 상품 기준가(표준가) 10% 할인을 적용한 채 일괄 적용 줄을 열어 둠, prices-detail-bulk.mjs)
-//        · delete(삭제 확인창, prices-detail-delete.mjs).
+//        · delete(삭제 확인창 - 쓰는 점포가 없는 상권 일반가, prices-detail-delete.mjs) · inuse(역세권가 [삭제]의 「쓰는 점포」 팝업, prices-detail-inuse.mjs).
 // 근거: PL-30 ~ 37. 저장하면 이 리스트를 고른 점포에 바로 적용되고 바뀐 가격은 가격 변경 이력에 남는다. 종료된 프로모션은 가격 · 기간을 고칠 수 없다(PL-35).
 // 삭제하면 고른 점포의 선택이 풀리고 다음 순위 가격(프로모션 → 일반 → 표준가격)이 적용된다(PL-37).
+// 2026-12-22 사용자 지정: 쓰는 점포(DETAIL inUse - 기본 줄이거나 적용 기간이 끝나지 않은 기간 줄로 선택한, 폐점 아닌 점포)가 있으면 [삭제]는 확인창 대신 「쓰는 점포」 팝업으로 막는다.
+//   지울 수 있을 때 나머지 선택(지난 기간 · 폐점 점포)은 함께 해제된다.
 // 2026-12-10 회의: 프로모션은 등록 · 저장 때 고른 기준가격(DETAIL ref)을 저장하고, 상세는 [기준가격] 선택칸 · 요약 띠에 그 값을 보인다.
 // 등록에서 넘어올 때는 주소의 ?ref=(일반 가격 리스트 이름)로 등록 때 고른 기준가격을 이어받는다(데모라 저장소가 없어서).
 import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import { erpHeader } from "../../site.mjs";
 import { noticeBand } from "../../store-parts.mjs";
-import { href, productHref, productListHref, promoBadge, summaryStrip, tag } from "../../master-parts.mjs";
+import { href, inUseDialog, productHref, productListHref, promoBadge, summaryStrip, tag } from "../../master-parts.mjs";
 import { DETAIL, STATUS_HTML, TODAY, VBAR, errSlot, gridItems, gridScript, gridShell, listName, objectParticle, priceListOf, refName, saveControls } from "../../master-price-parts.mjs";
 
 export const render = ({ A, R }, { id = "yeok", state = "base" } = {}) => {
@@ -24,7 +26,9 @@ export const render = ({ A, R }, { id = "yeok", state = "base" } = {}) => {
   const filled = items.filter((it) => it.base != null).length;
   const back = href(R, promo ? "prices-promotion.html" : "prices.html");
   const saveId = ui.uid("dialog");
-  const deleteId = ui.uid("dialog");
+  const inUse = d.inUse ?? [];
+  // 쓰는 점포가 있으면 [삭제]가 「쓰는 점포」 팝업을 연다
+  const deleteId = inUse.length ? "price-inuse-del" : ui.uid("dialog");
 
   // 이름 줄 — 유형 꼬리표 · (프로모션) 상태 · 기간 · 상품 리스트 · 고른 점포. 버튼은 [삭제] [목록]
   const storeText = d.stores.length
@@ -78,14 +82,16 @@ export const render = ({ A, R }, { id = "yeok", state = "base" } = {}) => {
         `<p data-save-msg></p>`,
         ui.button("취소", { variant: "off", "data-close": true }) + ui.button("저장", { "data-close": true, "data-save-yes": true, "data-toast": "" }),
       );
-  const deleteDialog = x.dialog(
-    deleteId,
-    `${name}${objectParticle(name)} 삭제하시겠습니까?`,
-    d.stores.length
-      ? `이 리스트를 고른 점포 ${d.stores.length}곳은 선택이 풀리고 ${promo ? "일반 가격" : "표준가격"}이 적용됩니다.`
-      : "이 리스트를 고른 점포가 없습니다. 삭제하면 목록에서 사라집니다.",
-    ui.button("취소", { variant: "off", "data-close": true }) + ui.button("삭제", { href: back }),
-  );
+  const deleteDialog = inUse.length
+    ? inUseDialog(deleteId, "price", "delete", inUse)
+    : x.dialog(
+        deleteId,
+        `${name}${objectParticle(name)} 삭제하시겠습니까?`,
+        d.stores.length
+          ? `적용 기간이 끝났거나 폐점한 점포 ${d.stores.length}곳의 이 리스트 선택이 함께 해제됩니다. 삭제하면 복구할 수 없습니다.`
+          : "이 리스트를 선택한 점포가 없습니다. 삭제하면 복구할 수 없습니다.",
+        ui.button("취소", { variant: "off", "data-close": true }) + ui.button("삭제", { href: back }),
+      );
 
   // 화면 동작 — 가격 표를 그리고 요약 띠 · 저장 확인 · 기간 저장을 잇는다. 견본 상태(edited · bulk · delete)는 그린 뒤 얹는다
   const cfg = { promo, ro: ended, showUpd: !promo, productHref: productHref(R, "act"), items, ref: refName(id), storeCount: d.stores.length, today: TODAY, state, deleteId, status: STATUS_HTML };
@@ -149,7 +155,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // 견본 상태
   if (!cfg.ro && cfg.state === "edited") grid.codes().slice(0, 2).forEach((c) => { const v = grid.base(c); grid.set(c, "base", (v.base == null ? v.std : v.base) + 100); });
   if (!cfg.ro && cfg.state === "bulk") grid.bulk(grid.codes().slice(0, 3), "base", "pct", 10);
-  if (cfg.state === "delete") document.getElementById(cfg.deleteId).showModal();
+  if (cfg.state === "delete" || cfg.state === "inuse") document.getElementById(cfg.deleteId).showModal();
 });
 </script>`;
 
@@ -160,7 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
       gridScript(A) +
       PAGE_SCRIPT,
   );
-  const stateTitle = { edited: " · 고침", bulk: " · 일괄 적용", delete: " · 삭제 확인" }[state] ?? "";
+  const stateTitle = { edited: " · 고침", bulk: " · 일괄 적용", delete: " · 삭제 확인", inuse: " · 삭제 불가(쓰는 점포)" }[state] ?? "";
   return { title: `가격 리스트 상세 · ${name}${stateTitle}`, html: ui.erpFrame({ header: erpHeader(A, R), title: "가격 정보 관리", body }) };
 };
 

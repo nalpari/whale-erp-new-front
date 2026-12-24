@@ -20,13 +20,16 @@
          · 상품마다 적용 가격, 프로모션만 부가서비스 다섯 칸을 더 둔다(일반은 부가서비스별 가격을 입력할 수 없다, 2026-12-01 사용자 지정). 빈 칸 규칙 · 일괄 적용(정액 · 정률 · 지정가, 원 미만 버림) · 저장하면 이 리스트를 고른 점포에 바로 적용 · 바뀐 가격은 가격 변경 이력에 남는다.
          · 프로모션은 기간(시작 · 종료 필수, 종료일은 시작일 이후)과 상태(기간으로 셈: 대기 · 진행 중 · 종료). 종료된 프로모션은 가격 · 기간을 고칠 수 없다.
          · 삭제하면 고른 점포의 선택이 풀리고 다음 순위 가격이 적용된다(PL-37).
+         · 2026-12-22 사용자 지정: 쓰는 점포(기본 줄이거나 적용 기간이 끝나지 않은 기간 줄로 이 리스트를 선택한, 폐점 아닌 점포 - 오늘 끝나는 기간도 포함)가 있으면
+           [삭제]는 확인창 대신 「쓰는 점포」 팝업으로 막는다. 지울 수 있을 때 나머지 선택(지난 기간 · 폐점 점포)은 함께 해제된다.
          바꾼 것: ① 이름 줄 아래 요약 띠(상품 · 가격 적은 상품 · 고른 점포 · 기간 · 최종수정). ② 프로모션 기간은 이름 줄 아래에서 바로 고친다.
-         ③ 가격 표는 공용 assets/prices-table.js — 부가서비스 칸 접기 · 적용 가격 열 · 체크하면 나타나는 일괄 적용 줄(미리보기) · 이전 값 · 입력 항목만 보기 · 늘 보이는 저장 줄.
-         2026-12-09 기초정보 회의 반영: 입력 칸 「기본 가격」 → 「적용 가격」 · 결과 칸 → 「판매 가격」 · 「입력 항목만 보기」, 0원(무료)을 모든 가격에 넣을 수 있다.
+         ③ 가격 표는 공용 assets/prices-table.js — 부가서비스 칸 접기 · 적용 가격 열 · 체크하면 나타나는 일괄 적용 줄(미리보기) · 이전 값 · 바뀐 항목 · 입력 항목 · 늘 보이는 저장 줄.
+         2026-12-09 기초정보 회의 반영: 입력 칸 「기본 가격」 → 「적용 가격」 · 결과 칸 → 「판매 가격」 · 「입력 항목」, 0원(무료)을 모든 가격에 넣을 수 있다.
          프로모션은 「기준가격」 열과 도구 줄 [기준가격] 선택칸(표준가격 · 같은 상품 리스트의 일반 가격 리스트) — 일괄 적용 · 대비 %가 고른 값으로 셈한다. 종료된 프로모션은 선택칸이 막힌다.
          2026-12-10 회의 반영: 적용 가격 · 부가서비스별 가격 칸의 플레이스홀더 대신 표 위 안내 한 줄, 「판매 가격」 열 → 「비고」(금액 없이 설명만),
          프로모션 기준가격을 저장한다(D[].ref — 선택칸 · 요약 띠가 저장값으로 열리고, 바꾸면 [저장]이 열린다). 등록에서 넘어오면 ?ref= 로 등록 때 고른 값을 받는다.
-         목업 상태는 ?id=yeok|gibon|sangkwon(일반) · nov|win|aug(프로모션) · &state=edited|bulk|confirm|delete(위 「목업 리스트」 · 「목업 상태」 두 줄로 고른다). 화면 내용은 목업 전용 스크립트가 그린다. -->
+         목업 상태는 ?id=yeok|gibon|sangkwon(일반) · nov|win|aug(프로모션) · &state=edited|bulk|confirm|delete(위 「목업 리스트」 · 「목업 상태」 두 줄로 고른다).
+         delete 는 [삭제]를 누른 상태다 - 쓰는 점포가 있는 역세권가 · 기본가 · 11월 감사제는 「쓰는 점포」 팝업, 상권 일반가 · 겨울 시즌 할인 · 8월 할인은 삭제 확인창. 화면 내용은 목업 전용 스크립트가 그린다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
       <main class="main" id="main">
@@ -41,6 +44,7 @@
             <b>목업 리스트</b>
             <div class="seg" data-states>
               <button type="button" data-go="yeok">일반 · 역세권가</button>
+              <button type="button" data-go="sangkwon">일반 · 상권 일반가(점포 없음)</button>
               <button type="button" data-go="nov">프로모션 · 진행 중</button>
               <button type="button" data-go="win">프로모션 · 대기</button>
               <button type="button" data-go="aug">프로모션 · 종료</button>
@@ -64,7 +68,7 @@
               <div class="ez-head__meta" data-meta></div>
             </div>
             <div class="ez-head__end">
-              <button class="btn btn--secondary btn--sm" type="button" data-open="pop-delete">삭제</button>
+              <button class="btn btn--secondary btn--sm" type="button" data-del-open>삭제</button>
               <a class="btn btn--primary btn--sm" data-back href="prices.html">목록</a>
             </div>
           </section>
@@ -103,6 +107,26 @@
         <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>취소</button><button class="btn btn--primary" type="button" data-close data-save-yes>저장</button></div>
       </div>
     </div>
+    <!-- 「쓰는 점포」 팝업 - 점포가 쓰는 리스트의 끄기 · 삭제를 확인창 대신 이 팝업으로 막는다(2026-12-22 사용자 지정). 앱 InUseStoresDialog · 데모 master-parts inUseDialog 와 같은 문구 · 모양 - 폭 600 · [확인] 하나 · 점포 표는 최대 280px(열 이름 줄 고정), 점포명 가나다순 -->
+    <div class="modal" id="pop-inuse" hidden role="dialog" aria-modal="true" aria-labelledby="piu-t">
+      <div class="modal__box" style="max-width: 600px">
+        <div class="modal__head">
+          <h2 class="t-h2" id="piu-t" data-iu-title></h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body" style="gap: 12px">
+          <p style="margin: 0; word-break: keep-all" data-iu-msg></p>
+          <p class="subtle" style="margin: 0; font-size: 14px; font-weight: 500" data-iu-count></p>
+          <div class="tblwrap" style="max-height: 280px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--hairline)">
+            <table class="tbl">
+              <thead style="position: sticky; top: 0; z-index: 1"><tr><th scope="col" style="width: 70px; text-align: center">유형</th><th scope="col">점포명</th><th scope="col" style="width: 110px; text-align: center">점포코드</th><th scope="col" style="width: 80px; text-align: center">상태</th></tr></thead>
+              <tbody data-iu-rows></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal__foot"><button class="btn btn--primary" type="button" data-close>확인</button></div>
+      </div>
+    </div>
     <div class="modal" id="pop-delete" hidden role="dialog" aria-modal="true" aria-labelledby="pd-t">
       <div class="modal__box">
         <div class="modal__head"><h2 class="t-h2" id="pd-t" data-del-title></h2><button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button></div>
@@ -120,12 +144,14 @@
         var STD = { PD000001: ["아메리카노", 3000], PD000002: ["카페라떼", 3500], PD000003: ["바닐라라떼", 4000], PD000004: ["콜드브루", 4200], PD000005: ["흑당라떼", 4500], PD000006: ["크루아상", 3200], PD000009: ["딸기라떼", 5500], PD000010: ["시즌 밤라떼", 5000], PD000011: ["치즈케익", 4800], PD000012: ["아메리카노 2잔 + 치즈케익 세트", 9500] };
         var LISTS = { basic: ["기본 메뉴", ["PD000001", "PD000002", "PD000003", "PD000004", "PD000006"], ""], summer: ["여름 메뉴", ["PD000001", "PD000002", "PD000004", "PD000005", "PD000003"], ""], std: ["표준 상품 리스트", ["PD000001", "PD000002", "PD000003", "PD000004", "PD000005", "PD000006", "PD000009", "PD000010", "PD000011", "PD000012"], ""] };
         var D = {
-          yeok: { name: "역세권가", promo: false, list: "summer", stores: ["을지로점", "연남점", "합정점"], closed: "합정점", updated: "2026-11-25 10:10 · 정하윤",
+          /* inUse - 쓰는 점포 코드(기본 줄이거나 적용 기간이 끝나지 않은 기간 줄로 선택한, 폐점 아닌 점포 - 데모 DETAIL inUse 와 같다). 있으면 [삭제]를 막는다(2026-12-22 사용자 지정) */
+          yeok: { name: "역세권가", promo: false, list: "summer", stores: ["을지로점", "연남점", "합정점"], closed: "합정점", inUse: ["ST000005", "ST000006"], updated: "2026-11-25 10:10 · 정하윤",
             p: { PD000001: [3300, {}, "2026-11-17 14:20 · 정하윤"], PD000002: [3800, {}, "2026-10-20 16:05 · 이도윤"], PD000004: [4500, {}, "2026-10-20 16:05 · 이도윤"], PD000005: [null, {}, "2026-11-25 10:10 · 정하윤"] } },
-          gibon: { name: "기본가", promo: false, list: "basic", stores: ["서초점", "성수점"], updated: "2026-11-10 14:02 · 정하윤", p: { PD000001: [3200, {}, "2026-11-10 14:02 · 정하윤"], PD000002: [3600, {}, "2026-11-10 14:02 · 정하윤"], PD000003: [4100, {}, "2026-11-10 14:02 · 정하윤"], PD000004: [4500, {}, "2026-11-10 14:02 · 정하윤"] } }, /* 기본가는 표준가와 다른 값 — 기준가격 차이가 보이게(2026-12-09 사용자 지정) */
+          gibon: { name: "기본가", promo: false, list: "basic", stores: ["서초점", "성수점"], inUse: ["ST000001", "ST000002"], updated: "2026-11-10 14:02 · 정하윤", p: { PD000001: [3200, {}, "2026-11-10 14:02 · 정하윤"], PD000002: [3600, {}, "2026-11-10 14:02 · 정하윤"], PD000003: [4100, {}, "2026-11-10 14:02 · 정하윤"], PD000004: [4500, {}, "2026-11-10 14:02 · 정하윤"] } }, /* 기본가는 표준가와 다른 값 — 기준가격 차이가 보이게(2026-12-09 사용자 지정) */
           sangkwon: { name: "상권 일반가", promo: false, list: "summer", stores: [], updated: "2026-11-05 09:30 · 이도윤", p: {} },
           /* ref — 저장한 기준가격(같은 상품 리스트의 일반 가격 리스트 키, 비우면 표준가격. 2026-12-10 회의 · 데모 DETAIL 과 같은 값) */
-          nov: { name: "11월 감사제", promo: true, ref: "gibon", list: "basic", from: "2026-11-01", to: "2026-11-30", stores: ["성수점"], updated: "2026-11-09 18:00 · 정하윤", p: { PD000001: [2500, {}, ""], PD000002: [null, { KIOSK: 3000 }, ""] } },
+          /* 11월 감사제는 기간 줄이 11-30 에 끝나 아직 쓰는 점포다 - 오늘 끝나는 기간도 포함한다 */
+          nov: { name: "11월 감사제", promo: true, ref: "gibon", list: "basic", from: "2026-11-01", to: "2026-11-30", stores: ["성수점"], inUse: ["ST000002"], updated: "2026-11-09 18:00 · 정하윤", p: { PD000001: [2500, {}, ""], PD000002: [null, { KIOSK: 3000 }, ""] } },
           unitend: { name: "연말 단위 상품 할인", promo: true, ref: "", list: "std", from: "2026-12-20", to: "2026-12-31", stores: [], updated: "2026-11-28 10:30 · 정하윤", p: { PD000001: [2700, {}, ""], PD000002: [3200, {}, ""] } },
           yearend: { name: "연말 감사 할인", promo: true, ref: "yeok", list: "summer", from: "2026-12-15", to: "2026-12-31", stores: [], updated: "2026-11-28 10:00 · 정하윤", p: { PD000001: [2900, {}, ""], PD000005: [4000, {}, ""] } },
           win: { name: "겨울 시즌 할인", promo: true, ref: "", list: "basic", from: "2026-12-01", to: "2026-12-31", stores: [], updated: "2026-11-20 11:00 · 정하윤", p: {} },
@@ -213,11 +239,30 @@
           toast(n ? "가격 " + n + "칸을 저장했습니다. 가격 변경 이력에 남았습니다." : "기준가격을 저장했습니다.");
         });
 
-        /* 삭제 */
+        /* 삭제 - 쓰는 점포가 있으면 확인창 대신 「쓰는 점포」 팝업(2026-12-22 사용자 지정) */
+        /* 「쓰는 점포」 팝업 - subject: product · category · price, action: off · delete, codes: 쓰는 점포 코드(폐점 제외). 문구는 api 409 와 같다(2026-12-22 사용자 지정) */
+        var IU_STORE = { ST000001: ["모리커피 서초점", "직영", "운영"], ST000002: ["모리커피 성수점", "직영", "운영"], ST000005: ["모리커피 을지로점", "가맹", "운영"], ST000006: ["모리커피 연남점", "가맹", "운영"], ST000007: ["모리커피 청담점", "가맹", "미운영"] };
+        var IU_NAME = { product: "상품 리스트", category: "카테고리 리스트", price: "가격 리스트" };
+        var IU_NEXT = { product: "적용 점포를 먼저 빼 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
+        var IU_OFF = { product: "비활성", category: "미사용", price: "비활성" };
+        function openInUse(subject, action, codes) {
+          var rows = codes.map(function (c) { return [c].concat(IU_STORE[c]); }).sort(function (a, b) { return a[1].localeCompare(b[1], "ko"); });
+          var del = action === "delete";
+          document.querySelector("[data-iu-title]").textContent = IU_NAME[subject] + " " + (del ? "삭제" : IU_OFF[subject] + " 변경") + " 불가";
+          document.querySelector("[data-iu-msg]").textContent = "점포 " + rows.length + "곳이 쓰는 " + IU_NAME[subject] + "라 " + (del ? "삭제할 수 없습니다" : IU_OFF[subject] + "으로 바꿀 수 없습니다") + ". " + IU_NEXT[subject];
+          document.querySelector("[data-iu-count]").textContent = "쓰는 점포 " + rows.length + "곳";
+          document.querySelector("[data-iu-rows]").innerHTML = rows.map(function (r) {
+            return '<tr><td style="text-align: center"><span class="tag"' + (r[2] === "직영" ? ' style="background: #f4f9ff"' : "") + ">" + r[2] + "</span></td><td>" + r[1] + '</td><td class="mono" style="text-align: center">' + r[0] + '</td><td style="text-align: center"><span class="badge ' + (r[3] === "운영" ? "badge--info" : "badge--risk") + '">' + r[3] + "</span></td></tr>";
+          }).join("");
+          document.getElementById("pop-inuse").hidden = false;
+        }
+        var inUse = L.inUse || [];
         $("[data-del-title]").textContent = L.name + "을(를) 삭제하시겠습니까?";
-        $("[data-del-msg]").textContent = L.stores.length ? "이 리스트를 고른 점포 " + L.stores.length + "곳은 선택이 풀리고 " + (L.promo ? "일반 가격" : "표준가격") + "이 적용됩니다." : "이 리스트를 고른 점포가 없습니다. 삭제하면 목록에서 사라집니다.";
+        $("[data-del-msg]").textContent = L.stores.length ? "적용 기간이 끝났거나 폐점한 점포 " + L.stores.length + "곳의 이 리스트 선택이 함께 해제됩니다. 삭제하면 복구할 수 없습니다." : "이 리스트를 선택한 점포가 없습니다. 삭제하면 복구할 수 없습니다.";
         $("[data-del-go]").href = "prices.html#" + (L.promo ? "promotion" : "general");
-        if (DEL) $("#pop-delete").hidden = false;
+        function askDelete() { if (inUse.length) openInUse("price", "delete", inUse); else $("#pop-delete").hidden = false; }
+        document.addEventListener("click", function (e) { if (e.target.closest("[data-del-open]")) askDelete(); });
+        if (DEL) askDelete();
 
         /* 목업 상태 — 고침: 앞 두 상품의 적용 가격을 100원 올린다 · 일괄 적용: 앞 세 상품을 골라 기준가(처음엔 표준가) 10% 할인을 적용한 채 줄을 열어 둔다 · 저장 확인: 고친 뒤 저장 확인창 */
         $$("[data-edit-states] [data-st]").forEach(function (b) {

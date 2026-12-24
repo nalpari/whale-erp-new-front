@@ -5295,6 +5295,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/lists/{id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 담은 상품 쪽 조회 — 줄은 상세의 products 와 같다. 최근에 넣은 것이 위, 한 쪽 10 · 50 · 100건 */
+        get: operations["ProductListsController_products"];
+        put?: never;
+        /** 상품 일괄 담기 — 이미 담긴 상품은 건너뛴다. 없거나 다른 BP 의 상품이 섞이면 하나도 담지 않는다(404). */
+        post: operations["ProductListsController_addProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/products/lists/{id}/active": {
         parameters: {
             query?: never;
@@ -9169,6 +9187,12 @@ export interface components {
             /** @description 주간 소계(주휴 포함) = amount + weeklyHolidayAmount */
             totalAmount: number;
         };
+        PayslipHolidayDto: {
+            /** @description YYYY-MM-DD */
+            date: string;
+            /** @description 휴일명(예: 성탄절) */
+            name: string;
+        };
         PayslipWorkBreakdownDto: {
             /** @description 급여 기간에 걸친 모든 주(월~일), weekStartDate 순. 1개 이상 */
             weeks: components["schemas"]["PayslipWorkWeekDto"][];
@@ -9180,6 +9204,11 @@ export interface components {
              *     계산값 null 도 true)
              */
             isDifferentFromItems: boolean;
+            /**
+             * @description 급여 기간(periodStartDate ~ periodEndDate) 안의 플랫폼 공식 휴일, date 순. 근무하지 않은 날도 들어 있다 — weeks[].days 에는 근무한 날만
+             *     있다. BP · 점포 휴일은 넣지 않는다. 저장하지 않고 읽을 때마다 public_holidays 에서 가져온다(WHALEERP-825, S-DOVWAR)
+             */
+            holidays: components["schemas"]["PayslipHolidayDto"][];
         };
         PayslipSiblingDto: {
             employmentType: components["schemas"]["EmploymentType"];
@@ -9408,7 +9437,7 @@ export interface components {
             items: components["schemas"]["PayslipBonusTypeDto"][];
         };
         PayslipItemAmountDto: {
-            /** @description 원, 0 이상. null 이면 미입력 — 시스템 계산 항목은 계산값으로 돌아간다 */
+            /** @description 원. null 이면 미입력 — 시스템 계산 항목은 계산값으로 돌아간다. 음수는 정산 추가 공제 7개만(그 밖의 줄은 400 NEGATIVE_AMOUNT_NOT_ALLOWED), 공제액계가 0원보다 작으면 400 NEGATIVE_DEDUCTION_TOTAL(WHALEERP-826) */
             amount: number | null;
             /**
              * @description 근무시간(분), 0 이상 — 야간근로수당 · 휴일근로수당만 쓰고 다른 줄은 무시한다(WHALEERP-755). 그 두 줄은 30분 단위이고 금액이 0보다
@@ -11061,7 +11090,7 @@ export interface components {
             fileIds: number[];
         };
         SaveStoreNoticeDto: {
-            /** @description 내용 — 200자, 줄바꿈은 그대로 둔다(앞뒤 공백만 뺀다) */
+            /** @description 내용 — 200자. 줄바꿈은 남기되 CRLF · CR 은 LF 로 맞추고, 앞뒤 공백을 뺀다 */
             content: string;
             /**
              * @description 시작일.
@@ -14356,23 +14385,54 @@ export interface components {
             /** @description 공통코드 STORE_TYPE */
             storeTypeCode: string;
         };
+        InUseStoreDto: {
+            storeId: number;
+            /** @example ST000001 */
+            storeCode: string;
+            name: string;
+            /**
+             * @description 공통코드 STORE_TYPE
+             * @example DIRECT
+             */
+            storeTypeCode: string;
+            /**
+             * @description 공통코드 STORE_STATUS — 폐점은 오지 않는다
+             * @example OPERATING
+             */
+            storeStatusCode: string;
+        };
         ProductListDetailResponseDto: {
             productListId: number;
             name: string;
             isActive: boolean;
-            /** @description 담은 상품 — 최근에 넣은 것이 위 */
+            /**
+             * @deprecated
+             * @description 담은 상품 전부 — 최근에 넣은 것이 위.
+             */
             products: components["schemas"]["ProductInProductListDto"][];
+            /** @description 담은 상품 수 */
+            productCount: number;
+            /** @description 담은 상품 중 미배정 수 — 카테고리 리스트가 없으면 0 */
+            unassignedCount: number;
             categoryList: components["schemas"]["CategoryListRefDto"] | null;
             priceLists: components["schemas"]["PriceListOfProductListDto"][];
             /** @description 적용 점포 — 폐점한 점포는 조회만 */
             stores: components["schemas"]["ProductStoreDto"][];
-            /** @description 지울 수 있는가 — 적용 점포가 있으면 false */
+            /** @description 쓰는 점포 — 적용 점포 중 폐점 · 삭제하지 않은 것, 이름순. 있으면 비활성 전환 · 삭제가 409 `LIST_IN_USE_BY_STORES` 다 */
+            inUseStores: components["schemas"]["InUseStoreDto"][];
+            /** @description 지울 수 있는가 — 쓰는 점포가 있으면 false. 폐점 점포만 남았으면 true */
             isDeletable: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
             updatedByName: string | null;
+        };
+        ProductListProductPageResponseDto: {
+            /** @description 담은 상품 — 최근에 넣은 것이 위. 줄 모양은 상세의 products 와 같다 */
+            items: components["schemas"]["ProductInProductListDto"][];
+            /** @description 조건에 맞는 전체 건수 */
+            total: number;
         };
         CreateProductListDto: {
             /** @description 리스트명 1~50자 */
@@ -14391,6 +14451,35 @@ export interface components {
         };
         UpdateProductResponseDto: {
             /** Format: date-time */
+            updatedAt: string;
+        };
+        ListInUseConflictResponseDto: {
+            statusCode: number;
+            error: string;
+            message: string;
+            /**
+             * @description 쓰는 점포가 있을 때만
+             * @example LIST_IN_USE_BY_STORES
+             */
+            code?: string;
+            /** @description 쓰는 점포 — 이름순 */
+            stores?: components["schemas"]["InUseStoreDto"][];
+        };
+        AddProductListProductsDto: {
+            /** @description 상세에서 받은 updatedAt 그대로 — 보냈는데 그 사이 다른 관리자가 고쳤으면 409. 빼면 검사하지 않는다 */
+            updatedAt?: string;
+            /** @description 담을 상품 ID 1~500개 — 같은 ID 는 한 번만 센다. 이미 담긴 상품은 건너뛴다. 없거나 다른 BP 의 상품이 하나라도 있으면 아무것도 담지 않고 404 */
+            productIds: number[];
+        };
+        AddProductListProductsResponseDto: {
+            /** @description 새로 담은 상품 수 */
+            addedCount: number;
+            /** @description 이미 담겨 있어 건너뛴 상품 수(같은 ID 는 한 번만 센다) */
+            skippedCount: number;
+            /**
+             * Format: date-time
+             * @description 리스트의 새 updatedAt — 새로 담은 것이 없으면 그대로다
+             */
             updatedAt: string;
         };
         UpdateProductListStoresDto: {
@@ -14423,6 +14512,8 @@ export interface components {
             optionSetCount: number;
             /** @description 목록 이미지의 줄인 사본 주소(5분) — 이미지가 없거나 저장소가 없으면 null */
             thumbnailUrl: string | null;
+            /** @description productListId 로 고른 상품 리스트에 담겨 있는가 — productListId 를 보낼 때만 있다 */
+            isInProductList?: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -14807,6 +14898,8 @@ export interface components {
             categories: components["schemas"]["CategoryNodeDto"][];
             /** @description 상품 등록순 — [등록순으로]는 이 순서로 productIds 를 보낸다 */
             products: components["schemas"]["CategoryPoolProductDto"][];
+            /** @description 쓰는 점포 — 연결된 상품 리스트를 적용한, 폐점 · 삭제하지 않은 점포. 이름순. 있으면 미사용 저장 · 삭제가 409 `LIST_IN_USE_BY_STORES` 다. 표준 카테고리는 늘 빈 목록 */
+            inUseStores: components["schemas"]["InUseStoreDto"][];
             /**
              * Format: date-time
              * @description 이 트리의 모든 저장에 그대로 돌려보낸다 — 분류 하나만 바꿔도 이 값이 바뀐다
@@ -15036,6 +15129,8 @@ export interface components {
             isEditable: boolean;
             /** @description 이 리스트를 건 점포 — 기본 줄과 기간 줄(지난 기간 포함)을 점포당 한 번, 폐점 포함 · 지운 점포 제외, 이름순 */
             stores: components["schemas"]["PriceStoreDto"][];
+            /** @description 쓰는 점포 — 기본 줄이나 적용 기간이 끝나지 않은 기간 줄로 이 리스트를 고른, 폐점 · 삭제하지 않은 점포. 이름순. 있으면 삭제가 409 `LIST_IN_USE_BY_STORES` 다 */
+            inUseStores: components["schemas"]["InUseStoreDto"][];
             /** @description 상품 리스트에 담은 상품 전부 — 먼저 등록한 상품이 위 */
             items: components["schemas"]["PriceItemDto"][];
             /** @description 기준가격 선택지 — 일반이면 늘 빈 배열 */
@@ -32720,7 +32815,133 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 적용 점포가 있음(폐점한 점포 포함) */
+            /** @description 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`). 폐점 점포만 남았으면 지운다 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListInUseConflictResponseDto"];
+                };
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_products: {
+        parameters: {
+            query: {
+                /** @description 상품명 · 상품 코드에서 찾는 글자 — 공백 · 대소문자를 무시하고 들어 있으면 나온다 */
+                keyword?: string;
+                /** @description true 면 미배정만 — 이 리스트의 카테고리 리스트에서 쓰는 분류에 배정되지 않은 상품. 카테고리 리스트가 없으면 늘 빈 목록 */
+                unassignedOnly?: boolean;
+                /** @description 쪽 번호 — 1부터 */
+                page: number;
+                /** @description 한 쪽 건수 — 10 · 50 · 100, 기본 50 */
+                pageSize: 10 | 50 | 100;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductListProductPageResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_addProducts: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddProductListProductsDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddProductListProductsResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -32786,12 +33007,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            /** @description 비활성으로 바꾸는데 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 보낸 updatedAt 뒤에 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ListInUseConflictResponseDto"];
+                };
             };
             /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
             503: {
@@ -33000,6 +33223,10 @@ export interface operations {
                 categoryId?: number;
                 /** @description true 면 미배정만 — 표준 카테고리에 배정이 없거나 배정된 분류가 모두 미사용인 상품 */
                 unassignedOnly?: boolean;
+                /** @description 상품 리스트 ID — 주면 각 줄에 그 리스트에 담겨 있는지(isInProductList)를 싣는다. 없거나 지웠거나 다른 BP · 표준 상품 리스트면 404 */
+                productListId?: number;
+                /** @description true 면 productListId 의 리스트에 이미 담긴 상품을 빼고 total 도 뺀 수로 센다 — productListId 없이는 400 */
+                excludeInProductList?: boolean;
                 /** @description 찾는 글자 — 공백 · 대소문자를 무시하고 들어 있으면 나온다 */
                 keyword?: string;
                 /** @description 상태 — true 활성 · false 비활성, 주지 않으면 전체 */
@@ -33909,12 +34136,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 이미 있는 리스트명 · 그 사이 다른 관리자가 고침 */
+            /** @description 미사용으로 바꾸는데 연결된 상품 리스트를 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 이미 있는 리스트명 · 그 사이 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ListInUseConflictResponseDto"];
+                };
             };
             /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
             503: {
@@ -33969,12 +34198,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            /** @description 연결된 상품 리스트를 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 보낸 updatedAt 뒤에 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ListInUseConflictResponseDto"];
+                };
             };
             /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
             503: {
@@ -34743,12 +34974,14 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
+            /** @description 기본 줄이나 끝나지 않은 기간 줄로 고른 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 보낸 updatedAt 뒤에 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ListInUseConflictResponseDto"];
+                };
             };
             /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
             503: {
