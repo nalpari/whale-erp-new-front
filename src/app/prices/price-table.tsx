@@ -383,9 +383,10 @@ export function PriceTable({
         {/* 보이는 상품 모두 선택 - 선택 열 머리 칸 위에 겹쳐 둔다(목업 · 데모와 같은 자리).
             일부만 선택이면 중간 표시이고 누르면 모두 선택한다. 보이는 상품이 없으면 막는다(2026-12-23 사용자 지정, 전엔 표 위 줄).
             가로는 줄 체크 상자와 같은 시작선 - 줄 칸은 왼쪽 여백 10px 에서 시작하고(td 는 text-center 지만 Checkbox 의 label 이 flex 라 왼쪽에서 시작한다) 열 폭도 표 폭에 따라 늘어난다. 0.5px 은 겹친 표 테두리 반 칸.
-            탭 순서 · 화면 낭독 순서가 표보다 먼저이게 표 앞에 두고 z-[1] 로 표 위에 그린다 */}
+            탭 순서 · 화면 낭독 순서가 표보다 먼저이게 표 앞에 두고 z-[1] 로 표 위에 그린다.
+            막혔을 때는 공통 Checkbox 에 막힘 모양이 없어 감싸는 칸에서 40% 흐림 · 금지 커서로 보인다(DESIGN.md 막힌 버튼 40%) */}
         {editable && (
-          <span className="absolute top-0 left-[0.5px] z-[1] flex h-[42px] items-center pl-[10px]">
+          <span className={`absolute top-0 left-[0.5px] z-[1] flex h-[42px] items-center pl-[10px] ${visible.length === 0 ? "cursor-not-allowed opacity-40" : ""}`}>
             <Checkbox
               label=""
               aria-label="보이는 상품 모두 선택"
