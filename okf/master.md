@@ -14,7 +14,7 @@ sources:
   - { id: prices-screen, resource: ../src/app/prices, title: 가격 정보 관리 화면 코드(일반 · 프로모션 가격 리스트 · 가격 변경 이력) }
   - { id: product-badges-screen, resource: ../src/app/product-badges, title: 상품 뱃지 관리 화면 코드 }
   - { id: base-info-parts, resource: ../src/components/base-info, title: 기초정보관리 목록 · 팝업 공통 조각 }
-generated: { by: claude-code/opus-5.5, at: 2026-12-23T04:07:27Z }
+generated: { by: claude-code/opus-5.5, at: 2026-12-24T05:08:58Z }
 ---
 
 근거: 정책서 `docs/raw/2026-11-26-기초정보-정책서.md`(원본은 Notion 「기초정보(상품 · 카테고리 · 가격) 정책서」, 문의는 「기초정보 정책서 문의」) · 목업 `docs/mockup/master/`(2차, 정책서 기준으로 그림). 상태는 초안(쟁점 미확정)이다. 화면 코드는 상품 정보 관리 · 카테고리 정보 관리 · 가격 정보 관리 · 옵션 상품 관리 · 상품 뱃지 관리 다섯이 있고(2026-12-17, [Whale ERP Frontend](/whale-erp-front.md)) 나머지는 구현 전이다.
@@ -110,6 +110,7 @@ generated: { by: claude-code/opus-5.5, at: 2026-12-23T04:07:27Z }
 * 상품 등록 · 수정의 「상품 뱃지」는 활성 뱃지(와 이미 단 비활성 뱃지)를 등록한 순서로 그 색으로 두고 상품 하나에 최대 3개까지 고른다(2026-12-16 사용자 지정, 이미 단 비활성 뱃지도 센다). 칸 이름 옆에 「n / 3」을 두고, 3개를 고르면 나머지는 흐린 채 금지 커서로 막고, 누르면 「상품 뱃지는 3개까지 고를 수 있습니다.」로 알린다. api 도 검사한다. 고르지 않은 것은 흐리게, 고른 것은 또렷하게 앞에 체크.
 * 뱃지 색은 「색은 상태다」 규칙의 예외다(BP 가 정한다).
 * ERD(`docs/erd/team1`)는 상품의 `product_marketing_codes` · `product_temperature_codes` 칸을 빼고 상품 뱃지 `product_badges` · 단위 상품 뱃지 매핑 `product_badge_mappings` 두 표로 바꿨다(2026-12-16). 뱃지는 논리 삭제, 매핑은 빼면 행을 지운다.
+* ERD(`docs/erd/team1`)에 기초정보 변경 이력을 반영했다(2026-12-24 사용자 결정, api `20261224131121_team1_base_info_histories`). 상품 변경 이력 `product_change_histories`(상품 · 옵션 SET · 옵션 칸마다 한 행) · 가격 리스트 이력 `price_list_histories`(등록 · 기간 · 기준 가격 리스트 변경 · 삭제)를 추가하고, 가격 변경 이력 `price_change_histories` 에 사건 · 저장 묶음 · 그 시각 상품명 · 가격 리스트명 칸을 추가했다. 세 표는 저장 한 번을 저장 묶음(`change_batch_id`)으로 묶고, 화면 없이 개발자가 DB 로 추적하는 기록이다(보존 5년).
 
 ## 상품 리스트 (PL-16 ~ 19)
 

@@ -1056,6 +1056,30 @@ BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리
 |  | 등록 일시 | datetime | `created_at` |  |
 | FK | 등록자 | id | `created_by` | admin_accounts FK |
 
+### 상품 변경 이력 `product_change_histories` · 이력
+
+상품 기본 칸 · 옵션 SET · 옵션 줄이 바뀔 때 칸마다 기록하는 표다(2026-12-24 사용자 결정, api `20261224131121_team1_base_info_histories`). 과세 구분 · 상품 유형처럼 가격에 영향을 주는 칸과 표시 칸을 모두 기록한다. 표준가격은 가격 변경 이력에 기록한다. 사용 · 미사용 전환과 삭제는 칸 이름 없이 사건 한 행이고, 등록 · 이관의 사용 여부는 `is_active` 칸 한 행이다. 옵션 상품 기본 추가 가격을 옵션 줄에 반영하면 「옵션 상품 가격 반영」 사건이다. 옵션 SET · 옵션 줄 · 옵션 상품 ID 는 외래키 없이 값만 기록한다(SET · 줄은 삭제된다). 화면 없이 개발자가 DB 로 추적하는 기록이고 보존 5년이다. 삭제하지 않는다 - 한 번도 활성화하지 않은 상품을 삭제할 때만 그 상품 것을 함께 삭제한다. 마이그레이션이 지금 값을 이관 사건으로 한 번 넣는다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 상품 변경 이력 ID | id | `product_change_history_id` |  |
+|  | 저장 묶음 | uuid | `change_batch_id` | 저장 한 번에 생긴 줄(세 이력 표 공통)이 같은 값 |
+|  | 사건 | enum | `change_type` | `product_change_type` MIGRATION · CREATE · UPDATE · DELETE · ACTIVATE · DEACTIVATE · OPTION_PRODUCT_PRICE(이관 · 등록 · 수정 · 삭제 · 사용 · 미사용 · 옵션 상품 가격 반영) |
+| FK | 단위 상품 | id | `product_id` | products FK |
+|  | 상품코드 | text | `product_code` | 그 시각 값 |
+|  | 상품명 | text | `product_name` | 그 시각 값 |
+|  | 바뀐 대상 | enum | `target_type` | `product_change_target` PRODUCT · OPTION_SET · OPTION(상품 · 옵션 SET · 옵션) |
+|  | 옵션 SET ID | id | `product_option_set_id` | 외래키 없음, 옵션 SET · 옵션 대상만 |
+|  | 옵션 SET 이름 | text | `option_set_name` | 그 시각 값 |
+|  | 옵션 줄 ID | id | `product_option_id` | 외래키 없음, 옵션 대상만 |
+|  | 옵션 상품 ID | id | `option_product_id` | 외래키 없음, 옵션 대상은 필수 |
+|  | 옵션 상품명 | text | `option_product_name` | 그 시각 값 |
+|  | 바뀐 칸 | text | `field_name` | DB 칸 이름(`name` · `tax_type` · `extra_price_amount` 등), 사건 줄은 비움 |
+|  | 이전 값 | text | `before_value` | 글자, 비면 빈 칸이었거나 새로 생김 |
+|  | 새 값 | text | `after_value` | 글자, 비면 빈 칸으로 바꿈 |
+|  | 변경 일시 | datetime | `changed_at` |  |
+| FK | 변경자 | id | `changed_by` | admin_accounts FK, 이관 줄만 비움 |
+
 ## 기초정보관리 · 카테고리 · 가격 · 점포 적용
 
 상품을 묶는 카테고리 트리, 상품 리스트에 붙는 가격 리스트, 점포가 어떤 상품 · 가격을 쓰는지 정하는 점포 적용과 점포 설정이다(2차, PL-6 · 7 · 17 · 20 ~ 43). 근거와 논리 모델로만 두는 까닭은 「기초정보관리 · 상품」과 같다.
@@ -1063,7 +1087,7 @@ BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리
 - 카테고리 리스트 · 가격 리스트는 점포에 직접 매핑하지 않고 상품 리스트를 따라간다(PL-7). 표준 카테고리는 상품 리스트가 없는 카테고리 리스트 한 줄이다.
 - 트리는 2단계다(PL-20). 상품은 어느 단계에도 배정할 수 있지만, UI 보완안은 2단계가 있는 1단계에 배정하지 않는다(2026-11-27 사용자 지정, 앱 검사 — 1팀 확인 필요). 리스트 · 분류 삭제는 실제 삭제이고 배정도 함께 지운다(PL-27).
 - 가격은 부가서비스마다 프로모션 → 일반 → 표준가격 순이다(PL-34). 빈 칸은 행이 없거나 값이 비어 다음 순위로 넘어가고, 0 은 무료다(PL-33). 프로모션 상태(대기 · 진행 중 · 종료)는 기간으로 셈해 저장하지 않는다(PL-35).
-- 모든 가격 변경은 가격 변경 이력에 남기고 지우지 않는다(PL-37).
+- 모든 가격 변경은 가격 변경 이력에 기록하고 삭제하지 않는다(PL-37). 가격 리스트의 등록 · 기간 · 기준 가격 리스트 변경과 삭제는 가격 리스트 이력에 기록한다(2026-12-24).
 - 점포 설정(판매 상태 · 품절 · 분류 사용)은 기초 정보를 고쳐도 덮이지 않는다(PL-41 · 42). 「안 보이는 상품과 이유」(PL-39)는 저장하지 않고 노출 조건 다섯 가지로 셈한다.
 - 부가서비스는 1팀 공통코드 `SERVICE`(POS · KIOSK · 테이블오더 · 픽업오더 · QR오더)다.
 
@@ -1165,7 +1189,9 @@ BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리
 
 ### 가격 변경 이력 `price_change_histories` · 이력
 
-표준가격 · 가격 리스트 가격이 바뀔 때마다 남기는 기록이다(PL-37). 지우지 않는다. 가격 정보 관리의 「가격 변경이력」 탭이 이것을 보인다. 가격 리스트 상세의 「최종수정」 열은 이력이 아니라 가격 줄의 `updated_at` · `updated_by` 다. 칸 하나가 한 행이다 — 일괄 적용으로 여러 칸을 바꾸면 칸마다 한 행이다.
+표준가격 · 가격 리스트 가격이 정해지거나 바뀔 때마다 기록하는 표다(PL-37). 삭제하지 않는다 - 한 번도 활성화하지 않은 상품을 삭제할 때만 그 상품 것을 함께 삭제한다. 가격 정보 관리의 「가격 변경이력」 탭이 이것을 보인다. 가격 리스트 상세의 「최종수정」 열은 이력이 아니라 가격 줄의 `updated_at` · `updated_by` 다. 칸 하나가 한 행이다 - 일괄 적용으로 여러 칸을 바꾸면 칸마다 한 행이다.
+
+2026-12-24 사용자 결정으로 사건 · 저장 묶음 · 그 시각 이름을 더했다(api `20261224131121_team1_base_info_histories`). 상품 등록 때 첫 표준가격도 등록 줄로 기록하고, 가격 줄을 삭제하면 삭제 줄이다. 저장 한 번에 생긴 줄은 상품 변경 이력 · 가격 리스트 이력과 같은 저장 묶음 값을 갖는다. 이관 전 줄은 모두 수정으로 보고, 같은 시각 · 같은 변경자를 한 묶음으로 추정했으며 이름은 이관 시각 값이다. 마이그레이션이 지금 값을 이관 사건으로 한 번 넣는다. 화면 없이 개발자가 DB 로 추적하는 기록이고 보존 5년이다.
 
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
 |---|---|---|---|---|
@@ -1173,10 +1199,31 @@ BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리
 | FK | 단위 상품 | id | `product_id` | products FK |
 | FK | 가격 리스트 | id | `price_list_id` | price_lists FK, 비면 표준가격 변경 |
 |  | 부가서비스 코드 | code | `service_code` | 공통코드 `SERVICE`, 비면 기본 가격(표준가격) |
-|  | 이전 값 | int | `before_amount` | 비면 빈 칸이었다 |
-|  | 새 값 | int | `after_amount` | 비면 빈 칸으로 바꿨다 |
+|  | 사건 | enum | `change_type` | `price_change_type` MIGRATION · CREATE · UPDATE · DELETE(이관 · 등록 · 수정 · 삭제) |
+|  | 저장 묶음 | uuid | `change_batch_id` | 저장 한 번에 생긴 줄(세 이력 표 공통)이 같은 값 |
+|  | 상품명 | text | `product_name` | 그 시각 값 |
+|  | 가격 리스트명 | text | `price_list_name` | 그 시각 값, 표준가격이면 비움 |
+|  | 이전 값 | int | `before_amount` | 비면 빈 칸이었거나 등록 · 이관 줄 |
+|  | 새 값 | int | `after_amount` | 비면 빈 칸으로 바꿨거나 삭제 줄. 표준가격은 늘 있다 |
 |  | 변경 일시 | datetime | `changed_at` |  |
-| FK | 변경자 | id | `changed_by` | admin_accounts FK |
+| FK | 변경자 | id | `changed_by` | admin_accounts FK, 이관 줄만 비움 |
+
+### 가격 리스트 이력 `price_list_histories` · 이력
+
+가격 리스트의 등록 · 적용 기간 · 기준 가격 리스트 변경과 삭제를 기록하는 표다(2026-12-24 사용자 결정, api `20261224131121_team1_base_info_histories`). 등록 · 수정은 바뀐 칸마다 한 행이고, 삭제는 칸 이름 없이 사건 한 행이다. 가격 금액은 가격 변경 이력에 기록한다. 이름은 등록 뒤 바꾸는 경로가 없어 이름만 바꾼 것은 기록하지 않는다. 삭제하지 않고 보존 5년이다. 마이그레이션이 지금 값을 이관 사건으로 한 번 넣는다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 가격 리스트 이력 ID | id | `price_list_history_id` |  |
+|  | 저장 묶음 | uuid | `change_batch_id` | 저장 한 번에 생긴 줄(세 이력 표 공통)이 같은 값 |
+|  | 사건 | enum | `change_type` | `price_list_change_type` MIGRATION · CREATE · UPDATE · DELETE(이관 · 등록 · 수정 · 삭제) |
+| FK | 가격 리스트 | id | `price_list_id` | price_lists FK |
+|  | 가격 리스트명 | text | `price_list_name` | 그 시각 값 |
+|  | 바뀐 칸 | text | `field_name` | DB 칸 이름(`start_date` · `end_date` · `reference_price_list_id` 등), 삭제 줄은 비움 |
+|  | 이전 값 | text | `before_value` | 글자, 비면 빈 칸이었거나 새로 생김 |
+|  | 새 값 | text | `after_value` | 글자, 비면 빈 칸으로 바꿈 |
+|  | 변경 일시 | datetime | `changed_at` |  |
+| FK | 변경자 | id | `changed_by` | admin_accounts FK, 이관 줄만 비움 |
 
 ### 점포 적용 `store_master_data_settings` · 중심
 

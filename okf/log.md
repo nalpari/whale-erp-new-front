@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-24
+
+* **Update**: [기초정보관리](/master.md) - 1팀 ERD(`docs/erd/team1`)에 기초정보 변경 이력을 반영했다(api `20261224131121_team1_base_info_histories`, 2026-12-24 사용자 결정): 상품 장에 상품 변경 이력 `product_change_histories`, 가격 장에 가격 리스트 이력 `price_list_histories` 를 더하고, 가격 변경 이력 `price_change_histories` 에 사건 · 저장 묶음 · 그 시각 상품명 · 가격 리스트명 칸을 더했다. 논리 모델만이다.
+
 ## 2026-12-23
 
 * **Update**: [기초정보관리](/master.md) - 가격 표: 선택 열 머리 칸을 모두 선택 체크 상자로(일부 선택은 중간 표시 · 비면 막힘), 표 위 「보이는 상품 모두 선택」 줄 삭제. 부가서비스별 가격 꼬리표를 14px 로 키움.
