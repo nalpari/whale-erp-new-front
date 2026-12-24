@@ -64,9 +64,9 @@ ul.chk li::before{content:"";position:absolute;left:0;top:9px;width:16px;height:
 <header class="band"><div class="wrap hero">
   <div>
     <h1>점포 상품 관리: api 를 먼저 열고, 화면은 그 위에 한 탭씩 올린다</h1>
-    <p class="lead">DB 표는 이미 다 있다(2026-12-16 마이그레이션). 빠진 것은 메뉴 · 화면 API · 화면이다. 노출 판정은 픽업 카탈로그(<code>StoreCatalogService</code>)에 이미 있어, 같은 판정을 꺼내 함께 쓰면 점포 상품 관리와 픽업 앱이 다른 답을 내지 않는다.</p>
+    <p class="lead">DB 표는 이미 다 있다(2026-12-16 마이그레이션). 제외된 것은 메뉴 · 화면 API · 화면이다. 노출 판정은 픽업 카탈로그(<code>StoreCatalogService</code>)에 이미 있어, 같은 판정을 꺼내 함께 쓰면 점포 상품 관리와 픽업 앱이 다른 답을 내지 않는다.</p>
     <p><span class="tag api">api</span> 메뉴 1 · 컨트롤러 1 · 엔드포인트 8 · 노출 판정 공용화</p>
-    <p><span class="tag fe">front</span> 화면 <code>/store-products</code> — 점포 고르기 · 점포 적용 달력 · 상품 탭 · 카테고리 분류 탭 · 다른 점포에 복사</p>
+    <p><span class="tag fe">front</span> 화면 <code>/store-products</code> — 점포 선택 · 점포 적용 달력 · 상품 탭 · 카테고리 분류 탭 · 다른 점포에 복사</p>
     <p class="small">근거: 데모 <code>docs/demo/src/pages/master/store-products.mjs</code> · 달력 <code>docs/demo/src/store-cal.mjs</code>, 정책 <code>okf/master.md</code>(PL-2 · 3 · 6 · 17 · 36 · 38 ~ 43), 정책서 <code>docs/raw/2026-11-26-기초정보-정책서.md</code>, api <code>prisma/schema.prisma</code> 4823~4970행. 작성 2026-12-18.</p>
   </div>
   <div class="panel" aria-label="점포 하나의 상품 리스트 노출 예시">
@@ -103,7 +103,7 @@ ul.chk li::before{content:"";position:absolute;left:0;top:9px;width:16px;height:
       <tr><td>잠금</td><td><code>baseInfoWrite(prisma, 'products', bpCodeId, …)</code> — 주석에 「점포 적용이 같이 쓰는 잠금」</td><td>점포 적용 · 설정 · 복사 쓰기 모두 이 잠금 안에서</td></tr>
       <tr><td>권한</td><td><code>@MenuPermission</code> 은 컨트롤러 경로 첫 단계로 메뉴를 찾는다. 점포 범위는 <code>AdminScopeService.getManageableStores · canManageStore</code></td><td><code>@Controller('store-products')</code> + 메뉴 url <code>/store-products</code></td></tr>
       <tr><td>메뉴</td><td>없음. 옵션 상품 · 뱃지는 마이그레이션이 MN 다음 번호로 넣었다(<code>20261216095746</code>)</td><td>같은 방식으로 기초정보관리(MN000016) 아래에 넣는다. 가맹 역할 권한 그룹에 줄지는 결정 필요</td></tr>
-      <tr><td>front</td><td>화면 없음. 비슷한 화면 틀은 <code>src/app/prices</code>(lib → page → view → actions), 점포 여러 개 고르기는 <code>src/components/site/store-picker.tsx</code></td><td><code>src/app/store-products/</code> 새로. 달력(데모 1,072줄)이 가장 크다</td></tr>
+      <tr><td>front</td><td>화면 없음. 비슷한 화면 틀은 <code>src/app/prices</code>(lib → page → view → actions), 점포 여러 개 선택는 <code>src/components/site/store-picker.tsx</code></td><td><code>src/app/store-products/</code> 새로. 달력(데모 1,072줄)이 가장 크다</td></tr>
     </tbody>
   </table></div>
   <p class="warn">픽업 <code>findSchedule</code> 은 기간이 겹치면 늦게 시작한 줄을 쓴다(문의 Q9 미정이라 그렇게 둠). 데모는 겹침을 저장 전에 막는다. api 가 PUT 에서 겹침을 400 으로 막으면 두 규칙이 부딪히지 않는다 — 이 계획은 막는 쪽이다.</p>
@@ -117,7 +117,7 @@ ul.chk li::before{content:"";position:absolute;left:0;top:9px;width:16px;height:
       <tr><td>D1</td><td>가맹 마스터 · 가맹 관리자 기본 권한 그룹(FM000001 등)에 이 메뉴를 시드로 줄까, BP 마스터가 권한 그룹에서 주게 둘까</td><td>다른 기초정보 하위 메뉴와 같게 — PM000001 · BM000001 에 조회 · 등록 · 수정 · 삭제 모두. 가맹은 BP 가 권한 그룹에서 준다</td><td>api A1</td></tr>
       <tr><td>D2</td><td>기간끼리 겹침 — 저장을 막나(데모), 늦게 시작한 것이 이기나(픽업)</td><td>데모와 같이 화면 빨간 띠로 막고 저장을 막는다(api 도 400)</td><td>api A3 · front F4b</td></tr>
       <tr><td>D3</td><td>쟁점 3 「카테고리 사용」(리스트 단위 끄기) 미확정</td><td>만든다. 표준 상품 리스트에는 스위치 없음</td><td>api A5 · front F5</td></tr>
-      <tr><td>D4</td><td>폐점 점포 — 화면에서 고를 수는 있나</td><td>고를 수 있고 보기만 — 「폐점」 꼬리표 · info 띠 「폐점 점포는 보기만 할 수 있습니다.」, 모든 쓰기 409, 복사 대상에서 빠짐</td><td>api A3 ~ A6 · front F2</td></tr>
+      <tr><td>D4</td><td>폐점 점포 — 화면에서 선택할 수는 있나</td><td>선택할 수 있고 보기만 — 「폐점」 꼬리표 · info 띠 「폐점 점포는 보기만 할 수 있습니다.」, 모든 쓰기 409, 복사 대상에서 빠짐</td><td>api A3 ~ A6 · front F2</td></tr>
     </tbody>
   </table></div>
 </div></section>
@@ -128,7 +128,7 @@ ul.chk li::before{content:"";position:absolute;left:0;top:9px;width:16px;height:
   <div class="tbl"><table class="stack">
     <thead><tr><th>메서드 · 경로</th><th>권한</th><th>하는 일</th></tr></thead>
     <tbody>
-      <tr><td><code>GET /store-products/stores</code></td><td>read</td><td>고를 수 있는 점포(관리 범위, 본사 제외, 폐점 포함 + <code>storeStatusCode</code>) — 점포 찾기 칸</td></tr>
+      <tr><td><code>GET /store-products/stores</code></td><td>read</td><td>선택할 수 있는 점포(관리 범위, 본사 제외, 폐점 포함 + <code>storeStatusCode</code>) — 점포 찾기 칸</td></tr>
       <tr><td><code>GET /store-products/:storeId</code></td><td>read</td><td>점포 적용(<code>base</code> · <code>periods[]</code>, 줄마다 리스트 · 일반 · 프로모션 id · 이름) + 선택지(표준 맨 위 + 매핑된 활성 리스트, 리스트마다 일반 · 끝나지 않은 프로모션과 기간) + <code>canEditApply</code> + <code>updatedAt</code></td></tr>
       <tr><td><code>PUT /store-products/:storeId</code></td><td>update + BP 역할</td><td>점포 적용 통째로 바꾸기. 기본 필수 · 선택지 안의 리스트 · 그 리스트의 가격 리스트 · 표준은 일반 없음 · 프로모션은 기간과 겹치고 끝나지 않음 · <code>from ≤ to</code> · 기간끼리 겹침 없음. 기존 줄 지우고 다시 넣는다</td></tr>
       <tr><td><code>GET /store-products/:storeId/products?productListId=</code></td><td>read</td><td>그 리스트(기본 · 기간 줄 하나)의 상품 줄: 상품 · 분류 경로 · 적용 가격(일반 → 표준, 출처) · 프로모션 가격 · 노출(<code>VISIBLE · PARTIAL · HIDDEN</code>) · 이유 목록 · 품절 · 채널별 판매 · 옵션 줄(기본 · 최대 수량, 품절, 채널)</td></tr>
@@ -187,18 +187,18 @@ export type Choice = { productListId: number; isStandard: boolean; general: numb
 
 /** 첫 오류 문구(400 message) 또는 null. today 는 KST 날짜 'YYYY-MM-DD' */
 export function scheduleError(base: ScheduleInput | null, periods: ScheduleInput[], choices: Choice[], today: string): string | null {
-  if (!base) return '기본 상품 리스트를 골라 주세요.';
+  if (!base) return '기본 상품 리스트를 선택해 주세요.';
   for (const [i, row] of [base, ...periods].entries()) {
     const choice = choices.find((c) => c.productListId === row.productListId);
-    if (!choice) return '이 점포에서 고를 수 없는 상품 리스트입니다.';
-    if (choice.isStandard && row.generalPriceListId != null) return '표준 상품 리스트에는 일반 가격 리스트를 고를 수 없습니다.';
+    if (!choice) return '이 점포에서 선택할 수 없는 상품 리스트입니다.';
+    if (choice.isStandard && row.generalPriceListId != null) return '표준 상품 리스트에는 일반 가격 리스트를 선택할 수 없습니다.';
     if (row.generalPriceListId != null && !choice.general.includes(row.generalPriceListId)) return '그 상품 리스트의 일반 가격 리스트가 아닙니다.';
-    if (i > 0 && (!row.startDate || !row.endDate)) return '기간 상품 리스트는 시작일 · 종료일을 골라 주세요.';
-    if (i > 0 && row.endDate! &lt; row.startDate!) return '종료일은 시작일 이후로 골라 주세요.';
+    if (i > 0 && (!row.startDate || !row.endDate)) return '기간 상품 리스트는 시작일 · 종료일을 선택해 주세요.';
+    if (i > 0 && row.endDate! &lt; row.startDate!) return '종료일은 시작일 이후로 선택해 주세요.';
     if (row.promotionPriceListId != null) {
       const promo = choice.promotions.find((p) => p.id === row.promotionPriceListId);
-      if (!promo || promo.endDate &lt; today) return '고를 수 없는 프로모션 가격 리스트입니다.';
-      if (i > 0 && (promo.endDate &lt; row.startDate! || promo.startDate > row.endDate!)) return '기간과 겹치지 않는 프로모션은 고를 수 없습니다.';
+      if (!promo || promo.endDate &lt; today) return '선택할 수 없는 프로모션 가격 리스트입니다.';
+      if (i > 0 && (promo.endDate &lt; row.startDate! || promo.startDate > row.endDate!)) return '기간과 겹치지 않는 프로모션은 선택할 수 없습니다.';
     }
   }
   const sorted = [...periods].sort((a, b) => a.startDate!.localeCompare(b.startDate!));
@@ -225,7 +225,7 @@ export function scheduleError(base: ScheduleInput | null, periods: ScheduleInput
   <div class="task"><h3>A2. 노출 판정 공용화 + 픽업이 쓰게 바꾸기</h3>
     <div class="meta">새 <code>src/base-info/store-visibility.ts</code> · <code>store-visibility.spec.ts</code> · 고침 <code>src/pickup/catalog/store-catalog.service.ts</code>(판정 · 가격 부분만, 쿼리는 그대로)</div>
     <ul class="chk">
-      <li>먼저 실패하는 spec: 비활성 · 표준 대상 점포 밖 · 리스트 매핑 없음 · 분류 없음 · 점포 분류 미사용 · 리스트 카테고리 사용 꺼짐이면 분류 검사 건너뜀 · 채널 다섯 모두 끔 → HIDDEN · 일부 → PARTIAL · 0원 가격은 무료로 남는다 · null 은 다음 순위</li>
+      <li>먼저 실패하는 spec: 비활성 · 표준 대상 점포 밖 · 리스트 매핑 없음 · 분류 없음 · 점포 분류 미사용 · 리스트 카테고리 사용 꺼짐이면 분류 검사 건너뜀 · 채널 다섯 모두 끔 → HIDDEN · 일부 → PARTIAL · 0원 가격은 무료로 유지된다 · null 은 다음 순위</li>
       <li>위 설계의 <code>visibilityOf</code> · <code>priceOf</code> 구현 → <code>pnpm test store-visibility</code> 통과</li>
       <li><code>findProducts</code> 안의 <code>isVisible</code> · <code>priceAmount</code> 계산을 두 함수로 바꾼다(<code>serviceCount: 1</code>, 픽업오더만). 기존 픽업 spec 이 그대로 통과해야 한다</li>
       <li><code>findSchedule</code> 을 <code>src/base-info/store-schedule.ts</code> 의 <code>scheduleOn(prisma, storeId, today)</code> 로 옮겨 A4 도 쓴다</li>
@@ -278,7 +278,7 @@ export function scheduleError(base: ScheduleInput | null, periods: ScheduleInput
 </div></section>
 
 <section class="sec band" id="front-design"><div class="wrap">
-  <h2>front 설계: 서버 화면은 점포 하나만 읽고, 탭은 고른 리스트마다 받는다</h2>
+  <h2>front 설계: 서버 화면은 점포 하나만 읽고, 탭은 선택한 리스트마다 받는다</h2>
   <div class="tbl"><table class="stack">
     <thead><tr><th>파일</th><th>맡는 일</th></tr></thead>
     <tbody>
@@ -286,15 +286,15 @@ export function scheduleError(base: ScheduleInput | null, periods: ScheduleInput
       <tr><td><code>src/app/store-products/page.tsx</code> · <code>layout.tsx</code> · <code>error.tsx</code></td><td><code>?store=</code> 를 읽어 점포 목록 · 점포 적용을 받는다. 없으면 첫 점포로 <code>redirect(bpHref)</code>. 권한 없음은 <code>deniedMessageOf</code> → NoticeBand</td></tr>
       <tr><td><code>store-products-query.ts(.test)</code></td><td>주소 ↔ 상태(<code>store</code> · <code>tab</code> · <code>list</code>) 파싱 · 만들기</td></tr>
       <tr><td><code>actions.ts</code></td><td>서버 액션 다섯(적용 저장 · 설정 저장 · 분류 저장 · 복사 · 줄 다시 받기). 첫 줄 <code>expiredFailureOf</code> 는 <code>baseInfoFailure</code> 가 이미 한다. 화면은 <code>useAction</code> 으로 부른다</td></tr>
-      <tr><td><code>store-pick.tsx</code></td><td>점포 찾기 선택칸(직영 · 가맹 묶음, 이름 · 코드로 거름, 폐점 회색 꼬리표). 고르면 <code>router.push</code>. 저장 안 한 점포 적용이 있으면 확인창</td></tr>
+      <tr><td><code>store-pick.tsx</code></td><td>점포 찾기 선택칸(직영 · 가맹 묶음, 이름 · 코드로 거름, 폐점 회색 꼬리표). 선택하면 <code>router.push</code>. 저장 안 한 점포 적용이 있으면 확인창</td></tr>
       <tr><td><code>apply-model.ts(.test)</code></td><td>데모의 순수 셈 — <code>periodState</code> · <code>periodErrors</code> · <code>appliedKeys</code> · <code>listLabelOf</code> · 초안 비교 키 · 연도별 표 나누기(<code>yearRows</code>) · 달력 좌표(날짜 ↔ 칸)</td></tr>
-      <tr><td><code>apply-calendar.tsx</code> · <code>apply-picker.tsx</code> · <code>apply-editor.tsx</code> · <code>apply-minimap.tsx</code> · <code>year-table-dialog.tsx</code></td><td>점포 적용 칸(데모 <code>store-cal.mjs spCal</code>). 끌어 놓기는 Pointer Events, 키보드로도 같은 일(편집 칸에서 날짜 · 리스트 · 가격 고르기)을 할 수 있어야 한다</td></tr>
+      <tr><td><code>apply-calendar.tsx</code> · <code>apply-picker.tsx</code> · <code>apply-editor.tsx</code> · <code>apply-minimap.tsx</code> · <code>year-table-dialog.tsx</code></td><td>점포 적용 칸(데모 <code>store-cal.mjs spCal</code>). 끌어 놓기는 Pointer Events, 키보드로도 같은 일(편집 칸에서 날짜 · 리스트 · 가격 선택)을 할 수 있어야 한다</td></tr>
       <tr><td><code>products-tab.tsx</code> · <code>product-rows.tsx</code> · <code>bulk-bar.tsx</code> · <code>channel-chips.tsx</code> · <code>product-rows-model.ts(.test)</code></td><td>상품 탭 — 리스트 선택칸 · 찾기 · 노출 거르기(전체 · 노출 · 안 보임 · 품절) · 표 안 스크롤(<code>DataTable scroll</code>) · 옵션 펼치기 · 체크 일괄 처리 · 칩 · 품절 스위치(누르면 바로 저장, 토스트)</td></tr>
       <tr><td><code>categories-tab.tsx</code></td><td>리스트 선택칸 · 카테고리 사용 스위치(표준이면 없음) · 트리 표(상위 미사용이면 하위 줄 회색 바탕) · 바로 저장</td></tr>
       <tr><td><code>copy-dialog.tsx</code> · <code>copy-result-band.tsx</code></td><td>저장된 설정 요약 · 항목 체크(점포 적용은 늘) · 대상 점포(<code>components/site/store-picker.tsx</code> 재사용) · WarnBand · 결과 NoticeBand(점포마다 모두 · 일부)</td></tr>
     </tbody>
   </table></div>
-  <p>상태는 이렇게 나눈다: 점포 적용 초안은 클라이언트 상태(저장 전까지), 상품 · 카테고리 줄은 탭이 고른 리스트마다 서버 액션으로 받는다(<code>useAction({ overlay: false })</code>). 품절 · 채널은 점포 상품마다 하나라, 저장 응답의 <code>productId</code> 줄로 지금 표의 같은 상품을 바꾸고, 다른 리스트로 옮길 때 다시 받는다 — 데모의 <code>syncFrom</code>(화면끼리 맞추기)은 필요 없다.</p>
+  <p>상태는 이렇게 나눈다: 점포 적용 초안은 클라이언트 상태(저장 전까지), 상품 · 카테고리 줄은 탭이 선택한 리스트마다 서버 액션으로 받는다(<code>useAction({ overlay: false })</code>). 품절 · 채널은 점포 상품마다 하나라, 저장 응답의 <code>productId</code> 줄로 지금 표의 같은 상품을 바꾸고, 다른 리스트로 옮길 때 다시 받는다 — 데모의 <code>syncFrom</code>(화면끼리 맞추기)은 필요 없다.</p>
   <p class="warn">달력은 데모 1,072줄짜리다. 한 번에 옮기지 말고 F4 를 「보기 → 편집 칸 → 끌어 놓기 → 미니맵 · 연도별 표」 넷으로 커밋한다. 끌어 놓기 없이도 편집 칸만으로 모든 저장이 되게 먼저 만든다 — 키보드 사용자와 리뷰어가 앞 단계에서 멈출 수 있다.</p>
   <p class="small">DESIGN.md: 높이 34 / 42 / 46, 표 줄 버튼은 <code>RowButton</code>, 배지는 노출 <code>on</code> · 안 보임 <code>closed</code> · 품절 <code>off</code>, 일부 안 보임은 <code>Tag</code>, 오류 띠는 <code>NoticeBand risk</code>, 스위치는 <code>Toggle</code>, 점포 유형은 <code>StoreTypeTag</code>. 색은 <code>--color-erp-*</code> 만. 달력 막대 색은 데모 <code>SPCAL_CSS</code> 값을 토큰으로 바꿔 옮기고, 토큰에 없는 값은 쓰는 자리에 주석과 함께 적는다.</p>
 </div></section>
@@ -312,14 +312,14 @@ export function scheduleError(base: ScheduleInput | null, periods: ScheduleInput
     </ul>
   </div>
 
-  <div class="task"><h3>F2. 화면 틀 · 점포 고르기</h3>
+  <div class="task"><h3>F2. 화면 틀 · 점포 선택</h3>
     <div class="meta">새 <code>page.tsx</code> · <code>layout.tsx</code> · <code>error.tsx</code> · <code>store-products-view.tsx</code> · <code>store-pick.tsx</code></div>
     <ul class="chk">
       <li>PageBar 「점포 상품 관리」 · 점포 줄(라벨 · 찾기 선택칸 320px · StoreTypeTag) · 가맹이면 info 띠 「맡은 가맹 점포만 볼 수 있습니다. 판매 상태 · 품절 · 분류 사용만 바꿀 수 있습니다.」</li>
-      <li>점포가 하나도 없으면 「담당 점포가 없습니다.」(BP 마스터 · 플랫폼은 「등록된 점포가 없습니다.」) 빈 상태</li>
+      <li>점포가 없으면 「담당 점포가 없습니다.」(BP 마스터 · 플랫폼은 「등록된 점포가 없습니다.」) 빈 상태</li>
       <li>선택칸 키보드: 열면 찾기 칸 포커스 · Esc 닫고 트리거로 · Enter 첫 결과</li>
       <li><code>pnpm lint</code> · <code>pnpm test</code> · <code>pnpm dev</code> 에서 점포를 바꿔 주소가 따라가는지 확인</li>
-      <li>커밋 <code>feat: 점포 상품 관리 화면 틀과 점포 고르기</code></li>
+      <li>커밋 <code>feat: 점포 상품 관리 화면 틀과 점포 선택</code></li>
     </ul>
   </div>
 
@@ -339,8 +339,8 @@ export function scheduleError(base: ScheduleInput | null, periods: ScheduleInput
     <div class="meta">새 <code>apply-model.ts(.test)</code> · <code>apply-section.tsx</code> · <code>apply-calendar.tsx</code> · <code>apply-picker.tsx</code> · <code>apply-editor.tsx</code> · <code>apply-minimap.tsx</code> · <code>year-table-dialog.tsx</code> · 근거 <code>docs/demo/src/store-cal.mjs</code></div>
     <ul class="chk">
       <li>4a 보기: model 테스트(데모 <code>periodErrors</code> · <code>listLabelOf</code> · <code>periodState</code> 그대로의 기대값 + 연도 경계 기간) → 가로 달력(기본 줄 · 기간 줄 · 오늘 표시 · ‹ › 4주) · 가맹은 꼬리표 「본사가 정합니다」</li>
-      <li>4b 편집 칸 · 저장: 막대를 누르면 아래 칸에서 기간 · 리스트 · 일반 · 프로모션(기간과 겹치는 것만, 고르면 기간 글자) · [되돌리기] [저장] · 「저장하지 않은 변경이 있습니다.」 · 오류 띠 · 저장하면 상품 · 카테고리 탭 선택칸 다시 채움 · 409 면 다시 받기</li>
-      <li>4c 끌어 놓기: 왼쪽 고르기 상자의 조합 카드 → 날짜 칸(그 날부터 7일) · 기본 줄, 막대 옮기기 · 양끝 늘이기 · 줄이기. <code>prefers-reduced-motion</code> 에서 전환 끔</li>
+      <li>4b 편집 칸 · 저장: 막대를 누르면 아래 칸에서 기간 · 리스트 · 일반 · 프로모션(기간과 겹치는 것만, 선택하면 기간 글자) · [되돌리기] [저장] · 「저장하지 않은 변경이 있습니다.」 · 오류 띠 · 저장하면 상품 · 카테고리 탭 선택칸 다시 채움 · 409 면 다시 받기</li>
+      <li>4c 끌어 놓기: 왼쪽 선택 상자의 조합 카드 → 날짜 칸(그 날부터 7일) · 기본 줄, 막대 옮기기 · 양끝 늘이기 · 줄이기. <code>prefers-reduced-motion</code> 에서 전환 끔</li>
       <li>4d 미니맵(12달 고정, 띠 밖 기간 수 「‹ N」 · 「N ›」) · [연도별 표로 보기] 창(가맹도) · [다른 점포에 복사] 버튼 자리</li>
       <li>각 단계 커밋 <code>feat: 점포 적용 달력 — 보기 / 편집 · 저장 / 끌어 놓기 / 미니맵 · 연도별 표</code></li>
     </ul>
@@ -373,10 +373,10 @@ export function scheduleError(base: ScheduleInput | null, periods: ScheduleInput
     <thead><tr><th>정책</th><th>확인 방법</th><th>기대</th></tr></thead>
     <tbody>
       <tr><td>PL-2 · 4</td><td>가맹 관리자로 들어가 점포 적용 · 복사</td><td>달력은 보기만 · 복사 버튼 없음 · PUT 직접 호출은 403</td></tr>
-      <tr><td>PL-3</td><td>폐점 점포를 고른다 · 본사 점포 id 로 GET</td><td>보기만(쓰기 409) · 본사 404</td></tr>
+      <tr><td>PL-3</td><td>폐점 점포를 선택한다 · 본사 점포 id 로 GET</td><td>보기만(쓰기 409) · 본사 404</td></tr>
       <tr><td>PL-6</td><td>새 점포 등록 직후 점포 상품 관리</td><td>기본 = 표준 상품 리스트, 일반 가격 「표준가격」 고정</td></tr>
       <tr><td>PL-17 · Q9</td><td>12/20~31 과 12/28~1/5 기간을 함께 저장</td><td>화면 띠 「기간이 겹칩니다」 · api 400</td></tr>
-      <tr><td>PL-36</td><td>11월에 끝난 프로모션 · 기간 밖 프로모션 고르기</td><td>선택지에 없음 · api 400</td></tr>
+      <tr><td>PL-36</td><td>11월에 끝난 프로모션 · 기간 밖 프로모션 선택</td><td>선택지에 없음 · api 400</td></tr>
       <tr><td>PL-38 · 39</td><td>비활성 상품 · 분류 미배정 상품 · KIOSK 만 끔 · 다섯 채널 모두 끔</td><td>안 보임 + 이유 + 링크 / 일부 안 보임 / 안 보임</td></tr>
       <tr><td>PL-41</td><td>표준과 여름 메뉴에 모두 있는 상품을 표준에서 품절</td><td>여름 메뉴로 바꾸면 같은 상품도 품절</td></tr>
       <tr><td>PL-42</td><td>점포에서 품절한 뒤 상품 정보 관리에서 상품 이름을 고친다</td><td>품절 그대로</td></tr>

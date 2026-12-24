@@ -55,7 +55,7 @@ ul{margin:4px 0;padding-left:20px}
     <thead><tr><th>#</th><th>위험</th><th>문제</th><th>추천안 한 줄</th><th>조항</th></tr></thead>
     <tbody>
       <tr><td><a href="#i1">1</a></td><td><span class="risk h">높음</span></td><td>노출 중인 리스트를 비활성으로 바꾸면 점포 메뉴가 빈다</td><td>비활성 리스트는 건너뛰고 기본 → 표준 상품 리스트로 넘어간다</td><td>PL-38 · 17</td></tr>
-      <tr><td><a href="#i2">2</a></td><td><span class="risk h">높음</span></td><td>필수 옵션을 고를 수 없는 상품도 「노출」이다</td><td>필수 옵션 SET 에 고를 수 있는 옵션이 없으면 품절로 본다</td><td>PL-38 · 41 · 12</td></tr>
+      <tr><td><a href="#i2">2</a></td><td><span class="risk h">높음</span></td><td>필수 옵션을 선택할 수 없는 상품도 「노출」이다</td><td>필수 옵션 SET 에 선택할 수 있는 옵션이 없으면 품절로 본다</td><td>PL-38 · 41 · 12</td></tr>
       <tr><td><a href="#i3">3</a></td><td><span class="risk m">중간</span></td><td>품절이 자동으로 풀리지 않는다</td><td>품절은 「오늘만」 기본, 다음 날 0시에 풀린다</td><td>PL-41</td></tr>
       <tr><td><a href="#i4">4</a></td><td><span class="risk m">중간</span></td><td>품절까지 다른 점포에 복사된다</td><td>복사 항목에서 품절을 뺀다(판매 상태만)</td><td>PL-43</td></tr>
       <tr><td><a href="#i5">5</a></td><td><span class="risk m">중간</span></td><td>점포 적용 변경 이력이 없다</td><td>점포 적용 · 복사를 변경 이력으로 남긴다</td><td>PL-37 · 40 · 43</td></tr>
@@ -88,15 +88,15 @@ ul{margin:4px 0;padding-left:20px}
 </div></article>
 
 <article class="band" id="i2"><div class="wrap">
-  <h2>2. 필수 옵션을 하나도 고를 수 없는 상품이 「노출」로 남는다</h2>
+  <h2>2. 필수 옵션을 하나도 선택할 수 없는 상품이 「노출」로 유지된다</h2>
   <div class="grid">
     <dl>
       <dt>지금 문구</dt><dd>PL-38 노출 조건 다섯 가지에 옵션이 없다. PL-41 은 옵션마다 판매 상태 · 품절을 둔다.</dd>
-      <dt>문제 장면</dt><dd>아메리카노에 필수 옵션 SET 「원두 선택」(기본 원두 · 디카페인)이 있다. 점포가 두 원두를 모두 품절로 바꾸면 아메리카노는 「노출」이고 품절도 아니지만, 주문하려면 원두를 골라야 해서 주문을 끝낼 수 없다. KIOSK 에서만 두 옵션을 끈 경우도 같다.</dd>
+      <dt>문제 장면</dt><dd>아메리카노에 필수 옵션 SET 「원두 선택」(기본 원두 · 디카페인)이 있다. 점포가 두 원두를 모두 품절로 바꾸면 아메리카노는 「노출」이고 품절도 아니지만, 주문하려면 원두를 선택해야 해서 주문을 끝낼 수 없다. KIOSK 에서만 두 옵션을 끈 경우도 같다.</dd>
       <dt>근거</dt><dd>픽업 <code>findProducts</code> 는 판매 중지인 옵션을 목록에서 빼기만 하고 상품의 <code>isVisible</code> · <code>isSoldOut</code> 은 바꾸지 않는다.</dd>
     </dl>
     <dl>
-      <dt>추천안</dt><dd class="rec">필수 옵션 SET(<code>is_required</code>)에 그 채널에서 팔 수 있는 옵션(판매 · 품절 아님 · 옵션 상품 활성)이 하나도 없으면 그 상품을 그 채널에서 <b>품절</b>로 본다 — 보이되 주문만 막힌다. 점포 상품 관리 노출 칸에 이유 「필수 옵션 품절(원두 선택)」을 적는다.</dd>
+      <dt>추천안</dt><dd class="rec">필수 옵션 SET(<code>is_required</code>)에 그 채널에서 팔 수 있는 옵션(판매 · 품절 아님 · 옵션 상품 활성)이 없으면 그 상품을 그 채널에서 <b>품절</b>로 본다 — 보이되 주문만 막힌다. 점포 상품 관리 노출 칸에 이유 「필수 옵션 품절(원두 선택)」을 적는다.</dd>
       <dt>다른 안</dt><dd>그 채널에서 <b>안 보임</b>으로 본다 — 손님 화면은 깔끔하지만 「왜 메뉴가 사라졌는지」 점포가 알기 어렵다.</dd>
       <dt>손볼 곳</dt><dd>정책서 PL-38 · 41(옵션 줄), 노출 판정(api), 점포 상품 관리 노출 이유 목록</dd>
     </dl>
@@ -112,7 +112,7 @@ ul{margin:4px 0;padding-left:20px}
       <dt>근거</dt><dd><code>store_product_settings.is_sold_out</code> 은 참 · 거짓 하나뿐이다.</dd>
     </dl>
     <dl>
-      <dt>추천안</dt><dd class="rec">품절을 켤 때 「오늘만(다음 날 0시에 풀림)」 · 「직접 풀 때까지」 둘 중 고르고, 기본은 오늘만이다. DB 는 <code>sold_out_until</code>(timestamptz, 비면 직접 풀 때까지) 한 칸이면 되고 배치 없이 읽을 때 지금 시각과 견준다. 점포 영업 종료 시각 기준은 영업시간이 정해진 뒤 다시 본다.</dd>
+      <dt>추천안</dt><dd class="rec">품절을 켤 때 「오늘만(다음 날 0시에 풀림)」 · 「직접 풀 때까지」 둘 중 선택하고, 기본은 오늘만이다. DB 는 <code>sold_out_until</code>(timestamptz, 비면 직접 풀 때까지) 한 칸이면 되고 배치 없이 읽을 때 지금 시각과 견준다. 점포 영업 종료 시각 기준은 영업시간이 정해진 뒤 다시 본다.</dd>
       <dt>다른 안</dt><dd>지금처럼 손으로만 푼다 — 단순하지만 위 장면이 생긴다.</dd>
       <dt>손볼 곳</dt><dd>정책서 PL-41, ERD(<code>store_product_settings</code>), 점포 상품 관리 품절 스위치 · 일괄 처리</dd>
     </dl>
@@ -123,7 +123,7 @@ ul{margin:4px 0;padding-left:20px}
   <h2>4. 「다른 점포에 복사」가 그 점포의 품절까지 덮어쓴다</h2>
   <div class="grid">
     <dl>
-      <dt>지금 문구</dt><dd>PL-43 「카테고리 분류 사용 여부 · 상품 판매 상태 · 품절은 골라서 복사한다」. 데모는 「상품 판매 상태 · 품절」을 체크 하나로 묶었다.</dd>
+      <dt>지금 문구</dt><dd>PL-43 「카테고리 분류 사용 여부 · 상품 판매 상태 · 품절은 선택해서 복사한다」. 데모는 「상품 판매 상태 · 품절」을 체크 하나로 묶었다.</dd>
       <dt>문제 장면</dt><dd>본사가 을지로점의 「KIOSK 에서 세트 판매 중지」 설정을 가맹점 20곳에 복사한다. 을지로점은 마침 콜드브루가 품절이었고, 20곳 모두 콜드브루가 품절이 된다.</dd>
       <dt>근거</dt><dd>판매 상태는 점포 운영 방침이고, 품절은 그 점포의 그날 재고다. 성격이 다른 둘이 한 체크에 묶였다.</dd>
     </dl>
@@ -189,11 +189,11 @@ ul{margin:4px 0;padding-left:20px}
     <dl>
       <dt>지금 문구</dt><dd>PL-41 은 상품 · 옵션 줄마다 품절을 둔다. 옵션은 옵션 상품(PL-12)이라 여러 단위 상품이 같은 옵션 상품을 쓴다.</dd>
       <dt>문제 장면</dt><dd>바닐라 시럽이 떨어졌다. 시럽을 옵션으로 쓰는 라떼 · 아메리카노 · 콜드브루 등 12개 상품의 옵션 줄을 하나씩 펼쳐 품절을 켜야 한다. 하나를 빠뜨리면 그 상품에서는 계속 주문이 들어온다.</dd>
-      <dt>근거</dt><dd><code>store_product_settings.product_option_id</code> 는 상품마다의 옵션(<code>product_options</code>)이고 옵션 상품(<code>option_products</code>)이 아니다. 데모 일괄 처리도 상품 줄만 고른다.</dd>
+      <dt>근거</dt><dd><code>store_product_settings.product_option_id</code> 는 상품마다의 옵션(<code>product_options</code>)이고 옵션 상품(<code>option_products</code>)이 아니다. 데모 일괄 처리도 상품 줄만 선택한다.</dd>
     </dl>
     <dl>
       <dt>추천안</dt><dd class="rec">점포 상품 관리에 「옵션」 탭(또는 상품 탭 위 거르기)을 더해 옵션 상품 단위로 품절 · 판매 상태를 바꾼다 — 바꾸면 그 옵션 상품을 쓰는 모든 상품의 옵션 줄에 함께 들어간다. 상품마다 다르게 둔 값은 그대로 덮는다.</dd>
-      <dt>다른 안</dt><dd>상품 탭 일괄 처리에 옵션 줄도 고를 수 있게 한다 — 새 탭 없이 되지만 여전히 상품마다 찾아야 한다.</dd>
+      <dt>다른 안</dt><dd>상품 탭 일괄 처리에 옵션 줄도 선택할 수 있게 한다 — 새 탭 없이 되지만 여전히 상품마다 찾아야 한다.</dd>
       <dt>손볼 곳</dt><dd>정책서 PL-41, api 점포 설정 저장, 점포 상품 관리 화면</dd>
     </dl>
   </div>

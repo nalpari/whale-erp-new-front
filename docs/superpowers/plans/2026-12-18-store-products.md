@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 기초정보관리 「점포 상품 관리」(`/store-products`) 화면과 그 화면이 쓰는 api 를 만든다 — 점포 하나를 골라 점포 적용(기본 · 기간 상품 리스트 + 리스트마다 일반 · 프로모션 가격 리스트)을 정하고, 상품의 노출 · 품절 · 판매 채널, 카테고리 분류 사용을 바꾸고, 점포 적용을 다른 점포에 복사한다.
+**Goal:** 기초정보관리 「점포 상품 관리」(`/store-products`) 화면과 그 화면이 쓰는 api 를 만든다 — 점포 하나를 선택해 점포 적용(기본 · 기간 상품 리스트 + 리스트마다 일반 · 프로모션 가격 리스트)을 정하고, 상품의 노출 · 품절 · 판매 채널, 카테고리 분류 사용을 바꾸고, 점포 적용을 다른 점포에 복사한다.
 
 **Architecture:** api(NestJS, `C:\workspace\.whale-erp-worktrees\whale-erp-api\louvre`, 브랜치 `charmander`)에 `src/store-products` 모듈 하나를 더하고, 노출 판정은 픽업 카탈로그에서 순수 함수로 꺼내 함께 쓴다. DB 표는 이미 있다(마이그레이션은 메뉴 한 줄만). front(Next.js, `C:\workspace\.whale-erp-worktrees\whale-erp-new-front\pyramids`, 브랜치 `bulbasaur`)는 `src/app/store-products/` 에 서버 화면 + 클라이언트 뷰를 만들고 데이터 접근은 `src/lib/store-products.ts`.
 
@@ -15,7 +15,7 @@
   - D1 메뉴 권한: 다른 기초정보 하위 메뉴와 같게 PM000001 · BM000001 기본 권한 그룹에 조회 · 등록 · 수정 · 삭제 모두 true. 가맹 그룹에는 넣지 않는다.
   - D2 기간 상품 리스트끼리 기간이 겹치면 화면에 빨간 띠로 막고 저장도 막는다. api 도 400.
   - D3 상품 리스트 단위 「카테고리 사용」 스위치(`store_product_lists.is_category_used`)를 만든다. 표준 상품 리스트에는 없다.
-  - D4 폐점 점포는 고를 수 있고 보기만 한다 — 점포 찾기에 「폐점」 꼬리표, 열면 info 띠 「폐점 점포는 보기만 할 수 있습니다.」, 모든 쓰기 api 는 409, 복사 대상에서 빠진다.
+  - D4 폐점 점포는 선택할 수 있고 보기만 한다 — 점포 찾기에 「폐점」 꼬리표, 열면 info 띠 「폐점 점포는 보기만 할 수 있습니다.」, 모든 쓰기 api 는 409, 복사 대상에서 제외된다.
 - 권한: 점포 적용 저장 · 복사는 BP 역할(BM · BA, 플랫폼 PM · PA 가 탭 BP 로 볼 때)만. 가맹 역할(FM · FA)은 맡은 점포의 품절 · 판매 채널 · 분류 사용만 바꾼다. 메뉴 권한은 `@MenuPermission`(컨트롤러 경로 첫 단계 `/store-products` 로 메뉴를 찾는다), 점포 범위는 `AdminScopeService.canManageStore` · `getManageableStores`. 본사 점포(`is_hq`)는 404.
 - 탭 BP: `baseInfoBpId(prisma, adminAccountId, bp)`(api `src/base-info/base-info-caller.ts`). 쓰기는 `baseInfoWrite(prisma, 'products', bpCodeId, tx => …)` 안에서.
 - 점포 적용 버전: `store_master_data_settings.updated_at`(행이 없으면 null). 저장 · 복사는 받은 `updatedAt` 과 다르면 409.
@@ -147,18 +147,18 @@ export type ScheduleInput = { productListId: number; startDate?: string; endDate
 export type Choice = { productListId: number; isStandard: boolean; general: number[]; promotions: { id: number; startDate: string; endDate: string }[] };
 
 export function scheduleError(base: ScheduleInput | null, periods: ScheduleInput[], choices: Choice[], today: string): string | null {
-  if (!base) return '기본 상품 리스트를 골라 주세요.';
+  if (!base) return '기본 상품 리스트를 선택해 주세요.';
   for (const [i, row] of [base, ...periods].entries()) {
     const choice = choices.find((c) => c.productListId === row.productListId);
-    if (!choice) return '이 점포에서 고를 수 없는 상품 리스트입니다.';
-    if (choice.isStandard && row.generalPriceListId != null) return '표준 상품 리스트에는 일반 가격 리스트를 고를 수 없습니다.';
+    if (!choice) return '이 점포에서 선택할 수 없는 상품 리스트입니다.';
+    if (choice.isStandard && row.generalPriceListId != null) return '표준 상품 리스트에는 일반 가격 리스트를 선택할 수 없습니다.';
     if (row.generalPriceListId != null && !choice.general.includes(row.generalPriceListId)) return '그 상품 리스트의 일반 가격 리스트가 아닙니다.';
-    if (i > 0 && (!row.startDate || !row.endDate)) return '기간 상품 리스트는 시작일 · 종료일을 골라 주세요.';
-    if (i > 0 && row.endDate! < row.startDate!) return '종료일은 시작일 이후로 골라 주세요.';
+    if (i > 0 && (!row.startDate || !row.endDate)) return '기간 상품 리스트는 시작일 · 종료일을 선택해 주세요.';
+    if (i > 0 && row.endDate! < row.startDate!) return '종료일은 시작일 이후로 선택해 주세요.';
     if (row.promotionPriceListId != null) {
       const promo = choice.promotions.find((p) => p.id === row.promotionPriceListId);
-      if (!promo || promo.endDate < today) return '고를 수 없는 프로모션 가격 리스트입니다.';
-      if (i > 0 && (promo.endDate < row.startDate! || promo.startDate > row.endDate!)) return '기간과 겹치지 않는 프로모션은 고를 수 없습니다.';
+      if (!promo || promo.endDate < today) return '선택할 수 없는 프로모션 가격 리스트입니다.';
+      if (i > 0 && (promo.endDate < row.startDate! || promo.startDate > row.endDate!)) return '기간과 겹치지 않는 프로모션은 선택할 수 없습니다.';
     }
   }
   const sorted = [...periods].sort((a, b) => a.startDate!.localeCompare(b.startDate!));
@@ -265,7 +265,7 @@ export function storeProductsHref(q: StoreProductsQuery): string;              /
 - [ ] `pnpm lint` · `pnpm test` 통과, `pnpm exec tsc --noEmit` 오류 없음.
 - [ ] 커밋 `feat: 점포 상품 관리 데이터 접근과 주소`
 
-### Task 8: [front] 화면 틀 · 점포 고르기
+### Task 8: [front] 화면 틀 · 점포 선택
 
 **Repo:** front pyramids
 
@@ -277,9 +277,9 @@ export function storeProductsHref(q: StoreProductsQuery): string;              /
 - [ ] `layout.tsx` metadata 「점포 상품 관리 · Whale ERP」.
 - [ ] `actions.ts`: 다섯 서버 액션 — `saveStoreApplyAction(storeId, input)`, `saveStoreProductSettingsAction(storeId, input)`, `saveStoreCategoriesAction(storeId, input)`, `copyStoreApplyAction(storeId, input)`, 그리고 탭이 리스트를 바꿀 때 쓸 `loadStoreProductRowsAction(storeId, listId)` · `loadStoreCategoriesAction(storeId, listId)`. id 검사(`isValidId`), 실패는 `baseInfoFailure(error, "<동작>", { feature: "점포 상품" })`, 적용 저장 · 복사 성공 시 `revalidatePath("/store-products", "layout")`(실패해도 성공 반환 — prices 의 refresh 와 같다).
 - [ ] `store-products-view.tsx`(클라이언트): PageBar 「점포 상품 관리」, 본문(`ui.detailBody` 에 해당하는 공통 틀 — prices 화면이 쓰는 틀 확인)에 점포 줄(라벨 「점포」 14px 500 회색 · `StorePick` · `StoreTypeTag`), 가맹 역할이면(`!apply.canEditApply && !apply.isClosed`) info 띠 「맡은 가맹 점포만 볼 수 있습니다. 판매 상태 · 품절 · 분류 사용만 바꿀 수 있습니다.」, 폐점이면 info 띠 「폐점 점포는 보기만 할 수 있습니다.」. 그 아래 자리: 점포 적용 칸(Task 10) · 탭 [상품 | 카테고리 분류](Task 9 · 12) — 이 작업에서는 자리만 두고 탭은 주소 `tab` 을 따르는 공통 탭 컴포넌트로.
-- [ ] `store-pick.tsx`: 데모 `storePick` 과 같은 모양 — 320px 트리거(이름 600 · 코드 13px 회색 · 화살표), 열면 찾기 칸(포커스) + 직영점포 · 가맹점포 묶음(머리 12px 500 회색 「직영점포 · N」), 이름 · 코드로 거름(공백 무시), 결과 없음 「찾는 점포가 없습니다.」, 폐점은 이름 옆 `Tag` 「폐점」, 고르면 `router.push(storeProductsHref({ store, tab, list: null }))`, Esc 닫고 트리거로, Enter 첫 결과, 바깥 클릭 닫힘. 그림자는 팝업 값 하나만. 화면에 저장 안 한 점포 적용이 있으면(Task 10 이 `dirty` 를 넘김 — 이 작업에서는 prop `confirmLeave?: () => boolean` 만 받는다) 이동 전에 묻는다.
+- [ ] `store-pick.tsx`: 데모 `storePick` 과 같은 모양 — 320px 트리거(이름 600 · 코드 13px 회색 · 화살표), 열면 찾기 칸(포커스) + 직영점포 · 가맹점포 묶음(머리 12px 500 회색 「직영점포 · N」), 이름 · 코드로 거름(공백 무시), 결과 없음 「찾는 점포가 없습니다.」, 폐점은 이름 옆 `Tag` 「폐점」, 선택하면 `router.push(storeProductsHref({ store, tab, list: null }))`, Esc 닫고 트리거로, Enter 첫 결과, 바깥 클릭 닫힘. 그림자는 팝업 값 하나만. 화면에 저장 안 한 점포 적용이 있으면(Task 10 이 `dirty` 를 넘김 — 이 작업에서는 prop `confirmLeave?: () => boolean` 만 받는다) 이동 전에 묻는다.
 - [ ] `pnpm lint` · `pnpm test` · `pnpm build` 통과. api(louvre `pnpm start:dev`)와 front(`pnpm dev`)를 띄울 수 있으면 점포를 바꿔 주소가 따라가는지 보고, 못 띄우면 보고에 적는다.
-- [ ] 커밋 `feat: 점포 상품 관리 화면 틀과 점포 고르기`
+- [ ] 커밋 `feat: 점포 상품 관리 화면 틀과 점포 선택`
 
 ### Task 9: [front] 상품 탭
 
@@ -304,13 +304,13 @@ export function reasonLink(reason: StoreProductHiddenReason, productId: number):
 ```
 
 - [ ] 테스트 먼저(두 model 파일): `periodState` 셋 + 날짜 없음, `appliedLists` 순서 · 중복 제거 · 글자, `filterRows` 넷 + 찾기, `countRows`, `emptyText`, `reasonLink` 다섯. `today` 는 인자로 받는다(테스트에서 '2026-11-30').
-- [ ] 탭 머리: 「상품」 + 건수(13px 500 회색). 선택칸 줄: 라벨 「상품 리스트」 + 360px Select(`appliedLists`), 오른쪽 13px 회색 「품절 · 판매 상태는 점포 상품마다 하나입니다 — 같은 상품이 다른 상품 리스트에도 있으면 함께 바뀝니다.」. 고르면 주소 `list` 를 바꾸고 `loadStoreProductRowsAction` 으로 줄을 받는다(`useAction({ overlay: false })`).
+- [ ] 탭 머리: 「상품」 + 건수(13px 500 회색). 선택칸 줄: 라벨 「상품 리스트」 + 360px Select(`appliedLists`), 오른쪽 13px 회색 「품절 · 판매 상태는 점포 상품마다 하나입니다 — 같은 상품이 다른 상품 리스트에도 있으면 함께 바뀝니다.」. 선택하면 주소 `list` 를 바꾸고 `loadStoreProductRowsAction` 으로 줄을 받는다(`useAction({ overlay: false })`).
 - [ ] 도구 줄: `SearchField` 260px(「상품명 · 상품 코드」), 노출 거르기 묶음 [전체 N | 노출 N | 안 보임 N(빨강) | 품절 N](눌린 칸 `erp-subtle` · 600), 오른쪽 「총 N 건」.
 - [ ] 일괄 처리 줄(체크하면 보임): 「N개 선택」 · [품절] [품절 해제] · 채널 Select(모든 채널 + 채널들) · [판매 켜기] [판매 끄기] · 오른쪽 「선택 풀기」 링크. `RowButton`.
 - [ ] 표(`DataTable` 이 맞으면 그것, 줄 아래 옵션 줄 때문에 맞지 않으면 데모처럼 같은 선 · 바탕으로 직접 — 이유를 주석으로): 열 선택 52 · 상품(이름 링크 `/products/{id}` + 품절 배지, 아래 12px 「코드 · 분류 경로」) · 노출 240(배지: VISIBLE `on` 「노출」, PARTIAL `Tag` 「일부 안 보임」, HIDDEN `closed` 「안 보임」 + 아래 13px 이유 — 이유 한글은 `getEnum("StoreProductHiddenReason")`, 링크는 `reasonLink`, PARTIAL · 채널 모두 끔은 「판매 중지(KIOSK · QR오더)」) · 적용 가격 130(오른쪽, 「3,300원」 + 12px 「일반 가격」 · 「표준가격」) · 프로모션 가격 130(오른쪽, 금액 · 0 은 「무료」 + 12px 「상태 · 12.15 ~ 12.31」, 없으면 「-」) · 품절 80(`Toggle`) · 판매 채널 340(칩) · 옵션 110(`RowButton` 「옵션 N ⌄」 펼치기). 안 보이는 줄은 첫 칸 왼쪽 3px `erp-off` 안쪽 선. 옵션 줄은 `erp-thead-bg` 바탕 「└ SET 이름 › 옵션 이름」 + 옵션 상품 비활성이면 `Tag` 「옵션 상품 비활성」, 노출 칸에 「기본 N개 · 최대 M개」(수량 옵션만), 품절 · 칩. 표 상자 최대 600px 안에서 세로 스크롤 · 머리 고정. 채널 이름은 `getEnum("SalesService")` label.
 - [ ] 칩(`channel-chips.tsx`): 26px · 13px, 켜짐 흰 바탕 · 브랜드 테두리 · 500, 꺼짐 `erp-thead-bg` · 줄 긋기 · 회색, `aria-pressed`, `aria-label` 「{이름} {채널} 판매」.
 - [ ] 저장: 칩 · 품절 · 일괄 처리 모두 `saveStoreProductSettingsAction` 한 번 → 성공하면 토스트(데모 문구 「{이름} · KIOSK 판매를 껐습니다.」 「{이름} 품절로 바꿨습니다.」 「N개 상품을 품절로 바꿨습니다.」 등) + 줄 다시 받기, 실패하면 값을 되돌리고 오류 토스트. 가맹 역할도 된다, 폐점이면 모두 막힘.
-- [ ] 보이는 상품 없음(줄 0): 220px 상자 가운데 「이 점포에 보이는 상품이 없습니다.」 + 회색 이유 — 표준이면 「대상 점포가 전체이거나 이 점포를 고른 단위 상품이 없습니다.」, 아니면 「상품 리스트에 담긴 상품이 없습니다.」.
+- [ ] 보이는 상품 없음(줄 0): 220px 상자 가운데 「이 점포에 보이는 상품이 없습니다.」 + 회색 이유 — 표준이면 「대상 점포가 전체이거나 이 점포를 선택한 단위 상품이 없습니다.」, 아니면 「상품 리스트에 담긴 상품이 없습니다.」.
 - [ ] `pnpm lint` · `pnpm test` · `pnpm build` 통과.
 - [ ] 커밋 `feat: 점포 상품 탭 — 노출 · 품절 · 판매 채널`
 
@@ -320,7 +320,7 @@ export function reasonLink(reason: StoreProductHiddenReason, productId: number):
 
 **Files:**
 - Create: `src/app/store-products/apply-model.ts`, `apply-model.test.ts`, `apply-section.tsx`, `apply-calendar.tsx`, `apply-editor.tsx`
-- 근거: 데모 `applySection` · `client()` 의 「점포 적용」 절 · `periodErrors`, 달력 `docs/demo/src/store-cal.mjs`(`spCal`, `SPCAL_CSS`) — 이 작업은 끌어 놓기 · 미니맵 · 연도별 표 · 왼쪽 고르기 상자를 **빼고** 만든다(Task 11)
+- 근거: 데모 `applySection` · `client()` 의 「점포 적용」 절 · `periodErrors`, 달력 `docs/demo/src/store-cal.mjs`(`spCal`, `SPCAL_CSS`) — 이 작업은 끌어 놓기 · 미니맵 · 연도별 표 · 왼쪽 선택 상자를 **빼고** 만든다(Task 11)
 
 **Interfaces — Produces:**
 
@@ -330,17 +330,17 @@ export type DraftRow = { productListId: number | null; startDate: string | null;
 export type Draft = { base: DraftRow; periods: DraftRow[] };
 export function draftOf(apply: { base: ScheduleRow; periods: ScheduleRow[] }): Draft;
 export function draftKey(d: Draft): string;                    // 비교용(데모 key) — 저장 표시 「저장하지 않은 변경이 있습니다.」
-export function periodErrors(periods: DraftRow[], names: Map<number, string>): { bad: Record<number, "overlap" | "rev">; messages: string[] }; // 데모 periodErrors 와 같은 규칙 · 문구: 「{이름}(12.20 ~ 12.31): 종료일은 시작일 이후로 골라 주세요.」 「…: 다른 기간 상품 리스트와 기간이 겹칩니다.」, 리스트 없으면 「상품 리스트 선택 전」
-export function toSaveInput(d: Draft, updatedAt: string | null): SaveStoreApplyInput; // 리스트 · 날짜를 다 고르지 않은 기간 줄은 뺀다
+export function periodErrors(periods: DraftRow[], names: Map<number, string>): { bad: Record<number, "overlap" | "rev">; messages: string[] }; // 데모 periodErrors 와 같은 규칙 · 문구: 「{이름}(12.20 ~ 12.31): 종료일은 시작일 이후로 선택해 주세요.」 「…: 다른 기간 상품 리스트와 기간이 겹칩니다.」, 리스트 없으면 「상품 리스트 선택 전」
+export function toSaveInput(d: Draft, updatedAt: string | null): SaveStoreApplyInput; // 리스트 · 날짜를 다 선택하지 않은 기간 줄은 뺀다
 export function addDays(date: string, n: number): string;      // 'YYYY-MM-DD' (UTC 로 셈, toISOString 금지 — 날짜 문자열끼리)
 export function promotionChoices(choice: ApplyChoice, row: DraftRow, isBase: boolean): ApplyChoice["promotionPriceLists"]; // 기본은 모두, 기간은 겹치는 것만
 ```
 
-- [ ] 테스트 먼저: 데모 값 그대로 — `ERROR_DRAFT`(기본 메뉴 12-20 ~ 12-31 · 12-28 ~ 01-05 겹침, 여름 메뉴 02-10 ~ 02-01 앞섬) → 두 겹침 메시지 + 앞섬 메시지, 앞섬 줄은 겹침을 따지지 않음 · 경계 같은 날 겹침 · `draftKey` 같음/다름 · `toSaveInput` 이 덜 고른 줄 뺌 · `addDays('2026-12-28', 7)` → '2027-01-04' · `promotionChoices`.
-- [ ] `apply-section.tsx`: `ui.sectionHead` 「점포 적용」(가맹 · 폐점이면 옆 `Tag` 「본사가 정합니다」), 테두리 상자 안에 달력 · 안내 문단(BP 역할만, 데모 문구 그대로) · 오류 띠(`NoticeBand risk` — 기본이 비면 「기본 상품 리스트를 고르지 않으면 …」, 그리고 `periodErrors` 메시지) · 버튼 줄([다른 점포에 복사](Task 13 이 연다 — 이 작업에서는 버튼만, soft) · [연도별 표로 보기](Task 11 — 버튼만, outline) · 오른쪽 「저장하지 않은 변경이 있습니다.」 · [되돌리기](off) · [저장]). 가맹 · 폐점은 버튼 줄에 [연도별 표로 보기]만.
+- [ ] 테스트 먼저: 데모 값 그대로 — `ERROR_DRAFT`(기본 메뉴 12-20 ~ 12-31 · 12-28 ~ 01-05 겹침, 여름 메뉴 02-10 ~ 02-01 앞섬) → 두 겹침 메시지 + 앞섬 메시지, 앞섬 줄은 겹침을 따지지 않음 · 경계 같은 날 겹침 · `draftKey` 같음/다름 · `toSaveInput` 이 덜 선택한 줄 뺌 · `addDays('2026-12-28', 7)` → '2027-01-04' · `promotionChoices`.
+- [ ] `apply-section.tsx`: `ui.sectionHead` 「점포 적용」(가맹 · 폐점이면 옆 `Tag` 「본사가 정합니다」), 테두리 상자 안에 달력 · 안내 문단(BP 역할만, 데모 문구 그대로) · 오류 띠(`NoticeBand risk` — 기본이 비면 「기본 상품 리스트를 선택하지 않으면 …」, 그리고 `periodErrors` 메시지) · 버튼 줄([다른 점포에 복사](Task 13 이 연다 — 이 작업에서는 버튼만, soft) · [연도별 표로 보기](Task 11 — 버튼만, outline) · 오른쪽 「저장하지 않은 변경이 있습니다.」 · [되돌리기](off) · [저장]). 가맹 · 폐점은 버튼 줄에 [연도별 표로 보기]만.
 - [ ] `apply-calendar.tsx`: 가로 날짜 달력 — 4주(28일) 보기, ‹ › 4주씩, 날짜 머리(월 · 일 · 요일, 오늘 표시), 「기본」 줄(기본 막대 하나 — 「여름 메뉴 · 일반 역세권가 · 프로모션 …」), 「기간」 줄(기간 막대들을 날짜 칸에 맞춰 그림, 보이는 범위 밖은 잘림, 상태별 모양 — `SPCAL_CSS` 를 토큰으로 옮김, 오류 줄은 빨간 테두리). 막대를 누르면(키보드 Enter/Space) 편집 칸이 그 줄을 연다. [기간 추가] 버튼(오늘부터 7일, 리스트 없음)으로 새 줄. 시작 화면은 오늘이 들어간 4주.
-- [ ] `apply-editor.tsx`: 고른 줄의 칸 — 상품 리스트 Select(선택지 `choices` — 표준 맨 위), 기간 줄이면 시작일 · 종료일 `DateField`, 일반 가격 Select(표준이면 막힌 칸 「표준가격」, 아니면 「선택 안 함(표준가격)」 + 그 리스트의 일반), 프로모션 Select(「선택 안 함」 + `promotionChoices`, 이름 — 상태, 고르면 칸 아래 기간 「2026.12.01 ~ 2026.12.31」), 기간 줄이면 [기간 삭제]. 리스트를 바꾸면 가격 둘은 비운다.
-- [ ] 저장: 오류가 있으면 토스트 「기간을 확인해 주세요.」로 막음(D2). `saveStoreApplyAction(storeId, toSaveInput(draft, updatedAt))` → 성공 토스트 「점포 적용을 저장했습니다.」 · 새 `updatedAt` · 상품 · 카테고리 탭 선택칸이 새 적용으로 다시 채워짐(서버 화면 다시 받기). 409 면 오류 띠 + 「새로 고침」. [되돌리기]는 저장된 것으로, 토스트 「저장한 상태로 되돌렸습니다.」. 저장 안 한 변경이 있으면 점포 고르기 · 창 닫기 전에 묻는다(Task 8 의 `confirmLeave`, `beforeunload`).
+- [ ] `apply-editor.tsx`: 선택한 줄의 칸 — 상품 리스트 Select(선택지 `choices` — 표준 맨 위), 기간 줄이면 시작일 · 종료일 `DateField`, 일반 가격 Select(표준이면 막힌 칸 「표준가격」, 아니면 「선택 안 함(표준가격)」 + 그 리스트의 일반), 프로모션 Select(「선택 안 함」 + `promotionChoices`, 이름 — 상태, 선택하면 칸 아래 기간 「2026.12.01 ~ 2026.12.31」), 기간 줄이면 [기간 삭제]. 리스트를 바꾸면 가격 둘은 비운다.
+- [ ] 저장: 오류가 있으면 토스트 「기간을 확인해 주세요.」로 막음(D2). `saveStoreApplyAction(storeId, toSaveInput(draft, updatedAt))` → 성공 토스트 「점포 적용을 저장했습니다.」 · 새 `updatedAt` · 상품 · 카테고리 탭 선택칸이 새 적용으로 다시 채워짐(서버 화면 다시 받기). 409 면 오류 띠 + 「새로 고침」. [되돌리기]는 저장된 것으로, 토스트 「저장한 상태로 되돌렸습니다.」. 저장 안 한 변경이 있으면 점포 선택 · 창 닫기 전에 묻는다(Task 8 의 `confirmLeave`, `beforeunload`).
 - [ ] 상품 탭 「프로모션 가격」 열은 저장된 적용을 따른다(서버 값) — 초안을 바로 따르는 데모 동작은 하지 않는다(보고에 적는다).
 - [ ] `pnpm lint` · `pnpm test` · `pnpm build` 통과.
 - [ ] 커밋 두 개: `feat: 점포 적용 달력 보기`, `feat: 점포 적용 편집 칸과 저장`
@@ -367,10 +367,10 @@ export function yearRows(d: Draft, year: number, names: …, today: string): Yea
 ```
 
 - [ ] 테스트 먼저: `dayIndexAt` · `moveRange`(해 넘김) · `resizeRange`(하루 하한) · `yearRows`(기간 없음 → 기본 한 줄 365일, 기간 하나 → 기본 · 기간 · 기본 세 줄, 해 넘는 기간, 겹친 기간).
-- [ ] 왼쪽 고르기 상자(`apply-picker.tsx`, BP 역할만, 화면에 붙어 있게 sticky): 상품 리스트(표준 맨 위)를 누르면 펼쳐져 일반 가격 · 프로모션 고르기, 조합 카드(상품 리스트 · 일반 · 프로모션)를 끌어 달력 기간 줄의 날짜에 놓으면 그 날부터 7일 기간, 기본 줄에 놓으면 기본 바꾸기. 끌기는 Pointer Events(HTML5 drag 금지 — 터치), 키보드 대안: 카드에서 Enter → 「기본으로」 · 「오늘부터 기간으로」 메뉴.
+- [ ] 왼쪽 선택 상자(`apply-picker.tsx`, BP 역할만, 화면에 붙어 있게 sticky): 상품 리스트(표준 맨 위)를 누르면 펼쳐져 일반 가격 · 프로모션 선택, 조합 카드(상품 리스트 · 일반 · 프로모션)를 끌어 달력 기간 줄의 날짜에 놓으면 그 날부터 7일 기간, 기본 줄에 놓으면 기본 바꾸기. 끌기는 Pointer Events(HTML5 drag 금지 — 터치), 키보드 대안: 카드에서 Enter → 「기본으로」 · 「오늘부터 기간으로」 메뉴.
 - [ ] 막대 끌기: 가운데 끌면 옮기기, 양끝(8px 손잡이) 끌면 늘이기 · 줄이기, 끌고 놓으면 초안이 바뀌고 편집 칸이 그 줄. 키보드: 막대에 포커스 후 ← → 하루 옮기기, Shift+← → 종료일. `prefers-reduced-motion` 에서 전환 끔.
 - [ ] ‹ › 가 끝에 닿으면 한 달씩 붙인다(데모), 미니맵(`apply-minimap.tsx`): 달력 위 「전체」 띠 — 늘 12달(달 칸 폭 고정), 그 안의 기간을 작은 막대로, 띠를 누르거나 보이는 구간 상자를 끌면 그 자리로, 아래 달력이 띠 밖으로 가면 띠가 따라감, 띠 밖 기간 수 「‹ N」 · 「N ›」 누르면 가장 가까운 기간으로.
-- [ ] [연도별 표로 보기] 창(`year-table-dialog.tsx`, 가맹도 연다): 해 고르기 + 표(순번 · 구분 · 기간 · 일수 · 상품 리스트 · 일반 가격 · 프로모션 · 상태), 해를 넘는 기간은 아래 작게 원래 기간, 저장 전 변경이 있으면 위 안내 「저장하지 않은 변경이 반영된 표입니다.」, 줄을 누르면 창 닫고 달력 그 자리로. 공통 팝업(`WideDialog` 류) 모양.
+- [ ] [연도별 표로 보기] 창(`year-table-dialog.tsx`, 가맹도 연다): 해 선택 + 표(순번 · 구분 · 기간 · 일수 · 상품 리스트 · 일반 가격 · 프로모션 · 상태), 해를 넘는 기간은 아래 작게 원래 기간, 저장 전 변경이 있으면 위 안내 「저장하지 않은 변경이 반영된 표입니다.」, 줄을 누르면 창 닫고 달력 그 자리로. 공통 팝업(`WideDialog` 류) 모양.
 - [ ] `pnpm lint` · `pnpm test` · `pnpm build` 통과.
 - [ ] 커밋 두 개: `feat: 점포 적용 달력 끌어 놓기`, `feat: 점포 적용 미니맵과 연도별 표`
 
@@ -380,7 +380,7 @@ export function yearRows(d: Draft, year: number, names: …, today: string): Yea
 
 **Files:** Create `src/app/store-products/categories-tab.tsx`. 근거: 데모 `catsPanel` · `client()` 「카테고리 분류」 절
 
-- [ ] 선택칸 줄: 「상품 리스트」 + 360px Select(`appliedLists`, 상품 탭과 같은 글자). 고르면 주소 `list` 와 `loadStoreCategoriesAction`.
+- [ ] 선택칸 줄: 「상품 리스트」 + 360px Select(`appliedLists`, 상품 탭과 같은 글자). 선택하면 주소 `list` 와 `loadStoreCategoriesAction`.
 - [ ] 머리 줄: 「카테고리 리스트」 회색 500 + 이름 600, 표준이 아니면 오른쪽 `Toggle` 「카테고리 사용」. 꺼져 있으면 info 띠 「카테고리 사용을 껐습니다. 이 상품 리스트의 상품은 분류 없이 보입니다.」 + 표 흐림(40%).
 - [ ] 표(`DataTable`): 분류 · 배정 상품 160 · 이 점포에서 사용 160. 1단계 줄 600, 2단계 줄 앞 「└」 들여쓰기, 배정 상품 「N개」(1단계 하위 있음은 「-」), 사용 `Toggle`. 본사 미사용 분류는 `Tag` 「본사 미사용」 + 막힌 스위치 + 툴팁 「본사에서 미사용으로 둔 분류입니다.」. 상위가 미사용이면 하위 줄에 `erp-thead-bg` 바탕(하위 값은 그대로).
 - [ ] 바꾸면 바로 저장(`saveStoreCategoriesAction`) → 토스트 「분류 사용을 바꿨습니다.」 · 「카테고리 사용을 바꿨습니다.」, 실패면 되돌림. 가맹도 된다, 폐점은 막힘. 카테고리가 없으면 220px 상자 「이 점포에 적용된 카테고리가 없습니다.」.
@@ -394,7 +394,7 @@ export function yearRows(d: Draft, year: number, names: …, today: string): Yea
 **Files:**
 - Create: `src/app/store-products/copy-dialog.tsx`, `copy-result-band.tsx`, `copy-model.ts`, `copy-model.test.ts`
 - Modify: `apply-section.tsx`, `okf/master.md`, `okf/log.md`
-- 근거: 데모 `copyDialog` · `copied` 띠, 재사용 `src/components/site/store-picker.tsx`(BP 관리자 등록의 대상 점포 고르기)
+- 근거: 데모 `copyDialog` · `copied` 띠, 재사용 `src/components/site/store-picker.tsx`(BP 관리자 등록의 대상 점포 선택)
 
 **Interfaces — Produces:**
 
@@ -404,7 +404,7 @@ export function copyBandText(results: CopyStoreApplyResult["results"]): { title:
 ```
 
 - [ ] 테스트 먼저: 모두 ALL(제목만 「N개 점포에 복사했습니다.」) · 일부 PARTIAL · 기본 · 기간 문구.
-- [ ] 확인창 640px: 「기준 점포 **{이름}**의 저장된 설정」 + kv(기본 · 기간 줄: 「리스트 · 일반 … · 프로모션 …」) · 「복사할 항목」 체크(점포 적용 — 늘 체크 · 막힘, 카테고리 분류 사용 여부 — 처음 체크, 상품 판매 상태 · 품절 — 처음 해제) · 「대상 점포 *」 `store-picker`(후보: 기준 · 본사 · 폐점 제외 — `getStoreProductStores` 결과에서 거름) · `WarnBand` 두 줄(데모 문구) · [취소](off) [복사]. 대상이 없으면 [복사] 막힘(막힌 버튼 말풍선 「복사할 점포를 골라 주세요.」), 저장 안 한 점포 적용이 있으면 [다른 점포에 복사] 버튼 자체를 막고 말풍선 「저장하지 않은 변경이 있습니다. 저장한 뒤 복사해 주세요.」.
+- [ ] 확인창 640px: 「기준 점포 **{이름}**의 저장된 설정」 + kv(기본 · 기간 줄: 「리스트 · 일반 … · 프로모션 …」) · 「복사할 항목」 체크(점포 적용 — 늘 체크 · 막힘, 카테고리 분류 사용 여부 — 처음 체크, 상품 판매 상태 · 품절 — 처음 해제) · 「대상 점포 *」 `store-picker`(후보: 기준 · 본사 · 폐점 제외 — `getStoreProductStores` 결과에서 거름) · `WarnBand` 두 줄(데모 문구) · [취소](off) [복사]. 대상이 없으면 [복사] 막힘(막힌 버튼 말풍선 「복사할 점포를 선택해 주세요.」), 저장 안 한 점포 적용이 있으면 [다른 점포에 복사] 버튼 자체를 막고 말풍선 「저장하지 않은 변경이 있습니다. 저장한 뒤 복사해 주세요.」.
 - [ ] 복사 → `copyStoreApplyAction` → 모두 ALL 이면 토스트, PARTIAL 이 있으면 화면 위 `NoticeBand info` 띠(`copyBandText`, 닫기 ×, 다음 저장 · 복사까지 남음). 409 · 400 은 확인창 안 오류 띠.
 - [ ] `okf/master.md`: frontmatter `sources` 에 `{ id: store-products-screen, resource: ../src/app/store-products, title: 점포 상품 관리 화면 코드 }`, 본문 「화면 코드는 … 다섯이 있고」 줄을 여섯(점포 상품 관리 포함)으로, 「노출 · 점포 운영」 절 끝에 2026-12-18 결정(D2 기간 겹침은 막음 · D3 카테고리 사용 스위치 · D4 폐점 보기만 · 메뉴 권한 PM · BM)을 한 줄씩, `generated.at` 갱신. `okf/log.md` 에 한 줄(기존 줄 모양 따름).
 - [ ] `pnpm lint` · `pnpm test`(`src/lib/expiry-guard.test.ts` 포함) · `pnpm build` 통과.

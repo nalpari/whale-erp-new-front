@@ -527,7 +527,7 @@ function PeriodInfo({
           </div>
         </>
       )}
-      {isComplete && <span className={s.lbl}>{error === "rev" ? "종료일이 시작일보다 앞섭니다." : `${dayDiff(row.startDate!, row.endDate!) + 1}일`}</span>}
+      {isComplete && <span className={s.lbl}>{error === "rev" ? "종료일이 시작일보다 빠릅니다." : `${dayDiff(row.startDate!, row.endDate!) + 1}일`}</span>}
       <span className={`${s.ga__info__end} flex gap-[6px]`}>
         {lock && !readonly && <span className={s.lbl}>{lock === "ended" ? "종료된 기간은 변경할 수 없습니다." : "진행 중인 기간은 종료일만 변경할 수 있습니다."}</span>}
         {!readonly && !lock && <RowButton onClick={onRemove}>기간 삭제</RowButton>}
