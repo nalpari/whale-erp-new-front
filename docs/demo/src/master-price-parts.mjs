@@ -140,7 +140,7 @@ window.PriceGrid = (() => {
   const FIELD = ${JSON.stringify(ui.FIELD)};
   const CHECK = ${JSON.stringify(ui.checkbox(A, "", false, { "data-slot": true }))};
   const TAG = ${JSON.stringify(tag("@"))};
-  // 부가서비스별 가격 꼬리표 - 14px 500 · 좌우 6px(2026-12-23 사용자 지정, 전엔 앱이 12px 이라 눈에 잘 띄지 않았다)
+  // 부가서비스별 가격 꼬리표 - 공통 꼬리표(14px 500)에 좌우만 6px, 앱과 맞춤(2026-12-23 사용자 지정, 전엔 앱이 12px 이라 눈에 잘 띄지 않았다)
   const SVC_TAG = TAG.replace("px-[4px]", "px-[6px]");
   const won = (n) => Number(n).toLocaleString("ko-KR");
   const num = (v) => { const d = String(v == null ? "" : v).replace(/\\D/g, ""); return d === "" ? null : +d; };
