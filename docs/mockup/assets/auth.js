@@ -944,6 +944,14 @@
       if (!f) close();
     });
     if (clear) clear.addEventListener("click", function () { picked = []; draw(); q.focus(); });
+    /* 화면이 점포를 다시 넣는다 - box.dispatchEvent(new CustomEvent("spick:add", { detail: { codes: [코드…], order: [저장 전 코드…] } })). 저장이 막혀 뺀 점포를 되돌릴 때(상품 리스트 적용 점포, 2026-12-24).
+       order 를 주면 앱 restoreBlocked 와 같이 저장 전 순서로 다시 놓고, 저장 전에 없던 점포(새로 선택)는 그 앞에 유지한다 */
+    box.addEventListener("spick:add", function (e) {
+      var d = e.detail || {}, order = d.order || [];
+      (d.codes || []).forEach(function (c) { if (byCode(c) && picked.indexOf(c) < 0) picked.push(c); });
+      if (order.length) picked = picked.filter(function (c) { return order.indexOf(c) < 0; }).concat(order.filter(function (c) { return picked.indexOf(c) >= 0; }));
+      draw();
+    });
     /* 검색 필터는 [일괄검색]이 묶음 밖 「점포」 라벨 줄에 있어 같은 .field 에서도 찾는다 */
     var field = box.closest(".field");
     var bulkBtn = box.querySelector("[data-spick-bulk]") || (field && field.querySelector("[data-spick-bulk]"));
