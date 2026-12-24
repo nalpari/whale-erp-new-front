@@ -8,13 +8,10 @@ import {
   type CustomerStatus,
 } from "../../lib/customer-paging.ts";
 
-// 목록 조건 · 쪽 · 연 상세는 주소(?status · searchType · keyword · joinedFrom · joinedTo · page · pageSize · customer)에 둔다 —
-// 새로 고쳐도, 링크를 나눠도 같은 화면이다(bp-masters-href.ts 와 같다). 상세는 따로 경로가 없는 슬라이드 패널이고 ?customer= 로 연다.
+// 목록 조건 · 쪽은 주소(?status · searchType · keyword · joinedFrom · joinedTo · page · pageSize)에 둔다 — 새로 고쳐도 같은 화면이다(bp-masters-href.ts 와 같다).
+// 연 상세는 주소에 두지 않는다 — 뒤로 가기가 저장해 둔 화면을 다시 보여 열람 기록 없이 상세가 보일 수 있다(S-CUSTDT 「상세를 열 때마다」).
 
-export type CustomersQuery = CustomerListQuery & {
-  /** 상세를 연 회원(customerId) */
-  customer?: number;
-};
+export type CustomersQuery = CustomerListQuery;
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -26,7 +23,11 @@ const positiveInt = (v: string | undefined) => {
 const MAX_PAGE = 10_000_000;
 const isSearchType = (v: string | undefined): v is CustomerSearchType => CUSTOMER_SEARCH_TYPES.some((t) => t.value === v);
 const isStatus = (v: string | undefined): v is CustomerStatus => (CUSTOMER_STATUSES as readonly (string | undefined)[]).includes(v);
-const date = (v: string | undefined) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : undefined);
+// Date.parse 는 2026-02-30 을 3월 2일로 넘겨 읽는다 — 되돌려 같은 날짜일 때만 받는다
+const date = (v: string | undefined) => {
+  const time = v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(v) : NaN;
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === v ? v : undefined;
+};
 
 export function parseCustomersQuery(params: Params): CustomersQuery {
   const searchType = one(params.searchType);
@@ -42,7 +43,6 @@ export function parseCustomersQuery(params: Params): CustomersQuery {
     keyword,
     joinedFrom: date(one(params.joinedFrom)),
     joinedTo: date(one(params.joinedTo)),
-    customer: positiveInt(one(params.customer)),
   };
 }
 
@@ -58,7 +58,6 @@ export function customersHref(query: Partial<CustomersQuery>): string {
   if (query.joinedTo) params.set("joinedTo", query.joinedTo);
   if (query.pageSize && query.pageSize !== 20) params.set("pageSize", String(query.pageSize));
   if (query.page && query.page > 1) params.set("page", String(query.page));
-  if (query.customer) params.set("customer", String(query.customer));
   const search = params.toString();
   return `/customers${search ? `?${search}` : ""}`;
 }

@@ -54,8 +54,8 @@ export function CustomerFilter({ query, onApply }: { query: CustomersQuery; onAp
             onChange={(e) => {
               const next = e.target.value as CustomerSearchType;
               setSearchType(next);
-              // 검색어가 걸려 있으면 바꾼 기준으로 바로 다시 찾는다
-              if (query.keyword) apply({ searchType: next });
+              // 검색어가 걸려 있으면 바꾼 기준과 지금 칸의 글자로 바로 다시 찾는다
+              if (query.keyword) apply({ searchType: next, keyword: keyword.trim() || undefined });
             }}
           >
             {CUSTOMER_SEARCH_TYPES.map((t) => (
