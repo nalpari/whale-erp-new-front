@@ -9,7 +9,7 @@ import type { components } from "./api-types.generated.ts";
  */
 export type ActionFailure = { ok: false; status?: number; message: string; messages: string[]; code?: string; stores?: InUseStore[]; expired?: true };
 
-/** 409 `LIST_IN_USE_BY_STORES` 의 쓰는 점포 한 줄 - 기초정보 리스트(상품 · 카테고리 · 가격)를 점포가 쓰고 있어 끄기 · 삭제를 막았다. 이름순, 폐점 · 삭제 점포는 오지 않는다 */
+/** 409 `LIST_IN_USE_BY_STORES` 의 쓰는 점포 한 줄 - 기초정보 리스트(상품 · 카테고리 · 가격)를 점포가 쓰고 있어 끄기 · 삭제를, 또는 판매 중인 점포라 상품 리스트 적용 점포 빼기를 막았다. 이름순, 폐점 · 삭제 점포는 오지 않는다 */
 export type InUseStore = components["schemas"]["InUseStoreDto"];
 export const LIST_IN_USE_BY_STORES = "LIST_IN_USE_BY_STORES";
 
