@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-24
+
+* **Update**: [Whale ERP front](/whale-erp-front.md) — 픽업오더 회원 정보 관리 화면 `/customers`(목록 · 상세, 보기만)를 추가했다(WHALEERP-785).
+
 ## 2026-12-22
 
 * **Update**: [기초정보관리](/master.md) - PL-37 가격 리스트 삭제 문장을 막기로 바뀐 동작에 맞춰 「선택한 점포 수를 확인받는다」 대신 「확인창으로 한 번 더 확인받는다」로 정리.

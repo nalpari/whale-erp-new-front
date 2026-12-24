@@ -5746,6 +5746,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 목록. 가입 일시 최신순, 이름 · 이메일 · 휴대폰번호는 가린다. 탈퇴 회원은 셋 다 null. */
+        get: operations["CustomersController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 상세. 가리지 않는다 — 연 관리자와 시각을 customer_view_logs 에 기록하고, 기록하지 못하면 상세도 주지 않는다. */
+        get: operations["CustomersController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -15095,6 +15129,124 @@ export interface components {
             startDate: string;
             /** @description 시작일과 같은 날도 된다 */
             endDate: string;
+        };
+        /**
+         * @description 회원 상태. 이용중 · 탈퇴.
+         * @enum {string}
+         */
+        CustomerStatus: "ACTIVE" | "WITHDRAWN";
+        CustomerSummaryResponseDto: {
+            /** @description 회원 상태. 이용중 · 탈퇴. */
+            status: components["schemas"]["CustomerStatus"];
+            customerId: number;
+            /**
+             * @description 회원코드.
+             * @example C00000001
+             */
+            customerCode: string;
+            /**
+             * @description 가린 이름. 탈퇴 회원은 null — 화면은 「탈퇴로 삭제됨」.
+             * @example 홍*동
+             */
+            maskedName: string | null;
+            /**
+             * @description 가린 이메일. 탈퇴 회원은 null.
+             * @example kj***@naver.com
+             */
+            maskedEmail: string | null;
+            /**
+             * @description 가린 휴대폰번호. 탈퇴 회원은 null.
+             * @example 010-****-4567
+             */
+            maskedPhone: string | null;
+            /**
+             * Format: date-time
+             * @description 가입 일시
+             */
+            joinedAt: string;
+        };
+        CustomerListResponseDto: {
+            items: components["schemas"]["CustomerSummaryResponseDto"][];
+            /** @description 조건에 맞는 전체 건수 */
+            total: number;
+            /** @description 조건 없이 센 전체 회원 수 — 0 이면 빈 목록 문구가 「가입한 회원이 없습니다.」 */
+            totalCount: number;
+        };
+        CustomerConsentStateResponseDto: {
+            /** @description 켬 · 끔 */
+            agreed: boolean;
+            /**
+             * Format: date-time
+             * @description 마지막으로 바꾼 일시. 없으면 null.
+             */
+            changedAt: string | null;
+        };
+        CustomerConsentStatesResponseDto: {
+            /** @description 마케팅 Push */
+            marketingPush: components["schemas"]["CustomerConsentStateResponseDto"];
+            /** @description 마케팅 문자(SMS) */
+            marketingSms: components["schemas"]["CustomerConsentStateResponseDto"];
+            /** @description 위치기반서비스 이용동의 */
+            location: components["schemas"]["CustomerConsentStateResponseDto"];
+        };
+        /**
+         * @description 탈퇴할 때 선택한 사유. 이용중이면 빈 배열. 직접입력 글은 저장하지 않는다.
+         * @enum {string}
+         */
+        CustomerWithdrawalReason: "STORE_SHORTAGE" | "APP_INCONVENIENT" | "OTHER_SERVICE" | "REJOIN" | "DIRECT_INPUT";
+        /** @enum {string} */
+        CustomerTermsType: "PICKUP_SERVICE" | "PICKUP_PRIVACY" | "PICKUP_THIRD_PARTY";
+        CustomerTermAgreementResponseDto: {
+            termsType: components["schemas"]["CustomerTermsType"];
+            /**
+             * @description 동의한 약관 버전.
+             * @example v1.0
+             */
+            version: string;
+            /**
+             * Format: date-time
+             * @description 동의 일시
+             */
+            agreedAt: string;
+        };
+        CustomerDetailResponseDto: {
+            status: components["schemas"]["CustomerStatus"];
+            /** @description 수신 동의. 탈퇴 회원은 null. */
+            consents: components["schemas"]["CustomerConsentStatesResponseDto"] | null;
+            /** @description 탈퇴할 때 선택한 사유. 이용중이면 빈 배열. 직접입력 글은 저장하지 않는다. */
+            withdrawalReasons: components["schemas"]["CustomerWithdrawalReason"][];
+            customerId: number;
+            /**
+             * @description 회원코드.
+             * @example C00000001
+             */
+            customerCode: string;
+            /** @description 이름. 탈퇴 회원은 null. */
+            name: string | null;
+            /** @description 이메일. 탈퇴 회원은 null. */
+            email: string | null;
+            /**
+             * @description 휴대폰번호(하이픈 넣음). 탈퇴 회원은 null.
+             * @example 010-1234-5678
+             */
+            phone: string | null;
+            /**
+             * Format: date-time
+             * @description 가입 일시
+             */
+            joinedAt: string;
+            /**
+             * Format: date-time
+             * @description 최근 접속 일시. 없으면 null.
+             */
+            lastLoginAt: string | null;
+            /** @description 약관 동의 — 종류마다 최근 동의 하나, 서비스 이용약관 · 개인정보 수집 및 이용 · 제3자 제공 순. 만 14세 이상 확인은 가입의 필수 조건이라 가입 일시가 곧 확인 일시다. */
+            terms: components["schemas"]["CustomerTermAgreementResponseDto"][];
+            /**
+             * Format: date-time
+             * @description 탈퇴 일시. 이용중이면 null.
+             */
+            withdrawnAt: string | null;
         };
     };
     responses: never;
@@ -34748,6 +34900,98 @@ export interface operations {
             };
             /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomersController_list: {
+        parameters: {
+            query: {
+                /** @description 쪽 번호. 1부터, 최대 10,000,000 — 건너뛸 행 수가 integer 범위를 넘지 않게. */
+                page: number;
+                /** @description 한 쪽 건수. 20 · 50 · 100, 기본 20. */
+                pageSize: 20 | 50 | 100;
+                /** @description 회원 상태. 이용중 · 탈퇴, 주지 않으면 둘 다. */
+                status?: "ACTIVE" | "WITHDRAWN";
+                /**
+                 * @description 검색 기준. 검색어와 함께 줘야 검색한다 — 하나만 주면 검색하지 않는다. 회원코드는 일치, 이름 · 이메일 · 휴대폰번호는
+                 *     포함(휴대폰번호는 숫자만 견준다). 이름 · 이메일 · 휴대폰번호는 이용중 회원에서만 찾는다(탈퇴 회원의 개인정보는 삭제됐다).
+                 */
+                searchType?: "CODE" | "NAME" | "EMAIL" | "PHONE";
+                /** @description 검색어. 대소문자 구분 없음. */
+                keyword?: string;
+                /** @description 가입일 시작(한국 날짜, 그날 포함). */
+                joinedFrom?: string;
+                /** @description 가입일 끝(한국 날짜, 그날 포함). */
+                joinedTo?: string;
+            };
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerListResponseDto"];
+                };
+            };
+            /** @description 검색 조건 형식 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 메뉴 권한 없음 · 플랫폼 계정이 아님 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomersController_detail: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetailResponseDto"];
+                };
+            };
+            /** @description 메뉴 권한 없음 · 플랫폼 계정이 아님 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 회원 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
