@@ -81,7 +81,7 @@ export function PromotionField({
   const warn =
     row && current && isPromotionOut(current, row, isBase, today)
       ? isBase
-        ? "이미 끝난 프로모션입니다."
+        ? "종료된 프로모션입니다."
         : "프로모션 기간 밖입니다."
       : row && value !== null && !current && !isPast
         ? "끝났거나 선택할 수 없는 프로모션입니다."

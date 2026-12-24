@@ -18,9 +18,11 @@ export type SaveStoreApplyInput = Schemas["SaveStoreApplyDto"];
 export type SaveStoreCategoriesInput = Schemas["SaveStoreCategoriesDto"];
 export type CopyStoreApplyInput = Schemas["CopyStoreApplyDto"];
 export type CopyStoreApplyResult = Schemas["CopyStoreApplyResponseDto"];
+export type StoreScheduleHistories = Schemas["StoreScheduleHistoriesResponseDto"];
+export type ScheduleHistory = Schemas["ScheduleHistoryDto"];
 /** 판매 채널 코드는 생성 타입의 다섯 값이 아니라 문자열로 보낸다 — 화면은 GET /enums/SalesService 값을 쓴다(prices.ts 와 같다). 모르는 값이면 api 가 400 */
 export type StoreProductSettingInput = Omit<Schemas["StoreProductSettingInputDto"], "services"> & { services?: { serviceCode: string; isOnSale: boolean }[] };
-export type SaveStoreProductSettingsInput = { items: StoreProductSettingInput[] };
+export type SaveStoreProductSettingsInput = { productListId: number; items: StoreProductSettingInput[] };
 
 /** GET /store-products/stores — 관리 범위의 점포(본사 제외 · 폐점 포함), 직영 먼저 · 이름순 */
 export async function getStoreProductStores(): Promise<Schemas["StoreProductStoresResponseDto"]> {
@@ -60,4 +62,10 @@ export async function saveStoreCategories(storeId: number, input: SaveStoreCateg
 /** POST /store-products/:storeId/copy — 저장된 점포 적용을 다른 점포에. BP 역할만, 폐점 · 범위 밖 대상은 400 */
 export async function copyStoreApply(storeId: number, input: CopyStoreApplyInput): Promise<CopyStoreApplyResult> {
   return send(`/store-products/${storeId}/copy`, "POST", input);
+}
+
+/** GET /store-products/:storeId/schedule-histories — 일정 변경 이력(바뀌기 전 줄, 바뀐 시각 최근순). productLists 는 거르기와 관계없이 그 점포 이력 전체의 리스트 */
+export async function getStoreScheduleHistories(storeId: number, productListId: number | null, page: number, pageSize: number): Promise<StoreScheduleHistories> {
+  const q = new URLSearchParams({ page: String(page), pageSize: String(pageSize), ...(productListId !== null && { productListId: String(productListId) }) });
+  return request(`/store-products/${storeId}/schedule-histories?${q}`, { headers: await authHeaders() });
 }

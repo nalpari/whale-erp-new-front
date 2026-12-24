@@ -46,6 +46,7 @@ export function ApplyCalendar({
   ref,
   draft,
   pastBases,
+  plannedFrom = pastBases.length,
   describe,
   promotionOf,
   isPromotionWarned,
@@ -65,6 +66,8 @@ export function ApplyCalendar({
   draft: Draft;
   /** 지난 기본(api baseHistories) — 그 날들의 기본 줄은 이 값으로 보이고 바꿀 수 없다(PL-3) */
   pastBases: BaseHistory[];
+  /** pastBases 의 이 자리부터는 예정된 기본(api plannedBases) — 「MM-DD부터 · 예정된 기본」으로 보이고 누르지 않는다(PL-3, 2026-12-24 결정) */
+  plannedFrom?: number;
   describe: (row: DraftRow) => { productListName: string; general: string; promotion: string };
   promotionOf: (row: DraftRow) => PromotionInfo | undefined;
   /** 프로모션이 그 기간과 맞지 않는가 */
@@ -165,7 +168,7 @@ export function ApplyCalendar({
         {promotion === "-" ? (
           <span className={s.gb__none}>프로모션 없음</span>
         ) : (
-          <span className={`${s.gb__tag} ${s[isPromotionWarned(row, isBase) ? "gb__tag--warn" : "gb__tag--promo"]}`} title={isPromotionWarned(row, isBase) ? `${promotion} - ${isBase ? "이미 끝난 프로모션입니다" : "이 기간과 겹치지 않습니다"}` : promotion}>
+          <span className={`${s.gb__tag} ${s[isPromotionWarned(row, isBase) ? "gb__tag--warn" : "gb__tag--promo"]}`} title={isPromotionWarned(row, isBase) ? `${promotion} - ${isBase ? "종료된 프로모션입니다" : "이 기간과 겹치지 않습니다"}` : promotion}>
             <b>프로모션</b>
             <span>{promotion}</span>
             {info && (
@@ -288,6 +291,19 @@ export function ApplyCalendar({
               {splitByPastBase(baseSegments(spans, start, end), pastBases).map((seg) => {
                 const w = width(seg);
                 const past = seg.past === undefined ? null : pastBases[seg.past];
+                if (seg.isBase && past && seg.past! >= plannedFrom)
+                  return (
+                    <div key={seg.from} className={`${s.ga__seg} ${s["ga__seg--on"]}`} style={{ left: left(seg.from), width: w - 2 }} title={`예정된 기본 ${past.productListName} ${past.startDate?.slice(5)}부터 - 오늘 기본을 바꿔 저장하면 취소됩니다`}>
+                      <span>
+                        {w > 60 && (
+                          <span className={s.ga__seg__in}>
+                            <span className={s.gb__name}>{past.productListName}</span>
+                            <span className={s.ga__seg__sub}>{past.startDate?.slice(5)}부터 · 예정된 기본</span>
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  );
                 if (seg.isBase && past)
                   return (
                     <div key={seg.from} className={`${s.ga__seg} ${s["ga__seg--past"]}`} style={{ left: left(seg.from), width: w - 2 }} title={`지난 기본 ${past.productListName} ${spanText(seg)} - 기본을 바꾸기 전 값이라 변경할 수 없습니다`}>

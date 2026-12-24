@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
-import { Blocked, Button, DateField, NoticeBand, RowButton, useAction, useToast } from "@/components/common";
-import type { StoreApply, StoreProductStore } from "@/lib/store-products";
+import { Blocked, Button, ConfirmDialog, DateField, NoticeBand, RowButton, useAction, useToast } from "@/components/common";
+import type { BaseHistory, StoreApply, StoreProductStore } from "@/lib/store-products";
 import { directionParticle } from "../prices/price-model";
 import { useBpPath } from "../products/product-parts";
 import { saveStoreApplyAction } from "./actions";
@@ -17,6 +17,7 @@ import { ApplyPicker, ComboCardBody, type CardHandlers } from "./apply-picker";
 import s from "./apply.module.css";
 import { CopyDialog } from "./copy-dialog";
 import type { CopyBandValue } from "./store-products-view";
+import { ScheduleHistoryButton } from "./schedule-history-dialog";
 import { YearTableDialog } from "./year-table-dialog";
 
 // 상품 리스트 일정(데모 applySection · spCal, A안) — 오늘 판매 한 줄 · 왼쪽 상품 리스트 선택 · 기본 줄 · 달력 · 오류 띠 · 버튼 줄.
@@ -25,15 +26,29 @@ import { YearTableDialog } from "./year-table-dialog";
 /** 저장된 줄이 가리키지만 지금은 고를 수 없는 리스트 · 가격의 이름(끝난 프로모션 · 매핑이 풀린 리스트) — 선택칸 · 막대에 그대로 보이게 */
 function staleNamesOf(apply: StoreApply) {
   const rows = [apply.base, ...apply.periods];
+  // 삭제된 리스트는 이름 뒤에 「(삭제)」 — 끝난 기간 줄은 그대로 유지된다(PL-3, 2026-12-24 결정)
+  const named = (name: string | null, deleted: boolean) => (name !== null && deleted ? `${name}(삭제)` : name);
   const pairs = (pick: (r: StoreApply["base"]) => [number | null, string | null]) =>
     new Map(rows.map(pick).filter((x): x is [number, string] => x[0] !== null && x[1] !== null));
   return {
-    lists: pairs((r) => [r.productListId, r.productListName]),
-    generals: pairs((r) => [r.generalPriceListId, r.generalPriceListName]),
-    promotions: pairs((r) => [r.promotionPriceListId, r.promotionPriceListName]),
+    lists: pairs((r) => [r.productListId, named(r.productListName, r.isProductListDeleted)]),
+    generals: pairs((r) => [r.generalPriceListId, named(r.generalPriceListName, r.isGeneralPriceListDeleted)]),
+    promotions: pairs((r) => [r.promotionPriceListId, named(r.promotionPriceListName, r.isPromotionPriceListDeleted)]),
   };
 }
 export type StaleNames = ReturnType<typeof staleNamesOf>;
+
+/** 달력 · 연도별 표의 기본 칸 — 지난 기본(baseHistories) 뒤에 예정된 기본(plannedBases)을 이어 붙인다(종료일이 없으면 끝까지). 삭제된 이름 뒤에는 「(삭제)」 */
+function baseMarksOf(apply: StoreApply): BaseHistory[] {
+  const named = (name: string | null, deleted: boolean) => (name !== null && deleted ? `${name}(삭제)` : name);
+  return [...apply.baseHistories, ...apply.plannedBases.map((p) => ({ ...p, endDate: p.endDate ?? "9999-12-31" }))].map((m) => ({
+    ...m,
+    productListName: named(m.productListName, m.isProductListDeleted) ?? m.productListName,
+    generalPriceListName: named(m.generalPriceListName, m.isGeneralPriceListDeleted),
+    promotionPriceListName: named(m.promotionPriceListName, m.isPromotionPriceListDeleted),
+  }));
+}
+const sameBase = (a: DraftRow, b: DraftRow) => a.productListId === b.productListId && a.generalPriceListId === b.generalPriceListId && a.promotionPriceListId === b.promotionPriceListId;
 
 type Drag = { combo: Combo; x0: number; y0: number; x: number; y: number; moved: boolean; target: { key: DropKey; date: string | null } | null };
 
@@ -104,6 +119,9 @@ export function ApplySection({
   }, [isDirty, onDirtyChange]);
 
   const stale = staleNamesOf(apply);
+  const baseMarks = baseMarksOf(apply);
+  const planned = apply.plannedBases[0];
+  const [cancelPlanned, setCancelPlanned] = useState(false);
   const choiceOf = (combo: Combo) => apply.choices.find((c) => c.productListId === combo.productListId);
   const promotionOf = (combo: Combo) => choiceOf(combo)?.promotionPriceLists.find((p) => p.priceListId === combo.promotionPriceListId);
   const isPromotionWarned = (row: DraftRow, isBase: boolean) => {
@@ -139,6 +157,7 @@ export function ApplySection({
   };
   const submit = async () => {
     if (incomplete || messages.length) return toast("기간을 확인해 주세요.");
+    setCancelPlanned(false);
     const result = await save(apply.store.storeId, toSaveInput(draft, apply.updatedAt));
     if (!result.ok) {
       if (result.status === 409) return setConflict(result.message);
@@ -254,7 +273,7 @@ export function ApplySection({
     <section aria-label="상품 리스트 일정" className="flex flex-col gap-[12px]">
       <div className={`${s.root} ${drag?.moved ? s["is-dragging"] : ""} flex flex-col gap-[18px]`}>
         <div className="flex min-w-0 flex-col gap-[12px]">
-          <TodayLine draft={draft} describe={describe} promotionOf={promotionOf} today={today} />
+          <TodayLine draft={draft} planned={planned} describe={describe} promotionOf={promotionOf} today={today} />
           <div
             data-board
             className={`${s["spd-board"]} ${readonly ? s["spd-board--ro"] : ""}`}
@@ -284,7 +303,8 @@ export function ApplySection({
               <ApplyCalendar
                 ref={calendar}
                 draft={draft}
-                pastBases={apply.baseHistories}
+                pastBases={baseMarks}
+                plannedFrom={apply.baseHistories.length}
                 describe={describe}
                 promotionOf={promotionOf}
                 isPromotionWarned={isPromotionWarned}
@@ -353,6 +373,7 @@ export function ApplySection({
           <Button variant="outline" onClick={() => setYearOpen(true)}>
             연도별 표로 보기
           </Button>
+          <ScheduleHistoryButton storeId={apply.store.storeId} />
           {!readonly && (
             <>
               <span className="flex-1" />
@@ -360,18 +381,30 @@ export function ApplySection({
               <Button variant="off" disabled={!isDirty} onClick={reset}>
                 되돌리기
               </Button>
-              <Button disabled={!isDirty || refreshing} onClick={() => void submit()}>
+              <Button
+                disabled={!isDirty || refreshing}
+                // 예정된 기본이 있는데 기본을 바꾸면 예정된 기본이 취소된다 — 먼저 묻는다(PL-3, 2026-12-24 결정 A안)
+                onClick={() => (planned && !sameBase(draft.base, saved.base) && !incomplete && !messages.length ? setCancelPlanned(true) : void submit())}
+              >
                 저장
               </Button>
             </>
           )}
         </div>
       </div>
+      {planned && (
+        <ConfirmDialog open={cancelPlanned} title="예정된 기본 취소" confirmLabel="저장" busy={refreshing} onCancel={() => setCancelPlanned(false)} onConfirm={() => void submit()}>
+          <p>
+            {planned.startDate?.slice(5)}부터 적용 예정인 기본({planned.productListName})이 취소됩니다.
+          </p>
+          <p>새 기본은 저장하면 바로 적용됩니다. 저장할까요?</p>
+        </ConfirmDialog>
+      )}
       {copyOpen && <CopyDialog apply={apply} stores={stores} labelOf={comboText} onClose={() => setCopyOpen(false)} onCopied={onCopied} />}
       {yearOpen && (
         <YearTableDialog
           draft={draft}
-          pastBases={apply.baseHistories}
+          pastBases={baseMarks}
           describe={describe}
           today={today}
           isDirty={isDirty}
@@ -409,7 +442,7 @@ export function ApplySection({
 type Describe = (row: DraftRow) => { productListName: string; general: string; promotion: string };
 
 /** 맨 위 한 줄 — 오늘 무엇을 파는지와 다음에 언제 무엇으로 바뀌는지(데모 spd-now) */
-function TodayLine({ draft, describe, promotionOf, today }: { draft: Draft; describe: Describe; promotionOf: (row: Combo) => { name: string; startDate: string; endDate: string } | undefined; today: string }) {
+function TodayLine({ draft, planned, describe, promotionOf, today }: { draft: Draft; planned: StoreApply["plannedBases"][number] | undefined; describe: Describe; promotionOf: (row: Combo) => { name: string; startDate: string; endDate: string } | undefined; today: string }) {
   const { current, next } = todayRows(draft, today);
   const rowOf = (key: Selected) => (key === "base" ? draft.base : draft.periods[key]);
   const row = rowOf(current);
@@ -417,6 +450,8 @@ function TodayLine({ draft, describe, promotionOf, today }: { draft: Draft; desc
   const promotion = promotionOf(row);
   const onSale = promotion && promotion.startDate <= today && today <= promotion.endDate ? promotion.name : null;
   const nextRow = next && rowOf(next.key);
+  // 예정된 기본(PL-3) — 다음에 기본으로 돌아가는 날이 그 시작일 이후이거나, 오늘 기본인데 다음 기간보다 먼저 시작하면 그것이 다음이다
+  const plannedNext = planned?.startDate && (next ? (next.key === "base" ? planned.startDate <= next.from : current === "base" && planned.startDate < next.from) : true) ? planned : null;
   return (
     <div className={s["spd-now"]}>
       <span className={s["spd-now__dot"]} />
@@ -430,7 +465,11 @@ function TodayLine({ draft, describe, promotionOf, today }: { draft: Draft; desc
       )}
       <span className={s["spd-now__sep"]} />
       <span className={s["spd-now__next"]}>
-        {next && nextRow ? (
+        {plannedNext ? (
+          <>
+            {(next?.key === "base" ? next.from : plannedNext.startDate!).slice(5)}부터 <b>{plannedNext.productListName}</b>(예정된 기본)
+          </>
+        ) : next && nextRow ? (
           <>
             {next.from.slice(5)}부터 <b>{next.key === "base" && nextRow.productListId === null ? "기본 없음" : describe(nextRow).productListName}</b>
             {next.key === "base" ? nextRow.productListId !== null && "(기본)" : current === "base" && ` (${dayDiff(nextRow.startDate!, nextRow.endDate!) + 1}일)`}

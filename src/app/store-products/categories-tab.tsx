@@ -58,11 +58,11 @@ export function CategoriesTab({
         {/* 표준 카테고리는 끌 수 없어 스위치를 두지 않는다(isCategoryUsed null) */}
         {categories.isCategoryUsed !== null && (
           <span className="ml-auto">
-            <Toggle label="카테고리 사용" checked={isUsed} disabled={!canWrite || busy} onChange={(e) => void submit({ isCategoryUsed: e.target.checked }, "카테고리 사용을 바꿨습니다.")} />
+            <Toggle label="카테고리 사용" checked={isUsed} disabled={!canWrite || busy} onChange={(e) => void submit({ isCategoryUsed: e.target.checked }, "카테고리 사용을 변경했습니다.")} />
           </span>
         )}
       </div>
-      {!isUsed && <NoticeBand tone="info" title="카테고리 사용을 껐습니다. 이 상품 리스트의 상품은 분류 없이 보입니다." />}
+      {!isUsed && <NoticeBand tone="info" title="카테고리 사용이 해제 상태입니다. 이 상품 리스트의 상품은 분류 없이 보입니다." />}
       <div className={`transition-opacity duration-150 ${isUsed ? "" : "opacity-40"}`}>
         <table className="w-full table-fixed border-collapse border-x border-erp-thead-line text-[14px]">
           <thead>
@@ -100,7 +100,7 @@ export function CategoriesTab({
                         label={<span className="sr-only">{c.name} 이 점포에서 사용</span>}
                         checked={c.isUsed}
                         disabled={!canWrite || busy || !c.isHqActive}
-                        onChange={(e) => void submit({ categories: [{ categoryId: c.categoryId, isUsed: e.target.checked }] }, "분류 사용을 바꿨습니다.")}
+                        onChange={(e) => void submit({ categories: [{ categoryId: c.categoryId, isUsed: e.target.checked }] }, "분류 사용을 변경했습니다.")}
                       />
                     </Blocked>
                   </td>

@@ -71,7 +71,7 @@ export function ProductsTab({
 
   const submit = async (items: StoreProductSettingInput[], done: string) => {
     setSaving(true);
-    const result = await save(storeId, { items });
+    const result = await save(storeId, { productListId: rows.productListId, items });
     setSaving(false);
     if (!result.ok) return toast(result.message);
     toast(done);

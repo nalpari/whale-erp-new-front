@@ -58,8 +58,8 @@ export function StoreProductsView({
   return (
     <StoreProductsFrame>
       {copied && <CopyBand value={copied} onClose={() => setCopied(null)} />}
-      {isFranchiseView && <NoticeBand tone="info" title="맡은 가맹 점포만 볼 수 있습니다. 판매 상태 · 품절 · 분류 사용만 바꿀 수 있습니다." />}
-      {apply.isClosed && <NoticeBand tone="info" title="폐점 점포는 보기만 할 수 있습니다." />}
+      {isFranchiseView && <NoticeBand tone="info" title="맡은 가맹 점포만 확인할 수 있습니다. 판매 상태 · 품절 · 분류 사용만 바꿀 수 있습니다." />}
+      {apply.isClosed && <NoticeBand tone="info" title="폐점 점포는 조회만 할 수 있습니다." />}
       <div className="flex items-center gap-[10px]">
         <span className="text-[14px] font-medium text-erp-label">점포</span>
         <StorePick stores={stores} value={storeId} confirmLeave={confirmLeave} onPick={(id) => go({ store: id, tab: query.tab, list: null, date: null })} />

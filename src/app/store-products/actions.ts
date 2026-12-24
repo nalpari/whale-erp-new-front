@@ -1,11 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { ActionFailure, ActionResult } from "@/lib/api";
+import { getEnum, type ActionFailure, type ActionResult } from "@/lib/api";
 import { baseInfoFailure, failAndRefresh } from "@/lib/base-info-failure";
 import { isValidId } from "@/lib/base-info-list";
+import type { EnumValue } from "@/lib/enums";
+import { historyPageSizeOf } from "@/lib/history-paging";
 import {
   copyStoreApply,
+  getStoreScheduleHistories,
   saveStoreApply,
   saveStoreCategories,
   saveStoreProductSettings,
@@ -14,6 +17,7 @@ import {
   type SaveStoreApplyInput,
   type SaveStoreCategoriesInput,
   type SaveStoreProductSettingsInput,
+  type StoreScheduleHistories,
 } from "@/lib/store-products";
 
 // 점포 상품 관리의 조회 · 저장. 권한 · 값 검사는 api 가 한다 — server action 은 공개 엔드포인트라 경로에 싣는 id 범위만 다시 본다.
@@ -72,5 +76,25 @@ export async function copyStoreApplyAction(storeId: number, input: CopyStoreAppl
     return { ok: true, ...copied };
   } catch (error) {
     return baseInfoFailure(error, "복사", { ...FEATURE, storeId });
+  }
+}
+
+/** 일정 변경 이력 팝업 — 열 때 · 리스트 · 쪽을 바꿀 때 받는다 */
+export async function getStoreScheduleHistoriesAction(
+  storeId: number,
+  productListId: number | null,
+  page: number,
+  pageSize: number,
+): Promise<ActionResult<StoreScheduleHistories & { changeTypes: EnumValue[] }>> {
+  if (!isValidId(storeId) || (productListId !== null && !isValidId(productListId))) return NOT_FOUND;
+  try {
+    // 구분(등록 · 수정 · 삭제) 한글은 api enum 이 출처다 — 화면에 대응표를 두지 않는다(naming 「화면 문구」)
+    const [histories, changeTypes] = await Promise.all([
+      getStoreScheduleHistories(storeId, productListId, Number.isInteger(page) && page >= 1 ? page : 1, historyPageSizeOf(pageSize)),
+      getEnum("ProductListScheduleChangeType"),
+    ]);
+    return { ok: true, ...histories, changeTypes };
+  } catch (error) {
+    return baseInfoFailure(error, "일정 변경 이력 조회", { ...FEATURE, storeId });
   }
 }

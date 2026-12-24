@@ -33,10 +33,11 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
 
   const today = kstToday();
   const apply = await getStoreApply(query.store);
-  const lists = appliedLists(apply);
-  const list = lists.find((l) => l.productListId === query.list)?.productListId ?? lists[0].productListId;
-  // 주소의 리스트가 더는 걸려 있지 않아 기본 리스트로 바뀌면 기준일도 새로 맞춘다
-  const date = query.list === null || list === query.list ? query.date : null;
+  const lists = appliedLists(apply, today);
+  const picked = lists.find((l) => l.productListId === query.list) ?? lists[0];
+  const list = picked.productListId;
+  // 주소의 리스트가 더는 걸려 있지 않아 처음 리스트로 바뀌면 기준일도 새로 맞춘다. 오늘 판매 중인 리스트의 기준일은 오늘이다(PL-6)
+  const date = (query.list === null || list === query.list ? query.date : null) ?? (picked.selling ? today : null);
   const [rows, categories, services, reasons, promotionStatuses] = await Promise.all([
     query.tab === "products" ? getStoreProductRows(query.store, list, date) : null,
     query.tab === "categories" ? getStoreCategories(query.store, list) : null,
