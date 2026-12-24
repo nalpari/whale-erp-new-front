@@ -78,15 +78,23 @@ MANY.forEach(([name, , , price]) => (PRICE[name] ??= { normal: [price], promo: [
 
 // ── 브라우저와 함께 쓰는 셈(스크립트에 그대로 싣는다 — 바깥 값을 쓰지 않는다) ──
 // 상품 리스트 일정에 건 상품 리스트(기본 먼저, 다음 기간 · 겹치면 한 번) - 상품 · 카테고리 분류 탭 선택칸의 차례
-function appliedKeys(a) {
+function appliedKeys(a, today) {
   const ks = [];
-  [a.base, ...(a.periods || [])].forEach((p) => p && p.list && !ks.includes(p.list) && ks.push(p.list));
+  [a.base, a.nextBase, ...(a.periods || [])].forEach((p) => p && p.list && !ks.includes(p.list) && ks.push(p.list));
+  // 선택칸 처음 값은 오늘 판매 중인 리스트(PL-6, 2026-12-24 결정) — 품절을 판매하지 않는 리스트에 잘못 켜지 않게
+  const on = today && sellingOf(a, today);
+  if (on && ks.includes(on.list)) { ks.splice(ks.indexOf(on.list), 1); ks.unshift(on.list); }
   return ks;
+}
+// 오늘 판매 중인 줄 — 오늘 걸린 기간 → 없으면 기본(PL-3 판매 규칙)
+function sellingOf(a, today) {
+  return (a.periods || []).find((p) => p.list && p.from && p.to && p.from <= today && today <= p.to) || (a.base && a.base.list ? a.base : null);
 }
 // 선택칸 글자(상품 탭 · 카테고리 분류 탭 공통)
 // 선택칸에는 상품 리스트 이름만 둔다 — 같은 리스트를 기간 여럿에 걸어도 한 줄이다(2026-12-18 사용자 지정). 어느 기간의 가격인지는 가격 기준일 안내 줄이 말한다
-function listLabelOf(a, key) {
-  return key;
+function listLabelOf(a, key, today) {
+  const on = today && sellingOf(a, today);
+  return key + (on && on.list === key ? " · 오늘 판매 중" : "");
 }
 // 기간 오류 — 종료일이 시작일보다 앞서거나, 기간 상품 리스트끼리 기간이 겹치면 그 줄을 칠하고 아래 띠에 적는다
 // lock(p) 은 달력이 처음 본 값으로 가른 지난 기간(종료 · 진행 중) — 지난 날짜는 바꾸지 않는다(2026-12-23 사용자 결정)
@@ -129,13 +137,16 @@ function promoCellHtml(pr, code, nilHtml, date) {
 function rowAt(a, key, date) {
   const ps = (a.periods || []).filter((p) => p.from && p.to && p.from <= date && date <= p.to);
   if (ps.length) return ps.find((p) => p.list === key) || null;
-  return a.base && a.base.list === key ? Object.assign({ kind: "base" }, a.base) : null;
+  // 예정된 기본(익일부터 복사로 받은 기본, PL-3)은 그 시작일부터
+  const b = a.nextBase && date >= a.nextBase.from ? a.nextBase : a.base;
+  return b && b.list === key ? Object.assign({ kind: "base" }, b) : null;
 }
 // 상품 리스트를 고르면 기준일 — 기본 상품 리스트면 오늘, 기간 상품 리스트면 그 리스트가 걸린 첫 기간의 시작일(2026-12-18 사용자 지정)
 function firstDateOf(a, key, today) {
-  if (a.base && a.base.list === key) return today;
+  const on = sellingOf(a, today);
+  if ((on && on.list === key) || (a.base && a.base.list === key)) return today;
   const froms = (a.periods || []).filter((p) => p.list === key && p.from).map((p) => p.from).sort();
-  return froms[0] || today;
+  return froms[0] || (a.nextBase && a.nextBase.list === key ? a.nextBase.from : today);
 }
 // 「적용 가격」 칸 — 그 줄에 일반 가격 리스트가 있고 그 상품 가격이 있으면 일반 가격, 아니면 표준가격(쟁점 1).
 // 기준일에 이 상품 리스트가 걸려 있지 않아도(row 없음) 표준가격이다(2026-12-18 사용자 지정)
@@ -259,15 +270,23 @@ const storeOf = (sample, R) => {
     // 기본 메뉴를 기간마다 다른 프로모션 · 일반 가격으로 세 번 건다 — 상품 탭은 가격 기준일로 어느 줄의 가격인지 고른다(2026-12-18 사용자 지정)
     // 11-09 까지는 기본이 표준 상품 리스트였다 — 지난 기본은 이력이라 바꿀 수 없다(PL-3, 2026-12-23 1팀 결정)
     pastBases: [{ list: STD, normal: "", promo: "", from: null, to: "2026-11-09" }],
-    // 상품 리스트 일정 변경 이력(PL-3, 2026-12-24 1팀 결정) — 바뀌거나 삭제된 줄(바뀌기 전 값)과 그 줄이 적용된 시각. 최신이 위
+    // 상품 리스트 일정 변경 이력(PL-3, 2026-12-24 사용자 결정) — 일정 줄을 등록 · 수정 · 삭제할 때마다 변경 후 값(삭제는 삭제된 값). 처음 등록부터 쌓이고 지금 값도 보인다. 최신이 위
     hist: [
-      { at: "2026-11-28 15:20", by: "정하윤", role: "기간", list: BASIC, from: "2026-12-20", to: "2026-12-25", normal: "", promo: "", applied: "2026-11-20 10:05" },
-      { at: "2026-11-25 11:02", by: "정하윤", role: "기간", list: SUMMER, from: "2026-12-02", to: "2026-12-13", normal: "역세권가", promo: "겨울 시즌 할인", applied: "2026-11-12 09:30" },
-      { at: "2026-11-17 09:00", by: "김민준", role: "기간", list: BASIC, from: "2026-11-17", to: "2026-11-23", normal: "", promo: "11월 감사제", applied: "2026-11-10 14:10" },
-      { at: "2026-11-10 08:30", by: "정하윤", role: "기본", list: STD, from: "", to: "", normal: "", promo: "", applied: "2026-10-01 09:00" },
+      { at: "2026-11-30 18:00", by: "정하윤", kind: "등록", role: "기본", list: BASIC, from: "2026-12-01", to: "", normal: "기본가", promo: "" },
+      { at: "2026-11-28 15:20", by: "정하윤", kind: "수정", role: "기간", list: BASIC, from: "2026-12-20", to: "2026-12-31", normal: "기본가", promo: "" },
+      { at: "2026-11-25 11:02", by: "정하윤", kind: "삭제", role: "기간", list: SUMMER, from: "2026-12-02", to: "2026-12-13", normal: "역세권가", promo: "겨울 시즌 할인" },
+      { at: "2026-11-25 11:02", by: "정하윤", kind: "등록", role: "기간", list: BASIC, from: "2026-12-02", to: "2026-12-13", normal: "", promo: "겨울 시즌 할인" },
+      { at: "2026-11-20 10:05", by: "정하윤", kind: "등록", role: "기간", list: BASIC, from: "2026-12-20", to: "2026-12-25", normal: "", promo: "" },
+      { at: "2026-11-17 09:00", by: "김민준", kind: "수정", role: "기간", list: BASIC, from: "2026-11-17", to: "2026-11-30", normal: "", promo: "11월 감사제" },
+      { at: "2026-11-12 09:30", by: "정하윤", kind: "등록", role: "기간", list: SUMMER, from: "2026-12-02", to: "2026-12-13", normal: "역세권가", promo: "겨울 시즌 할인" },
+      { at: "2026-11-10 14:10", by: "김민준", kind: "등록", role: "기간", list: BASIC, from: "2026-11-17", to: "2026-11-23", normal: "", promo: "11월 감사제" },
+      { at: "2026-11-10 08:30", by: "정하윤", kind: "수정", role: "기본", list: SUMMER, from: "2026-11-10", to: "", normal: "역세권가", promo: "" },
+      { at: "2026-10-01 09:00", by: "정하윤", kind: "등록", role: "기본", list: STD, from: "2026-10-01", to: "", normal: "", promo: "" },
     ],
     apply: {
       base: { list: SUMMER, normal: "역세권가", promo: "" },
+      // 예정된 기본 — 본점에서 「익일부터 적용」으로 복사받아 12-01 부터 바뀐다(PL-3 · PL-7, 2026-12-24 결정). 오늘 기본을 바꿔 저장하면 취소된다
+      nextBase: { list: BASIC, from: "2026-12-01", normal: "기본가", promo: "" },
       periods: [
         { list: BASIC, from: "2026-11-17", to: "2026-11-30", normal: "", promo: "11월 감사제" },
         { list: BASIC, from: "2026-12-02", to: "2026-12-13", normal: "", promo: "겨울 시즌 할인" },
@@ -291,7 +310,7 @@ const storeOf = (sample, R) => {
 };
 // 상품 탭의 상품 리스트(그려 둔 것 모두) · 선택칸 차례는 저장된 상품 리스트 일정의 차례(appliedKeys)
 const plistsOf = (st) => st.plists ?? [];
-const pickKeys = (st, have) => appliedKeys(st.apply).filter((k) => have.includes(k));
+const pickKeys = (st, have) => appliedKeys(st.apply, TODAY).filter((k) => have.includes(k));
 const listLabel = (st, key) => listLabelOf(st.apply, key, TODAY);
 // 고치는 중(error) — 저장된 것은 을지로점 그대로, 화면에는 겹치는 기간 · 종료일이 앞선 기간을 더한 채로 연다
 const ERROR_DRAFT = [
@@ -508,7 +527,7 @@ const catsPanel = (st) => {
       .join("");
     return `<div data-catpanel="${c.key}"${c.key === keys[0] ? "" : " hidden"} class="flex flex-col gap-[12px]">
       <div class="flex min-h-[34px] items-center gap-[10px] text-[14px]"><span class="font-medium text-erp-label">카테고리 리스트</span><b class="font-semibold text-erp-ink">${c.catName}</b>${std ? "" : `<span class="ml-auto">${sw("카테고리 사용", c.use, "data-catuse")}</span>`}</div>
-      <div data-catoff${c.use ? " hidden" : ""}>${noticeBand("info", "카테고리 사용을 껐습니다. 이 상품 리스트의 상품은 분류 없이 보입니다.")}</div>
+      <div data-catoff${c.use ? " hidden" : ""}>${noticeBand("info", "카테고리 사용이 해제 상태입니다. 이 상품 리스트의 상품은 분류 없이 보입니다.")}</div>
       <div data-cattable class="transition-opacity duration-150${c.use ? "" : " opacity-40"}"><table class="${TABLE}">${thead(cols)}<tbody class="text-erp-ink">${rows}</tbody></table></div>
     </div>`;
   };
@@ -516,14 +535,14 @@ const catsPanel = (st) => {
 };
 
 // 상품 리스트 일정 변경 이력 팝업(2026-12-24 사용자 요청) — 1팀 변경이력 팝업 모양(폭 1000 · 총 N 건 · 줄만 스크롤).
-// 위 「상품 리스트」 선택칸으로 그 리스트의 이력만 거른다(처음은 전체). 한 줄은 바뀌기 전 일정 줄과 그 줄이 적용된 시각(적용 시작 ~ 바뀐 시각)이다
+// 위 「상품 리스트」 선택칸으로 그 리스트의 이력만 거른다(처음은 전체). 한 줄은 일정 줄을 등록 · 수정 · 삭제한 뒤 값이고 변경일시가 그 값의 적용 시작이다(2026-12-24 사용자 결정)
 const histDialog = (A, st, id) => {
   const rows = st.hist ?? [];
   const lists = [...new Set(rows.map((h) => h.list))];
-  const cols = [{ h: "변경일시", w: "w-[140px]" }, { h: "변경자", w: "w-[80px]" }, { h: "구분", w: "w-[60px]" }, { h: "상품 리스트" }, { h: "기간", w: "w-[210px]" }, { h: "일반 가격", w: "w-[100px]" }, { h: "프로모션", w: "w-[120px]" }, { h: "적용 시작", w: "w-[140px]" }];
+  const cols = [{ h: "변경일시", w: "w-[140px]" }, { h: "변경자", w: "w-[80px]" }, { h: "구분", w: "w-[60px]" }, { h: "일정", w: "w-[60px]" }, { h: "상품 리스트" }, { h: "기간", w: "w-[210px]" }, { h: "일반 가격", w: "w-[120px]" }, { h: "프로모션", w: "w-[140px]" }];
   const td = (v, c = "text-center") => `<td class="px-[10px] ${c} truncate">${v || nil}</td>`;
   const body = rows.length
-    ? rows.map((h) => `<tr data-hist-list="${h.list}" class="h-[46px] border-b border-erp-thead-line">${td(h.at)}${td(h.by)}${td(h.role)}${td(h.list, "text-left")}${td(h.from ? `${h.from} ~ ${h.to}` : "")}${td(h.list === STD ? "표준가격" : h.normal || "표준가")}${td(h.promo || "없음")}${td(h.applied)}</tr>`).join("")
+    ? rows.map((h) => `<tr data-hist-list="${h.list}" class="h-[46px] border-b border-erp-thead-line">${td(h.at)}${td(h.by)}${td(h.kind)}${td(h.role)}${td(h.list, "text-left")}${td(h.from ? `${h.from} ~ ${h.to}` : "")}${td(h.list === STD ? "표준가격" : h.normal || "표준가")}${td(h.promo || "없음")}</tr>`).join("")
     : "";
   const empty = `<tr data-hist-empty${rows.length ? " hidden" : ""}><td colspan="${cols.length}" class="h-[92px] text-center text-erp-muted">${rows.length ? "이 상품 리스트의 변경 이력이 없습니다." : "등록된 변경 이력이 없습니다."}</td></tr>`;
   const pick = `<label class="text-[14px] text-erp-label" for="${id}-list">상품 리스트</label><div class="w-[240px]">${ui.select(["전체", ...lists], { id: `${id}-list`, "data-hist-pick": true, onchange: `const d=this.closest('dialog');let n=0;d.querySelectorAll('[data-hist-list]').forEach(t=>{const on=this.value==='전체'||t.dataset.histList===this.value;t.hidden=!on;if(on)n++});d.querySelector('[data-hist-empty]').hidden=n>0;d.querySelector('p b').textContent=n` })}</div>`;
@@ -589,6 +608,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
   const draft = sample === "error" ? { ...st.apply, periods: ERROR_DRAFT } : st.apply;
   const copyId = ui.uid("dialog");
   const histId = ui.uid("dialog");
+  const nextBaseId = ui.uid("dialog");
 
   const copied =
     sample === "copied"
@@ -598,10 +618,10 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
           `<ul class="mt-[4px] list-disc pl-[18px]"><li>모리커피 연남점 — 모두 적용</li><li>모리커피 청담점 — 일부 적용: 기간 상품 리스트 「${BASIC}」는 청담점에 매핑되지 않아 적용하지 못했습니다.</li></ul>`,
         )}<button type="button" aria-label="닫기" data-copy-close class="absolute top-[10px] right-[10px] grid size-[26px] place-items-center rounded-[2px] text-erp-label transition-colors duration-150 hover:text-erp-ink"><svg viewBox="0 0 8 8" class="size-[10px] stroke-current" aria-hidden="true"><path d="M1 1l6 6M7 1L1 7" stroke-width="1.5" stroke-linecap="round" fill="none"></path></svg></button></div>`
       : "";
-  const frBand = ro ? noticeBand("info", "맡은 가맹 점포만 볼 수 있습니다. 판매 상태 · 품절 · 분류 사용만 바꿀 수 있습니다.") : "";
+  const frBand = ro ? noticeBand("info", "맡은 가맹 점포만 확인할 수 있습니다. 판매 상태 · 품절 · 분류 사용만 바꿀 수 있습니다.") : "";
   const top = `<div class="flex items-center gap-[10px]"><span class="text-[14px] font-medium text-erp-label">점포</span>${storePick(A, R, st, role)}${typeTag(st.type)}</div>`;
 
-  const productsTab = { id: "sp-products", label: `상품<span data-ptab-n class="ml-[6px] text-[13px] font-medium text-erp-label">${plistsOf(st).find((l) => l.key === appliedKeys(st.apply)[0])?.products.length ?? 0}</span>`, html: productsPanel(A, R, st, role, draft) };
+  const productsTab = { id: "sp-products", label: `상품<span data-ptab-n class="ml-[6px] text-[13px] font-medium text-erp-label">${plistsOf(st).find((l) => l.key === appliedKeys(st.apply, TODAY)[0])?.products.length ?? 0}</span>`, html: productsPanel(A, R, st, role, draft) };
   const catsTab = { id: "sp-cats", label: "카테고리 분류", html: catsPanel(st) };
   const apply = applySection(A, R, st, { ro, draft, copyId, histId });
   // C안 「위쪽 탭」(2026-12-23 사용자 결정 — A안 한 화면 · B안 왼쪽 탭과 비교해 정했다). 상품 리스트 일정을 저장하지 않은 채 다른 탭에 가도 알 수 있게 탭 이름 옆에 표시한다
@@ -617,6 +637,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
     price: PRICE,
     saved: st.apply,
     pastBases: st.pastBases || [],
+    nextBaseId,
     // 처음 그릴 초안(고치는 중 견본은 저장된 것과 다르다) · 고를 수 있는 상품 리스트 · 표준 상품 리스트 이름
     draft,
     choices: listChoices(st.mapped),
@@ -632,11 +653,12 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
 
   const content = [copied, frBand, top, main].filter(Boolean).join("");
   const dialogs =
-    (ro ? "" : copyDialog(A, R, st, copyId)) + histDialog(A, st, histId);
+    (ro ? "" : copyDialog(A, R, st, copyId)) + histDialog(A, st, histId) +
+    (ro || !st.apply.nextBase ? "" : x.dialog(nextBaseId, "예정된 기본 취소", `<p>${st.apply.nextBase.from.slice(5)}부터 적용 예정인 기본(${st.apply.nextBase.list})이 취소됩니다.</p><p>새 기본은 저장하면 바로 적용됩니다. 저장할까요?</p>`, ui.button("취소", { variant: "off", "data-close": true }) + ui.button("저장", { "data-next-base-ok": true })));
   const script =
     `<style>${SPCAL_CSS}</style>` +
     `<script type="application/json" id="sp-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>` +
-    `<script>(() => {\n${appliedKeys}\n${listLabelOf}\n${periodErrors}\n${visOf}\n${promoCellHtml}\n${rowAt}\n${firstDateOf}\n${priceCellHtml}\n${spCal}\n(${client})();\n})();</script>`;
+    `<script>(() => {\n${appliedKeys}\n${sellingOf}\n${listLabelOf}\n${periodErrors}\n${visOf}\n${promoCellHtml}\n${rowAt}\n${firstDateOf}\n${priceCellHtml}\n${spCal}\n(${client})();\n})();</script>`;
 
   return {
     title: { base: "점포 상품 관리", unit: "점포 상품 관리 · 표준 상품 리스트(서초점)", empty: "점포 상품 관리 · 새 점포(청담점)", periods: "점포 상품 관리 · 기간 상품 리스트 많음", many: "점포 상품 관리 · 상품 많음", franchise: "점포 상품 관리 · 가맹 마스터", copied: "점포 상품 관리 · 복사 결과", error: "점포 상품 관리 · 기간 오류" }[sample],
@@ -755,7 +777,7 @@ function client() {
     [["[data-plist]", D.plistKeys], ["[data-catlist]", D.catKeys]].forEach(([s, have]) => {
       const el = $(s);
       if (!el) return;
-      const ks = appliedKeys(D.saved).filter((k) => have.includes(k));
+      const ks = appliedKeys(D.saved, D.today).filter((k) => have.includes(k));
       const cur = ks.includes(el.value) ? el.value : ks[0] || "";
       el.innerHTML = ks.map((k) => '<option value="' + k + '"' + (k === cur ? " selected" : "") + ">" + listLabelOf(D.saved, k, D.today) + "</option>").join("");
       el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -766,7 +788,7 @@ function client() {
   const ap = $("[data-apply]");
   if (ap) {
     const clone = (a) => JSON.parse(JSON.stringify(a));
-    const blank = (a) => ({ base: a.base ? clone(a.base) : null, periods: clone(a.periods || []) });
+    const blank = (a) => ({ base: a.base ? clone(a.base) : null, nextBase: a.nextBase ? clone(a.nextBase) : null, periods: clone(a.periods || []) });
     let draft = blank(D.draft || D.saved);
     const key = (a) => {
       const b = a.base && a.base.list ? a.base : null;
@@ -813,13 +835,24 @@ function client() {
       }
       if (e.target.closest("[data-sp-save]")) {
         if (draft.periods.some((p) => p.from && p.to && p.to < p.from)) return toast("기간을 확인해 주세요.");
-        // 기본 상품 리스트를 비우면 없음(null), 상품 리스트 · 기간을 다 고르지 않은 기간은 저장하지 않는다(목업 commit 과 같다)
-        D.saved = { base: draft.base && draft.base.list ? clone(draft.base) : null, periods: draft.periods.filter((p) => p.list && p.from && p.to).map(clone) };
-        draft = blank(D.saved);
-        refresh();
-        relist();
-        toast("상품 리스트 일정을 저장했습니다.");
+        // 예정된 기본이 있는데 기본을 바꿔 저장하면 예정된 기본이 취소된다 — 먼저 확인창(PL-3, 2026-12-24 결정 A안)
+        const bk = (b) => JSON.stringify(b && b.list ? [b.list, b.normal || "", b.promo || ""] : null);
+        if (D.saved.nextBase && bk(draft.base) !== bk(D.saved.base)) return document.getElementById(D.nextBaseId).showModal();
+        save(D.saved.nextBase);
       }
+    });
+    const save = (nextBase) => {
+      // 기본 상품 리스트를 비우면 없음(null), 상품 리스트 · 기간을 다 고르지 않은 기간은 저장하지 않는다(목업 commit 과 같다)
+      D.saved = { base: draft.base && draft.base.list ? clone(draft.base) : null, nextBase: nextBase || null, periods: draft.periods.filter((p) => p.list && p.from && p.to).map(clone) };
+      draft = blank(D.saved);
+      refresh();
+      relist();
+      toast("상품 리스트 일정을 저장했습니다.");
+    };
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("[data-next-base-ok]")) return;
+      document.getElementById(D.nextBaseId).close();
+      save(null);
     });
     refresh();
   }
@@ -999,10 +1032,10 @@ function client() {
     if (t.matches("[data-catuse]")) {
       $("[data-catoff]", panel).hidden = t.checked;
       $("[data-cattable]", panel).classList.toggle("opacity-40", !t.checked);
-      toast("카테고리 사용을 바꿨습니다.");
+      toast("카테고리 사용을 변경했습니다.");
     } else if (t.matches("[data-catnode]")) {
       $$('[data-kid-of="' + t.dataset.catnode + '"]', panel).forEach((r) => r.classList.toggle("bg-erp-thead-bg", !t.checked));
-      toast("분류 사용을 바꿨습니다.");
-    } else if (t.matches("[data-catkid]")) toast("분류 사용을 바꿨습니다.");
+      toast("분류 사용을 변경했습니다.");
+    } else if (t.matches("[data-catkid]")) toast("분류 사용을 변경했습니다.");
   });
 }

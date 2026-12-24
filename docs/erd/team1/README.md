@@ -1222,21 +1222,21 @@ BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리
 
 ### 상품 리스트 일정 변경 이력 `product_list_schedule_histories` · 이력
 
-점포의 상품 리스트 일정 줄(기본 · 기간)이 바뀌기 전 내용과, 그 내용이 실제로 적용된 시각 구간이다(PL-3, 2026-12-24 사용자 결정 — 하루 안에서 바뀐 일정도 주문 시각으로 가를 수 있게. 12-23 의 기본만 날짜로 기록하던 안을 바꿨다). 지금 적용 중인 줄은 `product_list_schedules` 에 그대로 둔다. [저장] · [다른 점포에 복사]는 바뀌지 않은 줄을 삭제하지 않고 그대로 유지하고, 바뀌거나 삭제된 줄만 이 표에 옮기며(`product_list_schedule_id` = 원래 줄 ID, `applied_at` = 원래 줄의 등록 일시, 이 표의 `created_at` = 바뀐 시각) 바뀐 내용은 새 줄로 등록한다 — 줄 내용을 제자리에서 수정하지 않으므로 지금 줄의 `created_at` 이 곧 적용 시작 시각이다. 어떤 주문 시각 T 의 상품 리스트는 「T 에 적용 중이던 줄(지금 줄은 created_at ≤ T, 이력 줄은 applied_at ≤ T < created_at)」 가운데 주문 날짜를 품은 기간 줄 → 없으면 기본 줄 순서로 정한다. 달력 · 가격 기준일의 지난 날짜는 그날 마지막에 적용된 줄로 보인다. 다른 점포에 복사할 때 원본 점포의 이력은 복사하지 않는다. 가격 리스트 안 금액 변경은 `price_change_histories`, 상품 리스트 안 상품 구성 변경은 이 표에 기록하지 않는다.
+점포의 상품 리스트 일정 줄(기본 · 기간)을 등록 · 수정 · 삭제할 때마다 변경 후 값을 한 줄씩 기록한다(PL-3, 2026-12-24 사용자 결정 — 근무스케줄 이력 · 점포 변경 이력처럼 처음 등록부터 변경 후 값을 쌓는다. 같은 날 앞서 정한 「바뀌기 전 값 + 적용 시작 일시」 안을 바꿨다). 등록 · 수정은 그 뒤 값을, 삭제는 삭제된 줄의 값을 `change_type = DELETE` 로 저장하고, 값이 같으면 기록하지 않는다. 한 줄의 값은 그 줄의 `created_at` 부터 같은 일정 줄(`product_list_schedule_id`)의 다음 이력 줄까지 적용된다. 어떤 주문 시각 T 의 상품 리스트는 일정 줄마다 `created_at ≤ T` 인 가장 최근 이력 줄(DELETE 면 없음) 가운데 주문 날짜를 품은 기간 줄 → 없으면 기본 줄 순서로 정한다. 달력 · 가격 기준일의 지난 날짜는 그날 마지막에 적용된 값으로 보인다. 다른 점포에 복사할 때 원본 점포의 이력은 복사하지 않고, 대상 점포에서 바뀐 줄만 기록한다. 가격 리스트 안 금액 변경은 `price_change_histories`, 상품 리스트 안 상품 구성 변경은 이 표에 기록하지 않는다.
 
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
 |---|---|---|---|---|
 | PK | 일정 이력 ID | id | `product_list_schedule_history_id` |  |
-|  | 노출 ID | id | `product_list_schedule_id` | 원래 `product_list_schedules` 줄 ID. 그 줄은 바뀌면서 삭제되므로 FK 를 걸지 않는다. 줄 내용을 제자리에서 수정하지 않아 ID 하나가 한 가지 내용이다 |
+|  | 노출 ID | id | `product_list_schedule_id` | `product_list_schedules` 줄 ID. 삭제된 줄도 기록이 유지되도록 FK 를 걸지 않는다 |
 | FK | 점포 | id | `store_id` | stores FK |
 |  | 노출 역할 | enum | `list_role` | DEFAULT · PERIOD |
-| FK | 상품 리스트 | id | `product_list_id` | product_lists FK, 그때 적용된 리스트 |
-|  | 시작일 | date | `start_date` | 기간 줄만 |
-|  | 종료일 | date | `end_date` | 기간 줄만. 시작일 이후(CHECK) |
+| FK | 상품 리스트 | id | `product_list_id` | product_lists FK, 변경 후 리스트(삭제면 삭제된 줄의 리스트) |
+|  | 시작일 | date | `start_date` | 변경 후 시작일 |
+|  | 종료일 | date | `end_date` | 변경 후 종료일. 시작일 이후(CHECK) |
 | FK | 일반 가격 리스트 | id | `general_price_list_id` | price_lists FK. 비면 표준가격 |
 | FK | 프로모션 가격 리스트 | id | `promotion_price_list_id` | price_lists FK. 비면 일반 가격. 일반과 같을 수 없다(CHECK) |
-|  | 적용 시작 일시 | datetime | `applied_at` | 원래 줄의 등록 일시(`product_list_schedules.created_at`) |
-|  | 등록 일시 | datetime | `created_at` | 일정이 바뀐 시각 = 적용 끝. 적용 시작 이후(CHECK) |
+|  | 구분 | enum | `change_type` | `ProductListScheduleChangeType` — CREATE 등록 · UPDATE 수정 · DELETE 삭제 |
+|  | 등록 일시 | datetime | `created_at` | 바뀐 시각 = 이 값의 적용 시작 |
 | FK | 변경자 | id | `created_by` | admin_accounts FK, 일정을 바꾼 사람 |
 
 ### 점포 상품 설정 `store_product_settings` · 엔티티

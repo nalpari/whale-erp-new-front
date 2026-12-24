@@ -107,7 +107,8 @@ export function spCal(o) {
     var html = '<span class="spd-now__dot"></span><span>' + (cur || (b && b.list) ? "오늘(" + md(TODAY) + ") " + (cur ? what(cur) : what(b, true)) + " 판매 중" : "오늘(" + md(TODAY) + ") 판매하는 상품 리스트가 없습니다") + "</span>", next;
     if (cur) {
       var after = add(cur.to, 1), nx = ps.filter(function (p) { return p.from <= after && after <= p.to && p !== cur; })[0];
-      next = md(after) + "부터 <b>" + esc(nx ? nx.list : b && b.list ? b.list : "기본 없음") + "</b>" + (nx || !(b && b.list) ? "" : "(기본)");
+      var nb = (o.draft() || {}).nextBase, bb = nb && nb.list && after >= nb.from ? nb : b; /* 예정된 기본이 그날부터면 그 기본(PL-3) */
+      next = md(after) + "부터 <b>" + esc(nx ? nx.list : bb && bb.list ? bb.list : "기본 없음") + "</b>" + (nx || !(bb && bb.list) ? "" : bb === nb ? "(예정된 기본)" : "(기본)");
     } else {
       var up = ps.filter(function (p) { return p.from > TODAY; })[0];
       next = up ? md(up.from) + "부터 <b>" + esc(up.list) + "</b> (" + days(up.from, up.to) + "일)" : "설정된 기간이 없어 늘 기본으로 판매";
@@ -133,7 +134,7 @@ export function spCal(o) {
       var out = !!row && outOf(r, row, isBase);
       return opt(r.name, r.short + " (" + mdy(r.from) + " ~ " + mdy(r.to) + ")" + (out ? " · " + (isBase ? "종료" : "기간 밖") : ""), cur === r.name, (out || r.off) && cur !== r.name);
     }).join("");
-    return fld("promo", "프로모션", selBox(attrs, "프로모션", opts, !rs.length), row && promoOut(row, isBase) ? (isBase ? "이미 끝난 프로모션입니다" : "프로모션 기간 밖") : "");
+    return fld("promo", "프로모션", selBox(attrs, "프로모션", opts, !rs.length), row && promoOut(row, isBase) ? (isBase ? "종료된 프로모션입니다" : "프로모션 기간 밖") : "");
   }
   /* 보기만(가맹 역할) - 같은 자리에 글자로 */
   function textField(mod, lbl, v) { return fld(mod, lbl, '<span class="spd-fixed spd-fixed--text">' + (v ? esc(v) : '<span style="color:var(--e-empty)">-</span>') + "</span>"); }
@@ -209,7 +210,7 @@ export function spCal(o) {
     if (isBase) hlBase();
     if (promoOut(row, isBase)) {
       var pm = promoFind(row.list, row.promo);
-      toast(pm.short + "(" + md(pm.from) + " ~ " + md(pm.to) + ")" + (isBase ? "은 이미 끝난 프로모션입니다." : "은 이 기간과 겹치지 않습니다 - 프로모션 기간 밖"));
+      toast(pm.short + "(" + md(pm.from) + " ~ " + md(pm.to) + ")" + (isBase ? "은 종료된 프로모션입니다." : "은 이 기간과 겹치지 않습니다 - 프로모션 기간 밖"));
     }
   }
   function targets() { var a = $("[data-c-a]", box()); return a ? $$("[data-c-drop]", a) : []; }
@@ -299,7 +300,7 @@ export function spCal(o) {
     if (p.promo) {
       var pm = promoFind(p.list, p.promo), when = pm ? "<em>" + md(pm.from) + " ~ " + md(pm.to) + "</em>" : "", nm = esc(shortOf(p.list, p.promo));
       t += promoOut(p, isBase)
-        ? '<span class="gb__tag gb__tag--warn" title="' + nm + " " + (pm ? md(pm.from) + " ~ " + md(pm.to) : "") + (isBase ? ' - 이미 끝난 프로모션입니다' : ' - 이 기간과 겹치지 않습니다') + '"><b>프로모션</b><span>' + nm + "</span>" + when + "</span>"
+        ? '<span class="gb__tag gb__tag--warn" title="' + nm + " " + (pm ? md(pm.from) + " ~ " + md(pm.to) : "") + (isBase ? ' - 종료된 프로모션입니다' : ' - 이 기간과 겹치지 않습니다') + '"><b>프로모션</b><span>' + nm + "</span>" + when + "</span>"
         : '<span class="gb__tag gb__tag--promo"><b>프로모션</b><span>' + nm + "</span>" + when + "</span>";
     } else t += '<span class="gb__none">프로모션 없음</span>';
     return t;
@@ -400,9 +401,17 @@ export function spCal(o) {
         return out;
       });
     });
+    /* 예정된 기본(익일부터 복사로 받은 기본) - 시작일부터는 그 기본으로, 「MM-DD부터」. 오늘 기본을 바꿔 저장하면 취소된다(PL-3, 2026-12-24 결정) */
+    var nb = (o.draft() || {}).nextBase;
+    if (nb && nb.list) segs = segs.flatMap(function (s) {
+      if (!s.on || s.past || s.to < nb.from) return [s];
+      if (s.from >= nb.from) return [Object.assign({}, s, { next: nb })];
+      return [{ from: s.from, to: add(nb.from, -1), on: true }, { from: nb.from, to: s.to, on: true, next: nb }];
+    });
     var baseLbl = b && b.list ? '<span class="ga__seg__in"><span class="gb__name">' + esc(b.list) + '</span><span class="gb__tags">' + barTags(b, true) + "</span></span>" : "기본 상품 리스트가 없습니다";
     var baseHtml = segs.map(function (s) {
       var w = X(add(s.to, 1)) - X(s.from);
+      if (s.next) return '<div class="ga__seg ga__seg--on" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="예정된 기본 ' + esc(s.next.list) + " " + md(s.next.from) + '부터 - 오늘 기본을 바꿔 저장하면 취소됩니다"><span>' + (w > 60 ? '<span class="ga__seg__in"><span class="gb__name">' + esc(s.next.list) + '</span><span class="ga__seg__sub">' + md(s.next.from) + "부터 · 예정된 기본</span></span>" : "") + "</span></div>";
       if (s.past) return '<div class="ga__seg ga__seg--past" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="지난 기본 ' + esc(s.past.list) + " " + md(s.from) + " ~ " + md(s.to) + ' - 기본을 바꾸기 전 값이라 변경할 수 없습니다"><span>' + (w > 60 ? '<span class="ga__seg__in"><span class="gb__name">' + esc(s.past.list) + '</span><span class="ga__seg__sub">지난 기본 · ' + esc(s.past.normal || STDP) + (s.past.promo ? " · " + esc(s.past.promo) : "") + "</span></span>" : "") + "</span></div>";
       return s.on
         ? '<div class="ga__seg ga__seg--on' + (b && b.list ? "" : " ga__seg--none") + '" data-c-base style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="기본 ' + md(s.from) + " ~ " + md(s.to) + ' - 누르면 위 기본 칸으로"><span>' + (w > 60 ? baseLbl : "") + "</span>" + (b ? promoBand(b, s.from, s.to, X(s.from)) : "") + "</div>"
@@ -707,7 +716,14 @@ export function spCal(o) {
     });
     for (var k = 0, s = -1; k <= n; k++) {
       if (k < n && !cov[k]) { if (s < 0) s = k; continue; }
-      if (s >= 0) { rows.push({ kind: "base", p: b, from: add(ys, s), to: add(ys, k - 1) }); s = -1; }
+      if (s >= 0) {
+        var f = add(ys, s), t = add(ys, k - 1), nb = (o.draft() || {}).nextBase;
+        if (nb && nb.list && t >= nb.from) {
+          if (f < nb.from) rows.push({ kind: "base", p: b, from: f, to: add(nb.from, -1) });
+          rows.push({ kind: "base", p: nb, from: maxD(f, nb.from), to: t });
+        } else rows.push({ kind: "base", p: b, from: f, to: t });
+        s = -1;
+      }
     }
     rows.sort(function (a, c) { return a.from < c.from ? -1 : a.from > c.from ? 1 : a.kind === "base" ? -1 : 1; });
     return rows;

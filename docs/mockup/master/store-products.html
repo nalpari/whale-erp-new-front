@@ -416,7 +416,8 @@
          · 다른 점포에 복사 — 지금 점포에 「저장된」 설정을 고른 점포들에 넣는다. 상품 리스트 일정은 늘 복사하고 적용 시작(오늘부터 · 익일부터)을 선택한다. 복사 방식 가이드는 예시 일정을
            날짜 막대로 그리고, 기준 점포 일정이 적용되는 구간을 옅은 바탕 · 회청 점선으로 칠한다. 안내는 창 안에서 밀어내지 않고 위에 띄운다(2026-12-23 사용자 지정, 데모가 그린다).
          · 품절 · 판매 채널은 상품 리스트마다 따로다(2026-12-24 1팀 결정) — 같은 리스트 안 같은 상품(옵션) 줄만 맞춘다.
-         · [연도별 표로 보기] 옆 [일정 변경 이력]은 「일정 변경 이력」 팝업(1팀 변경이력 팝업 모양, 상품 리스트 선택칸으로 거르기)이다(2026-12-24 사용자 요청, 데모가 그린다).
+         · 예정된 기본(익일부터 복사로 받은 기본)은 달력 기본 줄 · 연도별 표 · 오늘 판매 줄에 「MM-DD부터」로 보이고, 오늘 기본을 바꿔 저장하면 확인 뒤 취소된다. 상품 탭 선택칸 처음 값은 오늘 판매 중인 리스트(「 · 오늘 판매 중」)다(2026-12-24 결정).
+         · [연도별 표로 보기] 옆 [일정 변경 이력]은 「일정 변경 이력」 팝업(1팀 변경이력 팝업 모양, 상품 리스트 선택칸으로 거르기)이다. 일정 줄을 등록 · 수정 · 삭제할 때마다 변경 후 값을 한 줄씩 보이고, 변경일시가 그 값의 적용 시작이다. 기간의 상품 리스트를 바꾸면 삭제 · 등록 두 줄로 보인다(2026-12-24 사용자 요청 · 결정, 데모가 그린다).
          바꾼 것(상품 리스트 일정 · 카테고리 분류의 상품 리스트 구성은 참고 화면 그대로 둔다 — 2026-11-30 사용자 지정):
          ① 점포는 찾기 선택칸(직영 · 가맹 묶음, 점포명 · 코드로 거름)으로 고른다 — 점포가 많아도 한 줄.
          ② 상품 리스트 일정은 기간 달력으로 조합한다(2026-12-11 사용자 요청 「드래그 앤 드롭으로 조합하고, 날짜순으로 눈에 잘 보이게」 - 기본 · 기간 상품 리스트 표를 바꿨다).
@@ -485,7 +486,7 @@
             <div class="band band--info" data-fr-band hidden>
               <span class="band__ic" data-icon="info" data-icon-size="20"></span>
               <div class="band__body">
-                <div class="band__title">맡은 가맹 점포만 볼 수 있습니다.</div>
+                <div class="band__title">맡은 가맹 점포만 확인할 수 있습니다.</div>
                 <p class="band__desc">점포 적용(상품 리스트 · 가격 리스트)은 본사가 정합니다. 판매 상태 · 품절 · 분류 사용은 여기서 바꿀 수 있습니다.</p>
               </div>
             </div>
@@ -690,7 +691,8 @@
           var html = '<span class="spd-now__dot"></span><span>' + (cur || (b && b.list) ? "오늘(" + md(TODAY) + ") " + (cur ? what(cur) : what(b, true)) + " 판매 중" : "오늘(" + md(TODAY) + ") 판매하는 상품 리스트가 없습니다") + "</span>", next;
           if (cur) {
             var after = add(cur.to, 1), nx = ps.filter(function (p) { return p.from <= after && after <= p.to && p !== cur; })[0];
-            next = md(after) + "부터 <b>" + esc(nx ? nx.list : b && b.list ? b.list : "기본 없음") + "</b>" + (nx || !(b && b.list) ? "" : "(기본)");
+            var nb = (o.draft() || {}).nextBase, bb = nb && nb.list && after >= nb.from ? nb : b; /* 예정된 기본이 그날부터면 그 기본(PL-3) */
+            next = md(after) + "부터 <b>" + esc(nx ? nx.list : bb && bb.list ? bb.list : "기본 없음") + "</b>" + (nx || !(bb && bb.list) ? "" : bb === nb ? "(예정된 기본)" : "(기본)");
           } else {
             var up = ps.filter(function (p) { return p.from > TODAY; })[0];
             next = up ? md(up.from) + "부터 <b>" + esc(up.list) + "</b> (" + days(up.from, up.to) + "일)" : "설정된 기간이 없어 늘 기본으로 판매";
@@ -716,7 +718,7 @@
             var out = !!row && outOf(r, row, isBase);
             return opt(r.name, r.short + " (" + mdy(r.from) + " ~ " + mdy(r.to) + ")" + (out ? " · " + (isBase ? "종료" : "기간 밖") : ""), cur === r.name, (out || r.off) && cur !== r.name);
           }).join("");
-          return fld("promo", "프로모션", selBox(attrs, "프로모션", opts, !rs.length), row && promoOut(row, isBase) ? (isBase ? "이미 끝난 프로모션입니다" : "프로모션 기간 밖") : "");
+          return fld("promo", "프로모션", selBox(attrs, "프로모션", opts, !rs.length), row && promoOut(row, isBase) ? (isBase ? "종료된 프로모션입니다" : "프로모션 기간 밖") : "");
         }
         /* 보기만(가맹 역할) - 같은 자리에 글자로 */
         function textField(mod, lbl, v) { return fld(mod, lbl, '<span class="spd-fixed spd-fixed--text">' + (v ? esc(v) : '<span style="color:var(--e-empty)">-</span>') + "</span>"); }
@@ -792,7 +794,7 @@
           if (isBase) hlBase();
           if (promoOut(row, isBase)) {
             var pm = promoFind(row.list, row.promo);
-            toast(pm.short + "(" + md(pm.from) + " ~ " + md(pm.to) + ")" + (isBase ? "은 이미 끝난 프로모션입니다." : "은 이 기간과 겹치지 않습니다 - 프로모션 기간 밖"));
+            toast(pm.short + "(" + md(pm.from) + " ~ " + md(pm.to) + ")" + (isBase ? "은 종료된 프로모션입니다." : "은 이 기간과 겹치지 않습니다 - 프로모션 기간 밖"));
           }
         }
         function targets() { var a = $("[data-c-a]", box()); return a ? $$("[data-c-drop]", a) : []; }
@@ -882,7 +884,7 @@
           if (p.promo) {
             var pm = promoFind(p.list, p.promo), when = pm ? "<em>" + md(pm.from) + " ~ " + md(pm.to) + "</em>" : "", nm = esc(shortOf(p.list, p.promo));
             t += promoOut(p, isBase)
-              ? '<span class="gb__tag gb__tag--warn" title="' + nm + " " + (pm ? md(pm.from) + " ~ " + md(pm.to) : "") + (isBase ? ' - 이미 끝난 프로모션입니다' : ' - 이 기간과 겹치지 않습니다') + '"><b>프로모션</b><span>' + nm + "</span>" + when + "</span>"
+              ? '<span class="gb__tag gb__tag--warn" title="' + nm + " " + (pm ? md(pm.from) + " ~ " + md(pm.to) : "") + (isBase ? ' - 종료된 프로모션입니다' : ' - 이 기간과 겹치지 않습니다') + '"><b>프로모션</b><span>' + nm + "</span>" + when + "</span>"
               : '<span class="gb__tag gb__tag--promo"><b>프로모션</b><span>' + nm + "</span>" + when + "</span>";
           } else t += '<span class="gb__none">프로모션 없음</span>';
           return t;
@@ -983,9 +985,17 @@
               return out;
             });
           });
+          /* 예정된 기본(익일부터 복사로 받은 기본) - 시작일부터는 그 기본으로, 「MM-DD부터」. 오늘 기본을 바꿔 저장하면 취소된다(PL-3, 2026-12-24 결정) */
+          var nb = (o.draft() || {}).nextBase;
+          if (nb && nb.list) segs = segs.flatMap(function (s) {
+            if (!s.on || s.past || s.to < nb.from) return [s];
+            if (s.from >= nb.from) return [Object.assign({}, s, { next: nb })];
+            return [{ from: s.from, to: add(nb.from, -1), on: true }, { from: nb.from, to: s.to, on: true, next: nb }];
+          });
           var baseLbl = b && b.list ? '<span class="ga__seg__in"><span class="gb__name">' + esc(b.list) + '</span><span class="gb__tags">' + barTags(b, true) + "</span></span>" : "기본 상품 리스트가 없습니다";
           var baseHtml = segs.map(function (s) {
             var w = X(add(s.to, 1)) - X(s.from);
+            if (s.next) return '<div class="ga__seg ga__seg--on" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="예정된 기본 ' + esc(s.next.list) + " " + md(s.next.from) + '부터 - 오늘 기본을 바꿔 저장하면 취소됩니다"><span>' + (w > 60 ? '<span class="ga__seg__in"><span class="gb__name">' + esc(s.next.list) + '</span><span class="ga__seg__sub">' + md(s.next.from) + "부터 · 예정된 기본</span></span>" : "") + "</span></div>";
             if (s.past) return '<div class="ga__seg ga__seg--past" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="지난 기본 ' + esc(s.past.list) + " " + md(s.from) + " ~ " + md(s.to) + ' - 기본을 바꾸기 전 값이라 변경할 수 없습니다"><span>' + (w > 60 ? '<span class="ga__seg__in"><span class="gb__name">' + esc(s.past.list) + '</span><span class="ga__seg__sub">지난 기본 · ' + esc(s.past.normal || STDP) + (s.past.promo ? " · " + esc(s.past.promo) : "") + "</span></span>" : "") + "</span></div>";
             return s.on
               ? '<div class="ga__seg ga__seg--on' + (b && b.list ? "" : " ga__seg--none") + '" data-c-base style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="기본 ' + md(s.from) + " ~ " + md(s.to) + ' - 누르면 위 기본 칸으로"><span>' + (w > 60 ? baseLbl : "") + "</span>" + (b ? promoBand(b, s.from, s.to, X(s.from)) : "") + "</div>"
@@ -1290,7 +1300,14 @@
           });
           for (var k = 0, s = -1; k <= n; k++) {
             if (k < n && !cov[k]) { if (s < 0) s = k; continue; }
-            if (s >= 0) { rows.push({ kind: "base", p: b, from: add(ys, s), to: add(ys, k - 1) }); s = -1; }
+            if (s >= 0) {
+              var f = add(ys, s), t = add(ys, k - 1), nb = (o.draft() || {}).nextBase;
+              if (nb && nb.list && t >= nb.from) {
+                if (f < nb.from) rows.push({ kind: "base", p: b, from: f, to: add(nb.from, -1) });
+                rows.push({ kind: "base", p: nb, from: maxD(f, nb.from), to: t });
+              } else rows.push({ kind: "base", p: b, from: f, to: t });
+              s = -1;
+            }
           }
           rows.sort(function (a, c) { return a.from < c.from ? -1 : a.from > c.from ? 1 : a.kind === "base" ? -1 : 1; });
           return rows;
@@ -1463,7 +1480,8 @@
           var s = { key: "euljiro", name: "모리커피 을지로점", code: "ST000005", type: "가맹",
             /* 11-09 까지는 기본이 표준 상품 리스트였다 - 지난 기본은 이력이라 바꿀 수 없다(PL-3, 2026-12-23 1팀 결정) */
             pastBases: [{ list: STD, normal: "", promo: "", from: null, to: "2026-11-09" }],
-            apply: { base: { list: "여름 메뉴", normal: "역세권가", promo: "" }, periods: [
+            /* 예정된 기본 - 본점에서 「익일부터 적용」으로 복사받아 12-01 부터 바뀐다. 오늘 기본을 바꿔 저장하면 취소된다(PL-3 · PL-7, 2026-12-24 결정) */
+            apply: { base: { list: "여름 메뉴", normal: "역세권가", promo: "" }, nextBase: { list: "기본 메뉴", from: "2026-12-01", normal: "기본가", promo: "" }, periods: [
               /* 같은 상품 리스트를 기간마다 다른 프로모션 · 일반 가격으로 건 견본 - 상품 탭의 가격 기준일로 어느 기간의 가격인지 고른다(2026-12-18 사용자 지정) */
               { list: "기본 메뉴", from: "2026-11-17", to: "2026-11-30", normal: "", promo: "11월 감사제 — 진행 중" },
               { list: "기본 메뉴", from: "2026-12-02", to: "2026-12-13", normal: "", promo: "겨울 시즌 할인 — 대기" },
@@ -1520,8 +1538,15 @@
         /* 점포 적용에 건 상품 리스트(기본 먼저, 다음 기간 · 겹치면 한 번) - 상품 · 카테고리 분류 탭 선택칸의 차례 */
         function appliedKeys(a) {
           var ks = [];
-          [a.base].concat(a.periods || []).forEach(function (p) { if (p && p.list && ks.indexOf(p.list) < 0) ks.push(p.list); });
+          [a.base, a.nextBase].concat(a.periods || []).forEach(function (p) { if (p && p.list && ks.indexOf(p.list) < 0) ks.push(p.list); });
+          /* 선택칸 처음 값은 오늘 판매 중인 리스트(PL-6, 2026-12-24 결정) - 품절을 판매하지 않는 리스트에 잘못 켜지 않게 */
+          var on = sellingOf(a);
+          if (on && ks.indexOf(on.list) >= 0) { ks.splice(ks.indexOf(on.list), 1); ks.unshift(on.list); }
           return ks;
+        }
+        /* 오늘 판매 중인 줄 - 오늘 걸린 기간 → 없으면 기본(PL-3 판매 규칙) */
+        function sellingOf(a) {
+          return (a.periods || []).filter(function (p) { return p.list && p.from && p.to && p.from <= TODAY && TODAY <= p.to; })[0] || (a.base && a.base.list ? a.base : null);
         }
         /* 상품 탭의 상품 리스트 - 저장된 점포 적용의 리스트마다. 품절 · 판매 상태는 점포 상품마다 하나라 다른 리스트의 같은 상품과 묶는다 */
         function plists(st) {
@@ -1542,7 +1567,7 @@
         }
         function prods(st) { var l = curList(st); return l ? l.products : []; }
         /* 선택칸 글자(카테고리 분류 탭과 같다) — 상품 리스트 이름만. 같은 리스트를 기간 여럿에 걸어도 한 줄이고, 어느 기간의 가격인지는 가격 기준일 옆에 적는다(2026-12-18 사용자 지정) */
-        function listText(key) { return key; }
+        function listText(key) { var on = sellingOf(store().apply); return key + (on && on.list === key ? " · 오늘 판매 중" : ""); }
         function $(sel, root) { return (root || document).querySelector(sel); }
         function $$(sel, root) { return [].slice.call((root || document).querySelectorAll(sel)); }
 
@@ -1747,13 +1772,15 @@
           var d = S.draft || store().apply;
           var ps = (d.periods || []).filter(function (x) { return x.from && x.to && x.from <= date && date <= x.to; });
           if (ps.length) return ps.find(function (x) { return x.list === key; }) || null;
-          return d.base && d.base.list === key ? { base: true, normal: d.base.normal, promo: d.base.promo } : null;
+          var b = d.nextBase && date >= d.nextBase.from ? d.nextBase : d.base; /* 예정된 기본은 그 시작일부터(PL-3) */
+          return b && b.list === key ? { base: true, normal: b.normal, promo: b.promo } : null;
         }
         /* 상품 리스트를 고르면 기준일 - 기본 상품 리스트면 오늘, 기간 상품 리스트면 첫 기간의 시작일 */
         function firstDateOf(key) {
           var d = S.draft || store().apply;
-          if (d.base && d.base.list === key) return TODAY;
-          return (d.periods || []).filter(function (x) { return x.list === key && x.from; }).map(function (x) { return x.from; }).sort()[0] || TODAY;
+          var on = sellingOf(d);
+          if ((on && on.list === key) || (d.base && d.base.list === key)) return TODAY;
+          return (d.periods || []).filter(function (x) { return x.list === key && x.from; }).map(function (x) { return x.from; }).sort()[0] || (d.nextBase && d.nextBase.list === key ? d.nextBase.from : TODAY);
         }
         /* 단위 상품의 표준가격(상품 정보 관리와 같은 값). 「상품 많음」 견본 상품은 제 가격이 표준가격이다 */
         var STD_PRICE = { PD000001: 3000, PD000002: 3500, PD000003: 4000, PD000004: 4200, PD000005: 4500, PD000006: 3200, PD000009: 5500, PD000010: 5000, PD000012: 9500 };
@@ -1804,7 +1831,7 @@
           html += '<div class="inline" style="gap:10px;flex-wrap:wrap"><label class="subtle" style="font-size:13px" for="spz-catlist">상품 리스트</label><select class="select" id="spz-catlist" style="width:240px" data-catlist-select>' + cats.map(function (c) { return '<option value="' + esc(c.key) + '"' + (c.key === S.catKey ? " selected" : "") + ">" + esc(listText(c.key)) + "</option>"; }).join("") + "</select></div>";
           html += '<div class="inline" style="gap:10px;flex-wrap:wrap"><span style="font-size:13.5px">카테고리 리스트 <b>' + esc(cur.catName) + "</b></span>" +
             (cur.key !== STD ? '<span class="inline" style="gap:6px;margin-left:auto"><button class="toggle" type="button" aria-pressed="' + cur.use + '" aria-label="이 상품 리스트의 카테고리 사용" data-catuse></button><span style="font-size:13.5px">카테고리 사용</span></span>' : "") + "</div>";
-          if (!cur.use) html += '<div class="band band--info" style="margin:0"><span class="band__ic">i</span><div class="band__body"><div class="band__title">카테고리 사용을 껐습니다. 이 상품 리스트의 상품은 분류 없이 보입니다.</div></div></div>';
+          if (!cur.use) html += '<div class="band band--info" style="margin:0"><span class="band__ic">i</span><div class="band__body"><div class="band__title">카테고리 사용이 해제 상태입니다. 이 상품 리스트의 상품은 분류 없이 보입니다.</div></div></div>';
           /* 참고 화면(store-products.html)과 같은 표 — 분류 · 배정 상품 · 이 점포에서 사용(스위치로 바로 저장). 하위 분류가 있는 1단계는 상품을 직접 배정하지 않아 「-」 */
           html += '<div class="tblwrap' + (cur.use ? "" : " spz-ctree is-off") + '"><table class="tbl" style="min-width:560px"><thead><tr><th scope="col">분류</th><th scope="col" class="n" style="width:140px">배정 상품</th><th scope="col" class="c" style="width:140px">이 점포에서 사용</th></tr></thead><tbody>';
           cur.tree.forEach(function (t, i) {
@@ -1837,6 +1864,12 @@
         }
         function trySave() {
           if (!draftValid()) { toast("기간을 확인해 주세요."); return; }
+          /* 예정된 기본이 있는데 기본을 바꿔 저장하면 예정된 기본이 취소된다(PL-3, 2026-12-24 결정 A안). 앱은 확인창(ConfirmDialog) */
+          var nb = store().apply.nextBase, bk = function (b) { return JSON.stringify(b && b.list ? [b.list, b.normal || "", b.promo || ""] : null); };
+          if (nb && bk(S.draft.base) !== bk(store().apply.base)) {
+            if (!confirm(nb.from.slice(5) + "부터 적용 예정인 기본(" + nb.list + ")이 취소됩니다.\n새 기본은 저장하면 바로 적용됩니다. 저장할까요?")) return;
+            S.draft.nextBase = null;
+          }
           commit();
         }
 
@@ -1902,9 +1935,9 @@
             } else if (sw.matches("[data-cat]")) {
               var cur = catsOf(st).find(function (c) { return c.key === S.catKey; }), node = cur.tree[+sw.dataset.cat];
               if (sw.dataset.catKid != null) node = node.kids[+sw.dataset.catKid];
-              node.use = sw.getAttribute("aria-pressed") === "true"; renderCats(); toast("분류 사용을 바꿨습니다.");
+              node.use = sw.getAttribute("aria-pressed") === "true"; renderCats(); toast("분류 사용을 변경했습니다.");
             } else if (sw.matches("[data-catuse]")) {
-              catsOf(st).find(function (c) { return c.key === S.catKey; }).use = sw.getAttribute("aria-pressed") === "true"; renderCats(); toast("카테고리 사용을 바꿨습니다.");
+              catsOf(st).find(function (c) { return c.key === S.catKey; }).use = sw.getAttribute("aria-pressed") === "true"; renderCats(); toast("카테고리 사용을 변경했습니다.");
             } else if (sw.matches("[data-pick-row]")) {
               S.picked[sw.dataset.pickRow] = sw.getAttribute("aria-checked") === "true"; renderProducts();
             } else {
