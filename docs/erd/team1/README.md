@@ -1220,39 +1220,43 @@ BP 가 판매 상품 · 옵션 · 상품 리스트의 기준 데이터를 관리
 |  | 최근 수정 일시 | datetime | `updated_at` |  |
 | FK | 수정자 | id | `updated_by` | admin_accounts FK |
 
-### 기본 상품 리스트 이력 `product_list_schedule_histories` · 이력
+### 상품 리스트 일정 변경 이력 `product_list_schedule_histories` · 이력
 
-점포의 기본 상품 리스트 · 가격 리스트가 바뀌기 전 값과 그 값을 쓴 마지막 날이다(PL-3, 2026-12-23 사용자 결정 — 기본 줄에는 날짜가 없어 기본을 바꾸면 지난 날의 기본도 바뀌었다). 지금 쓰는 `product_list_schedules` 는 그대로 두고, 기본을 바꿀 때 바뀌기 전 기본을 이 표에 저장한다. 이력은 종료일 순으로 이어 붙고(앞 이력 종료일 다음 날부터), 마지막 이력 다음 날부터가 지금 기본이다. 어떤 날의 기본은 그 날을 품은 기간 줄 → 그 날을 품은 이력 → 지금 기본 줄 순서로 정한다. 저장은 오늘부터, 다른 점포에 복사는 적용 시작일(오늘 · 익일)부터 바뀐 것으로 저장한다 — 그래서 이력은 그 전날 이후만 바뀌고 지난 날의 기본은 바뀌지 않는다. 다른 점포에 복사할 때 원본 점포의 이력은 복사하지 않는다(대상 점포에는 바뀌기 전 기본이 적용 시작 전날까지로 한 줄 저장된다).
+점포의 상품 리스트 일정 줄(기본 · 기간)이 바뀌기 전 내용과, 그 내용이 실제로 적용된 시각 구간이다(PL-3, 2026-12-24 사용자 결정 — 하루 안에서 바뀐 일정도 주문 시각으로 가를 수 있게. 12-23 의 기본만 날짜로 기록하던 안을 바꿨다). 지금 적용 중인 줄은 `product_list_schedules` 에 그대로 둔다. [저장] · [다른 점포에 복사]는 바뀌지 않은 줄을 삭제하지 않고 그대로 유지하고, 바뀌거나 삭제된 줄만 이 표에 옮기며(`product_list_schedule_id` = 원래 줄 ID, `applied_at` = 원래 줄의 등록 일시, 이 표의 `created_at` = 바뀐 시각) 바뀐 내용은 새 줄로 등록한다 — 줄 내용을 제자리에서 수정하지 않으므로 지금 줄의 `created_at` 이 곧 적용 시작 시각이다. 어떤 주문 시각 T 의 상품 리스트는 「T 에 적용 중이던 줄(지금 줄은 created_at ≤ T, 이력 줄은 applied_at ≤ T < created_at)」 가운데 주문 날짜를 품은 기간 줄 → 없으면 기본 줄 순서로 정한다. 달력 · 가격 기준일의 지난 날짜는 그날 마지막에 적용된 줄로 보인다. 다른 점포에 복사할 때 원본 점포의 이력은 복사하지 않는다. 가격 리스트 안 금액 변경은 `price_change_histories`, 상품 리스트 안 상품 구성 변경은 이 표에 기록하지 않는다.
 
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
 |---|---|---|---|---|
-| PK | 기본 이력 ID | id | `product_list_schedule_history_id` |  |
+| PK | 일정 이력 ID | id | `product_list_schedule_history_id` |  |
+|  | 노출 ID | id | `product_list_schedule_id` | 원래 `product_list_schedules` 줄 ID. 그 줄은 바뀌면서 삭제되므로 FK 를 걸지 않는다. 줄 내용을 제자리에서 수정하지 않아 ID 하나가 한 가지 내용이다 |
 | FK | 점포 | id | `store_id` | stores FK |
-| FK | 상품 리스트 | id | `product_list_id` | product_lists FK, 그때의 기본 상품 리스트 |
+|  | 노출 역할 | enum | `list_role` | DEFAULT · PERIOD |
+| FK | 상품 리스트 | id | `product_list_id` | product_lists FK, 그때 적용된 리스트 |
+|  | 시작일 | date | `start_date` | 기간 줄만 |
+|  | 종료일 | date | `end_date` | 기간 줄만. 시작일 이후(CHECK) |
 | FK | 일반 가격 리스트 | id | `general_price_list_id` | price_lists FK. 비면 표준가격 |
 | FK | 프로모션 가격 리스트 | id | `promotion_price_list_id` | price_lists FK. 비면 일반 가격. 일반과 같을 수 없다(CHECK) |
-|  | 시작일 | date | `start_date` | 비면 처음부터 |
-|  | 종료일 | date | `end_date` | 이 날까지 이 기본을 썼다. 시작일 이후(CHECK) |
-|  | 등록 일시 | datetime | `created_at` |  |
-| FK | 등록자 | id | `created_by` | admin_accounts FK, 기본을 바꾼 사람 |
+|  | 적용 시작 일시 | datetime | `applied_at` | 원래 줄의 등록 일시(`product_list_schedules.created_at`) |
+|  | 등록 일시 | datetime | `created_at` | 일정이 바뀐 시각 = 적용 끝. 적용 시작 이후(CHECK) |
+| FK | 변경자 | id | `created_by` | admin_accounts FK, 일정을 바꾼 사람 |
 
 ### 점포 상품 설정 `store_product_settings` · 엔티티
 
-점포가 상품 · 옵션마다 정하는 품절이다(PL-41). 옵션 정보(기본 수량 포함)는 단위 상품 등록 · 수정에서만 정하고 점포에서 바꾸지 않는다(2026-12-14 사용자 결정 - 12-11 에 둔 점포 기본 수량 칸은 뺐다). 품절은 모든 부가서비스에 같이 적용되고, 보이되 주문할 수 없다. 점포 상품마다 한 줄이라 표준 상품 리스트와 다른 리스트에 같은 상품이 있으면 함께 바뀐다. 기본값(판매 중 · 품절 아님)이면 행을 두지 않아도 된다. 가맹 마스터 · 가맹 관리자도 맡은 점포에서 바꾼다.
+점포가 상품 리스트 · 상품 · 옵션마다 정하는 품절이다(PL-41). 옵션 정보(기본 수량 포함)는 단위 상품 등록 · 수정에서만 정하고 점포에서 바꾸지 않는다(2026-12-14 사용자 결정 - 12-11 에 둔 점포 기본 수량 칸은 뺐다). 품절은 모든 부가서비스에 같이 적용되고, 보이되 주문할 수 없다. 상품 리스트마다 따로 정해, 표준 상품 리스트와 다른 리스트에 같은 상품이 있어도 따로 바뀐다(2026-12-24 1팀 결정 — 전엔 점포 상품마다 한 줄이라 함께 바뀌었다). 판매(픽업)는 주문 시각에 적용 중인 상품 리스트의 줄을 쓴다. 기본값(판매 중 · 품절 아님)이면 행을 두지 않아도 된다. 가맹 마스터 · 가맹 관리자도 맡은 점포에서 바꾼다.
 
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
 |---|---|---|---|---|
 | PK | 점포 상품 설정 ID | id | `store_product_setting_id` |  |
 | FK | 점포 | id | `store_id` | stores FK |
-| FK | 단위 상품 | id | `product_id` | products FK |
-| FK | 옵션 | id | `product_option_id` | product_options FK, 비면 상품 줄 · 채우면 그 상품의 옵션 줄. (점포, 상품, 옵션) 고유 |
+| FK | 상품 리스트 | id | `product_list_id` | product_lists FK, 표준 상품 리스트 포함. 그 점포에 걸 수 있는 리스트(표준 · 매핑된 리스트)만(앱 검사) |
+| FK | 단위 상품 | id | `product_id` | products FK, 그 상품 리스트에 든 상품 |
+| FK | 옵션 | id | `product_option_id` | product_options FK, 비면 상품 줄 · 채우면 그 상품의 옵션 줄. (점포, 상품 리스트, 상품, 옵션) 고유 |
 |  | 품절 여부 | bool | `is_sold_out` | 기본 false |
 |  | 최근 수정 일시 | datetime | `updated_at` |  |
 | FK | 수정자 | id | `updated_by` | admin_accounts FK |
 
 ### 부가서비스별 판매 상태 `store_product_service_settings` · 엔티티
 
-점포 상품 설정 한 줄의 부가서비스별 판매 상태다(PL-41). 판매 중지인 부가서비스에는 그 상품 · 옵션이 보이지 않는다(PL-38 다섯째 조건). 행이 없으면 「판매」다.
+점포 상품 설정 한 줄(점포 · 상품 리스트 · 상품 · 옵션)의 부가서비스별 판매 상태다(PL-41) — 상품 리스트마다 따로다(2026-12-24). 판매 중지인 부가서비스에는 그 상품 · 옵션이 보이지 않는다(PL-38 다섯째 조건). 행이 없으면 「판매」다.
 
 | 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
 |---|---|---|---|---|
