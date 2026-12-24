@@ -6,7 +6,7 @@
 // 프로모션 가격 리스트는 표준 상품 리스트에 붙은 것(연말 단위 상품 할인)에서 고른다. 단위 상품 방식의 「프로모션」 [적용] · 방식 변경 확인창(PL-6)도 함께 없앴다.
 // 상품 · 카테고리 분류 탭의 상품 리스트 선택칸은 「저장된」 상품 리스트 일정(기본 먼저, 다음 기간)의 리스트를 보이고, [저장]하면 다시 채운다.
 // 상품 탭은 카테고리 분류 탭처럼 선택칸으로 기본 · 기간 상품 리스트를 골라 그 리스트의 상품을 본다 — 기간 상품 리스트의 상품도 기간 전에 품절 · 판매 상태를
-// 정한다(2026-12-09 사용자 지정). 품절 · 판매 상태는 점포 상품마다 하나라 같은 상품이 다른 리스트에도 있으면 함께 바뀐다.
+// 정한다(2026-12-09 사용자 지정). 품절 · 판매 상태는 상품 리스트마다 따로라, 같은 상품이 다른 리스트에도 있어도 그 리스트에만 적용된다(옵션 품절도 같다, 2026-12-24 1팀 결정).
 // render 의 sample(목업 상태 · 점포를 화면으로 나눴다):
 //   base(을지로점, 여름 메뉴 기본) · unit(서초점, 기본 상품 리스트 = 표준 상품 리스트) · empty(청담점, 새로 등록한 점포 - 기본 = 표준 상품 리스트로 시작, 여름 메뉴 매핑)
 //   periods(기간 상품 리스트 7개 — 달력 막대 7개) · many(상품 30개 — 표 안 스크롤) · franchise(가맹 마스터 — 상품 리스트 일정은 보기만)
@@ -187,17 +187,6 @@ const simpleProducts = () => [
   prod("PD000005", 4500, "표준", "시즌"),
   prod("PD000006", 3200, "표준", "시즌", { opts: [opt("포장", "포장 봉투")] }),
 ];
-// 품절 · 판매 채널은 점포 상품마다 하나다 — 같은 상품이 여러 상품 리스트에 있으면 처음 것의 값을 함께 쓴다(옵션도 같은 상품의 것)
-const linkLists = (plists) => {
-  const first = {};
-  plists.forEach((l) =>
-    l.products.forEach((p) => {
-      const f = (first[p.code] ??= p);
-      if (f !== p) Object.assign(p, { sold: f.sold, offs: f.offs, opts: f.opts });
-    }),
-  );
-  return plists;
-};
 // 상품 많음 — 여름 메뉴 5개에 25개를 더해 30개. 몇 개는 품절 · 판매 중지
 const EXTRA = [["아이스티", 3000], ["레몬에이드", 4500], ["자몽에이드", 4800], ["녹차라떼", 4300], ["초코라떼", 4300], ["딸기스무디", 5300], ["망고스무디", 5300], ["플레인요거트", 5000], ["카라멜마키아토", 4600], ["카푸치노", 3800], ["에스프레소", 2800], ["돌체라떼", 4800], ["토피넛라떼", 4800], ["밀크티", 4500], ["고구마라떼", 4500], ["유자차", 4000], ["캐모마일", 3800], ["페퍼민트", 3800], ["얼그레이", 3800], ["크루아상", 3200], ["치즈케익", 4800], ["티라미수", 5500], ["마카롱", 2500], ["스콘", 3000], ["베이글", 3300]];
 const extraProducts = () =>
@@ -270,6 +259,13 @@ const storeOf = (sample, R) => {
     // 기본 메뉴를 기간마다 다른 프로모션 · 일반 가격으로 세 번 건다 — 상품 탭은 가격 기준일로 어느 줄의 가격인지 고른다(2026-12-18 사용자 지정)
     // 11-09 까지는 기본이 표준 상품 리스트였다 — 지난 기본은 이력이라 바꿀 수 없다(PL-3, 2026-12-23 1팀 결정)
     pastBases: [{ list: STD, normal: "", promo: "", from: null, to: "2026-11-09" }],
+    // 상품 리스트 일정 변경 이력(PL-3, 2026-12-24 1팀 결정) — 바뀌거나 삭제된 줄(바뀌기 전 값)과 그 줄이 적용된 시각. 최신이 위
+    hist: [
+      { at: "2026-11-28 15:20", by: "정하윤", role: "기간", list: BASIC, from: "2026-12-20", to: "2026-12-25", normal: "", promo: "", applied: "2026-11-20 10:05" },
+      { at: "2026-11-25 11:02", by: "정하윤", role: "기간", list: SUMMER, from: "2026-12-02", to: "2026-12-13", normal: "역세권가", promo: "겨울 시즌 할인", applied: "2026-11-12 09:30" },
+      { at: "2026-11-17 09:00", by: "김민준", role: "기간", list: BASIC, from: "2026-11-17", to: "2026-11-23", normal: "", promo: "11월 감사제", applied: "2026-11-10 14:10" },
+      { at: "2026-11-10 08:30", by: "정하윤", role: "기본", list: STD, from: "", to: "", normal: "", promo: "", applied: "2026-10-01 09:00" },
+    ],
     apply: {
       base: { list: SUMMER, normal: "역세권가", promo: "" },
       periods: [
@@ -289,10 +285,8 @@ const storeOf = (sample, R) => {
     st.plists.push(...MANY.slice(1).map((m) => ({ key: m[0], products: simpleProducts() })));
   }
   // 표준 상품 리스트 줄 · 표준 카테고리도 미리 그려 둔다 - 상품 리스트 일정에서 표준 상품 리스트를 골라 [저장]하면 상품 · 카테고리 분류 탭 선택칸에 들어온다.
-  // 품절 · 판매 상태는 점포 상품마다 하나라 표준 상품 리스트의 같은 상품과도 묶는다
   st.plists.push({ key: STD, products: stdProducts(R) });
   st.cats.push(STD_CAT());
-  linkLists(st.plists);
   return st;
 };
 // 상품 탭의 상품 리스트(그려 둔 것 모두) · 선택칸 차례는 저장된 상품 리스트 일정의 차례(appliedKeys)
@@ -378,16 +372,16 @@ const storePick = (A, R, st, role) => {
 
 // ── 상품 리스트 일정 ──
 const priceText = (p) => (p.list ? `일반 ${p.normal || (isStd(p.list) ? "표준가격" : "선택 안 함(표준가격)")}${p.promo ? ` · 프로모션 ${p.promo}` : ""}` : "");
-const applySection = (A, R, st, { ro, draft, copyId }) => {
+const applySection = (A, R, st, { ro, draft, copyId, histId }) => {
   const d = draft;
   const { msgs } = periodErrors(d.periods);
   const allMsgs = [...(!d.base?.list ? ["기본 상품 리스트를 선택하지 않으면 기간 상품 리스트의 기간 밖에는 이 점포에 상품이 보이지 않습니다."] : []), ...msgs];
   const band = `<div data-perr role="alert" class="flex flex-col rounded-[2px] border border-erp-off bg-erp-off-bg px-[16px] py-[12px] text-[14px] leading-[1.6] font-medium text-erp-off"${allMsgs.length ? "" : " hidden"}>${allMsgs.map((m) => `<p>${m}</p>`).join("")}</div>`;
   const dirty = JSON.stringify(d) !== JSON.stringify(st.apply);
   // [연도별 표로 보기] - 보기만 하는 버튼이라 Outline, 가맹 역할도 연다(2026-12-14 사용자 요청)
-  const yearBtn = ui.button("연도별 표로 보기", { variant: "outline", "data-c-year": true });
+  const yearBtn = ui.button("연도별 표로 보기", { variant: "outline", "data-c-year": true }) + x.dialogTrigger("일정 변경 이력", histId, "outline");
   const foot = ro
-    ? `<div class="flex items-center">${yearBtn}</div>`
+    ? `<div class="flex items-center gap-[6px]">${yearBtn}</div>`
     : `<div class="flex items-center gap-[6px]">${x.dialogTrigger("다른 점포에 복사", copyId, "soft")}${yearBtn}<span class="flex-1"></span><span data-dirty class="mr-[6px] text-[13px] text-erp-label"${dirty ? "" : " hidden"}>저장하지 않은 변경이 있습니다.</span>${ui.button("되돌리기", { variant: "off", "data-sp-reset": true })}${ui.button("저장", { "data-sp-save": true, "data-toast": "" })}</div>`;
 
   // 달력은 화면 스크립트(spCal)가 그린다 - 고르기 상자가 화면에 붙어 있게(sticky) 상자의 overflow 를 두지 않는다
@@ -462,7 +456,7 @@ const productsPanel = (A, R, st, role, draft) => {
     .map(({ p, v, list }, i) => {
       const why = p.block.length ? p.block.map(([w, t, u]) => `<p>${w} ${ui.link(t, u)}</p>`).join("") : v.why;
       const main =
-        `<tr data-p="${i}" data-list="${list}" data-sync="${p.code}" data-k="${v.k}" data-block="${p.block.length ? 1 : 0}" data-name="${p.name}" data-code="${p.code}" data-std="${productOf(p.code)?.[3] ?? p.price}"${p.src === "일반" ? ` data-gen="${p.price}"` : ""}${v.k === "ok" ? "" : " data-hide"}${list === first ? "" : " hidden"} class="border-b border-erp-thead-line [&[data-hide]>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]">` +
+        `<tr data-p="${i}" data-list="${list}" data-sync="${list}|${p.code}" data-k="${v.k}" data-block="${p.block.length ? 1 : 0}" data-name="${p.name}" data-code="${p.code}" data-std="${productOf(p.code)?.[3] ?? p.price}"${p.src === "일반" ? ` data-gen="${p.price}"` : ""}${v.k === "ok" ? "" : " data-hide"}${list === first ? "" : " hidden"} class="border-b border-erp-thead-line [&[data-hide]>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]">` +
         `<td class="h-[46px] text-center">${ui.checkbox(A, sr(`${p.name} 선택`), false, { "data-sp-pick": true }).replace('class="flex', 'class="inline-flex')}</td>` +
         `<td class="px-[10px] py-[8px] text-left"><div class="flex min-w-0 flex-col gap-[2px] leading-[1.3]"><span class="flex items-center gap-[6px]">${ui.link(p.name, productHref(R, p.sample))}<span data-soldtag${p.sold ? "" : " hidden"}>${SOLD}</span></span><span class="truncate text-[12px] text-erp-label">${p.code}${p.cat ? ` · ${p.cat}` : ""}</span></div></td>` +
         `<td class="px-[10px] py-[8px] text-left"><div class="flex flex-col items-start gap-[4px]"><span data-visbadge>${VIS_HTML[v.k]}</span><div data-why class="text-[13px] leading-[1.5] text-erp-label"${why ? "" : " hidden"}>${why}</div></div></td>` +
@@ -475,7 +469,7 @@ const productsPanel = (A, R, st, role, draft) => {
       const opts = p.opts
         .map(
           (o) =>
-            `<tr data-opt-of="${i}" data-sync="${p.code}|${o.grp}|${o.name}" data-name="${p.name} ${o.name}" hidden class="border-b border-erp-thead-line bg-erp-thead-bg"><td></td>` +
+            `<tr data-opt-of="${i}" data-sync="${list}|${p.code}|${o.grp}|${o.name}" data-name="${p.name} ${o.name}" hidden class="border-b border-erp-thead-line bg-erp-thead-bg"><td></td>` +
             `<td class="h-[46px] px-[10px] text-left"><span class="flex items-center gap-[6px]"><span class="text-erp-label">└ ${o.grp} ›</span>${o.name}${o.note ? tag(o.note) : ""}<span data-soldtag${o.sold ? "" : " hidden"}>${SOLD}</span></span></td><td class="px-[10px] text-left">${dqCell(o)}</td><td></td><td></td>` +
             `<td class="text-center">${sw(sr(`${o.name} 품절`), o.sold, "data-sold")}</td><td class="px-[10px] py-[8px]">${chips(o)}</td><td></td></tr>`,
         )
@@ -521,6 +515,20 @@ const catsPanel = (st) => {
   return `<div class="flex flex-col gap-[12px]">${pickRow}${st.cats.map(panel).join("")}</div>`;
 };
 
+// 상품 리스트 일정 변경 이력 팝업(2026-12-24 사용자 요청) — 1팀 변경이력 팝업 모양(폭 1000 · 총 N 건 · 줄만 스크롤).
+// 위 「상품 리스트」 선택칸으로 그 리스트의 이력만 거른다(처음은 전체). 한 줄은 바뀌기 전 일정 줄과 그 줄이 적용된 시각(적용 시작 ~ 바뀐 시각)이다
+const histDialog = (A, st, id) => {
+  const rows = st.hist ?? [];
+  const lists = [...new Set(rows.map((h) => h.list))];
+  const cols = [{ h: "변경일시", w: "w-[140px]" }, { h: "변경자", w: "w-[80px]" }, { h: "구분", w: "w-[60px]" }, { h: "상품 리스트" }, { h: "기간", w: "w-[210px]" }, { h: "일반 가격", w: "w-[100px]" }, { h: "프로모션", w: "w-[120px]" }, { h: "적용 시작", w: "w-[140px]" }];
+  const td = (v, c = "text-center") => `<td class="px-[10px] ${c} truncate">${v || nil}</td>`;
+  const body = rows.length
+    ? rows.map((h) => `<tr data-hist-list="${h.list}" class="h-[46px] border-b border-erp-thead-line">${td(h.at)}${td(h.by)}${td(h.role)}${td(h.list, "text-left")}${td(h.from ? `${h.from} ~ ${h.to}` : "")}${td(h.list === STD ? "표준가격" : h.normal || "표준가")}${td(h.promo || "없음")}${td(h.applied)}</tr>`).join("")
+    : "";
+  const empty = `<tr data-hist-empty${rows.length ? " hidden" : ""}><td colspan="${cols.length}" class="h-[92px] text-center text-erp-muted">${rows.length ? "이 상품 리스트의 변경 이력이 없습니다." : "등록된 변경 이력이 없습니다."}</td></tr>`;
+  const pick = `<label class="text-[14px] text-erp-label" for="${id}-list">상품 리스트</label><div class="w-[240px]">${ui.select(["전체", ...lists], { id: `${id}-list`, "data-hist-pick": true, onchange: `const d=this.closest('dialog');let n=0;d.querySelectorAll('[data-hist-list]').forEach(t=>{const on=this.value==='전체'||t.dataset.histList===this.value;t.hidden=!on;if(on)n++});d.querySelector('[data-hist-empty]').hidden=n>0;d.querySelector('p b').textContent=n` })}</div>`;
+  return x.historyDialog(A, id, `<table class="${TABLE}">${thead(cols)}<tbody class="text-erp-ink">${body}${empty}</tbody></table>`, { total: rows.length, toolbar: pick, title: "일정 변경 이력" });
+};
 // 복사 방식 가이드(2026-12-23 사용자 요청 「덮어쓰기 · 오늘 이후를 선택했을 때 어떻게 적용되는지」) — 예시 일정을 날짜 막대로 그린다
 const GUIDE_FROM = "2026-12-01";
 const GUIDE_DAYS = 62;
@@ -580,6 +588,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
   const ro = role !== "bp";
   const draft = sample === "error" ? { ...st.apply, periods: ERROR_DRAFT } : st.apply;
   const copyId = ui.uid("dialog");
+  const histId = ui.uid("dialog");
 
   const copied =
     sample === "copied"
@@ -594,7 +603,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
 
   const productsTab = { id: "sp-products", label: `상품<span data-ptab-n class="ml-[6px] text-[13px] font-medium text-erp-label">${plistsOf(st).find((l) => l.key === appliedKeys(st.apply)[0])?.products.length ?? 0}</span>`, html: productsPanel(A, R, st, role, draft) };
   const catsTab = { id: "sp-cats", label: "카테고리 분류", html: catsPanel(st) };
-  const apply = applySection(A, R, st, { ro, draft, copyId });
+  const apply = applySection(A, R, st, { ro, draft, copyId, histId });
   // C안 「위쪽 탭」(2026-12-23 사용자 결정 — A안 한 화면 · B안 왼쪽 탭과 비교해 정했다). 상품 리스트 일정을 저장하지 않은 채 다른 탭에 가도 알 수 있게 탭 이름 옆에 표시한다
   const main = `<div class="flex flex-col gap-[12px]">${x.tabs([
     { id: "sp-apply", label: `상품 리스트 일정<span data-dirty-tab hidden class="ml-[8px] text-[12px] font-medium text-erp-off">저장하지 않은 변경 있음</span>`, html: apply },
@@ -623,7 +632,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
 
   const content = [copied, frBand, top, main].filter(Boolean).join("");
   const dialogs =
-    ro ? "" : copyDialog(A, R, st, copyId);
+    (ro ? "" : copyDialog(A, R, st, copyId)) + histDialog(A, st, histId);
   const script =
     `<style>${SPCAL_CSS}</style>` +
     `<script type="application/json" id="sp-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>` +
@@ -833,7 +842,7 @@ function client() {
     const plist = $("[data-plist]");
     let cur = plist ? plist.value : "";
     const listRows = () => prows.filter((tr) => tr.dataset.list === cur);
-    // 품절 · 판매 채널은 점포 상품마다 하나 — 다른 상품 리스트의 같은 상품(옵션) 줄도 같은 값으로 맞춘다
+    // 품절 · 판매 채널은 상품 리스트마다 따로(2026-12-24) — 같은 리스트 안 같은 상품(옵션) 줄만 맞춘다
     const syncFrom = (tr) => {
       const k = tr.dataset.sync;
       $$("[data-sync]", pt)

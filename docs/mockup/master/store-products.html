@@ -72,7 +72,7 @@
       /* 판매 채널 칩 — 누르면 그 부가서비스의 판매를 켜고 끈다. 켜진 것은 체크, 꺼진 것은 흐리게 · 가운데 줄 */
       .spz-chs { display: flex; flex-wrap: wrap; gap: 4px; }
       .spz-ch { height: 26px; padding: 0 9px; border: 1px solid #c9d1de; border-radius: 4px; background: #fff; font: inherit; font-size: 12.5px; color: #3c4046; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-      .spz-ch::before { content: "✓"; font-size: 11px; color: #6b7988; font-weight: 600; }
+      .spz-ch::before { content: none; }
       .spz-ch[aria-pressed="false"] { border-style: dashed; border-color: #d9dee6; color: #a3aab4; text-decoration: line-through; background: #f8f9fb; }
       .spz-ch[aria-pressed="false"]::before { content: "–"; color: #c2c8d0; }
       .spz-ch:hover { border-color: #6b7988; }
@@ -89,6 +89,8 @@
 
 
       @media (max-width: 1280px) { .spz-pick { width: 320px; } }
+          #spz-tabs > .panel { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+      #spz-tabs > .panel > .panel__body, #spz-tabs > .panel .spz-tools { padding-left: 0; padding-right: 0; }
     </style>
     <style>
       /* 점포 적용 - 기간 달력(데모 src/store-cal.mjs 와 같은 코드 · 모양). 색 · 모서리 · 전환은 DESIGN.md 토큰 값을 직접 적는다 */
@@ -399,19 +401,25 @@
     </style>
   </head>
   <body data-root="../" data-page="master" data-sub="master/store-products.html">
-    <!-- 점포 상품 관리 · /store-products · 1팀 · 2차 (2026-11-30 사용자 지정)
-         기능은 점포 상품 관리(store-products.html)와 같다 — 「기초정보 정책서」 PL-36 · PL-38 ~ PL-43.
+    <!-- 점포 상품 관리 · /store-products · 1팀 · 2차 (2026-11-30 사용자 지정) — 데모 docs/demo/src/pages/master/store-products.mjs 와 같은 화면이다.
+         기능은 점포 상품 관리(store-products.html)와 같다 — 「기초정보 정책서」 PL-36 · PL-38 ~ PL-43, 점포 상품 관리 정책 PL-STRPRD.
+         점포 하나를 찾기 선택칸으로 고르고 → 상품 리스트 일정(기본 · 기간 상품 리스트 · 리스트마다 일반 · 프로모션 가격 리스트)을 정하고 →
+         그 점포의 상품(노출 · 적용 가격 · 품절 · 판매 채널 · 옵션)과 카테고리 분류 사용을 본다.
          2026-12-11 사용자 결정: 상품 방식(단위 상품 / 상품 리스트)을 없애고 상품 리스트 하나로 합쳤다. 기본 · 기간 상품 리스트 선택지 맨 위에 「표준 상품 리스트」를 둔다 -
-           고르면 상품은 표준 상품 리스트(대상 점포가 전체이거나 이 점포를 고른 단위 상품), 카테고리는 표준 카테고리, 일반 가격 리스트는 만들지 않아 「표준가격」 고정,
-           프로모션 가격 리스트는 표준 상품 리스트에 붙은 것(연말 단위 상품 할인)에서 고른다. 단위 상품 방식의 「프로모션」 [적용] · 방식 변경 확인창(PL-6)도 없앴다.
+           고르면 상품은 표준 상품 리스트(대상 점포가 전체이거나 이 점포를 고른 단위 상품), 카테고리는 표준 카테고리, 일반 가격 리스트는 없어 「표준가격」 고정,
+           프로모션 가격 리스트는 표준 상품 리스트에 붙은 것(연말 단위 상품 할인)에서 고른다. 단위 상품 방식의 「프로모션」 [적용] · 방식 변경 확인창(PL-6)도 함께 없앴다.
            예전 단위 상품 방식 점포(서초점)는 기본 상품 리스트 = 표준 상품 리스트로 보인다(목업 상태 「표준 상품 리스트(서초점)」).
-         · 점포 하나를 고르고(본사 점포 없음), 점포 적용(기본 · 기간 상품 리스트 · 리스트마다 일반 · 프로모션 가격 리스트)을 정하고,
-           그 점포의 상품(노출 · 적용 가격 · 품절 · 부가서비스별 판매 상태 · 옵션)과 카테고리 분류 사용을 본다.
-         · 점포 적용 · [다른 점포에 복사]는 BP 마스터 · BP 관리자만. 가맹 역할은 맡은 가맹 점포만 보고 판매 상태 · 품절 · 분류 사용만 바꾼다.
-         · 판매 상태 · 품절 · 분류 사용은 바꾸면 바로 저장한다. 상품 · 카테고리 분류 탭의 상품 리스트 선택칸은 저장된 점포 적용(기본 먼저, 다음 기간)의 리스트다.
-         바꾼 것(점포 적용 · 카테고리 분류의 상품 리스트 구성은 참고 화면 그대로 둔다 — 2026-11-30 사용자 지정):
+         · 상품 리스트 일정 · [다른 점포에 복사]는 BP 마스터 · BP 관리자만. 가맹 역할은 맡은 가맹 점포만 보고 판매 상태 · 품절 · 분류 사용만 바꾼다.
+         · 판매 상태 · 품절 · 분류 사용은 바꾸면 바로 저장한다. 상품 · 카테고리 분류 탭의 상품 리스트 선택칸은 「저장된」 상품 리스트 일정(기본 먼저, 다음 기간)의 리스트를 보이고, [저장]하면 다시 채운다.
+         · C안 「위쪽 탭」(2026-12-23 사용자 결정 — A안 한 화면 · B안 왼쪽 탭과 비교해 정했다). 상품 리스트 일정을 저장하지 않은 채 다른 탭에 가도 알 수 있게 탭 이름 옆에 「저장하지 않은 변경 있음」.
+         · 지난 날짜는 바꾸지 않는다(2026-12-23 사용자 결정) — 달력이 처음 본 값으로 가른다: 종료된 기간은 보기만, 진행 중은 종료일만 오늘 이후로. 지난 기본은 이력이라 바꿀 수 없다(PL-3, 2026-12-23 1팀 결정).
+         · 다른 점포에 복사 — 지금 점포에 「저장된」 설정을 고른 점포들에 넣는다. 상품 리스트 일정은 늘 복사하고 적용 시작(오늘부터 · 익일부터)을 선택한다. 복사 방식 가이드는 예시 일정을
+           날짜 막대로 그리고, 기준 점포 일정이 적용되는 구간을 옅은 바탕 · 회청 점선으로 칠한다. 안내는 창 안에서 밀어내지 않고 위에 띄운다(2026-12-23 사용자 지정, 데모가 그린다).
+         · 품절 · 판매 채널은 상품 리스트마다 따로다(2026-12-24 1팀 결정) — 같은 리스트 안 같은 상품(옵션) 줄만 맞춘다.
+         · [연도별 표로 보기] 옆 [일정 변경 이력]은 「일정 변경 이력」 팝업(1팀 변경이력 팝업 모양, 상품 리스트 선택칸으로 거르기)이다(2026-12-24 사용자 요청, 데모가 그린다).
+         바꾼 것(상품 리스트 일정 · 카테고리 분류의 상품 리스트 구성은 참고 화면 그대로 둔다 — 2026-11-30 사용자 지정):
          ① 점포는 찾기 선택칸(직영 · 가맹 묶음, 점포명 · 코드로 거름)으로 고른다 — 점포가 많아도 한 줄.
-         ② 점포 적용은 기간 달력으로 조합한다(2026-12-11 사용자 요청 「드래그 앤 드롭으로 조합하고, 날짜순으로 눈에 잘 보이게」 - 기본 · 기간 상품 리스트 표를 바꿨다).
+         ② 상품 리스트 일정은 기간 달력으로 조합한다(2026-12-11 사용자 요청 「드래그 앤 드롭으로 조합하고, 날짜순으로 눈에 잘 보이게」 - 기본 · 기간 상품 리스트 표를 바꿨다).
             맨 위 「오늘 판매」 한 줄, 왼쪽 「상품 리스트 선택」(누르면 그 리스트에 붙은 일반 가격 · 프로모션만 펼쳐진다 - PL-34)에서 조합 카드 한 장을 만들어
             가로 달력에 끌어 놓는다 - 기간 줄의 날짜 위에 놓으면 그 날부터 7일짜리 기간, 기본 줄에 놓으면 기본이 바뀐다. 기본은 달력 위 「기본」 설정 줄에서도 고른다.
             막대는 높이 132px 에 리스트 이름 · 오른쪽 위 상태(예정 · 진행 중 · 종료) · 기간 · 가격 칸 · 파란 프로모션 칸, 바닥의 둥근 파란 띠가 프로모션이 걸린 날이다.
@@ -428,7 +436,7 @@
          ⑤ 상품을 체크해 한꺼번에 품절 · 품절 해제 · 채널별 판매 켜기 · 끄기를 한다(가맹 역할도 된다 — 판매 상태 · 품절이라서).
          ⑥ 카테고리 분류는 참고 화면 그대로 — 상품 리스트를 선택칸으로 고르고, 분류 · 배정 상품 수 · 이 점포에서 사용(스위치로 바로 저장) 표로 본다.
          ⑦ 상품 탭도 같은 선택칸으로 점포에 걸린 기본 · 기간 상품 리스트를 골라 그 리스트의 상품(적용 가격은 그 리스트의 가격 리스트)을 본다 — 기간 상품 리스트의 상품도
-            기간 전에 품절 · 판매 상태를 미리 정해 둔다(2026-12-09 사용자 지정). 품절 · 판매 상태는 점포 상품마다 하나라, 같은 상품이 다른 리스트에도 있으면 함께 바뀐다.
+            기간 전에 품절 · 판매 상태를 미리 정해 둔다(2026-12-09 사용자 지정). 품절 · 판매 상태는 상품 리스트마다 따로라, 같은 상품이 다른 리스트에도 있어도 그 리스트에만 적용된다(옵션 품절도 같다, 2026-12-24 1팀 결정).
          ⑧ 상품 표에 「프로모션 가격」 열을 늘 둔다(2026-12-10 회의). 고른 상품 리스트의 줄(기본 · 기간)에 건 프로모션 가격 리스트의 상품별 가격이다 - 표준 상품 리스트도 같다(따로 [적용] 없음).
             「적용 가격」 · 「프로모션 가격」은 선택칸 옆 「가격 기준일」에 걸린 줄의 값이다(2026-12-18 사용자 지정) - 기본 상품 리스트를 고르면 오늘, 기간 상품 리스트는 첫 기간의 시작일로
             맞추고, 옆에 「[기간] 적용 가격 · 프로모션」을 적는다. 그 날 걸려 있지 않으면 「적용 기간 아님」에 표준가격 · 프로모션 「-」. 선택칸에는 상품 리스트 이름만 한 번씩 둔다.
@@ -498,7 +506,7 @@
             <!-- C안 위쪽 탭(2026-12-23 사용자 결정) — [상품 리스트 일정 | 상품 | 카테고리 분류]. 일정 초안은 다른 탭에서도 유지된다 -->
             <div>
               <div class="tabs" data-tabs="spz-tabs">
-                <button type="button" data-tab="schedule" aria-selected="true">상품 리스트 일정</button>
+                <button type="button" data-tab="schedule" aria-selected="true">상품 리스트 일정<span data-dirty-tab hidden style="margin-left:8px;font-size:12px;font-weight:500;color:var(--e-off,#ef6363)">저장하지 않은 변경 있음</span></button>
                 <button type="button" data-tab="products" aria-selected="false">상품 <span class="count" data-n-products>0</span></button>
                 <button type="button" data-tab="categories" aria-selected="false">카테고리 분류</button>
               </div>
@@ -1433,19 +1441,13 @@
             { name: "크루아상", code: "PD000006", cat: "시즌", price: 3200, src: "표준", soldout: false, sale: sale(), block: [], opts: [opt("포장", "포장 봉투")] }
           ];
         }
-        /* 품절 · 판매 채널은 점포 상품마다 하나다 — 같은 상품이 여러 상품 리스트에 있으면 처음 것의 값(판매 채널 · 옵션)을 함께 쓴다.
-           품절은 값이라 바꿀 때 sameCode 로 함께 바꾼다 */
+        /* 품절 · 판매 채널은 상품 리스트마다 따로다(2026-12-24 1팀 결정) — 리스트를 처음 그릴 때만 다른 리스트의 값을 이어받는다(마이그레이션이 지금 값을 리스트마다 복제한다) */
         function linkTo(st, key) {
           st.lp[key].forEach(function (p) {
             var f = null;
             Object.keys(st.lp).forEach(function (k) { if (k !== key && !f) f = st.lp[k].find(function (q) { return q.code === p.code; }) || null; });
-            if (f) { p.soldout = f.soldout; p.sale = f.sale; p.opts = f.opts; }
+            if (f) { p.soldout = f.soldout; p.sale = Object.assign({}, f.sale); p.opts = JSON.parse(JSON.stringify(f.opts)); }
           });
-        }
-        function sameCode(st, code) {
-          var out = [];
-          Object.keys(st.lp || {}).forEach(function (k) { st.lp[k].forEach(function (p) { if (p.code === code) out.push(p); }); });
-          return out;
         }
         function tree(rows) { return rows.map(function (r) { return { name: r[0], n: r[1], use: true, hq: !!r[3], kids: (r[2] || []).map(function (k) { return { name: k[0], n: k[1], use: !k[2], hq: !!k[2] }; }) }; }); }
         var SUMMER_CAT = function () { return { key: "여름 메뉴", catName: "여름 카테고리", use: true, tree: tree([["아이스 커피", 0, [["아메리카노", 1], ["콜드브루", 1]]], ["라떼", 0, [["카페라떼", 1]]]]) }; };
@@ -1638,10 +1640,11 @@
             if (k === "running" && p.to && p.to < TODAY) msgs.push(n + ": 진행 중인 기간의 종료일은 오늘 이후로 선택해 주세요.");
           });
           html += '<div class="spz-cal" data-cal style="display:flex;flex-direction:column;gap:12px"></div>';
-          html += '<span class="help" style="display:block">상품 리스트는 맨 위 표준 상품 리스트와 이 점포에 매핑된 것을 고를 수 있습니다 - 매핑은 상품 정보 관리 › 상품 리스트 상세의 「적용 점포」에서 합니다. 표준 상품 리스트는 일반 가격 리스트 없이 표준가격이고, 프로모션 가격 리스트만 고릅니다. 기간 상품 리스트는 시작일 0시부터 종료일 24시까지 그 리스트만 보이고, 끝나면 기본 상품 리스트로 돌아갑니다. 일반 가격은 그 리스트에 붙은 것만 고를 수 있고 고르지 않으면 표준가(상품 정보의 표준가격)입니다.</span>';
+          html += '<span class="help" style="display:block">상품 리스트는 맨 위 표준 상품 리스트와 이 점포에 매핑된 것을 선택할 수 있습니다 - 매핑은 상품 정보 관리 › 상품 리스트 상세의 「적용 점포」에서 합니다. 표준 상품 리스트는 일반 가격 리스트 없이 표준가격이고, 프로모션 가격 리스트만 고릅니다. 기간 상품 리스트는 시작일 0시부터 종료일 24시까지 그 리스트만 보이고, 끝나면 기본 상품 리스트로 돌아갑니다. 일반 가격은 그 리스트에 붙은 것만 고를 수 있고 고르지 않으면 표준가(상품 정보의 표준가격)입니다.</span>';
           if (msgs.length) html += '<div class="band band--risk" style="margin:0"><span class="band__ic">!</span><div class="band__body">' + msgs.map(function (m) { return '<div class="band__title">' + esc(m) + "</div>"; }).join("") + "</div></div>";
           if (!ro) {
             var dirty = JSON.stringify(applyKey(d)) !== JSON.stringify(applyKey(st.apply));
+            var dt = document.querySelector("[data-dirty-tab]"); if (dt) dt.hidden = !dirty;
             html += '<div class="inline" style="justify-content:flex-end;gap:6px"><button class="btn btn--secondary btn--sm" type="button" data-open="pop-copy">다른 점포에 복사</button><button class="btn btn--ghost btn--sm" type="button" data-c-year style="margin-right:auto">연도별 표로 보기</button>' +
               (dirty ? '<span class="subtle" style="font-size:12.5px;margin-right:6px">저장하지 않은 변경이 있습니다.</span>' : "") +
               '<button class="btn btn--ghost btn--sm" type="button" data-sp-reset>되돌리기</button><button class="btn btn--primary btn--sm" type="button" data-sp-save>저장</button></div>';
@@ -1665,8 +1668,7 @@
             var why = !st.apply.base
               ? (st.mapped.length ? "매핑된 상품 리스트(" + esc(st.mapped.join(" · ")) + ")는 있지만 기본 상품 리스트를 선택하지 않았습니다." : "이 점포에 매핑된 상품 리스트가 없습니다.")
               : st.apply.base.list === STD ? "대상 점포가 전체이거나 이 점포를 선택한 단위 상품이 없습니다." : "상품 리스트에 등록된 상품이 없습니다.";
-            box.innerHTML = '<div class="panel__head"><h2 class="t-h2">상품</h2><span class="badge badge--quiet">0개</span></div>' +
-              '<div class="spz-empty"><b>이 점포에 보이는 상품이 없습니다.</b><span style="font-size:13px">' + why + "</span>" +
+            box.innerHTML = '<div class="spz-empty"><b>이 점포에 보이는 상품이 없습니다.</b><span style="font-size:13px">' + why + "</span>" +
               (S.role === "bp" && !st.apply.base ? '<button class="btn btn--primary btn--sm" type="button" data-go-base style="margin-top:8px">기본 상품 리스트 선택</button>' : S.role === "bp" ? "" : '<span style="font-size:13px">상품 · 카테고리는 본사가 정합니다. 적용이 필요하면 본사에 문의해 주세요.</span>') + "</div>";
             return;
           }
@@ -1683,17 +1685,16 @@
           var allOn = rows.length && rows.every(function (r) { return S.picked[r.i]; });
           var someOn = rows.some(function (r) { return S.picked[r.i]; });
           var seg = [["all", "전체", c.all], ["show", "노출", c.show], ["hide", "안 보임", c.hide], ["sold", "품절", c.sold]];
-          var html = '<div class="panel__head"><h2 class="t-h2">상품</h2><span class="badge badge--quiet">' + c.all + "개</span>" +
-            '<span class="subtle" style="font-size:12.5px;margin-left:auto">판매 채널을 누르면 켜고 끕니다 · 바로 저장</span></div>';
+          var html = '';
           /* 상품 리스트 선택칸 — 카테고리 분류 탭과 같은 자리 · 모양. 기간 상품 리스트의 상품도 기간 전에 품절 · 판매 상태를 미리 정한다(2026-12-09 사용자 지정) */
-          html += '<div class="inline" style="gap:10px;flex-wrap:wrap;padding:12px 20px 0"><label class="subtle" style="font-size:13px" for="spz-plist">상품 리스트</label><select class="select" id="spz-plist" style="width:240px" data-plist-select>' +
+          html += '<div class="inline" style="gap:10px;flex-wrap:wrap;padding:0"><label class="subtle" style="font-size:13px" for="spz-plist">상품 리스트</label><select class="select" id="spz-plist" style="width:240px" data-plist-select>' +
             ls.map(function (l) { return '<option value="' + esc(l.key) + '"' + (l.key === cl.key ? " selected" : "") + ">" + esc(listText(l.key)) + "</option>"; }).join("") + "</select>" +
             '<label class="subtle" style="font-size:13px;margin-left:8px" for="spz-pdate">가격 기준일</label><input class="input mono" type="date" id="spz-pdate" style="width:150px" data-pdate value="' + esc(S.pdate) + '" />' +
             '<span role="status" data-pdate-note></span></div>';
           html +=
             '<div class="spz-tools"><div class="inputwrap"><span>⌕</span><input class="input" placeholder="상품명 · 상품 코드" autocomplete="off" aria-label="상품 찾기" data-pq value="' + esc(S.q) + '" /></div>' +
             '<div class="ez-seg" role="group" aria-label="노출 상태">' + seg.map(function (x) { return '<button type="button" data-filter-go="' + x[0] + '" aria-pressed="' + (S.filter === x[0]) + '">' + x[1] + ' <span class="' + (x[0] === "hide" && x[2] ? "warn" : "") + '">' + x[2] + "</span></button>"; }).join("") + "</div>" +
-            '<span class="ez-count">' + rows.length + "개 보는 중</span></div>";
+            '<span class="ez-count">총 ' + rows.length + " 건</span></div>";
           if (picked) {
             html += '<div class="spz-bulk"><b>' + picked + '개 선택</b><span class="spz-bulk__sep"></span>' +
               '<button class="btn btn--secondary btn--sm" type="button" data-bulk="sold">품절</button><button class="btn btn--secondary btn--sm" type="button" data-bulk="unsold">품절 해제</button><span class="spz-bulk__sep"></span>' +
@@ -1792,12 +1793,12 @@
         function renderCats() {
           var st = store(), box = $("[data-cats]"), cats = catsOf(st);
           if (!cats.length) {
-            box.innerHTML = '<div class="panel__head"><h2 class="t-h2">카테고리 분류</h2></div><div class="spz-empty"><b>이 점포에 적용된 카테고리가 없습니다.</b><span style="font-size:13px">상품 리스트를 적용하면 그 리스트의 카테고리 분류가 여기에 나옵니다.</span></div>';
+            box.innerHTML = '<div class="spz-empty"><b>이 점포에 적용된 카테고리가 없습니다.</b><span style="font-size:13px">상품 리스트를 적용하면 그 리스트의 카테고리 분류가 여기에 나옵니다.</span></div>';
             return;
           }
           if (!cats.some(function (c) { return c.key === S.catKey; })) S.catKey = cats[0].key;
           var cur = cats.find(function (c) { return c.key === S.catKey; });
-          var html = '<div class="panel__head"><h2 class="t-h2">카테고리 분류</h2><span class="badge badge--warn" title="카테고리 전체를 점포 단위로 끄는 방법은 쟁점 3 — 추천안 B(상품 리스트마다 「카테고리 사용」)로 그렸다.">쟁점 3</span></div>' +
+          var html = '<div class="inline" style="justify-content:flex-end;padding:0 20px"><span class="badge badge--warn" title="카테고리 전체를 점포 단위로 끄는 방법은 쟁점 3 — 추천안 B(상품 리스트마다 「카테고리 사용」)로 그렸다.">쟁점 3</span></div>' +
             '<div class="panel__body" style="display:flex;flex-direction:column;gap:14px">';
           /* 상품 탭과 같은 선택칸 - 표준 상품 리스트를 걸었으면 표준 카테고리가 나온다(2026-12-11 사용자 결정) */
           html += '<div class="inline" style="gap:10px;flex-wrap:wrap"><label class="subtle" style="font-size:13px" for="spz-catlist">상품 리스트</label><select class="select" id="spz-catlist" style="width:240px" data-catlist-select>' + cats.map(function (c) { return '<option value="' + esc(c.key) + '"' + (c.key === S.catKey ? " selected" : "") + ">" + esc(listText(c.key)) + "</option>"; }).join("") + "</select></div>";
@@ -1897,7 +1898,6 @@
             if (sw.matches("[data-sold]")) {
               var sp = prods(st)[+sw.dataset.sold], so = sw.dataset.soldOpt != null ? sp.opts[+sw.dataset.soldOpt] : sp;
               so.soldout = sw.getAttribute("aria-pressed") === "true";
-              if (so === sp) sameCode(st, sp.code).forEach(function (x) { x.soldout = so.soldout; });
               renderProducts(); toast(so.name + (so.soldout ? " 품절을 설정했습니다." : " 품절을 해제했습니다."));
             } else if (sw.matches("[data-cat]")) {
               var cur = catsOf(st).find(function (c) { return c.key === S.catKey; }), node = cur.tree[+sw.dataset.cat];
@@ -1920,7 +1920,7 @@
             var chv = ($("[data-bulk-ch]") || {}).value || "*";
             ids.forEach(function (k) {
               var p = prods(st)[+k];
-              if (act === "sold" || act === "unsold") sameCode(st, p.code).concat([p]).forEach(function (x) { x.soldout = act === "sold"; });
+              if (act === "sold" || act === "unsold") p.soldout = act === "sold";
               else CH.forEach(function (c) { if (chv === "*" || chv === c) p.sale[c] = act === "on"; });
             });
             var msg = { sold: "품절을 설정했습니다.", unsold: "품절을 해제했습니다.", on: (chv === "*" ? "모든 채널" : chv) + " 판매를 켰습니다.", off: (chv === "*" ? "모든 채널" : chv) + " 판매를 껐습니다." }[act];
