@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addDays, draftKey, draftOf, lockOf, PAST_MESSAGES, pastErrors, periodErrors, STANDARD_PRICE, toSaveInput, yearRows, type Draft, type DraftRow } from "./apply-model.ts";
+import { addDays, draftKey, draftOf, lockOf, PAST_MESSAGES, pastErrors, periodErrors, shouldAdopt, STANDARD_PRICE, toSaveInput, yearRows, type Draft, type DraftRow } from "./apply-model.ts";
 
 const p = (productListId: number | null, startDate: string | null, endDate: string | null): DraftRow => ({ productListId, startDate, endDate, generalPriceListId: null, promotionPriceListId: null });
 const NAMES = new Map([[1, "여름 메뉴"], [2, "기본 메뉴"]]);
@@ -95,4 +95,16 @@ test("yearRows — 지난 기본이 있던 날은 그 값으로 나눈다(PL-3)"
       ["2026-12-23", "2026-12-31", "여름 메뉴", "A"],
     ],
   );
+});
+
+test("다시 받은 일정 받아들이기 - 고친 초안은 유지하고 내 저장 · 409 · 같은 일정일 때만 바꾼다", () => {
+  const base = { base: { ...p(1, null, null), productListId: 1 }, periods: [] as { productListId: number; startDate: string | null; endDate: string | null; generalPriceListId: null; promotionPriceListId: null }[] };
+  const edited: Draft = { base: p(1, null, null), periods: [p(2, "2027-01-01", "2027-01-07")] };
+  const other = { ...base, periods: [{ ...p(2, "2027-02-01", "2027-02-07"), productListId: 2 }] };
+  const same = { ...base, periods: [{ ...p(2, "2027-01-01", "2027-01-07"), productListId: 2 }] };
+  assert.equal(shouldAdopt(edited, base, base, true), false, "같은 응답이면 바꾸지 않는다");
+  assert.equal(shouldAdopt(draftOf(base), base, other, false), true, "고친 것이 없으면 바꾼다");
+  assert.equal(shouldAdopt(edited, base, other, false), false, "다른 사람이 저장해도 고친 초안은 유지한다");
+  assert.equal(shouldAdopt(edited, base, other, true), true, "내 저장 · 409 뒤면 바꾼다");
+  assert.equal(shouldAdopt(edited, base, same, false), true, "결과 모름 뒤 실제로 저장됐으면(초안과 같은 일정) 바꾼다");
 });

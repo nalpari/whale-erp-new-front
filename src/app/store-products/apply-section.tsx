@@ -12,7 +12,7 @@ import { dayDiff, dayIndexAt, isPromotionOut, nextFreeDate, todayRows } from "./
 import { ApplyCalendar, DAY_WIDTH, DragBubble, type CalendarHandle, type DropKey, type Selected } from "./apply-calendar";
 import { ApplyFields } from "./apply-fields";
 import { periodState } from "./apply-labels";
-import { addDays, draftKey, draftOf, periodErrors, STANDARD_PRICE, toSaveInput, type Combo, type Draft, type DraftRow, lockOf, pastErrors } from "./apply-model";
+import { addDays, draftKey, draftOf, periodErrors, STANDARD_PRICE, toSaveInput, type Combo, type Draft, type DraftRow, lockOf, PAST_MESSAGES, pastErrors, shouldAdopt, unknownResult } from "./apply-model";
 import { ApplyPicker, ComboCardBody, type CardHandlers } from "./apply-picker";
 import s from "./apply.module.css";
 import { CopyDialog } from "./copy-dialog";
@@ -20,9 +20,9 @@ import type { CopyBandValue } from "./store-products-view";
 import { ScheduleHistoryButton } from "./schedule-history-dialog";
 import { YearTableDialog } from "./year-table-dialog";
 
-// 상품 리스트 일정(데모 applySection · spCal, A안) — 오늘 판매 한 줄 · 왼쪽 상품 리스트 선택 · 기본 줄 · 달력 · 오류 띠 · 버튼 줄.
-// 초안은 여기서 들고 저장하면 서버 화면을 다시 받는다(key 가 updatedAt 이라 새로 시작). 조합 카드를 달력에 놓는 일(끌기 · 키보드)도 여기서 맡는다.
-// 가맹 · 폐점은 보기만 한다(버튼 줄에 [연도별 표로 보기]만).
+// 상품 리스트 일정(데모 applySection · spCal) — 오늘 판매 한 줄 · 왼쪽 상품 리스트 선택 · 기본 줄 · 달력 · 오류 띠 · 버튼 줄.
+// 초안은 여기서 들고 저장하면 서버 화면을 다시 받는다(고친 것이 없을 때 · 내 저장 · 409 뒤에만 새 일정으로 바꾼다). 조합 카드를 달력에 놓는 일(끌기 · 키보드)도 여기서 맡는다.
+// 가맹 · 폐점은 보기만 한다(버튼 줄에 [연도별 표로 보기] · [일정 변경 이력]만).
 /** 저장된 줄이 가리키지만 지금은 고를 수 없는 리스트 · 가격의 이름(끝난 프로모션 · 매핑이 풀린 리스트) — 선택칸 · 막대에 그대로 보이게 */
 function staleNamesOf(apply: StoreApply) {
   const rows = [apply.base, ...apply.periods];
@@ -66,7 +66,7 @@ function dropTargetAt(x: number, y: number, board: Element | null): Drag["target
 const dropKeyOf = (el: HTMLElement): DropKey => (el.dataset.drop === "base" || el.dataset.drop === "new" ? el.dataset.drop : Number(el.dataset.drop));
 
 export function ApplySection({
-  apply,
+  apply: latest,
   stores,
   today,
   confirmLeave,
@@ -85,10 +85,20 @@ export function ApplySection({
   const at = useBpPath();
   const toast = useToast();
   const save = useAction(saveStoreApplyAction);
+  // 화면이 다시 읽혀도(다른 탭 저장 등) 고친 일정은 유지하고, 저장은 일정을 연 때의 updatedAt 으로 검사한다 — 다른 화면과 같다.
+  // 고친 것이 없거나 내 저장 · 409 뒤, 받은 일정이 초안과 같으면 최신으로 바꾼다(shouldAdopt)
+  const [apply, setApply] = useState(latest);
+  const [draft, setDraft] = useState<Draft>(() => draftOf(latest));
+  const [reloadNext, setReloadNext] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
+  if (shouldAdopt(draft, apply, latest, reloadNext)) {
+    setApply(latest);
+    setDraft(draftOf(latest));
+    setReloadNext(false);
+    setSelected(null);
+  }
   const readonly = !apply.canEditApply || apply.isClosed;
   const saved = draftOf(apply);
-  const [draft, setDraft] = useState<Draft>(saved);
-  const [selected, setSelected] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [held, setHeld] = useState<{ combo: Combo; card: HTMLElement } | null>(null);
   const [live, setLive] = useState("");
@@ -158,14 +168,21 @@ export function ApplySection({
   const submit = async () => {
     if (incomplete || messages.length) return toast("기간을 확인해 주세요.");
     setCancelPlanned(false);
-    const result = await save(apply.store.storeId, toSaveInput(draft, apply.updatedAt));
+    const result = await save(apply.store.storeId, toSaveInput(draft, apply.updatedAt)).catch(unknownResult("저장"));
     if (!result.ok) {
-      if (result.status === 409) return setConflict(result.message);
+      if (result.status === 409) {
+        setConflict("다른 관리자가 먼저 수정했습니다.");
+        setReloadNext(true);
+        return startRefresh(() => router.refresh());
+      }
+      if (result.status === undefined) startRefresh(() => router.refresh());
       return toast(result.message);
     }
     onDirtyChange(false);
     toast("상품 리스트 일정을 저장했습니다.");
     onCopied(null);
+    setConflict(null);
+    setReloadNext(true);
     startRefresh(() => router.refresh());
   };
 
@@ -197,6 +214,13 @@ export function ApplySection({
       // 키보드로 놓으면 놓인 자리가 화면 밖일 수 있어 그리로 옮긴다
       if (!date) calendar.current?.goTo(addDays(startDate, -7));
     } else {
+      // 종료 · 진행 중 기간은 리스트 · 가격을 바꿀 수 없다 — 놓으면 값이 바뀌고 잠금이 풀렸다
+      const lock = locks[key];
+      if (lock) {
+        toast(PAST_MESSAGES[lock]);
+        setLive(PAST_MESSAGES[lock]);
+        return;
+      }
       row = { ...draft.periods[key], ...combo };
       setPeriod(key, row);
       setSelected(key);
@@ -273,7 +297,7 @@ export function ApplySection({
     <section aria-label="상품 리스트 일정" className="flex flex-col gap-[12px]">
       <div className={`${s.root} ${drag?.moved ? s["is-dragging"] : ""} flex flex-col gap-[18px]`}>
         <div className="flex min-w-0 flex-col gap-[12px]">
-          <TodayLine draft={draft} planned={planned} describe={describe} promotionOf={promotionOf} today={today} />
+          <TodayLine draft={draft} planned={planned} describe={describe} promotionOf={promotionOf} today={today} closed={apply.isClosed} />
           <div
             data-board
             className={`${s["spd-board"]} ${readonly ? s["spd-board--ro"] : ""}`}
@@ -355,11 +379,7 @@ export function ApplySection({
         {conflict && (
           <NoticeBand
             title={conflict}
-            detail={
-              <button type="button" onClick={() => router.refresh()} className="underline">
-                새로 고침
-              </button>
-            }
+            detail="최신 일정을 불러왔으니 다시 수정해 저장해 주세요."
           />
         )}
         <div className="flex items-center gap-[6px]">
@@ -442,7 +462,21 @@ export function ApplySection({
 type Describe = (row: DraftRow) => { productListName: string; general: string; promotion: string };
 
 /** 맨 위 한 줄 — 오늘 무엇을 파는지와 다음에 언제 무엇으로 바뀌는지(데모 spd-now) */
-function TodayLine({ draft, planned, describe, promotionOf, today }: { draft: Draft; planned: StoreApply["plannedBases"][number] | undefined; describe: Describe; promotionOf: (row: Combo) => { name: string; startDate: string; endDate: string } | undefined; today: string }) {
+function TodayLine({
+  draft,
+  planned,
+  describe,
+  promotionOf,
+  today,
+  closed,
+}: {
+  draft: Draft;
+  planned: StoreApply["plannedBases"][number] | undefined;
+  describe: Describe;
+  promotionOf: (row: Combo) => { name: string; startDate: string; endDate: string } | undefined;
+  today: string;
+  closed: boolean;
+}) {
   const { current, next } = todayRows(draft, today);
   const rowOf = (key: Selected) => (key === "base" ? draft.base : draft.periods[key]);
   const row = rowOf(current);
@@ -460,7 +494,9 @@ function TodayLine({ draft, planned, describe, promotionOf, today }: { draft: Dr
       ) : (
         <span>
           오늘({today.slice(5)}) <b>{productListName}</b>
-          {current === "base" && "(기본)"} · {onSale ? `${general} + ${withParticle(onSale)}` : withParticle(general)} 판매 중
+          {current === "base" && "(기본)"} ·{" "}
+          {/* 폐점 점포는 판매하지 않아 「판매 중」을 붙이지 않는다 */}
+          {closed ? (onSale ? `${general} + ${onSale}` : general) : `${onSale ? `${general} + ${withParticle(onSale)}` : withParticle(general)} 판매 중`}
         </span>
       )}
       <span className={s["spd-now__sep"]} />

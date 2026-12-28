@@ -12,6 +12,7 @@ import { saveStoreProductSettingsAction } from "./actions";
 import { ChannelChips } from "./channel-chips";
 import { GuardedLink } from "./guarded-link";
 import { countRows, emptyText, filterRows, reasonLink, type RowFilter } from "./product-rows-model";
+import { unknownResult } from "./apply-model";
 
 const FILTERS: { key: RowFilter; label: string }[] = [
   { key: "all", label: "전체" },
@@ -73,11 +74,16 @@ export function ProductsTab({
 
   const submit = async (items: StoreProductSettingInput[], done: string) => {
     setSaving(true);
-    const result = await save(storeId, { productListId: rows.productListId, items });
+    const result = await save(storeId, { productListId: rows.productListId, items }).catch(unknownResult("저장"));
     setSaving(false);
-    if (!result.ok) return toast(result.message);
+    if (!result.ok) {
+      if (result.status === undefined) startRefresh(() => router.refresh());
+      toast(result.message);
+      return false;
+    }
     toast(done);
     startRefresh(() => router.refresh());
+    return true;
   };
   const channelText = (code: string) => (code === ALL_CHANNELS ? "모든 채널" : labelOf(services, code));
   const bulk = (act: "sold" | "unsold" | "on" | "off") => {
@@ -86,7 +92,8 @@ export function ProductsTab({
       act === "sold" || act === "unsold" ? { productId, isSoldOut: act === "sold" } : { productId, services: channels.map((serviceCode) => ({ serviceCode, isOnSale: act === "on" })) },
     );
     const what = { sold: "품절을 설정했습니다.", unsold: "품절을 해제했습니다.", on: `${channelText(bulkChannel)} 판매를 켰습니다.`, off: `${channelText(bulkChannel)} 판매를 껐습니다.` }[act];
-    void submit(items, `${items.length}개 상품의 ${what}`).then(() => setPicked([]));
+    // 실패하면 선택을 유지해 다시 시도할 수 있게 한다
+    void submit(items, `${items.length}개 상품의 ${what}`).then((ok) => ok && setPicked([]));
   };
 
   if (rows.items.length === 0)

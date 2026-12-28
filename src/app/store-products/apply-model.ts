@@ -132,3 +132,24 @@ export function pastErrors(periods: DraftRow[], saved: DraftRow[], today: string
   });
   return { bad, messages: [...messages] };
 }
+
+/**
+ * 서버 액션 호출 자체가 거절됐을 때(응답을 못 받음 — 끊김 · 배포 어긋남). 처리됐을 수도 있어 화면을 새로 받고 확인을 권한다(bp-admins unknownResult 와 같다).
+ * status 가 없으면 이 실패다
+ */
+export const unknownResult =
+  (what: string) =>
+  (error: unknown): { ok: false; status: undefined; message: string } => {
+    console.error(`점포 상품 관리 ${what} 호출 실패`, error);
+    return { ok: false, status: undefined, message: `${what} 결과를 확인하지 못했습니다. 화면을 새로 받았으니 처리됐는지 확인한 뒤 다시 시도해 주세요.` };
+  };
+
+/**
+ * 다시 받은 일정(latest)으로 초안을 바꿀지 — 다른 화면처럼 화면이 다시 읽혀도 고친 일정은 유지한다.
+ * 바꾸는 경우: 내 저장 · 409 뒤(reloadNext), 고친 것이 없을 때, 받은 일정이 지금 초안과 같을 때(결과 모름 뒤 실제로 저장된 경우)
+ */
+export function shouldAdopt(draft: Draft, base: { base: SavedRow; periods: SavedRow[] }, latest: { base: SavedRow; periods: SavedRow[] }, reloadNext: boolean): boolean {
+  if (latest === base) return false;
+  const key = draftKey(draft);
+  return reloadNext || key === draftKey(draftOf(base)) || key === draftKey(draftOf(latest));
+}

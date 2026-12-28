@@ -17,7 +17,7 @@ import { WideDialog } from "@/components/site/wide-dialog";
 import type { StoreApply, StoreProductStore } from "@/lib/store-products";
 import { copyStoreApplyAction } from "./actions";
 import type { DraftRow } from "./apply-model";
-import { draftOf } from "./apply-model";
+import { draftOf, unknownResult } from "./apply-model";
 import { copyBandText } from "./copy-model";
 import { APPLY_FROM_OPTIONS, CopyGuide, type ApplyFrom } from "./copy-guide";
 import type { CopyBandValue } from "./store-products-view";
@@ -75,9 +75,14 @@ export function CopyDialog({
       includeSales,
       applyFrom,
       updatedAt: apply.updatedAt,
-    });
+    }).catch(unknownResult("복사"));
     setBusy(false);
-    if (!result.ok) return setFailure(result.message);
+    if (!result.ok) {
+      setFailure(result.message);
+      // 409(그사이 일정 변경) · 결과 모름은 화면을 새로 받는다 — 옛 updatedAt 으로 다시 눌러 409 가 되풀이되지 않게
+      if (result.status === 409 || result.status === undefined) router.refresh();
+      return;
+    }
     const band = copyBandText(result.results);
     onClose();
     if (band.lines.length) onCopied(band);

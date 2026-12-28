@@ -6,6 +6,7 @@ import { Blocked, NoticeBand, Tag, Toggle, useAction, useToast } from "@/compone
 import type { StoreCategories } from "@/lib/store-products";
 import { saveStoreCategoriesAction } from "./actions";
 import { ListPick } from "./products-tab";
+import { unknownResult } from "./apply-model";
 
 // 카테고리 분류 탭(데모 catsPanel) — 고른 상품 리스트의 분류와 이 점포의 사용 여부. 바꾸면 바로 저장하고 다시 받는다(가맹도 된다, 폐점은 막힘).
 export function CategoriesTab({
@@ -33,11 +34,16 @@ export function CategoriesTab({
 
   const submit = async (input: { isCategoryUsed?: boolean; categories?: { categoryId: number; isUsed: boolean }[] }, done: string) => {
     setSaving(true);
-    const result = await save(storeId, { productListId, ...input });
+    const result = await save(storeId, { productListId, ...input }).catch(unknownResult("저장"));
     setSaving(false);
-    if (!result.ok) return toast(result.message);
+    if (!result.ok) {
+      if (result.status === undefined) startRefresh(() => router.refresh());
+      toast(result.message);
+      return false;
+    }
     toast(done);
     startRefresh(() => router.refresh());
+    return true;
   };
 
   if (items.length === 0)

@@ -11,7 +11,7 @@ import { useBpPath } from "../products/product-parts";
 import { ApplySection } from "./apply-section";
 import { CategoriesTab } from "./categories-tab";
 import { CopyBand } from "./copy-band";
-import { ProductsTab } from "./products-tab";
+import { ListPick, ProductsTab } from "./products-tab";
 import { StorePick } from "./store-pick";
 import { storeProductsHref, type StoreProductsQuery } from "./store-products-query";
 import { StoreProductsFrame } from "./store-products-frame";
@@ -38,7 +38,7 @@ export function StoreProductsView({
   query: StoreProductsQuery & { list: number };
   stores: StoreProductStore[];
   apply: StoreApply;
-  lists: { productListId: number; label: string }[];
+  lists: { productListId: number; label: string; deleted: boolean }[];
   rows: StoreProductRows | null;
   categories: StoreCategories | null;
   services: EnumValue[];
@@ -81,7 +81,7 @@ export function StoreProductsView({
               ),
               href: at(storeProductsHref({ ...query, tab: "schedule" })),
             },
-            { key: "products", label: "상품", href: at(storeProductsHref({ ...query, tab: "products" })), count: rows?.items.length },
+            { key: "products", label: "상품", href: at(storeProductsHref({ ...query, tab: "products" })) },
             { key: "categories", label: "카테고리 분류", href: at(storeProductsHref({ ...query, tab: "categories" })) },
           ]}
         />
@@ -104,6 +104,12 @@ export function StoreProductsView({
             onPickList={(list) => go({ ...query, list, date: null })}
             onPickDate={(date) => go({ ...query, date })}
           />
+        )}
+        {query.tab !== "schedule" && lists.find((l) => l.productListId === query.list)?.deleted && (
+          <div className="flex flex-col gap-[12px]">
+            <ListPick lists={lists} value={query.list} onPick={(list) => go({ ...query, list, date: null })} />
+            <NoticeBand tone="info" title={`삭제된 상품 리스트라 ${query.tab === "products" ? "상품을" : "카테고리 분류를"} 조회할 수 없습니다.`} />
+          </div>
         )}
         {categories && <CategoriesTab storeId={storeId} canWrite={canWrite} lists={lists} categories={categories} onPickList={(list) => go({ ...query, list, date: null })} />}
       </div>

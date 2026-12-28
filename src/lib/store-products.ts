@@ -1,5 +1,5 @@
 // 점포 상품 관리 데이터 접근(/store-products). 근거 okf/master.md 「노출 · 점포 운영」 · 정책서 PL-38 ~ 43. 탭 BP 는 다른 기초정보 화면과 같다(플랫폼 계정은 X-Bp-Code-Id).
-// 점포 적용 저장 · 복사는 점포의 updatedAt 을 보내고(처음이면 null) 새 값을 돌려받는다. 품절 · 판매 채널 · 분류 사용은 버전 없이 바로 바뀐다.
+// 점포 적용 저장 · 복사는 점포의 updatedAt 을 보내고(처음이면 null) 저장은 새 값을 돌려받는다(복사는 점포별 결과만). 품절 · 판매 채널 · 분류 사용은 버전 없이 바로 바뀐다.
 import type { components } from "./api-types.generated";
 import { authHeaders, request, send } from "./api";
 
