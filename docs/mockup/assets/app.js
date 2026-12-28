@@ -306,7 +306,8 @@
           { text: "부가서비스 정산" }
         ]},
         /* 부가서비스관리는 3팀 명세(R-ADSRVC 부가서비스 › F-ADSINF 정보 관리)와 정책 PL-ADSPOL 로 만들었다(2026-12-28).
-           상세 · 등록 · 수정은 메뉴로 나누지 않는다 — 그 화면들은 부모 줄을 켠다. 구독한 BP · 점포 목록은 상세 안에 있다. */
+           상세 · 등록 · 수정은 실제 메뉴(MN)가 아니라 「부가 서비스 정보 관리」 안의 화면이다. 라우트를 보이려고 하위 줄(sub)로 적었다.
+           구독한 BP · 점포 목록은 상세 안에 있다. */
         { key: "addons", text: "부가서비스관리", team: "3팀", toggle: 1, items: [
           { text: "영역 개요", href: "addons/overview.html", mock: 1 },
           { key: "addons-info", text: "부가 서비스 정보 관리", phase: "2", href: "addons/index.html", sub: [

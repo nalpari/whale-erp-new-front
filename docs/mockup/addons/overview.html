@@ -126,7 +126,7 @@
                 <li><span class="pol__t">유형(기능형 · 수량형)은 등록 뒤 바꿀 수 없다. 구분은 넓히기는 언제든 되고, 좁히기는 제외되는 쪽에 이용중인 구독이 없을 때만 된다.</span><span class="pol__ref">ADS-20</span></li>
                 <li><span class="pol__t">제공기간은 1 · 6 · 12개월 가운데 BP · 점포가 구독할 때 선택할 수 있는 것을 <b>하나 이상</b> 정한다. 요금은 기간마다 정하고, 2차는 모두 0원(무료)이다.</span><span class="pol__ref">ADS-11 · ADS-02</span></li>
                 <li><span class="pol__t">기능형은 웨일ERP의 <b>1단계 메뉴 하나</b>를 연결하고 하위 메뉴도 함께 따른다. 한 메뉴는 한 서비스에만 연결한다. 운영중으로 바꾸려면 그 메뉴가 사용 상태여야 한다.</span><span class="pol__ref">ADS-04</span></li>
-                <li><span class="pol__t">연결 메뉴는 <b>오픈예정일 때만</b> 바꾼다. 운영중 · 운영중단 서비스는 구독한 곳이 그 메뉴를 쓰고 있다(2026-12-28 최창규 제안).</span><span class="pol__ref">S-ADSEDT</span></li>
+                <li><span class="pol__t">연결 메뉴는 <b>오픈예정일 때만</b> 바꾼다. 운영중 · 운영중단 서비스는 구독한 곳이 그 메뉴를 쓰고 있다(2026-12-28 최창규 제안).</span><span class="pol__ref">ADS-11 · S-ADSEDT</span></li>
                 <li><span class="pol__t">요금 · 제공기간 · 한 번에 늘리는 양을 바꾸면 <b>적용 시작일</b>부터 쓰고, 이미 결제한 금액과 수량은 변경되지 않는다. 2차 적용 시작일은 저장한 날이다.</span><span class="pol__ref">ADS-23</span></li>
                 <li><span class="pol__t">서비스는 삭제하지 않고, 운영을 멈출 때는 운영중단으로 바꾼다. 바꾼 항목은 변경이력에 기록되고, 이력은 수정 · 삭제할 수 없다.</span><span class="pol__ref">ADS-09 · ADS-14</span></li>
                 </ul>
@@ -144,12 +144,12 @@
             <div class="gap is-open">
               <div class="gap__head"><span class="gap__no">ADDONS-1</span><b>재무관리 서비스를 처음 넣을 때 운영상태</b><span class="gap__open">담당 제안 A (2026-12-28) · 리뷰 대기</span><span class="gap__ref">ADS-13 ↔ ADS-04 · 1팀-6</span></div>
               <p class="gap__note">
-                처음 등록할 서비스 목록(ADS-13)은 재무관리를 <b>운영중</b>으로 넣는다. 그런데 연결할 메뉴 재무관리(MN000030 ~ 033)는 지금 <b>사용 안 함</b>이고, 켜는 일은 1팀 답을 기다리고 있다(1팀-6).
+                처음 등록할 서비스 목록(ADS-13, 명세 보관소 게시본)은 재무관리를 <b>운영중</b>으로 넣는다. 그런데 연결할 메뉴 재무관리(MN000030 ~ 033)는 지금 <b>사용 안 함</b>이고, 켜는 일은 1팀 답을 기다리고 있다(1팀-6).
                 그대로 넣으면 BP · 점포가 재무관리를 구독해도 메뉴가 보이지 않는다. 화면에서 바꿀 때는 메뉴가 사용 상태여야 운영중이 되지만(ADS-04), 초기 데이터는 이 확인을 거치지 않는다.
               </p>
               <div class="gap__opts">
-                <div class="gap__opt" data-side="a"><div class="gap__label">A · 오픈예정으로 넣는다 (2026-12-28 최창규 제안)</div><p>1팀이 메뉴를 켠 뒤 플랫폼 관리자가 수정 화면에서 운영중으로 바꾼다. ADS-04 확인을 그대로 거친다. ADS-13의 재무관리 줄을 고친다.</p></div>
-                <div class="gap__opt" data-side="b"><div class="gap__label">B · 운영중으로 넣는다</div><p>ADS-13 그대로. 1팀이 메뉴를 켠 뒤에 초기 데이터를 넣도록 배포 순서를 맞춘다.</p></div>
+                <div class="gap__opt" data-side="a"><div class="gap__label">A · 오픈예정으로 넣는다 (2026-12-28 최창규 제안)</div><p>1팀이 메뉴를 켠 뒤 플랫폼 관리자가 수정 화면에서 운영중으로 바꾼다. ADS-04 확인을 그대로 거친다. ADS-13의 재무관리 줄을 고치는 변경 제안을 명세 보관소에 올렸다(2026-12-28, 승인 대기).</p></div>
+                <div class="gap__opt" data-side="b"><div class="gap__label">B · 운영중으로 넣는다</div><p>ADS-13 게시본대로 운영중으로 넣고, 1팀이 메뉴를 켠 뒤에 초기 데이터를 넣도록 배포 순서를 맞춘다.</p></div>
               </div>
             </div>
 
@@ -181,11 +181,11 @@
               <div class="gap__head"><span class="gap__no">ADDONS-4</span><b>오픈예정 서비스의 구분 · 제공기간이 비어 있어도 저장할지</b><span class="gap__open">미정 · 추천 A</span><span class="gap__ref">ADS-13 · S-ADSREG · S-ADSEDT</span></div>
               <p class="gap__note">
                 등록 화면은 구분 · 제공기간을 필수로 받는다(S-ADSREG). 그런데 처음 넣을 오픈예정 9개는 구분을 여는 차수에 정해서(ADS-13) 비어 있다.
-                필수 규칙을 수정 화면에도 그대로 쓰면, 설명만 수정할 때도 구분을 먼저 선택해야 저장된다.
+                필수 규칙을 수정 화면에도 그대로 쓰면, 설명만 수정할 때도 구분을 먼저 선택해야 저장된다. 구독 관리는 구분으로 화면을 나누는데(ADS-12), 구분이 빈 서비스는 들어갈 화면도 정해져 있지 않다.
               </p>
               <div class="gap__opts">
-                <div class="gap__opt" data-side="a"><div class="gap__label">A · 오픈예정인 동안은 비워도 저장된다</div><p>운영중으로 바꿀 때 구분 · 제공기간을 입력해야 한다. 등록 화면은 지금처럼 입력받는다. 목업 수정 화면은 이 안으로 그렸다.</p></div>
-                <div class="gap__opt" data-side="b"><div class="gap__label">B · 늘 필수다</div><p>오픈예정 9개의 구분 · 제공기간을 지금 정해 초기 데이터에 넣는다. ADS-13을 수정한다.</p></div>
+                <div class="gap__opt" data-side="a"><div class="gap__label">A · 오픈예정인 동안은 비워도 저장된다</div><p>운영중으로 바꿀 때 구분 · 제공기간을 입력해야 한다. 등록 화면은 지금처럼 입력받는다. 구분이 빈 오픈예정은 구독할 수 없으니 구독 관리의 BP · 점포 화면 모두에 보인다(ADS-12에 한 줄 추가). 목업 수정 화면은 이 안으로 그렸다.</p></div>
+                <div class="gap__opt" data-side="b"><div class="gap__label">B · 늘 필수다</div><p>오픈예정 9개의 구분 · 제공기간을 지금 정해 초기 데이터에 넣는다. ADS-13을 수정하고, 구독 관리에서는 ADS-12대로 구분에 맞는 화면에만 보인다.</p></div>
               </div>
             </div>
           </section>
