@@ -305,8 +305,16 @@
           { text: "부가서비스 주문 내역" },
           { text: "부가서비스 정산" }
         ]},
-        { key: "addons", text: "부가서비스관리", phase: "2", items: [
-          { text: "부가 서비스 정보 관리" }
+        /* 부가서비스관리는 3팀 명세(R-ADSRVC 부가서비스 › F-ADSINF 정보 관리)와 정책 PL-ADSPOL 로 만들었다(2026-12-28).
+           상세 · 등록 · 수정은 메뉴로 나누지 않는다 — 그 화면들은 부모 줄을 켠다. 구독한 BP · 점포 목록은 상세 안에 있다. */
+        { key: "addons", text: "부가서비스관리", team: "3팀", toggle: 1, items: [
+          { text: "영역 개요", href: "addons/overview.html", mock: 1 },
+          { key: "addons-info", text: "부가 서비스 정보 관리", phase: "2", href: "addons/index.html", sub: [
+            { text: "부가서비스 목록", href: "addons/index.html", route: "/addon-services" },
+            { text: "부가서비스 상세", href: "addons/detail.html", route: "/addon-services/[id]" },
+            { text: "부가서비스 등록", href: "addons/new.html", route: "/addon-services/new" },
+            { text: "부가서비스 수정", href: "addons/edit.html", route: "/addon-services/[id]/edit" }
+          ]}
         ]},
         { key: "promo", text: "프로모션관리", phase: "2", items: [
           { text: "쿠폰 관리" },
