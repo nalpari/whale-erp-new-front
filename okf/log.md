@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-28
+
+* **Update**: [Whale ERP front](/whale-erp-front.md) — 점포 상품 관리 화면(`src/app/store-products/`) 줄을 더했다. 「기본 · 기간」 한글을 api enum `ProductListRole` 로 받고, 남은 「둔」 문구를 「설정한」으로 맞췄다
+
 ## 2026-12-24
 
 * **Update**: [기초정보관리](/master.md) — 점포 상품 관리: api 구현대로 일정 변경 이력의 「수정」 짝짓기(같은 시작일 기본 · 같은 리스트 기간, 리스트를 바꾸면 삭제 · 등록)와 표준 기본 줄 변경자 「-」를 적었다. 화면 이력 팝업에 구분 · 일정 열을 넣고 적용 시작 열을 뺐다

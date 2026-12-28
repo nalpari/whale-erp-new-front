@@ -64,7 +64,7 @@ export async function copyStoreApply(storeId: number, input: CopyStoreApplyInput
   return send(`/store-products/${storeId}/copy`, "POST", input);
 }
 
-/** GET /store-products/:storeId/schedule-histories — 일정 변경 이력(바뀌기 전 줄, 바뀐 시각 최근순). productLists 는 거르기와 관계없이 그 점포 이력 전체의 리스트 */
+/** GET /store-products/:storeId/schedule-histories — 일정 변경 이력(등록 · 수정 · 삭제한 뒤의 줄, 바뀐 시각 최근순). productLists 는 거르기와 관계없이 그 점포 이력 전체의 리스트 */
 export async function getStoreScheduleHistories(storeId: number, productListId: number | null, page: number, pageSize: number): Promise<StoreScheduleHistories> {
   const q = new URLSearchParams({ page: String(page), pageSize: String(pageSize), ...(productListId !== null && { productListId: String(productListId) }) });
   return request(`/store-products/${storeId}/schedule-histories?${q}`, { headers: await authHeaders() });

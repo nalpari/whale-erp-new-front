@@ -519,7 +519,7 @@ const catsPanel = (st) => {
         const kids = t.kids
           .map(
             (k) =>
-              `<tr data-kid-of="${ti}" class="h-[46px] border-b border-erp-thead-line${t.use ? "" : " bg-erp-thead-bg"}"><td class="px-[16px] text-left"><span class="flex items-center gap-[6px] pl-[20px]"><span class="text-erp-label">└</span>${k.name}${k.hq ? tag("본사 미사용") : ""}</span></td><td class="text-center">${k.n}개</td><td class="text-center">${sw(sr(`${k.name} 이 점포에서 사용`), k.use, "data-catkid", k.hq, k.hq ? "본사에서 미사용으로 둔 분류입니다." : "")}</td></tr>`,
+              `<tr data-kid-of="${ti}" class="h-[46px] border-b border-erp-thead-line${t.use ? "" : " bg-erp-thead-bg"}"><td class="px-[16px] text-left"><span class="flex items-center gap-[6px] pl-[20px]"><span class="text-erp-label">└</span>${k.name}${k.hq ? tag("본사 미사용") : ""}</span></td><td class="text-center">${k.n}개</td><td class="text-center">${sw(sr(`${k.name} 이 점포에서 사용`), k.use, "data-catkid", k.hq, k.hq ? "본사에서 미사용으로 설정한 분류입니다." : "")}</td></tr>`,
           )
           .join("");
         return parent + kids;

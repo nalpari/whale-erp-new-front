@@ -36,6 +36,7 @@ export function ProductsTab({
   services,
   reasons,
   promotionStatuses,
+  listRoles,
   onPickList,
   onPickDate,
 }: {
@@ -48,6 +49,7 @@ export function ProductsTab({
   services: EnumValue[];
   reasons: EnumValue[];
   promotionStatuses: EnumValue[];
+  listRoles: EnumValue[];
   onPickList: (productListId: number) => void;
   onPickDate: (date: string) => void;
 }) {
@@ -185,7 +187,7 @@ export function ProductsTab({
   return (
     <div className="flex flex-col gap-[12px]">
       <ListPick lists={lists} value={rows.productListId} onPick={onPickList}>
-        <PriceDate rows={rows} onPick={onPickDate} />
+        <PriceDate rows={rows} listRoles={listRoles} onPick={onPickDate} />
       </ListPick>
       <div className="flex items-center gap-[10px]">
         <div className="w-[260px]">
@@ -355,9 +357,9 @@ export function ListPick({ lists, value, onPick, children }: { lists: { productL
 }
 
 // 가격 기준일(PL-40) — 같은 상품 리스트를 기간마다 다른 가격으로 걸 수 있어, 두 가격 열은 이 날짜에 걸린 줄의 값이다.
-function PriceDate({ rows, onPick }: { rows: StoreProductRows; onPick: (date: string) => void }) {
+function PriceDate({ rows, listRoles, onPick }: { rows: StoreProductRows; listRoles: EnumValue[]; onPick: (date: string) => void }) {
   const schedule = rows.priceSchedule;
-  const tag = !schedule ? "적용 기간 아님" : schedule.listRole === "DEFAULT" ? "기본" : `기간 ${shortDate(schedule.startDate)} ~ ${shortDate(schedule.endDate)}`;
+  const tag = !schedule ? "적용 기간 아님" : schedule.listRole === "DEFAULT" ? labelOf(listRoles, "DEFAULT") : `${labelOf(listRoles, "PERIOD")} ${shortDate(schedule.startDate)} ~ ${shortDate(schedule.endDate)}`;
   return (
     <>
       <span className="ml-[8px] text-[14px] font-medium whitespace-nowrap text-erp-label">가격 기준일</span>

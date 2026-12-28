@@ -95,7 +95,7 @@ export function CategoriesTab({
                   </td>
                   <td className="text-center">{c.productCount === null ? <span className="text-erp-muted">-</span> : `${c.productCount}개`}</td>
                   <td className="text-center">
-                    <Blocked floating reason={c.isHqActive ? undefined : "본사에서 미사용으로 둔 분류입니다."}>
+                    <Blocked floating reason={c.isHqActive ? undefined : "본사에서 미사용으로 설정한 분류입니다."}>
                       <Toggle
                         label={<span className="sr-only">{c.name} 이 점포에서 사용</span>}
                         checked={c.isUsed}

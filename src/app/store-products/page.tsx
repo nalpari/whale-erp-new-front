@@ -38,12 +38,13 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const list = picked.productListId;
   // 주소의 리스트가 더는 걸려 있지 않아 처음 리스트로 바뀌면 기준일도 새로 맞춘다. 오늘 판매 중인 리스트의 기준일은 오늘이다(PL-6)
   const date = (query.list === null || list === query.list ? query.date : null) ?? (picked.selling ? today : null);
-  const [rows, categories, services, reasons, promotionStatuses] = await Promise.all([
+  const [rows, categories, services, reasons, promotionStatuses, listRoles] = await Promise.all([
     query.tab === "products" ? getStoreProductRows(query.store, list, date) : null,
     query.tab === "categories" ? getStoreCategories(query.store, list) : null,
     getEnum("SalesService"),
     getEnum("StoreProductHiddenReason"),
     getEnum("PromotionStatus"),
+    getEnum("ProductListRole"),
   ]);
   return (
     <StoreProductsView
@@ -57,6 +58,7 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
       services={services}
       reasons={reasons}
       promotionStatuses={promotionStatuses}
+      listRoles={listRoles}
       today={today}
     />
   );

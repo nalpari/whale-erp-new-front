@@ -69,7 +69,7 @@
 /* 놓을 자리 - 끄는 동안 놓을 수 있는 칸만 밝히고 못 놓는 칸은 흐리게 */
 .drop { transition: opacity 0.15s var(--e-ease), background-color 0.15s var(--e-ease), border-color 0.15s var(--e-ease), box-shadow 0.15s var(--e-ease); }
 .drop.is-ok { box-shadow: inset 0 0 0 2px rgba(107, 121, 136, 0.55); }
-.drop.is-over.is-ok { box-shadow: inset 0 0 0 2px var(--e-brand) !important; background-color: #f5f8ff !important; }
+.drop.is-over.is-ok { box-shadow: inset 0 0 0 2px var(--e-brand) !important; background-color: var(--color-erp-point-subtle) !important; }
 .drop:focus-visible { outline: 2px solid var(--e-brand); outline-offset: 2px; }
 
 /* 조합 영역 */
@@ -101,10 +101,10 @@
 .ga__labels { border-right: 1px solid var(--e-line); background: #fff; }
 .ga__labels > div { display: flex; flex-direction: column; justify-content: center; padding: 0 10px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--e-line); }
 .ga__labels > div small { font-size: 11px; font-weight: 400; color: var(--e-label); line-height: 1.4; }
-.ga__labels > div:first-child { background: var(--e-thead); font-weight: 400; color: #858b94; font-size: 12px; }
+.ga__labels > div:first-child { background: var(--e-thead); font-weight: 400; color: var(--color-erp-thead-text); font-size: 12px; }
 /* 전체 흐름 띠(미니맵) - 1년을 한 줄에. 막대 색은 아래 카드와 같은 상태 바탕 · 테두리(진행 중 연한 파랑 · 예정 연한 노랑 · 종료 회색 · 겹침 빨강, 2026-12-15 사용자 지정), 회청 상자는 아래 달력이 보이는 구간 */
 .gm { display: grid; grid-template-columns: 92px minmax(0, 1fr); border-bottom: 1px solid var(--e-panel); }
-.gm__lbl { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 0 10px; font-size: 13px; color: #858b94; background: var(--e-thead); border-right: 1px solid var(--e-line); }
+.gm__lbl { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 0 10px; font-size: 13px; color: var(--color-erp-thead-text); background: var(--e-thead); border-right: 1px solid var(--e-line); }
 .gm__track { padding: 24px 14px 10px; cursor: pointer; outline: 0; user-select: none; touch-action: none; min-width: 0; }
 .gm__in { position: relative; }
 .gm__mons { position: absolute; left: 0; right: 0; top: -21px; height: 16px; }
@@ -131,7 +131,7 @@
 .ga__canvas { position: relative; }
 .ga__head { position: relative; height: 52px; background: var(--e-thead); border-bottom: 1px solid var(--e-line); }
 .ga__month { position: absolute; top: 0; height: 26px; padding-left: 6px; font-size: 13px; font-weight: 600; color: var(--e-ink); line-height: 26px; border-left: 1px solid var(--e-strong); white-space: nowrap; }
-.ga__wk { position: absolute; top: 26px; height: 26px; padding-left: 3px; font-size: 12px; color: #858b94; line-height: 26px; border-left: 1px solid var(--e-line); }
+.ga__wk { position: absolute; top: 26px; height: 26px; padding-left: 3px; font-size: 12px; color: var(--color-erp-thead-text); line-height: 26px; border-left: 1px solid var(--e-line); }
 .ga__grid { position: absolute; top: 52px; bottom: 0; width: 1px; background: var(--e-line); pointer-events: none; }
 .ga__grid--m { background: var(--e-strong); }
 .ga__lane { position: relative; border-bottom: 1px solid var(--e-line); }
@@ -145,7 +145,7 @@
 .ga__seg--off { background: repeating-linear-gradient(135deg, #fff 0 5px, var(--e-thead) 5px 10px); border: 1px dashed #d9dee6; color: #b5bcc6; }
 .ga__seg > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; position: sticky; left: 14px; }
 /* 프로모션 날 띠 - 막대 바닥에서 4px 띄운 둥근 파란 막대(프로모션 칸과 같은 파랑) */
-.ga__promo { position: absolute; bottom: 4px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #7ea6f2, #5e8ce9); box-shadow: 0 0 0 2px #fff; pointer-events: none; }
+.ga__promo { position: absolute; bottom: 4px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #7ea6f2, var(--e-on)); box-shadow: 0 0 0 2px #fff; pointer-events: none; }
 .ga__seg .ga__promo { box-shadow: none; }
 .ga__lane--per { min-height: 72px; }
 .gb__date { font-size: 13px; color: var(--e-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; z-index: 1; }
@@ -184,8 +184,8 @@
 .gb__tag > em { flex: none; font-style: normal; font-size: 13px; color: var(--e-label); }
 /* 프로모션 칸은 파랑 - 아래 프로모션 날 띠와 같은 색이라 어느 날에 걸렸는지 이어 보인다 */
 .gb__tag--promo { border-color: rgba(94, 140, 233, 0.5); background: #f4f9ff; color: var(--e-link); }
-.gb__tag--promo > b { color: #5e8ce9; font-weight: 600; }
-.gb__tag--promo > em { color: #5e8ce9; }
+.gb__tag--promo > b { color: var(--e-on); font-weight: 600; }
+.gb__tag--promo > em { color: var(--e-on); }
 .gb.is-end .gb__tag { background: #fff; color: var(--e-empty); border-color: var(--e-line); }
 .gb__tag--warn { border: 1px solid rgba(239, 99, 99, 0.5); background: var(--e-off-bg); color: var(--e-off); }
 .gb__tag--warn > b, .gb__tag--warn > em { color: var(--e-off); }
@@ -221,7 +221,7 @@
 .ga__lg--now { background: var(--e-on-bg); border: 1px solid rgba(94, 140, 233, 0.55); }
 .ga__lg--soon { background: #fff6e5; border: 1px solid rgba(149, 96, 19, 0.3); }
 .ga__lg--end { background: var(--e-thead); border: 1px solid var(--e-line); }
-.ga__lg--promo { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #7ea6f2, #5e8ce9); vertical-align: 1px; }
+.ga__lg--promo { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #7ea6f2, var(--e-on)); vertical-align: 1px; }
 .ga__lg--bad { background: repeating-linear-gradient(135deg, rgba(239, 99, 99, 0.35) 0 3px, #fff 3px 6px); border: 1px solid var(--e-off); }
 .spd-ed .spd-fld--list .spd-ctl { width: 160px; }
 .spd-ed .spd-fld--normal .spd-ctl { width: 140px; }

@@ -765,7 +765,7 @@ export function spCal(o) {
       (o.dirty && o.dirty() ? '<span class="spy__dirty"><i aria-hidden="true">!</i>저장하지 않은 변경이 포함되어 있습니다.</span>' : "") + "</div>" +
       '<div class="spy__wrap"><table class="spy__t"><colgroup><col style="width:56px"><col style="width:72px"><col style="width:190px"><col style="width:76px"><col><col style="width:130px"><col style="width:180px"><col style="width:96px"></colgroup>' +
       "<thead><tr><th>순번</th><th>구분</th><th>기간</th><th>일수</th><th>상품 리스트</th><th>일반 가격</th><th>프로모션</th><th>상태</th></tr></thead><tbody>" +
-      (empty ? '<tr><td colspan="8" class="spy__empty">이 해에 걸어 둔 상품 리스트가 없습니다.</td></tr>' : Y.rows.map(yearRow).join("")) + "</tbody></table></div>" +
+      (empty ? '<tr><td colspan="8" class="spy__empty">이 해에 설정된 상품 리스트가 없습니다.</td></tr>' : Y.rows.map(yearRow).join("")) + "</tbody></table></div>" +
       '<p class="spy__help">줄을 누르면 창을 닫고 달력의 그 날짜로 갑니다. 기간이 겹친 날은 두 기간 줄에 모두 들어갑니다. 해를 넘는 기간은 이 해 안의 날짜만 보이고 아래에 원래 기간을 적습니다.</p>' +
       '<div class="spy__foot"><button type="button" class="spy__btn" data-y-close>닫기</button></div></div>';
   }

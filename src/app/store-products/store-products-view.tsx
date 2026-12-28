@@ -32,6 +32,7 @@ export function StoreProductsView({
   services,
   reasons,
   promotionStatuses,
+  listRoles,
   today,
 }: {
   query: StoreProductsQuery & { list: number };
@@ -43,6 +44,7 @@ export function StoreProductsView({
   services: EnumValue[];
   reasons: EnumValue[];
   promotionStatuses: EnumValue[];
+  listRoles: EnumValue[];
   today: string;
 }) {
   const router = useRouter();
@@ -98,6 +100,7 @@ export function StoreProductsView({
             services={services}
             reasons={reasons}
             promotionStatuses={promotionStatuses}
+            listRoles={listRoles}
             onPickList={(list) => go({ ...query, list, date: null })}
             onPickDate={(date) => go({ ...query, date })}
           />

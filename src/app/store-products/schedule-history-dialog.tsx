@@ -16,11 +16,11 @@ import { STANDARD_PRICE } from "./apply-model";
 const named = (name: string | null, deleted: boolean) => (name === null ? null : deleted ? `${name}(삭제)` : name);
 const nil = <span className="text-erp-muted">-</span>;
 
-const columnsOf = (changeTypes: EnumValue[]): Column<ScheduleHistory>[] => [
+const columnsOf = (changeTypes: EnumValue[], listRoles: EnumValue[]): Column<ScheduleHistory>[] => [
   { header: "변경일시", width: "w-[140px]", cell: (h) => formatDateTime(h.changedAt) },
   { header: "변경자", width: "w-[80px]", cell: (h) => h.changedByName ?? nil },
   { header: "구분", width: "w-[60px]", cell: (h) => labelOf(changeTypes, h.changeType) },
-  { header: "일정", width: "w-[60px]", cell: (h) => (h.listRole === "DEFAULT" ? "기본" : "기간") },
+  { header: "일정", width: "w-[60px]", cell: (h) => labelOf(listRoles, h.listRole) },
   { header: "상품 리스트", align: "left", cell: (h) => named(h.productListName, h.isProductListDeleted) },
   { header: "기간", width: "w-[210px]", cell: (h) => (h.startDate || h.endDate ? `${h.startDate ?? ""} ~ ${h.endDate ?? ""}` : nil) },
   { header: "일반 가격", width: "w-[120px]", cell: (h) => named(h.generalPriceListName, h.isGeneralPriceListDeleted) ?? STANDARD_PRICE },
@@ -34,7 +34,7 @@ export function ScheduleHistoryButton({ storeId }: { storeId: number }) {
   const [list, setList] = useState(ALL);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<HistoryPageSize>(FIRST_HISTORY_PAGE_SIZE);
-  const [data, setData] = useState<(StoreScheduleHistories & { changeTypes: EnumValue[] }) | null>(null);
+  const [data, setData] = useState<(StoreScheduleHistories & { changeTypes: EnumValue[]; listRoles: EnumValue[] }) | null>(null);
   // 선택칸은 처음 받은 productLists 로 그린다 — 거른 응답에도 실리지만 전체 목록이라 같다
   const [lists, setLists] = useState<StoreScheduleHistories["productLists"]>([]);
   const [failure, setFailure] = useState<string | null>(null);
@@ -114,7 +114,7 @@ export function ScheduleHistoryButton({ storeId }: { storeId: number }) {
           )}
           <HistoryScroll>
             <DataTable
-              columns={columnsOf(data?.changeTypes ?? [])}
+              columns={columnsOf(data?.changeTypes ?? [], data?.listRoles ?? [])}
               rows={data?.items ?? []}
               rowKey={(h) => String(h.productListScheduleHistoryId)}
               empty={loading && !data ? "불러오는 중입니다." : failure ? "이력을 불러오지 못했습니다." : list === ALL ? "등록된 변경 이력이 없습니다." : "이 상품 리스트의 변경 이력이 없습니다."}

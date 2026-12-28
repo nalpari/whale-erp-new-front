@@ -85,15 +85,16 @@ export async function getStoreScheduleHistoriesAction(
   productListId: number | null,
   page: number,
   pageSize: number,
-): Promise<ActionResult<StoreScheduleHistories & { changeTypes: EnumValue[] }>> {
+): Promise<ActionResult<StoreScheduleHistories & { changeTypes: EnumValue[]; listRoles: EnumValue[] }>> {
   if (!isValidId(storeId) || (productListId !== null && !isValidId(productListId))) return NOT_FOUND;
   try {
-    // 구분(등록 · 수정 · 삭제) 한글은 api enum 이 출처다 — 화면에 대응표를 두지 않는다(naming 「화면 문구」)
-    const [histories, changeTypes] = await Promise.all([
+    // 구분(등록 · 수정 · 삭제) · 일정(기본 · 기간) 한글은 api enum 이 출처다 — 화면에 대응표를 두지 않는다(naming 「화면 문구」)
+    const [histories, changeTypes, listRoles] = await Promise.all([
       getStoreScheduleHistories(storeId, productListId, Number.isInteger(page) && page >= 1 ? page : 1, historyPageSizeOf(pageSize)),
       getEnum("ProductListScheduleChangeType"),
+      getEnum("ProductListRole"),
     ]);
-    return { ok: true, ...histories, changeTypes };
+    return { ok: true, ...histories, changeTypes, listRoles };
   } catch (error) {
     return baseInfoFailure(error, "일정 변경 이력 조회", { ...FEATURE, storeId });
   }
