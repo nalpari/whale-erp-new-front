@@ -91,9 +91,9 @@
               <table class="tbl">
                 <thead><tr><th scope="col">운영상태</th><th scope="col">구독 관리에서</th><th scope="col">다른 운영상태로 바꾸기</th></tr></thead>
                 <tbody>
-                  <tr><td><span class="badge badge--info">오픈예정</span></td><td>목록에 보이지만 구독할 수 없다</td><td>운영중으로 바꾼다(기능형은 연결 메뉴가 사용 상태일 때). 운영중단으로는 바꿀 수 없다</td></tr>
+                  <tr><td><span class="badge badge--info">오픈예정</span></td><td>목록에 보이지만 구독할 수 없다</td><td>운영중으로 바꾼다(메뉴를 연결한 기능형은 그 메뉴가 사용 상태일 때). 운영중단으로는 바꿀 수 없다</td></tr>
                   <tr><td><span class="badge badge--ok">운영중</span></td><td>구독 · 이어 붙이기 · 늘리기를 한다</td><td>운영중단으로 언제든. 오픈예정으로는 이용중인 구독이 없을 때만</td></tr>
-                  <tr><td><span class="badge badge--quiet">운영중단</span></td><td>새 구독 · 이어 붙이기 · 늘리기를 막고, 결제한 구독은 종료일까지 쓴다</td><td>운영중으로 바꾼다(기능형은 연결 메뉴가 사용 상태일 때). 오픈예정으로는 이용중인 구독이 없을 때만</td></tr>
+                  <tr><td><span class="badge badge--quiet">운영중단</span></td><td>새 구독 · 이어 붙이기 · 늘리기를 막고, 결제한 구독은 종료일까지 쓴다</td><td>운영중으로 바꾼다(메뉴를 연결한 기능형은 그 메뉴가 사용 상태일 때). 오픈예정으로는 이용중인 구독이 없을 때만</td></tr>
                 </tbody>
               </table>
             </div>
@@ -125,7 +125,7 @@
                 <ul class="pol">
                 <li><span class="pol__t">유형(기능형 · 수량형)은 등록 뒤 바꿀 수 없다. 구분은 넓히기는 언제든 되고, 좁히기는 제외되는 쪽에 이용중인 구독이 없을 때만 된다.</span><span class="pol__ref">ADS-20</span></li>
                 <li><span class="pol__t">제공기간은 1 · 6 · 12개월 가운데 BP · 점포가 구독할 때 선택할 수 있는 것을 <b>하나 이상</b> 정한다. 요금은 기간마다 정하고, 2차는 모두 0원(무료)이다.</span><span class="pol__ref">ADS-11 · ADS-02</span></li>
-                <li><span class="pol__t">기능형은 웨일ERP의 <b>1단계 메뉴 하나</b>를 연결하고 하위 메뉴도 함께 따른다. 한 메뉴는 한 서비스에만 연결한다. 운영중으로 바꾸려면 그 메뉴가 사용 상태여야 한다.</span><span class="pol__ref">ADS-04</span></li>
+                <li><span class="pol__t">기능형은 웨일ERP의 <b>1단계 메뉴 하나</b>를 연결하고 하위 메뉴도 함께 따른다. 한 메뉴는 한 서비스에만 연결한다. 운영중으로 바꾸려면 그 메뉴가 사용 상태여야 한다. 웨일ERP 메뉴를 열지 않는 기능형(Pick Up Order)은 쟁점 ADDONS-2에서 정한다.</span><span class="pol__ref">ADS-04 · ADDONS-2</span></li>
                 <li><span class="pol__t">연결 메뉴는 <b>오픈예정일 때만</b> 바꾼다. 운영중 · 운영중단 서비스는 구독한 곳이 그 메뉴를 쓰고 있다(2026-12-28 최창규 제안).</span><span class="pol__ref">ADS-11 · S-ADSEDT</span></li>
                 <li><span class="pol__t">요금 · 제공기간 · 한 번에 늘리는 양을 바꾸면 <b>적용 시작일</b>부터 쓰고, 이미 결제한 금액과 수량은 변경되지 않는다. 2차 적용 시작일은 저장한 날이다.</span><span class="pol__ref">ADS-23</span></li>
                 <li><span class="pol__t">서비스는 삭제하지 않고, 운영을 멈출 때는 운영중단으로 바꾼다. 바꾼 항목은 변경이력에 기록되고, 이력은 수정 · 삭제할 수 없다.</span><span class="pol__ref">ADS-09 · ADS-14</span></li>
