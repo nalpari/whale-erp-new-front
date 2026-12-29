@@ -23,7 +23,8 @@
            둘 다: 두 알림이 함께 있으면 한도 초과를 위에, 종료가 가까운 구독을 아래에 한 알림창으로 보인다. 날짜가 다른 두 표본을 한 창에 합친 BP 마스터 표본이다.
              강남점 가맹마스터는 신사점을 맡지 않아 한도 초과 알림창만 뜬다.
            구독 안내(메뉴): 구독하지 않은 곳에서 기능형의 연결 메뉴를 눌렀을 때 띄우는 알림창(ADS-38). 표본은 재무관리를 구독하지 않은 압구정점의 가맹마스터가 재무관리 메뉴를 누른 모습이다.
-             로그인 알림창과 다른 창이지만 같은 영역이라 여기에 함께 그렸다. 여러 곳을 맡은 관리자는 한 곳이라도 구독중이면 메뉴를 쓴다.
+             로그인 알림창과 다른 창이지만 같은 영역이라 여기에 함께 그렸다. 여러 곳을 맡은 관리자는 한 곳이라도 구독중이면 메뉴를 쓰고, 데이터는 구독중인 곳의 것만 보인다(ADS-38).
+             BP 마스터는 BP 구독과 강남점 구독이 있어 BP 점포와 강남점의 재무관리 데이터만 본다.
              그래서 BP 마스터에는 창이 뜨지 않고, 가맹마스터 권한에서 압구정점 표본으로 보인다.
          3차에 요금을 올릴 때의 알림(ADS-25)도 이 로그인 알림창을 쓴다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -74,7 +75,7 @@
             <section class="panel" data-show="menu" data-show-role="bp" hidden>
               <div class="empty">
                 <span class="empty__ic" data-icon="info" data-icon-size="22"></span>
-                <p>㈜한강상회는 재무관리를 구독중이라 BP 마스터는 메뉴를 그대로 사용합니다. 여러 곳을 맡은 관리자는 한 곳이라도 구독중이면 메뉴를 사용합니다.</p>
+                <p>㈜한강상회는 재무관리를 구독중이라 BP 마스터는 메뉴를 그대로 사용합니다. 여러 곳을 맡은 관리자는 한 곳이라도 구독중이면 메뉴를 사용하고, 데이터는 구독중인 곳의 것만 봅니다. BP 마스터에게는 BP 점포와 강남점의 재무관리 데이터만 보입니다.</p>
               </div>
             </section>
 
@@ -118,7 +119,8 @@
               </div>
               <div class="modal__foot">
                 <button class="btn btn--ghost" type="button">닫기</button>
-                <a class="btn btn--primary" href="subscriptions.html">구독 관리로 이동</a>
+                <a class="btn btn--primary" href="subscriptions.html" data-show-role="bp">구독 관리로 이동</a>
+                <a class="btn btn--primary" href="subscriptions.html?role=fr" data-show-role="fr" hidden>구독 관리로 이동</a>
               </div>
             </div>
 
