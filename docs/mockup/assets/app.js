@@ -146,7 +146,7 @@
      서비스 바로가기·MY PAGE 에만 쓰고, 메뉴는 전부 좌측 Navigation 에 편다.
 
        team   업무 분배 — "1팀" 과 "3팀". 우리가 3팀이다.
-       phase  범위 — 적지 않으면 1차, "1.5" 와 "2" 는 그 차수.
+       phase  범위 — 적지 않으면 1차, "1.5" · "2" · "3" 은 그 차수("3" 은 2차와 같은 색으로 그린다).
               Depth 1 에 적으면 그 아래가 전부 같은 차수라는 뜻이다.
        href   목업에 있는 화면. 없으면 링크를 죽인다.
        mock   구조도에 없는 목업 전용 화면. */
@@ -246,9 +246,17 @@
           { text: "TO-DO 리스트 관리", href: "staff/index.html#todo" }
         ]},
 
-        { key: "sales", text: "매출조회", team: "3팀", phase: "1.5", items: [
-          { text: "매출 조회" },
-          { text: "매출 통계" }
+        /* 매출조회는 3팀 명세(R-SALLKP 매출 조회 › F-SALVEW 매출 보기 · F-SALCON 매출 연결)로 만들었다(2026-12-29).
+           상세 · 월별 · 매출 연결은 실제 메뉴(MN)가 아니라 「매출 조회」(MN000028) 안의 화면이다. 매출 통계는 3차다. */
+        { key: "sales", text: "매출조회", team: "3팀", toggle: 1, items: [
+          { text: "영역 개요", href: "sales/overview.html", mock: 1 },
+          { key: "sales-view", text: "매출 조회", phase: "2", href: "sales/index.html", sub: [
+            { text: "일별 매출", href: "sales/index.html", route: "/sales" },
+            { text: "일별 매출 상세", href: "sales/detail.html", route: "/sales/[storeId]/[date]" },
+            { text: "월별 매출", href: "sales/monthly.html", route: "/sales/monthly" },
+            { text: "매출 연결", href: "sales/connections.html", route: "/sales/connections" }
+          ]},
+          { text: "매출 통계", phase: "3" }
         ]},
 
         { key: "finance", text: "재무관리", team: "3팀", phase: "2", note: "부가서비스 구독 필요", items: [

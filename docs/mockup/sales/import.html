@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>스마트로 매출 가져오기 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="sales" data-sub="sales/connections.html">
+    <!-- 스마트로 매출 가져오기 · S-SALVAN · 3팀 · 2차 (2026-12-29)
+         기준: 명세 F-SALCON › S-SALVAN. 구 ERP 「데이터 가져오기」 창(DailySales.tsx, api domain/sales POST /import)과 같은 방식이다.
+         매출 연결 화면에서 출처가 스마트로인 점포의 [가져오기]가 이 화면을 팝업으로 연다(SALES-3 추천 A면 출처 이력에 스마트로가 있는 점포도). 표본은 신사점(사업자번호 211-87-30419)이고, 지난 출처 달 상태만 강남점이다.
+         년 · 월을 선택하고 Bizzle 아이디(사업자번호) · 비밀번호를 입력한다. 이미 가져온 달에는 ✓를 붙인다. 이번 달 뒤의 달은 거부한다(오늘이 12월이라 표본에는 없다).
+         로그인 정보는 요청 본문에만 싣고 저장하지 않으며, 로그에는 가린다. 창을 닫으면 비밀번호 칸을 비운다(구 ERP와 같음).
+         그 달 중 출처가 스마트로인 날짜만 덮어쓴다. 가져온 줄 중 사업자번호가 점포와 다른 것은 저장하지 않는다. 모두 다르면 저장하지 않고 알린다.
+         수집이 실패하면 아무것도 삭제하지 않는다. 오류 문구는 구 ERP ErrorCode(ERR13002 ~ 13007) 그대로다(다른 사업자번호 문구만 새 명세 S-SALVAN 문구):
+           수집 서비스 연결 불가(ERR13005) — 목업 상태로 그렸다.
+           수집 시간 초과(ERR13004) 「매출 수집 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.」
+           수집 실패(ERR13002) 「매출 데이터 연동(수집)에 실패했습니다.」
+           형식 오류(ERR13006) 「수집된 매출 데이터에 형식 오류가 있어 저장을 중단했습니다.」
+         「○건 수집, ○건 저장」에서 일부러 저장하지 않은 줄(다른 사업자번호 · 스마트로가 아닌 날짜)을 빼고도 저장 건수가 적으면 일부만 저장된 것이다.
+           구 ERP는 savedCount < totalCount 로 판정했고, 범위 밖 줄 때문에 정상인데도 그렇게 될 수 있다고 적어 두었다(DailySales.tsx). 판정 방법은 구현 때 정한다.
+         목업 상태
+           새 달 · 새 달 완료: 신사점에서 아직 가져오지 않은 9월을 선택해 가져온 모습(처음 선택한 출처라 지난 달도 가져온다, S-SALSRC).
+           지난 출처 달 · 지난 출처 달 완료: 강남점은 12월 15일에 토스로 출처를 바꿨다. 12월을 가져오면 스마트로였던 12월 1일 ~ 14일만 덮어쓴다(SALES-3 추천 A).
+             S-SALVAN 사전 조건(「점포의 출처가 스마트로」)과 다르다. A로 정하면 S-SALVAN 사전 조건 · 설명과 F-SALCON 동작 문구를 고친다.
+             강남점은 12월 15일부터 토스 단말기만 써서 Bizzle에 15일 뒤 결제가 없다(그래서 154건 수집 = 154건 저장).
+           결과 띠에는 어느 점포의 어느 달인지 함께 보인다.
+         수정 권한과 맡은 점포가 필요하다(M4). 목업 권한 버튼은 두지 않았다. -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="si" style="display: contents">
+          <div class="titlebar">
+            <a class="iconbtn" href="connections.html" aria-label="매출 연결로" data-icon="arrowleft" data-icon-size="18"></a>
+            <h1 class="t-h1">스마트로 매출 가져오기</h1>
+            <div class="titlebar__end">
+              <span class="filters__count mono">2차 · S-SALVAN</span>
+            </div>
+          </div>
+
+          <div class="content">
+            <div class="stack">
+            <div class="demo" data-demo="si">
+              <b>목업 상태</b>
+              <div class="seg">
+                <button type="button" data-state="base" aria-pressed="true">입력</button>
+                <button type="button" data-state="new" aria-pressed="false">새 달</button>
+                <button type="button" data-state="confirm" aria-pressed="false">덮어쓰기 확인</button>
+                <button type="button" data-state="running" aria-pressed="false">가져오는 중</button>
+                <button type="button" data-state="done" aria-pressed="false">완료</button>
+                <button type="button" data-state="new-done" aria-pressed="false">새 달 완료</button>
+                <button type="button" data-state="partial" aria-pressed="false">일부만 저장</button>
+                <button type="button" data-state="e-empty" aria-pressed="false">입력 안 함</button>
+                <button type="button" data-state="e-login" aria-pressed="false">로그인 실패</button>
+                <button type="button" data-state="e-busy" aria-pressed="false">이미 진행 중</button>
+                <button type="button" data-state="e-biz" aria-pressed="false">다른 사업자번호</button>
+                <button type="button" data-state="e-rader" aria-pressed="false">수집 서비스 오류</button>
+                <button type="button" data-state="past" aria-pressed="false">지난 출처 달</button>
+                <button type="button" data-state="past-done" aria-pressed="false">지난 출처 달 완료</button>
+              </div>
+            </div>
+            </div>
+
+            <div class="band band--risk" data-show="e-empty" hidden>
+              <span class="band__ic" data-icon="alert" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">Bizzle 로그인 ID와 비밀번호를 입력해주세요.</div>
+                <p class="band__desc">로그인 정보는 저장하지 않아 가져올 때마다 입력합니다.</p>
+              </div>
+            </div>
+            <div class="band band--risk" data-show="e-login" hidden>
+              <span class="band__ic" data-icon="alert" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">Bizzle 로그인에 실패했습니다. 아이디/비밀번호를 확인해 주세요.</div>
+                <p class="band__desc">기존 매출은 삭제되지 않았습니다.</p>
+              </div>
+            </div>
+            <div class="band band--risk" data-show="e-busy" hidden>
+              <span class="band__ic" data-icon="alert" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">이미 매출 수집이 진행 중입니다. 완료 후 다시 시도해 주세요.</div>
+                <p class="band__desc">같은 점포의 가져오기는 한 번에 하나만 진행합니다.</p>
+              </div>
+            </div>
+            <div class="band band--risk" data-show="e-biz" hidden>
+              <span class="band__ic" data-icon="alert" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">이 점포의 사업자번호와 다른 Bizzle 계정입니다.</div>
+                <p class="band__desc">신사점 사업자번호는 211-87-30419입니다. 가져온 매출은 저장하지 않았습니다.</p>
+              </div>
+            </div>
+            <div class="band band--risk" data-show="e-rader" hidden>
+              <span class="band__ic" data-icon="alert" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">매출 수집 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.</div>
+                <p class="band__desc">기존 매출은 삭제되지 않았습니다.</p>
+              </div>
+            </div>
+
+            <div class="band band--ok" data-show="done" hidden>
+              <span class="band__ic" data-icon="check" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">신사점 · 2026년 12월: 412건 수집, 412건 저장</div>
+                <p class="band__desc">2026-12-28 09:12에 가져왔습니다. 일별 · 월별 화면에 바로 반영됩니다.</p>
+              </div>
+            </div>
+            <div class="band band--ok" data-show="new-done" hidden>
+              <span class="band__ic" data-icon="check" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">신사점 · 2026년 9월: 386건 수집, 386건 저장</div>
+                <p class="band__desc">2026-12-28 09:12에 가져왔습니다. 일별 · 월별 화면에 바로 반영됩니다.</p>
+              </div>
+            </div>
+            <div class="band band--ok" data-show="past-done" hidden>
+              <span class="band__ic" data-icon="check" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">강남점 · 2026년 12월 1일 ~ 14일: 154건 수집, 154건 저장</div>
+                <p class="band__desc">12월 15일부터는 토스에서 받은 매출이라 덮어쓰지 않았습니다.</p>
+              </div>
+            </div>
+            <div class="band band--warn" data-show="partial" hidden>
+              <span class="band__ic" data-icon="warn" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">일부 데이터만 수집되었습니다(398/412건). 다시 시도하면 누락분을 보완할 수 있습니다.</div>
+                <p class="band__desc">신사점 · 2026년 12월. 저장한 398건은 일별 · 월별 화면에 반영됩니다.</p>
+              </div>
+            </div>
+
+            <section class="panel" data-show="base new confirm running e-empty e-login e-busy e-biz e-rader past">
+              <div class="panel__head">
+                <h2 class="t-h2"><span data-show="base new confirm running e-empty e-login e-busy e-biz e-rader">신사점</span><span data-show="past" hidden>강남점</span></h2>
+                <span class="subtle" style="font-size: 13px">스마트로(VAN사) · Bizzle에서 한 달씩 가져옵니다. 수집에 수 분이 걸릴 수 있습니다.</span>
+              </div>
+              <div class="panel__body" style="display: flex; flex-direction: column; gap: var(--s-4)">
+                <div class="field">
+                  <label>년 / 월</label>
+                  <div class="inline" style="gap: 8px">
+                    <select class="select" aria-label="년" style="width: 110px"><option>2021년</option><option>2022년</option><option>2023년</option><option>2024년</option><option>2025년</option><option selected>2026년</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="base"><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option>9월</option><option>10월 ✓</option><option>11월 ✓</option><option selected>12월 ✓</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="new" hidden><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option selected>9월</option><option>10월 ✓</option><option>11월 ✓</option><option>12월 ✓</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="confirm" hidden><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option>9월</option><option>10월 ✓</option><option>11월 ✓</option><option selected>12월 ✓</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="running" hidden><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option>9월</option><option>10월 ✓</option><option>11월 ✓</option><option selected>12월 ✓</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="done" hidden><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option>9월</option><option>10월 ✓</option><option>11월 ✓</option><option selected>12월 ✓</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="partial" hidden><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option>9월</option><option>10월 ✓</option><option>11월 ✓</option><option selected>12월 ✓</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="e-empty" hidden><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option>9월</option><option>10월 ✓</option><option>11월 ✓</option><option selected>12월 ✓</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="e-login" hidden><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option>9월</option><option>10월 ✓</option><option>11월 ✓</option><option selected>12월 ✓</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="e-busy" hidden><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option>9월</option><option>10월 ✓</option><option>11월 ✓</option><option selected>12월 ✓</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="e-biz" hidden><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option>9월</option><option>10월 ✓</option><option>11월 ✓</option><option selected>12월 ✓</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="e-rader" hidden><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option>9월</option><option>10월 ✓</option><option>11월 ✓</option><option selected>12월 ✓</option></select>
+                    <select class="select" aria-label="월" style="width: 100px" data-show="past" hidden><option>1월</option><option>2월</option><option>3월</option><option>4월</option><option>5월</option><option>6월</option><option>7월</option><option>8월</option><option>9월</option><option>10월 ✓</option><option>11월 ✓</option><option selected>12월 ✓</option></select>
+                  </div>
+                  <span class="help" style="color: var(--warn)" data-show="base confirm e-empty e-login e-busy e-biz e-rader">이미 데이터가 있는 월입니다. 가져오면 기존 데이터를 덮어씁니다.</span>
+                  <span class="help" data-show="new" hidden>선택한 월은 아직 가져온 데이터가 없습니다.</span>
+                  <span class="help" style="color: var(--warn)" data-show="past" hidden>12월 15일부터는 토스에서 받습니다. 스마트로였던 12월 1일 ~ 14일만 덮어씁니다.</span>
+                </div>
+                <div class="field">
+                  <label for="bz-id">Bizzle 로그인 ID</label>
+                  <input class="input" id="bz-id" placeholder="Bizzle 로그인 ID (사업자번호)" autocomplete="off" data-show="e-empty" hidden />
+                  <input class="input" aria-label="Bizzle 로그인 ID" value="2118730419" autocomplete="off" data-show="base new confirm e-login e-busy e-rader" />
+                  <input class="input" aria-label="Bizzle 로그인 ID" value="1208741356" autocomplete="off" data-show="e-biz" hidden />
+                  <input class="input" aria-label="Bizzle 로그인 ID" value="2148655210" autocomplete="off" data-show="past" hidden />
+                  <input class="input" aria-label="Bizzle 로그인 ID" value="2118730419" autocomplete="off" disabled data-show="running" hidden />
+                </div>
+                <div class="field">
+                  <label for="bz-pw">Bizzle 비밀번호</label>
+                  <input class="input" id="bz-pw" type="password" placeholder="Bizzle 비밀번호" autocomplete="new-password" data-show="e-empty" hidden />
+                  <input class="input" type="password" aria-label="Bizzle 비밀번호" value="password" autocomplete="new-password" data-show="base new confirm e-login e-busy e-biz e-rader past" />
+                  <input class="input" type="password" aria-label="Bizzle 비밀번호" value="password" autocomplete="new-password" disabled data-show="running" hidden />
+                  <span class="help">입력한 로그인 정보는 매출을 가져오는 데만 사용하고 저장하지 않습니다.</span>
+                </div>
+              </div>
+            </section>
+
+            <div class="inline" style="justify-content: center; gap: 6px">
+              <a class="btn btn--ghost" href="connections.html" data-show="base new confirm e-empty e-login e-busy e-biz e-rader past done new-done past-done partial">닫기</a>
+              <button class="btn btn--ghost" type="button" disabled data-show="running" hidden>닫기</button>
+              <button class="btn btn--primary" type="button" data-state-go="confirm" data-show="base confirm e-empty e-login e-busy e-biz e-rader">다시 가져오기</button>
+              <button class="btn btn--primary" type="button" data-open="si-ok" data-show="past" hidden>다시 가져오기</button>
+              <button class="btn btn--primary" type="button" data-state-go="new-done" data-show="new" hidden>가져오기</button>
+              <button class="btn btn--primary" type="button" disabled data-show="running" hidden><span data-icon="refresh" data-icon-size="14"></span>가져오는 중…</button>
+              <a class="btn btn--primary" href="connections.html" data-show="done new-done past-done partial" hidden>확인</a>
+            </div>
+
+            <div class="modal" id="si-ok" role="dialog" aria-modal="true" aria-labelledby="si-ok-t" data-show="confirm" hidden>
+              <div class="modal__box">
+                <div class="modal__head">
+                  <h2 class="t-h2" id="si-ok-t">다시 가져오시겠습니까?</h2>
+                  <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+                </div>
+                <div class="modal__body">
+                  <p>2026년 12월은 이미 데이터가 있습니다. 다시 가져오면 기존 데이터를 덮어씁니다. 수집 결과가 비어 있으면 기존 데이터가 사라질 수 있습니다. 진행할까요?</p>
+                </div>
+                <div class="modal__foot"><button class="btn btn--ghost" type="button" data-state-go="base" data-show="confirm" hidden>취소</button><button class="btn btn--ghost" type="button" data-close data-show="past" hidden>취소</button><button class="btn btn--primary" type="button" data-state-go="running" data-show="confirm" hidden>가져오기</button><button class="btn btn--primary" type="button" data-state-go="past-done" data-show="past" hidden>가져오기</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>

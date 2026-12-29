@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>매출 조회 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="sales" data-sub="sales/index.html">
+    <!-- 일별 매출 조회 · S-SALDAY · 3팀 · 2차 (2026-12-29)
+         기준: 명세 R-SALLKP › F-SALVEW › S-SALDAY, 범위 DC-P2ADSV(1장 · 2장). 구 ERP 「일별 매출」(whale-erp-old front components/finance/DailySales.tsx)과 같은 방식이다.
+         메뉴는 MN000028(매출조회 › 매출 조회, /sales). api 초기 데이터에서 지금은 사용 안 함이고 권한은 PM000001 만 있다(api main 9dd9b188, 2026-12-29 확인). 켤 때 BM000001 · FM000001 을 준다(DC-P2ADSV 3장 4번).
+         화면은 저장한 매출만 읽는다. 볼 때 Bizzle · 토스에 접속하지 않는다(R-SALLKP 수락 기준).
+         구 ERP와 다른 점: 점포를 여럿 선택한다(구 ERP는 회원 한 곳). 출처 칸과 순매출(매장 결제 · 픽업오더 · 합계) 칸을 더했다. 데이터 가져오기 버튼은 매출 연결 화면으로 옮겼다(점포마다 출처가 달라서).
+         목업 권한
+           BP 마스터(정하윤, ㈜한강상회): 맡은 점포 6곳 — 강남점(가맹) · 본점(BP 점포) · 성수점(직영, 미운영) · 신사점(직영) · 압구정점(가맹) · 역삼점(직영, 폐점).
+           BP 관리자 · 일부 점포: 강남점 · 신사점만 맡았다.
+           가맹마스터(김민지): 강남점만 본다. 점포 선택 칸 없이 강남점으로 고정한다.
+         목업 상태
+           기본: 처음 들어온 모습. 기간은 오늘(2026-12-28) 하루, 점포는 맡은 점포 전체다(S-SALDAY 규칙).
+           7일: BP 화면은 강남점 · 신사점을 선택하고 2026-12-22 ~ 12-28 을 본 모습.
+           오류 셋: 검색을 누른 때 기간 칸 아래에 문구를 보이고, 목록은 앞의 결과를 유지한다(구 ERP는 알림창). 7일 제한은 서버에서도 검사한다.
+           결과 없음: 2027-01-01 ~ 01-03. 결과 없음 모습만 보이려는 표본이라 목업의 오늘(12-28) 뒤 기간이다. 미래 날짜 조회를 막을지는 명세에 없다.
+         한 줄은 매출(매장 결제 또는 픽업오더)이 있는 점포 · 날짜만 보인다. 매장 결제를 아직 받지 않은 점포는 목록 위 안내에 모아 보인다(SALES-1 추천 A).
+           명세 S-SALDAY 화면 표시 「출처를 고르지 않은 점포는 출처 칸에 「미연동」」과 다르다. 줄이 없는 미연동 점포(본점 · 성수점)는 안내로 옮겼고,
+           픽업오더 매출이 있는 미연동 점포의 줄은 출처 칸에 「미연동」을 보인다(목업 표본에는 없다). A로 정하면 S-SALDAY 문구를 고친다.
+           신사점 12-28 은 스마트로에서 아직 가져오지 않아 매장 결제 칸에 「가져오기 전」, 압구정점은 토스 연결 대기라 「연결 대기」를 보인다(SALES-2 추천 A). 매출액 · 거래건수 · 취소액 · 취소건수에는 픽업오더만 들어 있다.
+           본점(BP 점포)도 맡은 점포에 넣었다(SALES-5 추천 A). 폐점 역삼점은 출처를 다시 선택할 수 없어 안내에서 제외한다.
+         금액: 매출액 · 거래건수 · 취소액 · 취소건수는 매장 결제와 픽업오더를 더한 값이다. 순매출 = 매출액 − 취소액, 건당 평균 = 매출액 ÷ 거래건수(소수점 버림).
+           강남점 12-28 줄은 상세(detail.html 「강남점 · 12-28」)의 모든 줄(카드 · 현금 · 현금영수증 · 픽업오더)을 더한 값과 같고, 신사점 12-27 줄은 상세 「신사점 · 12-27」과 같다. 월별 달력의 같은 날짜와도 같다.
+           강남점은 12월 15일에 스마트로에서 토스로 출처를 바꿨다(매출 연결 화면의 출처 이력).
+         줄의 날짜를 누르면 상세를 연다. 표본이라 같은 점포의 다른 날짜도 가까운 상세 상태로 연다.
+         점포 30곳 × 7일이면 210줄이라 실제 화면은 공통 페이징(20 · 50 · 100)을 쓴다. 목업은 표본 줄이 적어 페이저를 붙이지 않았다. 엑셀 다운로드는 없다(F-SALVEW). -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="sd" style="display: contents">
+        <div class="titlebar">
+          <h1 class="t-h1">매출 조회</h1>
+          <span class="badge badge--quiet" data-show-role="bp part">㈜한강상회</span>
+          <span class="badge badge--quiet" data-show-role="fr" hidden>강남점</span>
+          <div class="titlebar__end">
+            <span class="filters__count mono">2차 · S-SALDAY · /sales</span>
+          </div>
+        </div>
+
+        <div class="content">
+          <div class="stack">
+            <div class="demo" data-demo="sd" data-demo-key="role">
+              <b>목업 권한</b>
+              <div class="seg">
+                <button type="button" data-state="bp" aria-pressed="true">BP 마스터</button>
+                <button type="button" data-state="part" aria-pressed="false">BP 관리자 · 일부 점포</button>
+                <button type="button" data-state="fr" aria-pressed="false">가맹마스터</button>
+              </div>
+            </div>
+            <div class="demo" data-demo="sd">
+              <b>목업 상태</b>
+              <div class="seg">
+                <button type="button" data-state="base" aria-pressed="true">기본</button>
+                <button type="button" data-state="week" aria-pressed="false">7일</button>
+                <button type="button" data-state="e-none" aria-pressed="false">기간 없음</button>
+                <button type="button" data-state="e-order" aria-pressed="false">시작일이 늦음</button>
+                <button type="button" data-state="e-over" aria-pressed="false">7일 넘음</button>
+                <button type="button" data-state="empty" aria-pressed="false">결과 없음</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="inline" style="justify-content: space-between; gap: 12px">
+            <nav class="tabs" aria-label="보기">
+              <a href="index.html" aria-current="true">일별</a>
+              <a href="monthly.html" data-show-role="bp">월별</a>
+              <a href="monthly.html?role=part" data-show-role="part" hidden>월별</a>
+              <a href="monthly.html?role=fr" data-show-role="fr" hidden>월별</a>
+            </nav>
+            <a class="btn btn--secondary btn--sm" href="connections.html" data-show-role="bp"><span data-icon="link" data-icon-size="14"></span>매출 연결</a>
+            <a class="btn btn--secondary btn--sm" href="connections.html?role=part" data-show-role="part" hidden><span data-icon="link" data-icon-size="14"></span>매출 연결</a>
+            <a class="btn btn--secondary btn--sm" href="connections.html?role=fr" data-show-role="fr" hidden><span data-icon="link" data-icon-size="14"></span>매출 연결</a>
+          </div>
+
+          <section class="panel">
+            <div class="panel__head"><h2 class="t-h2">검색 조건</h2></div>
+            <div class="panel__body" style="display: flex; flex-direction: column; gap: var(--s-5)">
+              <div class="field" data-show="base e-none e-order e-over empty" data-show-role="bp">
+                <label for="q-store-1">점포</label>
+                <div class="spick" data-spick data-spick-nocode data-pool="ST000202|강남점|가맹점포;ST000201|본점|BP 점포;ST000205|성수점|직영점포;ST000203|신사점|직영점포;ST000204|압구정점|가맹점포;ST000206|역삼점|직영점포" data-picked="ST000202 ST000201 ST000205 ST000203 ST000204 ST000206">
+                  <div class="spick__find">
+                    <div class="spick__row">
+                      <div class="addr__q spick__q">
+                        <span data-icon="search" data-icon-size="15"></span>
+                        <input class="input" id="q-store-1" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="점포 찾기" placeholder="점포명 또는 점포코드" autocomplete="off" data-spick-q />
+                        <div class="addr__list spick__list" role="listbox" aria-label="선택할 수 있는 점포" hidden></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="spick__box">
+                    <div class="spick__head"><b>선택한 점포</b><span class="badge badge--quiet" data-spick-count>0개점</span><button class="btn btn--secondary btn--sm" type="button" data-spick-clear style="height: 22px; padding: 0 8px; font-size: 11.5px">모두 해제</button></div>
+                    <ul class="spick__picked" data-spick-list aria-label="선택한 점포" style="height: auto; min-height: 0; max-height: 92px"></ul>
+                  </div>
+                </div>
+              </div>
+              <div class="field" data-show="week" data-show-role="bp" hidden>
+                <label for="q-store-2">점포</label>
+                <div class="spick" data-spick data-spick-nocode data-pool="ST000202|강남점|가맹점포;ST000201|본점|BP 점포;ST000205|성수점|직영점포;ST000203|신사점|직영점포;ST000204|압구정점|가맹점포;ST000206|역삼점|직영점포" data-picked="ST000202 ST000203">
+                  <div class="spick__find">
+                    <div class="spick__row">
+                      <div class="addr__q spick__q">
+                        <span data-icon="search" data-icon-size="15"></span>
+                        <input class="input" id="q-store-2" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="점포 찾기" placeholder="점포명 또는 점포코드" autocomplete="off" data-spick-q />
+                        <div class="addr__list spick__list" role="listbox" aria-label="선택할 수 있는 점포" hidden></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="spick__box">
+                    <div class="spick__head"><b>선택한 점포</b><span class="badge badge--quiet" data-spick-count>0개점</span><button class="btn btn--secondary btn--sm" type="button" data-spick-clear style="height: 22px; padding: 0 8px; font-size: 11.5px">모두 해제</button></div>
+                    <ul class="spick__picked" data-spick-list aria-label="선택한 점포" style="height: auto; min-height: 0; max-height: 92px"></ul>
+                  </div>
+                </div>
+              </div>
+              <div class="field" data-show-role="part" hidden>
+                <label for="q-store-3">점포</label>
+                <div class="spick" data-spick data-spick-nocode data-pool="ST000202|강남점|가맹점포;ST000203|신사점|직영점포" data-picked="ST000202 ST000203">
+                  <div class="spick__find">
+                    <div class="spick__row">
+                      <div class="addr__q spick__q">
+                        <span data-icon="search" data-icon-size="15"></span>
+                        <input class="input" id="q-store-3" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="점포 찾기" placeholder="점포명 또는 점포코드" autocomplete="off" data-spick-q />
+                        <div class="addr__list spick__list" role="listbox" aria-label="선택할 수 있는 점포" hidden></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="spick__box">
+                    <div class="spick__head"><b>선택한 점포</b><span class="badge badge--quiet" data-spick-count>0개점</span><button class="btn btn--secondary btn--sm" type="button" data-spick-clear style="height: 22px; padding: 0 8px; font-size: 11.5px">모두 해제</button></div>
+                    <ul class="spick__picked" data-spick-list aria-label="선택한 점포" style="height: auto; min-height: 0; max-height: 92px"></ul>
+                  </div>
+                </div>
+              </div>
+              <div class="field" data-show-role="fr" hidden>
+                <label>점포</label>
+                <div style="padding-top: 8px">강남점 <span class="subtle">· 가맹마스터는 자기 점포의 매출을 봅니다.</span></div>
+              </div>
+              <div class="field">
+                <label>기간</label>
+                <div class="stack" style="gap: 6px" data-show="base">
+                  <div class="inline" style="gap: 8px">
+                    <input class="input" type="date" aria-label="시작일" value="2026-12-28" style="width: 170px" />
+                    <span class="subtle">~</span>
+                    <input class="input" type="date" aria-label="종료일" value="2026-12-28" style="width: 170px" />
+                  </div>
+                </div>
+                <div class="stack" style="gap: 6px" data-show="week" hidden>
+                  <div class="inline" style="gap: 8px">
+                    <input class="input" type="date" aria-label="시작일" value="2026-12-22" style="width: 170px" />
+                    <span class="subtle">~</span>
+                    <input class="input" type="date" aria-label="종료일" value="2026-12-28" style="width: 170px" />
+                  </div>
+                </div>
+                <div class="stack" style="gap: 6px" data-show="e-none" hidden>
+                  <div class="inline" style="gap: 8px">
+                    <input class="input" type="date" aria-label="시작일" value="" style="width: 170px" />
+                    <span class="subtle">~</span>
+                    <input class="input" type="date" aria-label="종료일" value="" style="width: 170px" />
+                  </div>
+                  <span class="err">조회 기간을 선택해주세요.</span>
+                </div>
+                <div class="stack" style="gap: 6px" data-show="e-order" hidden>
+                  <div class="inline" style="gap: 8px">
+                    <input class="input" type="date" aria-label="시작일" value="2026-12-28" style="width: 170px" />
+                    <span class="subtle">~</span>
+                    <input class="input" type="date" aria-label="종료일" value="2026-12-22" style="width: 170px" />
+                  </div>
+                  <span class="err">시작일이 종료일보다 늦을 수 없습니다.</span>
+                </div>
+                <div class="stack" style="gap: 6px" data-show="e-over" hidden>
+                  <div class="inline" style="gap: 8px">
+                    <input class="input" type="date" aria-label="시작일" value="2026-12-20" style="width: 170px" />
+                    <span class="subtle">~</span>
+                    <input class="input" type="date" aria-label="종료일" value="2026-12-28" style="width: 170px" />
+                  </div>
+                  <span class="err">조회 기간은 최대 7일까지 설정할 수 있습니다.</span>
+                </div>
+                <div class="stack" style="gap: 6px" data-show="empty" hidden>
+                  <div class="inline" style="gap: 8px">
+                    <input class="input" type="date" aria-label="시작일" value="2027-01-01" style="width: 170px" />
+                    <span class="subtle">~</span>
+                    <input class="input" type="date" aria-label="종료일" value="2027-01-03" style="width: 170px" />
+                  </div>
+                </div>
+                <span class="help">최대 7일까지 조회할 수 있습니다.</span>
+              </div>
+              <div class="inline" style="justify-content: flex-end">
+                <button class="btn btn--secondary" type="button" data-state-go="base">초기화</button>
+                <button class="btn btn--primary" type="button">검색</button>
+              </div>
+            </div>
+          </section>
+
+          <div class="band band--warn" data-show="base e-none e-order e-over" data-show-role="bp">
+            <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+            <div class="band__body">
+              <div class="band__title">매장 결제 매출을 아직 받지 않은 점포가 있습니다</div>
+              <ul class="band__desc" style="margin: 4px 0 0; padding-left: 18px"><li>미연동 — 본점 · 성수점. 매장 결제 매출 출처를 선택하지 않았습니다.</li><li>가져오기 전 — 신사점. 스마트로에서 12월 27일 매출까지 가져왔습니다.</li><li>연결 대기 — 압구정점. 매장에서 토스 연결을 마치면 매출을 받습니다.</li></ul>
+            </div>
+            <div class="band__act"><a class="btn btn--secondary btn--sm" href="connections.html?role=bp">매출 연결</a></div>
+          </div>
+          <div class="band band--warn" data-show="base week e-none e-order e-over" data-show-role="part" hidden>
+            <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+            <div class="band__body">
+              <div class="band__title">매장 결제 매출을 아직 받지 않은 점포가 있습니다</div>
+              <ul class="band__desc" style="margin: 4px 0 0; padding-left: 18px"><li>가져오기 전 — 신사점. 스마트로에서 12월 27일 매출까지 가져왔습니다.</li></ul>
+            </div>
+            <div class="band__act"><a class="btn btn--secondary btn--sm" href="connections.html?role=part">매출 연결</a></div>
+          </div>
+          <div class="band band--warn" data-show="week" data-show-role="bp" hidden>
+            <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+            <div class="band__body">
+              <div class="band__title">매장 결제 매출을 아직 받지 않은 점포가 있습니다</div>
+              <ul class="band__desc" style="margin: 4px 0 0; padding-left: 18px"><li>가져오기 전 — 신사점. 스마트로에서 12월 27일 매출까지 가져왔습니다.</li></ul>
+            </div>
+            <div class="band__act"><a class="btn btn--secondary btn--sm" href="connections.html?role=bp">매출 연결</a></div>
+          </div>
+
+          <div class="figures" style="grid-template-columns: repeat(3, minmax(0, 1fr))" data-show="base e-none e-order e-over" data-show-role="bp">
+            <div class="figure">
+              <div class="figure__label">순매출 합계</div>
+              <div class="stat">2,261,500<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매장 결제 1,901,500원 · 픽업오더 360,000원</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">거래건수</div>
+              <div class="stat">201<span class="stat__unit">건</span></div>
+              <div class="figure__delta"><span class="subtle">3줄 · 점포와 날짜마다 한 줄</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">건당 평균</div>
+              <div class="stat">11,462<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매출액 ÷ 거래건수</span></div>
+            </div>
+          </div>
+          <div class="figures" style="grid-template-columns: repeat(3, minmax(0, 1fr))" data-show="week" data-show-role="bp" hidden>
+            <div class="figure">
+              <div class="figure__label">순매출 합계</div>
+              <div class="stat">23,531,000<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매장 결제 21,591,000원 · 픽업오더 1,940,000원</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">거래건수</div>
+              <div class="stat">2,068<span class="stat__unit">건</span></div>
+              <div class="figure__delta"><span class="subtle">14줄 · 점포와 날짜마다 한 줄</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">건당 평균</div>
+              <div class="stat">11,420<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매출액 ÷ 거래건수</span></div>
+            </div>
+          </div>
+          <div class="figures" style="grid-template-columns: repeat(3, minmax(0, 1fr))" data-show="base e-none e-order e-over" data-show-role="part" hidden>
+            <div class="figure">
+              <div class="figure__label">순매출 합계</div>
+              <div class="stat">2,140,000<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매장 결제 1,901,500원 · 픽업오더 238,500원</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">거래건수</div>
+              <div class="stat">192<span class="stat__unit">건</span></div>
+              <div class="figure__delta"><span class="subtle">2줄 · 점포와 날짜마다 한 줄</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">건당 평균</div>
+              <div class="stat">11,333<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매출액 ÷ 거래건수</span></div>
+            </div>
+          </div>
+          <div class="figures" style="grid-template-columns: repeat(3, minmax(0, 1fr))" data-show="week" data-show-role="part" hidden>
+            <div class="figure">
+              <div class="figure__label">순매출 합계</div>
+              <div class="stat">23,531,000<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매장 결제 21,591,000원 · 픽업오더 1,940,000원</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">거래건수</div>
+              <div class="stat">2,068<span class="stat__unit">건</span></div>
+              <div class="figure__delta"><span class="subtle">14줄 · 점포와 날짜마다 한 줄</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">건당 평균</div>
+              <div class="stat">11,420<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매출액 ÷ 거래건수</span></div>
+            </div>
+          </div>
+          <div class="figures" style="grid-template-columns: repeat(3, minmax(0, 1fr))" data-show="base e-none e-order e-over" data-show-role="fr" hidden>
+            <div class="figure">
+              <div class="figure__label">순매출 합계</div>
+              <div class="stat">2,078,500<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매장 결제 1,901,500원 · 픽업오더 177,000원</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">거래건수</div>
+              <div class="stat">187<span class="stat__unit">건</span></div>
+              <div class="figure__delta"><span class="subtle">1줄 · 점포와 날짜마다 한 줄</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">건당 평균</div>
+              <div class="stat">11,307<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매출액 ÷ 거래건수</span></div>
+            </div>
+          </div>
+          <div class="figures" style="grid-template-columns: repeat(3, minmax(0, 1fr))" data-show="week" data-show-role="fr" hidden>
+            <div class="figure">
+              <div class="figure__label">순매출 합계</div>
+              <div class="stat">15,551,500<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매장 결제 14,483,500원 · 픽업오더 1,068,000원</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">거래건수</div>
+              <div class="stat">1,351<span class="stat__unit">건</span></div>
+              <div class="figure__delta"><span class="subtle">7줄 · 점포와 날짜마다 한 줄</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">건당 평균</div>
+              <div class="stat">11,544<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매출액 ÷ 거래건수</span></div>
+            </div>
+          </div>
+          <div class="figures" style="grid-template-columns: repeat(3, minmax(0, 1fr))" data-show="empty" hidden>
+            <div class="figure">
+              <div class="figure__label">순매출 합계</div>
+              <div class="stat">0<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매장 결제 0원 · 픽업오더 0원</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">거래건수</div>
+              <div class="stat">0<span class="stat__unit">건</span></div>
+              <div class="figure__delta"><span class="subtle">검색 결과 없음</span></div>
+            </div>
+            <div class="figure">
+              <div class="figure__label">건당 평균</div>
+              <div class="stat">0<span class="stat__unit">원</span></div>
+              <div class="figure__delta"><span class="subtle">매출액 ÷ 거래건수</span></div>
+            </div>
+          </div>
+
+          <section class="panel">
+            <div class="panel__head">
+              <h2 class="t-h2">일별 매출</h2>
+              <span class="badge badge--quiet" data-show="base e-none e-order e-over" data-show-role="bp">3건</span>
+              <span class="badge badge--quiet" data-show="week" data-show-role="bp" hidden>14건</span>
+              <span class="badge badge--quiet" data-show="base e-none e-order e-over" data-show-role="part" hidden>2건</span>
+              <span class="badge badge--quiet" data-show="week" data-show-role="part" hidden>14건</span>
+              <span class="badge badge--quiet" data-show="base e-none e-order e-over" data-show-role="fr" hidden>1건</span>
+              <span class="badge badge--quiet" data-show="week" data-show-role="fr" hidden>7건</span>
+              <span class="badge badge--quiet" data-show="empty" hidden>0건</span>
+              <div class="panel__end"><span class="subtle" style="font-size: 12px">날짜를 누르면 그 점포의 하루 상세를 봅니다.</span></div>
+            </div>
+            <div class="tblwrap">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th scope="col" rowspan="2">날짜</th>
+                    <th scope="col" rowspan="2">점포</th>
+                    <th scope="col" rowspan="2">출처</th>
+                    <th scope="col" rowspan="2" class="n">매출액</th>
+                    <th scope="col" rowspan="2" class="n">거래건수</th>
+                    <th scope="col" rowspan="2" class="n">취소액</th>
+                    <th scope="col" rowspan="2" class="n">취소건수</th>
+                    <th scope="colgroup" colspan="3" style="text-align: center">순매출</th>
+                    <th scope="col" rowspan="2" class="n">건당 평균</th>
+                  </tr>
+                  <tr>
+                    <th scope="col" class="n">매장 결제</th>
+                    <th scope="col" class="n">픽업오더</th>
+                    <th scope="col" class="n">합계</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-show="base e-none e-order e-over" data-show-role="bp part fr"><td class="mono"><a class="tlink" href="detail.html?state=gn">2026-12-28 (월)</a></td><td class="k">강남점</td><td>토스</td><td class="n mono">2,114,500</td><td class="n mono">187</td><td class="n mono">36,000</td><td class="n mono">4</td><td class="n mono">1,901,500</td><td class="n mono">177,000</td><td class="n mono"><b>2,078,500</b></td><td class="n mono">11,307</td></tr>
+                  <tr data-show="base e-none e-order e-over" data-show-role="bp part"><td class="mono"><a class="tlink" href="detail.html?state=pend">2026-12-28 (월)</a></td><td class="k">신사점</td><td>스마트로</td><td class="n mono">61,500</td><td class="n mono">5</td><td class="n mono">0</td><td class="n mono">0</td><td class="n"><span class="badge badge--quiet">가져오기 전</span></td><td class="n mono">61,500</td><td class="n mono"><b>61,500</b></td><td class="n mono">12,300</td></tr>
+                  <tr data-show="base e-none e-order e-over" data-show-role="bp"><td class="mono"><a class="tlink" href="detail.html?state=wait">2026-12-28 (월)</a></td><td class="k">압구정점</td><td>토스 <span class="subtle">· 연결 대기</span></td><td class="n mono">128,000</td><td class="n mono">9</td><td class="n mono">6,500</td><td class="n mono">1</td><td class="n"><span class="badge badge--info">연결 대기</span></td><td class="n mono">121,500</td><td class="n mono"><b>121,500</b></td><td class="n mono">14,222</td></tr>
+                  <tr data-show="week" data-show-role="bp part fr" hidden><td class="mono"><a class="tlink" href="detail.html?state=gn">2026-12-28 (월)</a></td><td class="k">강남점</td><td>토스</td><td class="n mono">2,114,500</td><td class="n mono">187</td><td class="n mono">36,000</td><td class="n mono">4</td><td class="n mono">1,901,500</td><td class="n mono">177,000</td><td class="n mono"><b>2,078,500</b></td><td class="n mono">11,307</td></tr>
+                  <tr data-show="week" data-show-role="bp part" hidden><td class="mono"><a class="tlink" href="detail.html?state=pend">2026-12-28 (월)</a></td><td class="k">신사점</td><td>스마트로</td><td class="n mono">61,500</td><td class="n mono">5</td><td class="n mono">0</td><td class="n mono">0</td><td class="n"><span class="badge badge--quiet">가져오기 전</span></td><td class="n mono">61,500</td><td class="n mono"><b>61,500</b></td><td class="n mono">12,300</td></tr>
+                  <tr data-show="week" data-show-role="bp part fr" hidden><td class="mono"><a class="tlink" href="detail.html?state=gn">2026-12-27 (일)</a></td><td class="k">강남점</td><td>토스</td><td class="n mono">2,428,000</td><td class="n mono">210</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">2,309,000</td><td class="n mono">119,000</td><td class="n mono"><b>2,428,000</b></td><td class="n mono">11,561</td></tr>
+                  <tr data-show="week" data-show-role="bp part" hidden><td class="mono"><a class="tlink" href="detail.html?state=sn">2026-12-27 (일)</a></td><td class="k">신사점</td><td>스마트로</td><td class="n mono">1,358,000</td><td class="n mono">122</td><td class="n mono">11,500</td><td class="n mono">2</td><td class="n mono">1,252,500</td><td class="n mono">94,000</td><td class="n mono"><b>1,346,500</b></td><td class="n mono">11,131</td></tr>
+                  <tr data-show="week" data-show-role="bp part fr" hidden><td class="mono"><a class="tlink" href="detail.html?state=gn">2026-12-26 (토)</a></td><td class="k">강남점</td><td>토스</td><td class="n mono">2,385,500</td><td class="n mono">206</td><td class="n mono">9,000</td><td class="n mono">1</td><td class="n mono">2,183,500</td><td class="n mono">193,000</td><td class="n mono"><b>2,376,500</b></td><td class="n mono">11,580</td></tr>
+                  <tr data-show="week" data-show-role="bp part" hidden><td class="mono"><a class="tlink" href="detail.html?state=sn">2026-12-26 (토)</a></td><td class="k">신사점</td><td>스마트로</td><td class="n mono">1,502,500</td><td class="n mono">134</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">1,320,500</td><td class="n mono">182,000</td><td class="n mono"><b>1,502,500</b></td><td class="n mono">11,212</td></tr>
+                  <tr data-show="week" data-show-role="bp part fr" hidden><td class="mono"><a class="tlink" href="detail.html?state=gn">2026-12-25 (금)</a></td><td class="k">강남점</td><td>토스</td><td class="n mono">2,053,500</td><td class="n mono">176</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">1,880,000</td><td class="n mono">173,500</td><td class="n mono"><b>2,053,500</b></td><td class="n mono">11,667</td></tr>
+                  <tr data-show="week" data-show-role="bp part" hidden><td class="mono"><a class="tlink" href="detail.html?state=sn">2026-12-25 (금)</a></td><td class="k">신사점</td><td>스마트로</td><td class="n mono">1,367,500</td><td class="n mono">122</td><td class="n mono">7,000</td><td class="n mono">1</td><td class="n mono">1,202,000</td><td class="n mono">158,500</td><td class="n mono"><b>1,360,500</b></td><td class="n mono">11,209</td></tr>
+                  <tr data-show="week" data-show-role="bp part fr" hidden><td class="mono"><a class="tlink" href="detail.html?state=gn">2026-12-24 (목)</a></td><td class="k">강남점</td><td>토스</td><td class="n mono">2,122,500</td><td class="n mono">184</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">2,025,000</td><td class="n mono">97,500</td><td class="n mono"><b>2,122,500</b></td><td class="n mono">11,535</td></tr>
+                  <tr data-show="week" data-show-role="bp part" hidden><td class="mono"><a class="tlink" href="detail.html?state=sn">2026-12-24 (목)</a></td><td class="k">신사점</td><td>스마트로</td><td class="n mono">1,345,000</td><td class="n mono">120</td><td class="n mono">17,000</td><td class="n mono">2</td><td class="n mono">1,186,500</td><td class="n mono">141,500</td><td class="n mono"><b>1,328,000</b></td><td class="n mono">11,208</td></tr>
+                  <tr data-show="week" data-show-role="bp part fr" hidden><td class="mono"><a class="tlink" href="detail.html?state=gn">2026-12-23 (수)</a></td><td class="k">강남점</td><td>토스</td><td class="n mono">2,267,000</td><td class="n mono">196</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">2,089,500</td><td class="n mono">177,500</td><td class="n mono"><b>2,267,000</b></td><td class="n mono">11,566</td></tr>
+                  <tr data-show="week" data-show-role="bp part" hidden><td class="mono"><a class="tlink" href="detail.html?state=sn">2026-12-23 (수)</a></td><td class="k">신사점</td><td>스마트로</td><td class="n mono">1,212,500</td><td class="n mono">109</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">1,135,500</td><td class="n mono">77,000</td><td class="n mono"><b>1,212,500</b></td><td class="n mono">11,123</td></tr>
+                  <tr data-show="week" data-show-role="bp part fr" hidden><td class="mono"><a class="tlink" href="detail.html?state=gn">2026-12-22 (화)</a></td><td class="k">강남점</td><td>토스</td><td class="n mono">2,225,500</td><td class="n mono">192</td><td class="n mono">0</td><td class="n mono">0</td><td class="n mono">2,095,000</td><td class="n mono">130,500</td><td class="n mono"><b>2,225,500</b></td><td class="n mono">11,591</td></tr>
+                  <tr data-show="week" data-show-role="bp part" hidden><td class="mono"><a class="tlink" href="detail.html?state=sn">2026-12-22 (화)</a></td><td class="k">신사점</td><td>스마트로</td><td class="n mono">1,175,000</td><td class="n mono">105</td><td class="n mono">7,000</td><td class="n mono">1</td><td class="n mono">1,010,500</td><td class="n mono">157,500</td><td class="n mono"><b>1,168,000</b></td><td class="n mono">11,190</td></tr>
+                  <tr data-show="empty" hidden><td colspan="11"><div class="empty"><span class="empty__ic" data-icon="search" data-icon-size="20"></span><p>검색 결과가 없습니다.</p></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>
