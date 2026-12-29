@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>부가 서비스 정보 관리 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="addons" data-sub="addons/index.html">
+    <!-- 부가 서비스 정보 관리 · 목록 · S-ADSLST · 3팀 · 2차 (2026-12-28)
+         기준: 명세 R-ADSRVC › F-ADSINF › S-ADSLST, 정책 PL-ADSPOL ADS-04 · 07 ~ 15 · 24 · 54.
+         메뉴는 MN000208(플랫폼 관리 › 부가서비스관리). 메뉴 url 은 2026-12-28 api 기준 NULL 이다(초기 데이터). 권한 가드가 경로 첫 단계로 메뉴를 찾아서(2026-10-21 1팀 결정) 알림 템플릿 관리처럼 한 단계 경로 /addon-services 로 적었다 — 메뉴 url 을 넣을 때 정한다.
+         서비스 · 유형 · 구분 · 운영상태는 ADS-13 의 처음 등록할 14개다. 운영중 서비스의 제공기간과 이용중인 구독 수는 예시다.
+         오픈예정 9개의 구분 · 제공기간 · 연결 메뉴는 여는 차수에 정하므로 비워 보인다(ADS-13 · ADDONS-4 추천 A).
+         재무관리는 ADDONS-1 담당 제안(A, 2026-12-28)대로 오픈예정으로 넣은 뒤, 1팀이 메뉴(MN000030)를 켠 뒤 플랫폼 관리자가 운영중으로 바꾼 모습이다.
+         Pick Up Order 의 연결 메뉴 「없음」은 ADDONS-2 추천 A(「연결 안 함」 허용)대로다.
+         삭제 버튼과 엑셀 다운로드는 없다(S-ADSLST). -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="al" style="display: contents">
+        <div class="titlebar">
+          <h1 class="t-h1">부가 서비스 정보 관리</h1>
+          <span class="badge badge--quiet">플랫폼 관리자 전용</span>
+          <div class="titlebar__end">
+            <span class="filters__count mono">2차 · S-ADSLST · /addon-services</span>
+            <a class="btn btn--primary btn--sm" href="new.html" data-show-role="edit">등록</a>
+          </div>
+        </div>
+
+        <div class="content">
+          <div class="stack">
+            <div class="demo" data-demo="al" data-demo-key="role">
+              <b>목업 권한</b>
+              <div class="seg">
+                <button type="button" data-state="edit" aria-pressed="true">조회 · 등록 · 수정</button>
+                <button type="button" data-state="view" aria-pressed="false">조회만</button>
+              </div>
+            </div>
+            <div class="demo" data-demo="al">
+              <b>목업 상태</b>
+              <div class="seg">
+                <button type="button" data-state="base" aria-pressed="true">기본</button>
+                <button type="button" data-state="none" aria-pressed="false">조건에 맞는 것 없음</button>
+                <button type="button" data-state="zero" aria-pressed="false">등록 없음</button>
+              </div>
+            </div>
+          </div>
+
+          <section class="panel">
+            <div class="panel__head"><h2 class="t-h2">검색 조건</h2></div>
+            <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
+              <div class="grid" style="align-items: start; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4)">
+                <div class="field">
+                  <label for="q-name">서비스 이름</label>
+                  <div class="inputwrap"><span data-icon="search" data-icon-size="15"></span><input class="input" id="q-name" placeholder="서비스 이름으로 찾기" autocomplete="off" /></div>
+                </div>
+                <div class="field">
+                  <label>운영상태</label>
+                  <div class="seg" aria-label="운영상태"><button type="button" aria-pressed="true">전체</button><button type="button" aria-pressed="false">오픈예정</button><button type="button" aria-pressed="false">운영중</button><button type="button" aria-pressed="false">운영중단</button></div>
+                </div>
+                <div class="field">
+                  <label>유형</label>
+                  <div class="seg" aria-label="유형"><button type="button" aria-pressed="true">전체</button><button type="button" aria-pressed="false">기능형</button><button type="button" aria-pressed="false">수량형</button></div>
+                </div>
+                <div class="field">
+                  <label for="q-scope">구분</label>
+                  <select class="select" id="q-scope"><option selected>전체</option><option>BP만</option><option>점포만</option><option>BP와 점포 모두</option></select>
+                </div>
+              </div>
+              <div class="inline" style="justify-content: flex-end">
+                <button class="btn btn--secondary" type="button" data-state-go="base">초기화</button>
+                <button class="btn btn--primary" type="button">조회</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel__head">
+              <h2 class="t-h2">부가서비스</h2>
+              <span class="badge badge--quiet" data-show="base">14건</span>
+              <span class="badge badge--quiet" data-show="none zero" hidden>0건</span>
+            </div>
+            <div data-show="base">
+              <div class="tblwrap" data-pager="14">
+                <table class="tbl">
+                  <thead><tr><th scope="col" class="n">표시 순서</th><th scope="col">서비스 이름</th><th scope="col">유형</th><th scope="col">구분</th><th scope="col">운영상태</th><th scope="col">제공기간</th><th scope="col">연결 메뉴</th><th scope="col" class="num">이용중인 구독</th></tr></thead>
+                  <tbody>
+                    <tr><td class="n">1</td><td class="k"><a class="tlink" href="detail.html?state=qty">점포 수 추가</a></td><td><span class="tag">수량형</span></td><td>BP만</td><td><span class="badge badge--ok">운영중</span></td><td>1 · 6 · 12개월</td><td><span class="nil">-</span></td><td class="num mono">12</td></tr>
+                    <tr><td class="n">2</td><td class="k"><a class="tlink" href="detail.html?state=qty">BP 직원 수 추가</a></td><td><span class="tag">수량형</span></td><td>BP만</td><td><span class="badge badge--ok">운영중</span></td><td>1 · 6 · 12개월</td><td><span class="nil">-</span></td><td class="num mono">18</td></tr>
+                    <tr><td class="n">3</td><td class="k"><a class="tlink" href="detail.html?state=qty">점포 직원 수 추가</a></td><td><span class="tag">수량형</span></td><td>점포만</td><td><span class="badge badge--ok">운영중</span></td><td>1 · 6 · 12개월</td><td><span class="nil">-</span></td><td class="num mono">41</td></tr>
+                    <tr><td class="n">4</td><td class="k"><a class="tlink" href="detail.html?state=func">Pick Up Order</a></td><td>기능형</td><td>점포만</td><td><span class="badge badge--ok">운영중</span></td><td>1 · 6 · 12개월</td><td><span class="subtle">없음 · 매장 프로그램 로그인</span></td><td class="num mono">27</td></tr>
+                    <tr><td class="n">5</td><td class="k"><a class="tlink" href="detail.html?state=func">재무관리</a></td><td>기능형</td><td>BP와 점포 모두</td><td><span class="badge badge--ok">운영중</span></td><td>1 · 6 · 12개월</td><td>재무관리 <span class="subtle mono">MN000030</span></td><td class="num mono">9</td></tr>
+                    <tr><td class="n">6</td><td class="k"><a class="tlink" href="detail.html?state=soon">POS</a></td><td>기능형</td><td><span class="nil">-</span></td><td><span class="badge badge--info">오픈예정</span></td><td><span class="nil">-</span></td><td><span class="nil">-</span></td><td class="num mono">0</td></tr>
+                    <tr><td class="n">7</td><td class="k"><a class="tlink" href="detail.html?state=soon">KIOSK</a></td><td>기능형</td><td><span class="nil">-</span></td><td><span class="badge badge--info">오픈예정</span></td><td><span class="nil">-</span></td><td><span class="nil">-</span></td><td class="num mono">0</td></tr>
+                    <tr><td class="n">8</td><td class="k"><a class="tlink" href="detail.html?state=soon">Table Order</a></td><td>기능형</td><td><span class="nil">-</span></td><td><span class="badge badge--info">오픈예정</span></td><td><span class="nil">-</span></td><td><span class="nil">-</span></td><td class="num mono">0</td></tr>
+                    <tr><td class="n">9</td><td class="k"><a class="tlink" href="detail.html?state=soon">QR Order</a></td><td>기능형</td><td><span class="nil">-</span></td><td><span class="badge badge--info">오픈예정</span></td><td><span class="nil">-</span></td><td><span class="nil">-</span></td><td class="num mono">0</td></tr>
+                    <tr><td class="n">10</td><td class="k"><a class="tlink" href="detail.html?state=soon">레시피관리</a></td><td>기능형</td><td><span class="nil">-</span></td><td><span class="badge badge--info">오픈예정</span></td><td><span class="nil">-</span></td><td><span class="nil">-</span></td><td class="num mono">0</td></tr>
+                    <tr><td class="n">11</td><td class="k"><a class="tlink" href="detail.html?state=soon">발주관리</a></td><td>기능형</td><td><span class="nil">-</span></td><td><span class="badge badge--info">오픈예정</span></td><td><span class="nil">-</span></td><td><span class="nil">-</span></td><td class="num mono">0</td></tr>
+                    <tr><td class="n">12</td><td class="k"><a class="tlink" href="detail.html?state=soon">점포재고관리</a></td><td>기능형</td><td><span class="nil">-</span></td><td><span class="badge badge--info">오픈예정</span></td><td><span class="nil">-</span></td><td><span class="nil">-</span></td><td class="num mono">0</td></tr>
+                    <tr><td class="n">13</td><td class="k"><a class="tlink" href="detail.html?state=soon">대기순번관리</a></td><td>기능형</td><td><span class="nil">-</span></td><td><span class="badge badge--info">오픈예정</span></td><td><span class="nil">-</span></td><td><span class="nil">-</span></td><td class="num mono">0</td></tr>
+                    <tr><td class="n">14</td><td class="k"><a class="tlink" href="detail.html?state=soon">예약관리</a></td><td>기능형</td><td><span class="nil">-</span></td><td><span class="badge badge--info">오픈예정</span></td><td><span class="nil">-</span></td><td><span class="nil">-</span></td><td class="num mono">0</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="tblwrap" data-show="none zero" hidden>
+              <table class="tbl">
+                <thead><tr><th scope="col" class="n">표시 순서</th><th scope="col">서비스 이름</th><th scope="col">유형</th><th scope="col">구분</th><th scope="col">운영상태</th><th scope="col">제공기간</th><th scope="col">연결 메뉴</th><th scope="col" class="num">이용중인 구독</th></tr></thead>
+              </table>
+              <div class="empty">
+                <span class="empty__ic" data-icon="box" data-icon-size="22"></span>
+                <p data-show="none">조건에 맞는 부가서비스가 없습니다.</p>
+                <p data-show="zero" hidden>등록된 부가서비스가 없습니다.</p>
+              </div>
+            </div>
+          </section>
+
+          <p class="note">
+            <span data-icon="info" data-icon-size="14"></span>
+            <span>처음 들어오면 검색 조건 없이 전체를 조회하고, 표시 순서대로 보입니다. 이용중인 구독은 오늘 유효한 결제 내역이 있는 구독 수입니다(ADS-24). 서비스는 삭제하지 않고, 운영을 멈출 때는 운영중단으로 바꿉니다(ADS-09).</span>
+          </p>
+        </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>

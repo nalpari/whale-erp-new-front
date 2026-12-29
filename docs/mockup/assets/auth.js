@@ -13,6 +13,7 @@
    data-conceal="id"        그 요소를 숨긴다. data-clear="id" 는 그 안의 입력칸을 모두 비우고 ‘기본정보와 동일’을 끈다(재인증).
    data-step-to="값"         같은 모달 안의 [data-step] 단계를 바꾼다.
    data-state-go="값"        제출 버튼이 결과 상태로 넘긴다 — 자기를 감싼 상태 범위의 전환 줄을 누른 것과 같다.
+                            세그먼트(.seg) 안 버튼에 달면 상태가 바뀔 때마다 그 버튼의 눌림 표시가 처음 값으로 돌아간다(부가서비스 등록의 유형).
    data-dupcheck="id|mail"  칸을 벗어날 때(포커스 아웃) 형식과 중복을 확인해 칸 아래 [data-dup] 결과를 보인다.
                             data-dup-enter 를 더하면 Enter 때도 확인한다(플랫폼 관리자 등록).
                             data-taken 에 적은 값이 목업의 ‘이미 있는 값’이다. 값을 고치면 결과를 지운다.
@@ -480,11 +481,16 @@
       });
     });
   }
+  /* 세그먼트 안 data-state-go 버튼의 처음 눌림 표시. 상태마다 다른 세그먼트를 보일 때, 누른 세그먼트가
+     숨은 채 눌림만 바뀌어 다시 보일 때 어긋나지 않게 상태가 바뀔 때마다 처음 값으로 되돌린다. */
+  var segGo = [].slice.call(document.querySelectorAll(".seg [data-state-go]"));
+  segGo.forEach(function (g) { g.dataset.pressedFirst = g.getAttribute("aria-pressed") || "false"; });
   function applyState(bar, state) {
     bar.dataset.current = state;
     bar.querySelectorAll("[data-state]").forEach(function (b) {
       b.setAttribute("aria-pressed", String(b.dataset.state === state));
     });
+    segGo.forEach(function (g) { g.setAttribute("aria-pressed", g.dataset.pressedFirst); });
     refresh(document.getElementById(bar.dataset.demo) || document);
   }
 

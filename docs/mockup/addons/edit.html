@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>부가서비스 수정 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="addons" data-sub="addons/edit.html">
+    <!-- 부가 서비스 정보 관리 · 수정 · S-ADSEDT(수정) · 3팀 · 2차 (2026-12-28)
+         기준: S-ADSEDT, ADS-04 · 09 · 11 · 14 · 20 · 23 · 46 · 47.
+         목업 상태 — 셋은 상세와 같은 서비스(수량형 운영중 · 기능형 운영중 · 오픈예정)이고, 넷은 저장하지 않는 경우다.
+           구분 좁히기: 재무관리를 「BP만」으로 좁히는데 점포 쪽에 이용중인 구독이 있다(ADS-20).
+           오픈예정으로 되돌리기: 이용중인 구독이 있어 되돌릴 수 없고, 그 수를 보인다(ADS-47).
+           메뉴 사용 안 함: 기능형을 운영중으로 바꾸는데 연결한 메뉴가 사용 상태가 아니다(ADS-04). KIOSK 의 메뉴는 KIOSK 를 여는 차수에 새로 만들 메뉴라 「예시」로 적었다.
+           동시 수정: 그 사이 다른 사람이 같은 서비스를 바꿨다.
+         운영상태 선택지는 ADS-47 이 허용한 방향만 보인다 — 오픈예정에서는 운영중단이 없다. 오픈예정으로 되돌리기는 선택지에 있고 저장할 때 이용중인 구독을 확인한다.
+         연결 메뉴는 오픈예정일 때만 바꾼다(ADS-11, 2026-12-28 최창규 제안). 운영중 · 운영중단이면 칸을 막고 이유를 보인다.
+         연결 메뉴 선택지는 등록 화면과 같은 7개에 KIOSK 를 열 때 새로 만들 메뉴(예시)를 더했다.
+         오픈예정(KIOSK, 초기 데이터)은 구분 · 제공기간이 비어 있고 그대로 저장된다 — ADDONS-4 추천 A.
+         적용 시작일은 2차에 저장한 날로 고정이라 입력칸 없이 보인다(ADS-23). -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="ae" style="display: contents">
+        <div class="titlebar">
+          <h1 class="t-h1">부가 서비스 정보 관리</h1>
+          <span class="badge badge--dark">수정</span>
+          <div class="titlebar__end"><span class="filters__count mono">2차 · S-ADSEDT · /addon-services/[id]/edit</span></div>
+        </div>
+
+        <div class="content">
+          <div class="demo" data-demo="ae">
+            <b>목업 상태</b>
+            <div class="seg">
+              <button type="button" data-state="qty" aria-pressed="true">수량형 · 운영중</button>
+              <button type="button" data-state="func" aria-pressed="false">기능형 · 운영중</button>
+              <button type="button" data-state="soon" aria-pressed="false">오픈예정</button>
+              <button type="button" data-state="e-scope" aria-pressed="false">구분 좁히기</button>
+              <button type="button" data-state="e-back" aria-pressed="false">오픈예정으로 되돌리기</button>
+              <button type="button" data-state="e-menu" aria-pressed="false">메뉴 사용 안 함</button>
+              <button type="button" data-state="conflict" aria-pressed="false">동시 수정</button>
+            </div>
+          </div>
+
+          <div class="band band--risk" data-show="conflict" hidden>
+            <span class="band__ic" data-icon="warn" data-icon-size="20"></span>
+            <div class="band__body"><div class="band__title">다른 사람이 먼저 이 서비스를 수정했습니다.</div><p class="band__desc">저장하지 않았습니다. 다시 열어 바뀐 내용을 확인한 뒤 수정해 주세요.</p></div>
+            <div class="band__act"><a class="btn btn--secondary" href="detail.html?state=qty">다시 열기</a></div>
+          </div>
+
+          <div class="inline" style="gap: 10px">
+            <h2 class="t-h2" style="margin: 0"><span data-show="qty e-back conflict">점포 직원 수 추가</span><span data-show="func e-scope" hidden>재무관리</span><span data-show="soon e-menu" hidden>KIOSK</span></h2>
+            <span class="badge badge--ok" data-show="qty e-back conflict func e-scope">운영중</span>
+            <span class="badge badge--info" data-show="soon e-menu" hidden>오픈예정</span>
+          </div>
+
+          <section class="panel">
+            <div class="panel__head"><h2 class="t-h2">기본 정보</h2></div>
+            <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
+              <div class="grid grid--2" style="align-items: start">
+                <div class="field">
+                  <label for="ae-name">서비스 이름 <span class="req">*</span></label>
+                  <input class="input" id="ae-name" maxlength="50" value="점포 직원 수 추가" data-show="qty e-back conflict" />
+                  <input class="input" maxlength="50" value="재무관리" aria-label="서비스 이름" data-show="func e-scope" hidden />
+                  <input class="input" maxlength="50" value="KIOSK" aria-label="서비스 이름" data-show="soon e-menu" hidden />
+                  <span class="help">1~50자</span>
+                </div>
+                <div class="field">
+                  <label>유형</label>
+                  <div style="padding-top: 8px"><span data-show="qty e-back conflict"><span class="tag">수량형</span></span><span data-show="func e-scope soon e-menu" hidden>기능형</span></div>
+                  <span class="help">등록한 뒤에는 바꿀 수 없습니다.</span>
+                </div>
+              </div>
+              <div class="field">
+                <label for="ae-desc">설명 <span class="req">*</span></label>
+                <textarea class="textarea" id="ae-desc" maxlength="200" rows="3" data-show="qty e-back conflict">점포에 재직하는 직원 한도를 5명씩 늘립니다.</textarea>
+                <textarea class="textarea" maxlength="200" rows="3" aria-label="설명" data-show="func e-scope" hidden>입 · 출금, 매출 · 매입 거래, 계정별 현황을 관리합니다.</textarea>
+                <textarea class="textarea" maxlength="200" rows="3" aria-label="설명" data-show="soon e-menu" hidden>매장 키오스크 주문을 웨일ERP와 연결합니다.</textarea>
+                <span class="help">1~200자</span>
+              </div>
+              <div class="grid grid--2" style="align-items: start">
+                <div class="field">
+                  <label for="ae-scope">구분 <span class="req" data-show="qty func e-scope e-back e-menu conflict">*</span></label>
+                  <select class="select" id="ae-scope" data-show="qty e-back conflict"><option>BP만</option><option selected>점포만</option><option>BP와 점포 모두</option></select>
+                  <select class="select" aria-label="구분" data-show="func" hidden><option>BP만</option><option>점포만</option><option selected>BP와 점포 모두</option></select>
+                  <select class="select" aria-label="구분" data-show="e-scope" hidden><option selected>BP만</option><option>점포만</option><option>BP와 점포 모두</option></select>
+                  <select class="select" aria-label="구분" data-show="soon" hidden><option value="" selected>선택</option><option>BP만</option><option>점포만</option><option>BP와 점포 모두</option></select>
+                  <select class="select" aria-label="구분" data-show="e-menu" hidden><option>BP만</option><option selected>점포만</option><option>BP와 점포 모두</option></select>
+                  <span class="err" data-show="e-scope" hidden>이용중인 구독이 있어 구분을 좁힐 수 없습니다. 점포 쪽에 이용중인 구독이 8건 있습니다.</span>
+                  <span class="help" data-show="soon" hidden>오픈예정인 동안은 비워도 저장됩니다. 운영중으로 바꿀 때는 입력해야 합니다.</span>
+                  <span class="help">넓히는 것은 언제든 되고, 좁히는 것은 제외되는 쪽에 이용중인 구독이 없을 때만 됩니다.</span>
+                </div>
+                <div class="field">
+                  <label for="ae-order">표시 순서 <span class="req">*</span></label>
+                  <input class="input mono" id="ae-order" type="number" min="1" value="3" style="max-width: 160px" data-show="qty e-back conflict" />
+                  <input class="input mono" type="number" min="1" value="5" style="max-width: 160px" aria-label="표시 순서" data-show="func e-scope" hidden />
+                  <input class="input mono" type="number" min="1" value="7" style="max-width: 160px" aria-label="표시 순서" data-show="soon e-menu" hidden />
+                </div>
+              </div>
+              <div class="field">
+                <label for="ae-state">운영상태 <span class="req">*</span></label>
+                <select class="select" id="ae-state" style="max-width: 280px" data-show="qty conflict func e-scope"><option selected>운영중</option><option>운영중단</option><option>오픈예정</option></select>
+                <select class="select" aria-label="운영상태" style="max-width: 280px" data-show="e-back" hidden><option>운영중</option><option>운영중단</option><option selected>오픈예정</option></select>
+                <select class="select" aria-label="운영상태" style="max-width: 280px" data-show="soon" hidden><option selected>오픈예정</option><option>운영중</option></select>
+                <select class="select" aria-label="운영상태" style="max-width: 280px" data-show="e-menu" hidden><option>오픈예정</option><option selected>운영중</option></select>
+                <span class="err" data-show="e-back" hidden>이용중인 구독이 41건 있어 오픈예정으로 되돌릴 수 없습니다.</span>
+                <span class="help">운영중단은 새 구독 · 이어 붙이기 · 늘리기를 막고, 이미 결제한 구독은 종료일까지 씁니다. 오픈예정으로 되돌리기는 이용중인 구독이 없을 때만 됩니다. 오픈예정에서 운영중단으로는 바꿀 수 없습니다.</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel__head"><h2 class="t-h2">구독 설정</h2></div>
+            <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
+              <div class="field">
+                <label>제공기간 <span class="req" data-show="qty func e-scope e-back e-menu conflict">*</span></label>
+                <div class="inline" style="gap: 18px" data-show="qty e-back conflict func e-scope e-menu">
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="true" tabindex="0" aria-label="1개월" data-icon="check" data-icon-size="11"></span>1개월</span>
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="true" tabindex="0" aria-label="6개월" data-icon="check" data-icon-size="11"></span>6개월</span>
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="true" tabindex="0" aria-label="12개월" data-icon="check" data-icon-size="11"></span>12개월</span>
+                </div>
+                <div class="inline" style="gap: 18px" data-show="soon" hidden>
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="1개월" data-icon="check" data-icon-size="11"></span>1개월</span>
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="6개월" data-icon="check" data-icon-size="11"></span>6개월</span>
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="12개월" data-icon="check" data-icon-size="11"></span>12개월</span>
+                </div>
+                <span class="help" data-show="soon" hidden>오픈예정인 동안은 비워도 저장됩니다. 운영중으로 바꿀 때는 하나 이상 선택해야 합니다.</span>
+              </div>
+              <div class="field">
+                <label>구독요금</label>
+                <div class="tblwrap" style="max-width: 420px" data-show="qty e-back conflict func e-scope e-menu">
+                  <table class="tbl">
+                    <thead><tr><th scope="col">제공기간</th><th scope="col" class="num">구독요금</th></tr></thead>
+                    <tbody>
+                      <tr><td>1개월</td><td class="num mono">0원 <span class="subtle">무료</span></td></tr>
+                      <tr><td>6개월</td><td class="num mono">0원 <span class="subtle">무료</span></td></tr>
+                      <tr><td>12개월</td><td class="num mono">0원 <span class="subtle">무료</span></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <span class="help" data-show="soon" hidden>제공기간을 선택하면 기간마다 0원(무료)으로 저장됩니다.</span>
+              </div>
+
+              <!-- 수량형 -->
+              <div class="grid" data-show="qty e-back conflict" style="align-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4)">
+                <div class="field">
+                  <label for="ae-step">한 번에 늘리는 양 <span class="req">*</span></label>
+                  <input class="input mono" id="ae-step" type="number" min="1" max="100" value="5" />
+                  <span class="help">1~100</span>
+                </div>
+                <div class="field">
+                  <label for="ae-times">최대 늘리는 횟수 <span class="req">*</span></label>
+                  <input class="input mono" id="ae-times" type="number" min="1" max="999" value="199" />
+                  <span class="help">1~999</span>
+                </div>
+                <div class="field">
+                  <label>최대 구독 수량</label>
+                  <div class="mono" style="padding-top: 8px"><b>995</b> <span class="subtle">= 5 × 199</span></div>
+                </div>
+              </div>
+
+              <!-- 기능형 · 운영중 — 연결 메뉴를 막는다 -->
+              <div class="field" data-show="func e-scope" hidden>
+                <label for="ae-menu-lock">연결 메뉴</label>
+                <select class="select" id="ae-menu-lock" style="max-width: 420px" disabled><option selected>재무관리 · MN000030 · 사용</option></select>
+                <span class="help">오픈예정일 때만 연결 메뉴를 바꿀 수 있습니다. 구독한 곳이 이 메뉴를 쓰고 있습니다.</span>
+              </div>
+              <!-- 오픈예정 — 연결 메뉴를 바꿀 수 있다 -->
+              <div class="field" data-show="soon e-menu" hidden>
+                <label for="ae-menu">연결 메뉴</label>
+                <select class="select" id="ae-menu" style="max-width: 420px" data-show="soon">
+                  <option value="" selected>연결 안 함</option>
+                  <option>키오스크 · 예시 메뉴 · 사용 안 함</option>
+                  <option>점포관리 · MN000001 · 사용</option>
+                  <option>직원관리 · MN000004 · 사용</option>
+                  <option>환경설정 · MN000011 · 사용</option>
+                  <option>기초정보관리 · MN000016 · 사용</option>
+                  <option>매출조회 · MN000027 · 사용 안 함</option>
+                  <option disabled>재무관리 · MN000030 · 「재무관리」에 연결됨</option>
+                  <option>운영 알림 · MN000041 · 사용</option>
+                </select>
+                <select class="select" aria-label="연결 메뉴" style="max-width: 420px" data-show="e-menu" hidden>
+                  <option value="">연결 안 함</option>
+                  <option selected>키오스크 · 예시 메뉴 · 사용 안 함</option>
+                  <option>점포관리 · MN000001 · 사용</option>
+                  <option>직원관리 · MN000004 · 사용</option>
+                  <option>환경설정 · MN000011 · 사용</option>
+                  <option>기초정보관리 · MN000016 · 사용</option>
+                  <option>매출조회 · MN000027 · 사용 안 함</option>
+                  <option disabled>재무관리 · MN000030 · 「재무관리」에 연결됨</option>
+                  <option>운영 알림 · MN000041 · 사용</option>
+                </select>
+                <span class="err" data-show="e-menu" hidden>연결한 메뉴가 사용 상태가 아닙니다.</span>
+                <span class="help">다른 서비스에 연결된 메뉴와 구독 관리가 있는 고객지원은 선택할 수 없습니다. 운영중으로 바꾸려면 연결한 메뉴가 사용 상태여야 합니다(플랫폼 메뉴 관리).</span>
+              </div>
+
+              <div class="field">
+                <label>적용 시작일</label>
+                <div class="mono" style="padding-top: 8px">2026-12-28 <span class="subtle">· 저장한 날</span></div>
+                <span class="help">요금 · 제공기간 · 한 번에 늘리는 양을 바꾸면 이 날부터 기존 구독에도 적용됩니다. 이미 결제한 금액과 수량은 변경되지 않고, 그 뒤의 구독 · 이어 붙이기 · 늘리기부터 새 값을 씁니다. 2차는 저장한 날로 고정됩니다.</span>
+              </div>
+            </div>
+          </section>
+
+          <div class="inline" style="justify-content: flex-end">
+            <a class="btn btn--secondary" href="detail.html?state=qty" data-show="qty e-back conflict">취소</a>
+            <a class="btn btn--secondary" href="detail.html?state=func" data-show="func e-scope" hidden>취소</a>
+            <a class="btn btn--secondary" href="detail.html?state=soon" data-show="soon e-menu" hidden>취소</a>
+            <a class="btn btn--primary" href="detail.html?state=qty" data-show="qty">저장</a>
+            <a class="btn btn--primary" href="detail.html?state=func" data-show="func" hidden>저장</a>
+            <a class="btn btn--primary" href="detail.html?state=soon" data-show="soon" hidden>저장</a>
+            <button class="btn btn--primary" type="button" data-show="e-scope e-back e-menu conflict" hidden>저장</button>
+          </div>
+        </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>
