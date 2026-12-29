@@ -90,7 +90,8 @@
                   <select class="select" id="ae-scope" data-show="qty e-back conflict e-period"><option>BP만</option><option selected>점포만</option><option>BP와 점포 모두</option></select>
                   <select class="select" aria-label="구분" data-show="func" hidden><option>BP만</option><option>점포만</option><option selected>BP와 점포 모두</option></select>
                   <select class="select" aria-label="구분" data-show="e-scope" hidden><option selected>BP만</option><option>점포만</option><option>BP와 점포 모두</option></select>
-                  <select class="select" aria-label="구분" data-show="soon e-open" hidden><option value="" selected>선택</option><option>BP만</option><option>점포만</option><option>BP와 점포 모두</option></select>
+                  <select class="select" aria-label="구분" data-show="soon" hidden><option value="" selected>선택</option><option>BP만</option><option>점포만</option><option>BP와 점포 모두</option></select>
+                  <select class="select" aria-label="구분" data-show="e-open" hidden><option value="" selected>선택</option><option>BP만</option><option>점포만</option><option>BP와 점포 모두</option></select>
                   <select class="select" aria-label="구분" data-show="e-menu" hidden><option>BP만</option><option selected>점포만</option><option>BP와 점포 모두</option></select>
                   <span class="err" data-show="e-scope" hidden>이용중인 구독이 있어 구분을 좁힐 수 없습니다. 점포 쪽에 이용중인 구독이 8건 있습니다.</span>
                   <span class="help" data-show="soon" hidden>오픈예정인 동안은 비워도 저장됩니다. 운영중으로 바꿀 때는 입력해야 합니다.</span>
@@ -109,7 +110,8 @@
                 <select class="select" id="ae-state" style="max-width: 280px" data-show="qty conflict func e-scope e-period"><option selected>운영중</option><option>운영중단</option><option>오픈예정</option></select>
                 <select class="select" aria-label="운영상태" style="max-width: 280px" data-show="e-back" hidden><option>운영중</option><option>운영중단</option><option selected>오픈예정</option></select>
                 <select class="select" aria-label="운영상태" style="max-width: 280px" data-show="soon" hidden><option selected>오픈예정</option><option>운영중</option></select>
-                <select class="select" aria-label="운영상태" style="max-width: 280px" data-show="e-menu e-open" hidden><option>오픈예정</option><option selected>운영중</option></select>
+                <select class="select" aria-label="운영상태" style="max-width: 280px" data-show="e-menu" hidden><option>오픈예정</option><option selected>운영중</option></select>
+                <select class="select" aria-label="운영상태" style="max-width: 280px" data-show="e-open" hidden><option>오픈예정</option><option selected>운영중</option></select>
                 <span class="err" data-show="e-back" hidden>이용중인 구독이 41건 있어 오픈예정으로 되돌릴 수 없습니다.</span>
                 <span class="help">운영중단은 새 구독 · 이어 붙이기 · 늘리기를 막고, 이미 결제한 구독은 종료일까지 씁니다. 오픈예정으로 되돌리기는 이용중인 구독이 없을 때만 됩니다. 오픈예정에서 운영중단으로는 바꿀 수 없습니다.</span>
               </div>
@@ -126,7 +128,17 @@
                   <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="true" tabindex="0" aria-label="6개월" data-icon="check" data-icon-size="11"></span>6개월</span>
                   <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="true" tabindex="0" aria-label="12개월" data-icon="check" data-icon-size="11"></span>12개월</span>
                 </div>
-                <div class="inline" style="gap: 18px" data-show="soon e-open e-period" hidden>
+                <div class="inline" style="gap: 18px" data-show="soon" hidden>
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="1개월" data-icon="check" data-icon-size="11"></span>1개월</span>
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="6개월" data-icon="check" data-icon-size="11"></span>6개월</span>
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="12개월" data-icon="check" data-icon-size="11"></span>12개월</span>
+                </div>
+                <div class="inline" style="gap: 18px" data-show="e-open" hidden>
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="1개월" data-icon="check" data-icon-size="11"></span>1개월</span>
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="6개월" data-icon="check" data-icon-size="11"></span>6개월</span>
+                  <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="12개월" data-icon="check" data-icon-size="11"></span>12개월</span>
+                </div>
+                <div class="inline" style="gap: 18px" data-show="e-period" hidden>
                   <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="1개월" data-icon="check" data-icon-size="11"></span>1개월</span>
                   <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="6개월" data-icon="check" data-icon-size="11"></span>6개월</span>
                   <span class="inline" style="gap: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="12개월" data-icon="check" data-icon-size="11"></span>12개월</span>
@@ -176,7 +188,18 @@
               <!-- 오픈예정 — 연결 메뉴를 바꿀 수 있다 -->
               <div class="field" data-show="soon e-menu e-open" hidden>
                 <label for="ae-menu">연결 메뉴</label>
-                <select class="select" id="ae-menu" style="max-width: 420px" data-show="soon e-open">
+                <select class="select" id="ae-menu" style="max-width: 420px" data-show="soon">
+                  <option value="" selected>연결 안 함</option>
+                  <option>키오스크 · 예시 메뉴 · 사용 안 함</option>
+                  <option>점포관리 · MN000001 · 사용</option>
+                  <option>직원관리 · MN000004 · 사용</option>
+                  <option>환경설정 · MN000011 · 사용</option>
+                  <option>기초정보관리 · MN000016 · 사용</option>
+                  <option>매출조회 · MN000027 · 사용 안 함</option>
+                  <option disabled>재무관리 · MN000030 · 「재무관리」에 연결됨</option>
+                  <option>운영 알림 · MN000041 · 사용</option>
+                </select>
+                <select class="select" aria-label="연결 메뉴" style="max-width: 420px" data-show="e-open" hidden>
                   <option value="" selected>연결 안 함</option>
                   <option>키오스크 · 예시 메뉴 · 사용 안 함</option>
                   <option>점포관리 · MN000001 · 사용</option>
