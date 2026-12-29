@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>매출 연결 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="sales" data-sub="sales/connections.html">
+    <!-- 매출 연결 · F-SALCON · 3팀 · 2차 (2026-12-29)
+         기준: 명세 R-SALLKP › F-SALCON(S-SALSRC · S-SALVAN · S-SALTOS), 범위 DC-P2ADSV 1장(출처는 점포마다 하나 · 출처 바꾸기 · 누가 하나 M4 · 로그인 정보 · 수집 구조).
+         라우트는 /sales/connections 로 그렸다. 매출 조회 메뉴(MN000028) 안의 화면이다. 일별 · 월별 화면의 [매출 연결]이 연다.
+         출처 선택 · 스마트로 가져오기 · 토스 연결은 화면을 옮기지 않고 팝업으로 연다(app.js data-pagepop).
+         1월 범위의 출처는 스마트로(VAN사)와 토스 둘이다. 카드사 가져오기(가입 대행 포함)는 추후 진행이라 그리지 않았다(DC-P2ADSV 1장 「1월 범위」).
+         누가 관리하나(M4): 가맹 점포는 가맹마스터 · 가맹관리자, 직영 점포와 BP 점포는 맡은 BP 마스터 · BP 관리자가 수정 권한으로 한다.
+           BP 화면에서 가맹 점포 줄은 보기만 한다. 카드사 · VAN사 계정과 사업자번호가 가맹 사업자의 것이라서다.
+           명세 F-SALCON 권한은 「BP 관리자는 가맹 점포의 매출 연결을 보기만 한다」로 BP 관리자만 적었다. BP 마스터도 같다(M4). 명세 문구를 함께 고친다.
+           가맹마스터가 미사용이 된 가맹 점포는 BP 마스터 · BP 관리자가 이어서 관리한다(PL-CUECAY). 표본에는 그 점포가 없다.
+         막는 것: 폐점 점포는 이력만 보고 출처 선택 · 가져오기를 막는다(이미 저장한 매출은 유지). 미사용 BP는 모든 관리자 계정이 로그인할 수 없어(PL-CUECAY) 화면에 그리지 않았고, 서버가 출처 선택 · 가져오기를 거부한다.
+         목업 권한
+           BP 마스터(정하윤): 맡은 점포 6곳. 직영 · BP 점포는 관리하고 가맹 점포(강남점 · 압구정점)는 보기만 한다.
+           BP 관리자 · 일부 점포: 강남점 · 신사점. 신사점만 관리한다.
+           가맹마스터(김민지): 강남점만 보고 관리한다.
+           조회만: 맡은 점포 전체를 맡은 BP 관리자로, 매출 조회 메뉴에 조회 권한만 있다. [이력]만 보인다.
+         목업 상태: 기본, 출처 이력(이력이 있는 점포를 모두 펼친 모습. 실제 화면은 [이력]을 누른 점포만 펼친다, S-SALSRC 화면 표시).
+         연결 상태: 토스는 연결 대기 · 연결됨(S-SALTOS). 스마트로는 연결이 없어 「직접 가져오기」와 마지막으로 가져온 일시를 보인다.
+           마지막 매출일은 매장 결제 매출이 들어온 마지막 날이다(F-SALVEW 성공 지표 — 연결이 끊긴 점포 찾기). 픽업오더는 넣지 않는다.
+         강남점 [가져오기]: 출처를 토스로 바꾼 뒤에도 스마트로였던 12월 1일 ~ 14일을 다시 가져올 수 있게 그렸다(SALES-3 추천 A).
+         본점(BP 점포)을 매출 연결 대상에 넣었다(SALES-5 추천 A). -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="cn" style="display: contents">
+        <div class="titlebar">
+          <a class="iconbtn" href="index.html" aria-label="일별 매출로" data-icon="arrowleft" data-icon-size="18"></a>
+          <h1 class="t-h1">매출 연결</h1>
+          <span class="badge badge--quiet" data-show-role="bp part view">㈜한강상회</span>
+          <span class="badge badge--quiet" data-show-role="fr" hidden>강남점</span>
+          <div class="titlebar__end">
+            <span class="filters__count mono">2차 · F-SALCON · /sales/connections</span>
+          </div>
+        </div>
+
+        <div class="content">
+          <div class="stack">
+            <div class="demo" data-demo="cn" data-demo-key="role">
+              <b>목업 권한</b>
+              <div class="seg">
+                <button type="button" data-state="bp" aria-pressed="true">BP 마스터</button>
+                <button type="button" data-state="part" aria-pressed="false">BP 관리자 · 일부 점포</button>
+                <button type="button" data-state="fr" aria-pressed="false">가맹마스터</button>
+                <button type="button" data-state="view" aria-pressed="false">조회만</button>
+              </div>
+            </div>
+            <div class="demo" data-demo="cn">
+              <b>목업 상태</b>
+              <div class="seg">
+                <button type="button" data-state="base" aria-pressed="true">기본</button>
+                <button type="button" data-state="history" aria-pressed="false">출처 이력</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="band band--info">
+            <span class="band__ic" data-icon="link" data-icon-size="20"></span>
+            <div class="band__body">
+              <div class="band__title">점포마다 매장 결제 매출을 받을 곳(출처)을 하나 선택합니다</div>
+              <p class="band__desc">스마트로(VAN사)는 Bizzle 로그인 정보를 입력해 한 달씩 가져오고, 토스는 매장에서 연결을 마치면 결제를 받습니다. 픽업오더 매출은 출처와 상관없이 더합니다. 가맹 점포는 가맹마스터가, 직영 점포와 BP 점포는 BP가 관리합니다.</p>
+            </div>
+          </div>
+          <div class="band band--warn" data-show-role="view" hidden>
+            <span class="band__ic" data-icon="lock" data-icon-size="20"></span>
+            <div class="band__body">
+              <div class="band__title">조회 권한만 있어 출처 선택과 가져오기를 할 수 없습니다</div>
+            </div>
+          </div>
+
+          <section class="panel">
+            <div class="panel__head">
+              <h2 class="t-h2">점포별 매출 출처</h2>
+              <span class="badge badge--quiet" data-show-role="bp view">6곳</span>
+              <span class="badge badge--quiet" data-show-role="part" hidden>2곳</span>
+              <span class="badge badge--quiet" data-show-role="fr" hidden>1곳</span>
+            </div>
+            <div class="tblwrap">
+              <table class="tbl">
+                <thead>
+                  <tr><th scope="col">점포</th><th scope="col">점포유형 · 상태</th><th scope="col">출처</th><th scope="col">연결 상태</th><th scope="col">마지막 매출일</th><th scope="col">관리</th><th scope="col">동작</th></tr>
+                </thead>
+                <tbody>
+                  <tr data-show-role="bp part fr view">
+                    <td class="k">강남점</td>
+                    <td>가맹점포 <span class="badge badge--ok">운영</span></td>
+                    <td>토스</td>
+                    <td><span class="badge badge--ok">연결됨</span><div class="subtle">2026-12-15 10:12</div></td>
+                    <td class="mono">2026-12-28</td>
+                    <td>가맹마스터 · 김민지</td>
+                    <td><div class="inline" style="gap: 6px; flex-wrap: wrap">
+                      <a class="btn btn--secondary btn--sm" href="toss.html?state=done" data-pagepop data-show-role="fr" hidden>토스 연결</a>
+                      <a class="btn btn--secondary btn--sm" href="source.html?state=from-toss" data-pagepop data-show-role="fr" hidden>출처 변경</a>
+                      <a class="btn btn--secondary btn--sm" href="import.html?state=past" data-pagepop data-show-role="fr" hidden>가져오기</a>
+                      <button class="btn btn--ghost btn--sm" type="button" data-state-go="history" data-show-role="bp part fr view">이력</button>
+                    </div><div class="subtle" style="font-size: 12px" data-show-role="fr" hidden>12월 14일까지 스마트로 · 그 달은 다시 가져올 수 있습니다</div><div class="subtle" style="font-size: 12px" data-show-role="bp part view">가맹 점포는 가맹마스터가 관리합니다</div></td>
+                  </tr>
+                  <tr data-show="history" data-show-role="bp part fr view" hidden>
+                    <td colspan="7" style="background: var(--canvas-soft)">
+                      <div class="stack" style="gap: 6px; padding: 4px 0">
+                        <b style="font-size: 13px">강남점 출처 이력</b>
+                        <table class="tbl" style="background: var(--surface-card)">
+                          <thead><tr><th scope="col">출처</th><th scope="col">시작일</th><th scope="col">변경한 사람</th><th scope="col">변경 일시</th></tr></thead>
+                          <tbody><tr><td>토스</td><td class="mono">2026-12-15</td><td>김민지</td><td class="mono">2026-12-15 09:30</td></tr><tr><td>스마트로(VAN사)</td><td class="subtle">처음 선택 · 시작일 없음</td><td>김민지</td><td class="mono">2026-10-02 14:05</td></tr></tbody>
+                        </table>
+                        <span class="help">날짜마다 출처는 하나입니다. 출처를 변경해도 저장한 매출은 삭제되지 않습니다.</span>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr data-show-role="bp view">
+                    <td class="k">본점</td>
+                    <td>BP 점포 <span class="badge badge--ok">운영</span></td>
+                    <td><span class="badge badge--quiet">미연동</span></td>
+                    <td><span class="nil">-</span></td>
+                    <td class="mono"><span class="nil">-</span></td>
+                    <td>BP</td>
+                    <td><div class="inline" style="gap: 6px; flex-wrap: wrap">
+                      <a class="btn btn--primary btn--sm" href="source.html?state=first" data-pagepop data-show-role="bp">출처 선택</a>
+                      <span class="nil" data-show-role="view" hidden>-</span>
+                    </div></td>
+                  </tr>
+                  <tr data-show-role="bp view">
+                    <td class="k">성수점</td>
+                    <td>직영점포 <span class="badge badge--quiet">미운영</span></td>
+                    <td><span class="badge badge--quiet">미연동</span></td>
+                    <td><span class="nil">-</span></td>
+                    <td class="mono"><span class="nil">-</span></td>
+                    <td>BP</td>
+                    <td><div class="inline" style="gap: 6px; flex-wrap: wrap">
+                      <a class="btn btn--primary btn--sm" href="source.html?state=first" data-pagepop data-show-role="bp">출처 선택</a>
+                      <span class="nil" data-show-role="view" hidden>-</span>
+                    </div></td>
+                  </tr>
+                  <tr data-show-role="bp part view">
+                    <td class="k">신사점</td>
+                    <td>직영점포 <span class="badge badge--ok">운영</span></td>
+                    <td>스마트로(VAN사)</td>
+                    <td>직접 가져오기<div class="subtle">2026-12-27 22:40 가져옴</div></td>
+                    <td class="mono">2026-12-27</td>
+                    <td>BP</td>
+                    <td><div class="inline" style="gap: 6px; flex-wrap: wrap">
+                      <a class="btn btn--primary btn--sm" href="import.html" data-pagepop data-show-role="bp part">가져오기</a>
+                      <a class="btn btn--secondary btn--sm" href="source.html?state=change" data-pagepop data-show-role="bp part">출처 변경</a>
+                      <button class="btn btn--ghost btn--sm" type="button" data-state-go="history" data-show-role="bp part view">이력</button>
+                    </div></td>
+                  </tr>
+                  <tr data-show="history" data-show-role="bp part view" hidden>
+                    <td colspan="7" style="background: var(--canvas-soft)">
+                      <div class="stack" style="gap: 6px; padding: 4px 0">
+                        <b style="font-size: 13px">신사점 출처 이력</b>
+                        <table class="tbl" style="background: var(--surface-card)">
+                          <thead><tr><th scope="col">출처</th><th scope="col">시작일</th><th scope="col">변경한 사람</th><th scope="col">변경 일시</th></tr></thead>
+                          <tbody><tr><td>스마트로(VAN사)</td><td class="subtle">처음 선택 · 시작일 없음</td><td>정하윤</td><td class="mono">2026-10-05 11:20</td></tr></tbody>
+                        </table>
+                        <span class="help">날짜마다 출처는 하나입니다. 출처를 변경해도 저장한 매출은 삭제되지 않습니다.</span>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr data-show-role="bp view">
+                    <td class="k">압구정점</td>
+                    <td>가맹점포 <span class="badge badge--ok">운영</span></td>
+                    <td>토스</td>
+                    <td><a class="tlink" href="toss.html?state=wait" data-pagepop><span class="badge badge--info">연결 대기</span></a><div class="subtle">2026-12-26부터</div></td>
+                    <td class="mono"><span class="nil">-</span></td>
+                    <td>가맹마스터 · 이서준</td>
+                    <td><div class="inline" style="gap: 6px; flex-wrap: wrap">
+                      <button class="btn btn--ghost btn--sm" type="button" data-state-go="history" data-show-role="bp view">이력</button>
+                    </div><div class="subtle" style="font-size: 12px" data-show-role="bp view">가맹 점포는 가맹마스터가 관리합니다</div></td>
+                  </tr>
+                  <tr data-show="history" data-show-role="bp view" hidden>
+                    <td colspan="7" style="background: var(--canvas-soft)">
+                      <div class="stack" style="gap: 6px; padding: 4px 0">
+                        <b style="font-size: 13px">압구정점 출처 이력</b>
+                        <table class="tbl" style="background: var(--surface-card)">
+                          <thead><tr><th scope="col">출처</th><th scope="col">시작일</th><th scope="col">변경한 사람</th><th scope="col">변경 일시</th></tr></thead>
+                          <tbody><tr><td>토스</td><td class="subtle">처음 선택 · 시작일 없음</td><td>이서준</td><td class="mono">2026-12-26 16:40</td></tr></tbody>
+                        </table>
+                        <span class="help">날짜마다 출처는 하나입니다. 출처를 변경해도 저장한 매출은 삭제되지 않습니다.</span>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr data-show-role="bp view">
+                    <td class="k">역삼점</td>
+                    <td>직영점포 <span class="badge badge--quiet">폐점</span></td>
+                    <td>스마트로(VAN사)</td>
+                    <td>직접 가져오기<div class="subtle">2026-12-01 09:05 가져옴</div></td>
+                    <td class="mono">2026-11-30</td>
+                    <td>BP</td>
+                    <td><div class="inline" style="gap: 6px; flex-wrap: wrap">
+                      <button class="btn btn--ghost btn--sm" type="button" data-state-go="history" data-show-role="bp view">이력</button>
+                    </div><div class="subtle" style="font-size: 12px" data-show-role="bp view">폐점 점포는 출처 선택과 가져오기를 할 수 없습니다</div></td>
+                  </tr>
+                  <tr data-show="history" data-show-role="bp view" hidden>
+                    <td colspan="7" style="background: var(--canvas-soft)">
+                      <div class="stack" style="gap: 6px; padding: 4px 0">
+                        <b style="font-size: 13px">역삼점 출처 이력</b>
+                        <table class="tbl" style="background: var(--surface-card)">
+                          <thead><tr><th scope="col">출처</th><th scope="col">시작일</th><th scope="col">변경한 사람</th><th scope="col">변경 일시</th></tr></thead>
+                          <tbody><tr><td>스마트로(VAN사)</td><td class="subtle">처음 선택 · 시작일 없음</td><td>정하윤</td><td class="mono">2026-10-05 11:25</td></tr></tbody>
+                        </table>
+                        <span class="help">날짜마다 출처는 하나입니다. 출처를 변경해도 저장한 매출은 삭제되지 않습니다.</span>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>

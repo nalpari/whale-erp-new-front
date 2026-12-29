@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>일별 매출 상세 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="sales" data-sub="sales/detail.html">
+    <!-- 일별 매출 상세 · S-SALDTL · 3팀 · 2차 (2026-12-29)
+         기준: 명세 F-SALVEW › S-SALDTL, 범위 DC-P2ADSV(1장 「저장 모양」). 구 ERP 「일별 매출 상세」(DailySaleDetail.tsx)와 같은 방식이다.
+         라우트는 /sales/[storeId]/[date] 로 그렸다. 일별 목록의 날짜와 월별 달력의 날짜가 이 화면을 연다. 점포 하나 · 하루다(F-SALVEW 규칙).
+         한 줄은 카드사(매입사) × 결제수단이다. 하루 합계만 저장하므로 건별 승인내역은 없다. 거래유형(IC · MS) 칸은 없다(S-SALSAV).
+         카드사 선택은 명세 순서(전체 · 국민 · NH농협 · 신한 · 비씨 · 하나 · 롯데 · 현대 · 삼성 · 기타)다. 구 ERP 목록과 같은 9곳이고 순서만 다르다. 목록에 없는 매입사(예: 우리카드)는 기타로 본다(S-SALDTL 미정 질문).
+         줄 순서: 카드 줄(기타 카드는 카드 줄의 맨 아래) → 현금 · 현금영수증 → 픽업오더.
+           명세 S-SALDTL 「기타 카드사 줄은 맨 아래」는 카드사가 있는 줄 안의 순서로 읽었다. 카드사가 없는 현금 · 현금영수증 · 픽업오더는 그 아래에 보인다. 명세 문구를 함께 고친다.
+           현금 · 현금영수증은 카드사가 없어 카드사 칸을 비운다(S-SALSAV 「카드사는 카드만」). 카드사를 선택하면 그 카드사의 카드 줄만 보이고, 현금 · 현금영수증 · 픽업오더 줄은 「전체」에서만 보인다(SALES-6 추천 A).
+           픽업오더는 결제수단을 나누지 않고 한 줄이다(S-SALDTL 결과). 결제수단 칸은 비운다.
+         목업 상태
+           강남점 · 12-28: 토스 매출. 일별 목록 강남점 12-28 줄과 금액 · 건수가 같다.
+           카드사 선택: 같은 날 「신한」을 누른 모습.
+           신사점 · 12-27: 스마트로에서 가져온 매출. 롯데 줄이 없다.
+           결과 없음: 신사점 12-27 에서 「롯데」를 누른 모습.
+           가져오기 전: 신사점 12-28. 스마트로에서 아직 가져오지 않아 픽업오더 줄만 있다(SALES-2 추천 A).
+           연결 대기: 압구정점 12-28. 토스 연결 대기라 픽업오더 줄만 있다.
+         맡은 점포가 아니면 서버에서 거부한다. 목업 권한 버튼은 두지 않았다. 권한마다 내용이 같다. -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="dt" style="display: contents">
+        <div class="titlebar">
+          <a class="iconbtn" href="index.html" aria-label="일별 매출로" data-icon="arrowleft" data-icon-size="18"></a>
+          <h1 class="t-h1">일별 매출 상세</h1>
+          <div class="titlebar__end">
+            <span class="filters__count mono">2차 · S-SALDTL · /sales/[storeId]/[date]</span>
+          </div>
+        </div>
+
+        <div class="content">
+          <div class="stack">
+            <div class="demo" data-demo="dt">
+              <b>목업 상태</b>
+              <div class="seg">
+                <button type="button" data-state="gn" aria-pressed="true">강남점 · 12-28</button>
+                <button type="button" data-state="card" aria-pressed="false">카드사 선택</button>
+                <button type="button" data-state="sn" aria-pressed="false">신사점 · 12-27</button>
+                <button type="button" data-state="empty" aria-pressed="false">결과 없음</button>
+                <button type="button" data-state="pend" aria-pressed="false">가져오기 전</button>
+                <button type="button" data-state="wait" aria-pressed="false">연결 대기</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="band band--warn" data-show="pend" hidden>
+            <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+            <div class="band__body">
+              <div class="band__title">이 날의 매장 결제 매출을 아직 가져오지 않았습니다</div>
+              <p class="band__desc">신사점은 스마트로에서 12월 27일 매출까지 가져왔습니다. 매출 연결에서 12월을 다시 가져오면 이 날 매출도 저장됩니다.</p>
+            </div>
+            <div class="band__act"><a class="btn btn--secondary btn--sm" href="connections.html">매출 연결</a></div>
+          </div>
+          <div class="band band--info" data-show="wait" hidden>
+            <span class="band__ic" data-icon="clock" data-icon-size="20"></span>
+            <div class="band__body">
+              <div class="band__title">토스 연결 대기 중이라 매장 결제 매출이 없습니다</div>
+              <p class="band__desc">압구정점이 토스포스에서 서비스 코드를 입력하면 연결되고 결제를 받습니다.</p>
+            </div>
+          </div>
+
+          <section class="panel" data-show="gn">
+            <div class="panel__body">
+              <dl class="kv">
+                <dt>점포</dt><dd>강남점 <span class="subtle">· 가맹점포</span></dd>
+                <dt>날짜</dt><dd class="mono">2026-12-28 (월)</dd>
+                <dt>출처</dt><dd>토스 <span class="subtle">· 연결됨</span></dd>
+                <dt>총 거래건수</dt><dd>187건 <span class="subtle">· 매장 결제와 픽업오더</span></dd>
+                <dt>전체 매출액</dt><dd><b class="mono">2,114,500원</b> <span class="subtle">· 순매출 2,078,500원 · 취소 36,000원</span></dd>
+              </dl>
+            </div>
+          </section>
+          <section class="panel" data-show="card" hidden>
+            <div class="panel__body">
+              <dl class="kv">
+                <dt>점포</dt><dd>강남점 <span class="subtle">· 가맹점포</span></dd>
+                <dt>날짜</dt><dd class="mono">2026-12-28 (월)</dd>
+                <dt>출처</dt><dd>토스 <span class="subtle">· 연결됨</span></dd>
+                <dt>총 거래건수</dt><dd>187건 <span class="subtle">· 매장 결제와 픽업오더</span></dd>
+                <dt>신한 매출액</dt><dd><b class="mono">356,000원</b> <span class="subtle">· 순매출 348,000원 · 취소 8,000원</span></dd>
+              </dl>
+            </div>
+          </section>
+          <section class="panel" data-show="sn" hidden>
+            <div class="panel__body">
+              <dl class="kv">
+                <dt>점포</dt><dd>신사점 <span class="subtle">· 직영점포</span></dd>
+                <dt>날짜</dt><dd class="mono">2026-12-27 (일)</dd>
+                <dt>출처</dt><dd>스마트로(VAN사) <span class="subtle">· 2026-12-27 22:40 가져옴</span></dd>
+                <dt>총 거래건수</dt><dd>122건 <span class="subtle">· 매장 결제와 픽업오더</span></dd>
+                <dt>전체 매출액</dt><dd><b class="mono">1,358,000원</b> <span class="subtle">· 순매출 1,346,500원 · 취소 11,500원</span></dd>
+              </dl>
+            </div>
+          </section>
+          <section class="panel" data-show="empty" hidden>
+            <div class="panel__body">
+              <dl class="kv">
+                <dt>점포</dt><dd>신사점 <span class="subtle">· 직영점포</span></dd>
+                <dt>날짜</dt><dd class="mono">2026-12-27 (일)</dd>
+                <dt>출처</dt><dd>스마트로(VAN사) <span class="subtle">· 2026-12-27 22:40 가져옴</span></dd>
+                <dt>총 거래건수</dt><dd>122건 <span class="subtle">· 매장 결제와 픽업오더</span></dd>
+                <dt>롯데 매출액</dt><dd><b class="mono">0원</b> <span class="subtle">· 순매출 0원 · 취소 0원</span></dd>
+              </dl>
+            </div>
+          </section>
+          <section class="panel" data-show="pend" hidden>
+            <div class="panel__body">
+              <dl class="kv">
+                <dt>점포</dt><dd>신사점 <span class="subtle">· 직영점포</span></dd>
+                <dt>날짜</dt><dd class="mono">2026-12-28 (월)</dd>
+                <dt>출처</dt><dd>스마트로(VAN사) <span class="subtle">· 2026-12-27 22:40 가져옴</span></dd>
+                <dt>총 거래건수</dt><dd>5건 <span class="subtle">· 매장 결제와 픽업오더</span></dd>
+                <dt>전체 매출액</dt><dd><b class="mono">61,500원</b> <span class="subtle">· 순매출 61,500원 · 취소 0원</span></dd>
+              </dl>
+            </div>
+          </section>
+          <section class="panel" data-show="wait" hidden>
+            <div class="panel__body">
+              <dl class="kv">
+                <dt>점포</dt><dd>압구정점 <span class="subtle">· 가맹점포</span></dd>
+                <dt>날짜</dt><dd class="mono">2026-12-28 (월)</dd>
+                <dt>출처</dt><dd>토스 <span class="subtle">· 연결 대기</span></dd>
+                <dt>총 거래건수</dt><dd>9건 <span class="subtle">· 매장 결제와 픽업오더</span></dd>
+                <dt>전체 매출액</dt><dd><b class="mono">128,000원</b> <span class="subtle">· 순매출 121,500원 · 취소 6,500원</span></dd>
+              </dl>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel__head">
+              <h2 class="t-h2">카드사 · 결제수단별 매출</h2>
+            </div>
+            <div class="panel__body" style="padding-bottom: 0">
+              <div class="seg" role="group" aria-label="카드사" style="width: fit-content; margin-bottom: 12px" data-show="gn"><button type="button" aria-pressed="true">전체</button><button type="button" aria-pressed="false">국민</button><button type="button" aria-pressed="false">NH농협</button><button type="button" aria-pressed="false" data-state-go="card">신한</button><button type="button" aria-pressed="false">비씨</button><button type="button" aria-pressed="false">하나</button><button type="button" aria-pressed="false">롯데</button><button type="button" aria-pressed="false">현대</button><button type="button" aria-pressed="false">삼성</button><button type="button" aria-pressed="false">기타</button></div>
+              <div class="seg" role="group" aria-label="카드사" style="width: fit-content; margin-bottom: 12px" data-show="card" hidden><button type="button" aria-pressed="false" data-state-go="gn">전체</button><button type="button" aria-pressed="false">국민</button><button type="button" aria-pressed="false">NH농협</button><button type="button" aria-pressed="true">신한</button><button type="button" aria-pressed="false">비씨</button><button type="button" aria-pressed="false">하나</button><button type="button" aria-pressed="false">롯데</button><button type="button" aria-pressed="false">현대</button><button type="button" aria-pressed="false">삼성</button><button type="button" aria-pressed="false">기타</button></div>
+              <div class="seg" role="group" aria-label="카드사" style="width: fit-content; margin-bottom: 12px" data-show="sn" hidden><button type="button" aria-pressed="true">전체</button><button type="button" aria-pressed="false">국민</button><button type="button" aria-pressed="false">NH농협</button><button type="button" aria-pressed="false">신한</button><button type="button" aria-pressed="false">비씨</button><button type="button" aria-pressed="false">하나</button><button type="button" aria-pressed="false" data-state-go="empty">롯데</button><button type="button" aria-pressed="false">현대</button><button type="button" aria-pressed="false">삼성</button><button type="button" aria-pressed="false">기타</button></div>
+              <div class="seg" role="group" aria-label="카드사" style="width: fit-content; margin-bottom: 12px" data-show="empty" hidden><button type="button" aria-pressed="false" data-state-go="sn">전체</button><button type="button" aria-pressed="false">국민</button><button type="button" aria-pressed="false">NH농협</button><button type="button" aria-pressed="false">신한</button><button type="button" aria-pressed="false">비씨</button><button type="button" aria-pressed="false">하나</button><button type="button" aria-pressed="true">롯데</button><button type="button" aria-pressed="false">현대</button><button type="button" aria-pressed="false">삼성</button><button type="button" aria-pressed="false">기타</button></div>
+              <div class="seg" role="group" aria-label="카드사" style="width: fit-content; margin-bottom: 12px" data-show="pend" hidden><button type="button" aria-pressed="true">전체</button><button type="button" aria-pressed="false">국민</button><button type="button" aria-pressed="false">NH농협</button><button type="button" aria-pressed="false">신한</button><button type="button" aria-pressed="false">비씨</button><button type="button" aria-pressed="false">하나</button><button type="button" aria-pressed="false">롯데</button><button type="button" aria-pressed="false">현대</button><button type="button" aria-pressed="false">삼성</button><button type="button" aria-pressed="false">기타</button></div>
+              <div class="seg" role="group" aria-label="카드사" style="width: fit-content; margin-bottom: 12px" data-show="wait" hidden><button type="button" aria-pressed="true">전체</button><button type="button" aria-pressed="false">국민</button><button type="button" aria-pressed="false">NH농협</button><button type="button" aria-pressed="false">신한</button><button type="button" aria-pressed="false">비씨</button><button type="button" aria-pressed="false">하나</button><button type="button" aria-pressed="false">롯데</button><button type="button" aria-pressed="false">현대</button><button type="button" aria-pressed="false">삼성</button><button type="button" aria-pressed="false">기타</button></div>
+            </div>
+            <div class="tblwrap">
+              <table class="tbl">
+                <thead>
+                  <tr><th scope="col">카드사</th><th scope="col">결제수단</th><th scope="col" class="n">매출액</th><th scope="col" class="n">매출건수</th><th scope="col" class="n">취소액</th><th scope="col" class="n">취소건수</th></tr>
+                </thead>
+                <tbody>
+                  <tr data-show="gn"><td class="k">국민</td><td>카드</td><td class="n mono">412,000</td><td class="n mono">38</td><td class="n mono">12,500</td><td class="n mono">1</td></tr>
+                  <tr data-show="gn"><td class="k">NH농협</td><td>카드</td><td class="n mono">168,500</td><td class="n mono">15</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="gn"><td class="k">신한</td><td>카드</td><td class="n mono">356,000</td><td class="n mono">31</td><td class="n mono">8,000</td><td class="n mono">1</td></tr>
+                  <tr data-show="gn"><td class="k">비씨</td><td>카드</td><td class="n mono">221,500</td><td class="n mono">20</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="gn"><td class="k">하나</td><td>카드</td><td class="n mono">134,000</td><td class="n mono">12</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="gn"><td class="k">롯데</td><td>카드</td><td class="n mono">98,500</td><td class="n mono">9</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="gn"><td class="k">현대</td><td>카드</td><td class="n mono">187,000</td><td class="n mono">17</td><td class="n mono">6,500</td><td class="n mono">1</td></tr>
+                  <tr data-show="gn"><td class="k">삼성</td><td>카드</td><td class="n mono">245,500</td><td class="n mono">22</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="gn"><td class="k">기타</td><td>카드</td><td class="n mono">42,000</td><td class="n mono">4</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="gn"><td class="k"><span class="nil">-</span></td><td>현금</td><td class="n mono">36,000</td><td class="n mono">3</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="gn"><td class="k"><span class="nil">-</span></td><td>현금영수증</td><td class="n mono">27,500</td><td class="n mono">2</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="gn"><td class="k"><span class="tag">픽업오더</span></td><td><span class="nil">-</span></td><td class="n mono">186,000</td><td class="n mono">14</td><td class="n mono">9,000</td><td class="n mono">1</td></tr>
+                  <tr data-show="card" hidden><td class="k">신한</td><td>카드</td><td class="n mono">356,000</td><td class="n mono">31</td><td class="n mono">8,000</td><td class="n mono">1</td></tr>
+                  <tr data-show="sn" hidden><td class="k">국민</td><td>카드</td><td class="n mono">298,000</td><td class="n mono">27</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="sn" hidden><td class="k">NH농협</td><td>카드</td><td class="n mono">121,500</td><td class="n mono">11</td><td class="n mono">4,500</td><td class="n mono">1</td></tr>
+                  <tr data-show="sn" hidden><td class="k">신한</td><td>카드</td><td class="n mono">254,000</td><td class="n mono">23</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="sn" hidden><td class="k">비씨</td><td>카드</td><td class="n mono">143,000</td><td class="n mono">13</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="sn" hidden><td class="k">하나</td><td>카드</td><td class="n mono">87,500</td><td class="n mono">8</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="sn" hidden><td class="k">현대</td><td>카드</td><td class="n mono">112,000</td><td class="n mono">10</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="sn" hidden><td class="k">삼성</td><td>카드</td><td class="n mono">176,500</td><td class="n mono">16</td><td class="n mono">7,000</td><td class="n mono">1</td></tr>
+                  <tr data-show="sn" hidden><td class="k">기타</td><td>카드</td><td class="n mono">31,000</td><td class="n mono">3</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="sn" hidden><td class="k"><span class="nil">-</span></td><td>현금</td><td class="n mono">18,000</td><td class="n mono">2</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="sn" hidden><td class="k"><span class="nil">-</span></td><td>현금영수증</td><td class="n mono">22,500</td><td class="n mono">2</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="sn" hidden><td class="k"><span class="tag">픽업오더</span></td><td><span class="nil">-</span></td><td class="n mono">94,000</td><td class="n mono">7</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="empty" hidden><td colspan="6"><div class="empty"><span class="empty__ic" data-icon="search" data-icon-size="20"></span><p>검색 결과가 없습니다.</p></div></td></tr>
+                  <tr data-show="pend" hidden><td class="k"><span class="tag">픽업오더</span></td><td><span class="nil">-</span></td><td class="n mono">61,500</td><td class="n mono">5</td><td class="n mono">0</td><td class="n mono">0</td></tr>
+                  <tr data-show="wait" hidden><td class="k"><span class="tag">픽업오더</span></td><td><span class="nil">-</span></td><td class="n mono">128,000</td><td class="n mono">9</td><td class="n mono">6,500</td><td class="n mono">1</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="inline" style="justify-content: center">
+            <a class="btn btn--secondary" href="index.html">목록</a>
+          </div>
+        </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>
