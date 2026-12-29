@@ -9,7 +9,7 @@
   </head>
   <body data-root="../" data-page="sales" data-sub="sales/overview.html">
     <!-- 매출조회 영역 개요 — 목업 전용 페이지다. 3팀 작업 · 2차 (2026-12-29).
-         기준: 명세 보관소의 요구사항 R-SALLKP(매출 조회) › 기능 F-SALVEW(매출 보기) · F-SALCON(매출 연결) · 범위 문서 DC-P2ADSV. 모두 「기획 작성중」이다.
+         기준: 명세 보관소의 요구사항 R-SALLKP(매출 조회) › 기능 F-SALVEW(매출 보기) · F-SALCON(매출 연결) · 범위 문서 DC-P2ADSV. 모두 「기획 작성중」이다(2026-12-29 기준).
          목업은 매출 조회 메뉴(MN000028) 안의 일곱 화면이다. 구 ERP 「일별 매출」 · 「월별 매출」(whale-erp-old front components/finance)을 바탕으로, 점포마다 출처를 선택하는 매출 연결을 더했다.
          매출 통계(MN000029)는 3차라 그리지 않았다. 화면정의서는 쟁점이 정해진 뒤 만든다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -65,7 +65,7 @@
                 <span class="mk-card__route">/sales/[storeId]/[date]</span>
                 <span class="mk-card__name">일별 매출 상세</span>
                 <span class="mk-card__desc">점포 하나 · 하루를 카드사 × 결제수단으로 본다. 카드사 선택은 전체 · 국민 · NH농협 · 신한 · 비씨 · 하나 · 롯데 · 현대 · 삼성 · 기타 순서다. 픽업오더는 결제수단 없이 한 줄이다.</span>
-                <span class="mk-card__end"><span class="badge badge--quiet">S-SALDTL</span><span class="badge badge--warn">SALES-6</span></span>
+                <span class="mk-card__end"><span class="badge badge--quiet">S-SALDTL</span><span class="badge badge--warn">SALES-2</span><span class="badge badge--warn">SALES-6</span></span>
               </a>
               <a class="mk-card" href="monthly.html">
                 <span class="mk-card__route">/sales/monthly</span>
@@ -97,7 +97,7 @@
               <a class="mk-card" href="import.html">
                 <span class="mk-card__route">팝업</span>
                 <span class="mk-card__name">스마트로 매출 가져오기</span>
-                <span class="mk-card__desc">년 · 월과 Bizzle 로그인 정보를 입력해 한 달씩 가져온다. 이미 가져온 달은 덮어쓰기를 확인하고, 결과는 「○건 수집, ○건 저장」으로 보인다. 오류 문구는 구 ERP 그대로다.</span>
+                <span class="mk-card__desc">년 · 월과 Bizzle 로그인 정보를 입력해 한 달씩 가져온다. 이미 가져온 달은 덮어쓰기를 확인하고, 결과는 「○건 수집, ○건 저장」으로 보인다. 오류 문구는 구 ERP 그대로다(사업자번호가 다를 때의 문구만 새로 정했다).</span>
                 <span class="mk-card__end"><span class="badge badge--quiet">S-SALVAN</span><span class="badge badge--warn">SALES-3</span></span>
               </a>
               <a class="mk-card" href="toss.html">
@@ -122,7 +122,7 @@
                 </div>
                 <ul class="pol">
                 <li><span class="pol__t">매출 조회는 BP 마스터 · BP 관리자 · 가맹마스터 · 가맹관리자가 <b>맡은 점포</b>의 매출을 본다. 가맹마스터 · 가맹관리자는 자기 점포다.</span><span class="pol__ref">F-SALVEW</span></li>
-                <li><span class="pol__t">매출 연결은 수정 권한과 맡은 점포가 있어야 한다. <b>가맹 점포는 가맹마스터 · 가맹관리자</b>가, 직영 점포와 BP 점포는 BP 마스터 · BP 관리자가 관리한다.</span><span class="pol__ref">F-SALCON · DC-P2ADSV</span></li>
+                <li><span class="pol__t">매출 연결은 수정 권한과 맡은 점포가 있어야 한다. <b>가맹 점포는 가맹마스터 · 가맹관리자</b>가, 직영 점포와 BP 점포(SALES-5 추천 A)는 BP 마스터 · BP 관리자가 관리한다.</span><span class="pol__ref">F-SALCON · DC-P2ADSV</span></li>
                 <li><span class="pol__t">화면은 <b>저장한 매출만</b> 읽는다. 매출을 볼 때 Bizzle · 토스에 접속하지 않는다.</span><span class="pol__ref">R-SALLKP</span></li>
                 <li><span class="pol__t">폐점 점포의 매출은 계속 본다. 출처 선택 · 가져오기는 막는다. 미사용 BP는 서버에서 거부한다.</span><span class="pol__ref">F-SALCON · PL-CUECAY</span></li>
                 </ul>
@@ -153,27 +153,27 @@
 
             <div class="gap is-open">
               <div class="gap__head"><span class="gap__no">SALES-1</span><b>일별 목록에 어떤 줄을 보이나</b><span class="gap__open">미정 · 추천 A</span><span class="gap__ref">S-SALDAY</span></div>
-              <p class="gap__note">명세는 한 줄을 「점포와 날짜마다」로 정했고, 매출이 없는 점포 · 날짜를 보일지는 정하지 않았다. 점포 30곳 × 7일이면 210줄이다. 미연동 · 가져오기 전 · 연결 대기 점포는 매장 결제가 없어 0원 줄이 많아진다.</p>
+              <p class="gap__note">명세는 한 줄을 「점포와 날짜마다」로 정했고, 출처를 선택하지 않은 점포는 출처 칸에 「미연동」을 보인다고 정했다(S-SALDAY). 매출이 없는 점포 · 날짜를 보일지는 정하지 않았다. 점포 30곳 × 7일이면 210줄이다. 미연동 · 가져오기 전 · 연결 대기 점포는 매장 결제가 없어 0원 줄이 많아진다.</p>
               <div class="gap__opts">
-                <div class="gap__opt" data-side="a"><div class="gap__label">A · 매출이 있는 줄만 보이고, 받지 않은 점포는 목록 위에 모은다</div><p>매장 결제나 픽업오더 매출이 있는 점포 · 날짜만 줄로 보인다. 매장 결제를 받지 않은 점포는 목록 위 안내에 이유(미연동 · 가져오기 전 · 연결 대기)와 함께 보이고 [매출 연결]로 잇는다. 목업은 이 안으로 그렸다.</p></div>
+                <div class="gap__opt" data-side="a"><div class="gap__label">A · 매출이 있는 줄만 보이고, 받지 않은 점포는 목록 위에 모은다</div><p>매장 결제나 픽업오더 매출이 있는 점포 · 날짜만 줄로 보인다. 매장 결제를 받지 않은 점포는 목록 위 안내에 이유(미연동 · 가져오기 전 · 연결 대기)와 함께 보이고 [매출 연결]로 잇는다. 줄이 없는 미연동 점포는 안내로 옮기므로 S-SALDAY의 「출처 칸에 미연동」 문구를 고친다(픽업오더 매출이 있는 미연동 점포의 줄은 출처 칸에 「미연동」). 목업은 이 안으로 그렸다.</p></div>
                 <div class="gap__opt" data-side="b"><div class="gap__label">B · 맡은 점포 × 날짜를 모두 보인다</div><p>매출이 없는 줄은 0원이다. 모든 줄이 보이지만 줄 수가 점포 수 × 날짜 수만큼 늘고, 0원이 「매출 없음」인지 「아직 받지 않음」인지 구분되지 않는다.</p></div>
               </div>
             </div>
 
             <div class="gap is-open">
               <div class="gap__head"><span class="gap__no">SALES-2</span><b>아직 받지 않은 날의 매장 결제를 어떻게 보이나</b><span class="gap__open">미정 · 추천 A</span><span class="gap__ref">S-SALDAY · S-SALMON</span></div>
-              <p class="gap__note">스마트로는 점주가 가져와야 저장되고, 토스는 연결 전에는 결제가 들어오지 않는다. 그 사이에도 픽업오더 매출은 있다. 구 ERP는 데이터가 없는 날을 빈 칸(0원)으로 보였다.</p>
+              <p class="gap__note">스마트로는 점주가 가져와야 저장되고, 토스는 연결을 마쳐야 결제를 받는다(연결 전 결제를 나중에 받을 수 있는지는 S-SALTOS 미정 질문). 그 사이에도 픽업오더 매출은 있다. 구 ERP는 데이터가 없는 날을 일별에서는 줄 없이, 월별에서는 금액 없는 칸으로 보였다(0원 표시 없음).</p>
               <div class="gap__opts">
                 <div class="gap__opt" data-side="a"><div class="gap__label">A · 「가져오기 전」 · 「연결 대기」로 0원과 구분한다</div><p>매장 결제 칸에 이유를 보이고, 매출액 · 순매출에는 픽업오더만 더한다. 월별 달력 칸에도 같은 표시를 붙인다. 목업은 이 안으로 그렸다.</p></div>
-                <div class="gap__opt" data-side="b"><div class="gap__label">B · 0원으로 보인다</div><p>구 ERP와 같다. 화면은 단순하지만 가져오지 않은 날과 매출이 없는 날이 같아 보인다.</p></div>
+                <div class="gap__opt" data-side="b"><div class="gap__label">B · 0원으로 보인다</div><p>화면은 단순하지만 가져오지 않은 날과 매출이 없는 날이 같아 보인다.</p></div>
               </div>
             </div>
 
             <div class="gap is-open">
               <div class="gap__head"><span class="gap__no">SALES-3</span><b>출처를 바꾼 뒤 지난 스마트로 달을 가져오나</b><span class="gap__open">미정 · 추천 A</span><span class="gap__ref">S-SALSRC · S-SALVAN</span></div>
-              <p class="gap__note">강남점은 12월 15일에 스마트로에서 토스로 바꿨다. 12월 1일 ~ 14일 매출은 스마트로에 있다. 명세는 「그 달 중 출처가 스마트로인 날짜만 덮어쓴다」고 정했지만, 지금 출처가 토스인 점포에 [가져오기]를 보일지는 정하지 않았다.</p>
+              <p class="gap__note">강남점은 12월 15일에 스마트로에서 토스로 바꿨다. 12월 1일 ~ 14일 매출은 스마트로에 있다. 명세는 「그 달 중 출처가 스마트로인 날짜만 덮어쓴다」고 정했고, 가져오기 사전 조건은 「점포의 출처가 스마트로」다(S-SALVAN). 지금 명세로는 출처가 토스인 점포는 가져올 수 없어 B와 같다.</p>
               <div class="gap__opts">
-                <div class="gap__opt" data-side="a"><div class="gap__label">A · 출처 이력에 스마트로가 있는 달은 가져올 수 있다</div><p>매출 연결 줄에 [가져오기]를 보이고, 그 달 중 스마트로였던 날짜만 덮어쓴다. 지난 달 매출을 다시 저장할 수 있다. 목업은 이 안으로 그렸다.</p></div>
+                <div class="gap__opt" data-side="a"><div class="gap__label">A · 출처 이력에 스마트로가 있는 달은 가져올 수 있다</div><p>매출 연결 줄에 [가져오기]를 보이고, 그 달 중 스마트로였던 날짜만 덮어쓴다. 지난 달 매출을 다시 저장할 수 있다. S-SALVAN 사전 조건 · 설명과 F-SALCON 동작 문구를 고친다. 목업은 이 안으로 그렸다.</p></div>
                 <div class="gap__opt" data-side="b"><div class="gap__label">B · 지금 출처가 스마트로일 때만 가져온다</div><p>화면이 단순하다. 출처를 바꾼 뒤에는 스마트로 날짜를 다시 가져올 수 없어, 바꾸기 전에 마지막 달을 꼭 가져와야 한다.</p></div>
               </div>
             </div>
