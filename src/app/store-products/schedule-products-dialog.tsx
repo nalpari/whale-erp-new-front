@@ -101,7 +101,7 @@ export function ScheduleProductsDialog({ storeId, scheduleId, today, onClose }: 
 
   const data = result?.ok ? result : null;
   const promotion = data?.promotion ?? null;
-  const days = data && promotion ? promotionDays(data, promotion, today) : null;
+  const days = data && promotion ? promotionDays(data, promotion, data.listRole === "DEFAULT", today) : null;
   const rows = data ? searchRows(data.items, keyword) : [];
   return (
     <WideDialog

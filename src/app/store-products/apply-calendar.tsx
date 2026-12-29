@@ -386,7 +386,7 @@ export function ApplyCalendar({
                   </div>
                   {/* 막대(role=button) 안에 버튼을 넣지 않고 위에 겹친다. 카드를 놓는 동안에는 막대가 받게 비켜 준다 */}
                   {!moving && width(span) >= PRODUCTS_BUTTON_MIN && (
-                    <div className={s.gb__products} style={{ left: left(span.from) + 11, top: 10 + rows[key] * ROW_HEIGHT, pointerEvents: dropping ? "none" : undefined }}>
+                    <div className={s.gb__products} style={{ left: left(span.from) + 11, top: 10 + rows[key] * ROW_HEIGHT }}>
                       {productsButton(key)}
                     </div>
                   )}

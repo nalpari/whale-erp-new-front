@@ -62,9 +62,9 @@ export const clipSpan = (span: Span, start: string, end: string): Span | null =>
   return from > to ? null : { from, to };
 };
 
-/** 일정 줄에서 프로모션 가격이 적용되는 날 — 겹치지 않으면 null. 기본 줄은 날짜가 비면 오늘부터 끝없이로 본다 */
-export function promotionDays(row: Dates, promotion: { startDate: string; endDate: string }, today: string): Span | null {
-  const from = row.startDate ?? today;
+/** 일정 줄에서 프로모션 가격이 적용되는 날 — 겹치지 않으면 null. 기본 줄은 시작일이 있어도(익일부터 복사) 오늘부터, 종료일이 비면 끝없이로 본다 */
+export function promotionDays(row: Dates, promotion: { startDate: string; endDate: string }, isBase: boolean, today: string): Span | null {
+  const from = (isBase ? null : row.startDate) ?? today;
   const to = row.endDate ?? "9999-12-31";
   return clipSpan({ from: promotion.startDate, to: promotion.endDate }, from, to);
 }

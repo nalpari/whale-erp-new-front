@@ -193,6 +193,8 @@
 /* 막대 아래쪽 [상품 보기] - 프로모션 날 띠(바닥 10px) 위 */
 .gb__products { position: absolute; z-index: 1; height: 184px; padding-top: 140px; pointer-events: none; }
 .gb__products > * { pointer-events: auto; }
+/* 카드 · 막대를 끄는 동안에는 버튼이 비켜야 아래 막대가 놓을 자리로 잡힌다 */
+.is-dragging .gb__products > * { pointer-events: none; }
 .gb__h { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
 .gb__h::after { content: ""; position: absolute; top: 12px; bottom: 12px; left: 3px; width: 2px; border-radius: 1px; background: var(--e-soft); opacity: 0; transition: opacity 0.15s var(--e-ease); }
 .gb:hover .gb__h::after { opacity: 1; }
