@@ -62,12 +62,11 @@ export const clipSpan = (span: Span, start: string, end: string): Span | null =>
   return from > to ? null : { from, to };
 };
 
-/** 일정 줄에서 프로모션 가격이 적용되는 날 — 겹치지 않으면 null, 일정의 일부 날에만 적용되면 isPartial. 기본 줄은 날짜가 비면 오늘부터 끝없이로 본다 */
-export function promotionDays(row: Dates, promotion: { startDate: string; endDate: string }, today: string): (Span & { isPartial: boolean }) | null {
+/** 일정 줄에서 프로모션 가격이 적용되는 날 — 겹치지 않으면 null. 기본 줄은 날짜가 비면 오늘부터 끝없이로 본다 */
+export function promotionDays(row: Dates, promotion: { startDate: string; endDate: string }, today: string): Span | null {
   const from = row.startDate ?? today;
   const to = row.endDate ?? "9999-12-31";
-  const on = clipSpan({ from: promotion.startDate, to: promotion.endDate }, from, to);
-  return on && { ...on, isPartial: on.from !== from || on.to !== to };
+  return clipSpan({ from: promotion.startDate, to: promotion.endDate }, from, to);
 }
 
 /** 기본 줄 — 기간이 없는 날(isBase)과 기간으로 덮인 날을 start ~ end 에 빈틈없이 */

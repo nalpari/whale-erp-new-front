@@ -344,6 +344,11 @@ body.is-drag .gb__view > * { pointer-events: none; }
 .spv__c + .spv__c { border-left: 1px solid var(--e-line); }
 .spv__c span { font-size: 13px; font-weight: 500; color: var(--e-label); }
 .spv__c b { font-size: 15px; font-weight: 600; }
+.spv__pages { display: flex; justify-content: center; gap: 9px; font-size: 14px; font-weight: 500; }
+.spv__pages button { min-width: 38px; height: 38px; border: 1px solid var(--e-subtle); border-radius: 2px; background: #fff; color: var(--e-empty); cursor: pointer; }
+.spv__pages button[aria-current] { background: var(--e-subtle); color: var(--e-ink); font-weight: 600; }
+.spv__pages .spv__arrow { border: 0; color: var(--e-ink); }
+.spv__pages .spv__arrow:disabled { color: var(--e-label); cursor: default; }
 
 /* 덧붙임 - 보기만(가맹 역할)은 고르기 상자 없이 달력만, 칸은 글자로 */
 .spd-board--ro { grid-template-columns: minmax(0, 1fr); }
@@ -1222,6 +1227,16 @@ function spCal(o) {
     var isBase = pid === "base", row = isBase ? base() : draft().periods[+pid], off = !savedRow(row, isBase);
     return '<button type="button" class="spd-btn-sm" data-c-view="' + pid + '"' + (off ? ' disabled title="저장하지 않은 일정입니다. 저장한 뒤 확인해 주세요."' : "") + ' aria-label="' + (isBase ? "기본 " : "") + esc(row.list) + ' 상품 보기">상품 보기</button>';
   }
+  /* 상품은 한 번에 모두 받고 화면에서 쪽을 나눈다 - 한 쪽 20 · 50, 검색어나 건수를 바꾸면 첫 쪽부터(2026-12-29 사용자 요청) */
+  function viewPage(d, page) {
+    var q = $("input", d).value.trim().toLowerCase(), size = +$("[data-v-size]", d).value, n = 0, pages, h = "";
+    $$("[data-v-row]", d).forEach(function (r) { var hit = r.getAttribute("data-v-row").indexOf(q) >= 0; if (hit) n++; r.hidden = !hit || Math.ceil(n / size) !== page; });
+    pages = Math.max(1, Math.ceil(n / size));
+    $("[data-v-n]", d).textContent = n; $("[data-v-none]", d).hidden = n > 0; $(".spy__wrap", d).scrollTop = 0;
+    for (var i = 1; i <= pages; i++) h += '<button type="button" data-v-page="' + i + '"' + (i === page ? ' aria-current="page"' : "") + ">" + i + "</button>";
+    $("[data-v-pages]", d).innerHTML = '<button type="button" class="spv__arrow" data-v-page="' + (page - 1) + '"' + (page <= 1 ? " disabled" : "") + ">‹ Prev</button>" + h +
+      '<button type="button" class="spv__arrow" data-v-page="' + (page + 1) + '"' + (page >= pages ? " disabled" : "") + ">Next ›</button>";
+  }
   function openView(pid) {
     var isBase = pid === "base", row = isBase ? base() : draft().periods[+pid], pm = promoFind(row.list, row.promo);
     var raw = (pr(row.list).promo || []).filter(function (x) { return x.name === row.promo; })[0], amounts = (raw && (raw.prices || raw.p)) || {};
@@ -1233,28 +1248,24 @@ function spCal(o) {
     if (!d) {
       d = document.createElement("dialog"); d.id = "spv-dlg"; d.className = "spy"; d.setAttribute("aria-labelledby", "spv-h"); document.body.appendChild(d);
       d.addEventListener("click", function (e) { if (e.target === d || e.target.closest("[data-v-close]")) d.close(); });
-      d.addEventListener("input", function (e) {
-        var q = e.target.value.trim().toLowerCase(), n = 0;
-        $$("[data-v-row]", d).forEach(function (r) { r.hidden = r.getAttribute("data-v-row").indexOf(q) < 0; if (!r.hidden) n++; });
-        $("[data-v-n]", d).textContent = n; $("[data-v-none]", d).hidden = n > 0;
-      });
+      d.addEventListener("click", function (e) { var t = e.target.closest("[data-v-page]"); if (t) viewPage(d, +t.getAttribute("data-v-page")); });
+      d.addEventListener("input", function () { viewPage(d, 1); });
     }
     var cell = function (k, v) { return '<div class="spv__c"><span>' + k + "</span><b>" + v + "</b></div>"; };
     d.innerHTML = '<div class="spy__in"><div class="spy__head"><h2 id="spv-h">상품 보기</h2></div><div class="spv__sum">' +
       cell("상품 리스트", esc(row.list)) + cell(isBase ? "기본" : "기간", isBase ? "기간 일정이 없는 날" : row.from + " ~ " + row.to) + cell("일반 가격", esc(isStd(row.list) || !row.normal ? "표준가격" : row.normal)) +
       cell("프로모션", pm ? esc(pm.short) + " (" + pm.from + " ~ " + pm.to + ")" : "없음") + "</div>" +
       (pm && !on ? note("프로모션 기간이 이 일정과 겹치지 않아 프로모션 가격이 적용되지 않습니다.") : "") +
-      (on && (a !== from || z !== to) ? note("프로모션 가격은 " + a + " ~ " + z + "에만 적용됩니다.") : "") +
       (!isBase && row.to < TODAY ? note("종료된 일정입니다. 금액은 가격 리스트의 현재 금액이라 판매 당시 금액과 다를 수 있습니다.") : "") +
-      '<div class="spy__bar"><input type="text" class="spd-date" style="width:260px" placeholder="상품명 · 상품 코드" aria-label="상품 찾기" autocomplete="off"><span class="spy__n" style="margin-left:auto">총 <b data-v-n>' + items.length + "</b> 건</span></div>" +
+      '<div class="spy__bar"><input type="text" class="spd-date" style="width:260px" placeholder="상품명 · 상품 코드" aria-label="상품 찾기" autocomplete="off"><span class="spy__n" style="margin-left:auto">총 <b data-v-n>' + items.length + '</b> 건</span><select class="spy__sel" data-v-size aria-label="페이지당 건수"><option>20</option><option>50</option></select></div>' +
       '<div class="spy__wrap"><table class="spy__t"><colgroup><col><col style="width:240px"><col style="width:200px"><col style="width:200px"></colgroup><thead><tr><th>상품</th><th>분류</th><th>적용 가격</th><th>프로모션 가격</th></tr></thead><tbody>' +
       items.map(function (p) {
         var gen = row.normal && p.gen != null, v = on ? amounts[p.code] : null;
         return '<tr data-v-row="' + esc((p.name + " " + p.code).toLowerCase()) + '"><td class="spy__when" style="text-align:left">' + esc(p.name) + "<small>" + p.code + '</small></td><td style="text-align:left">' + (esc(p.cat) || '<span class="spy__nil">-</span>') +
           '</td><td class="spy__num spy__when">' + won(gen ? p.gen : p.std) + "<small>" + (gen ? "일반 가격 · " + esc(row.normal) : "표준가격") + '</small></td><td class="spy__num">' + (v == null ? '<span class="spy__nil">-</span>' : won(v)) + "</td></tr>";
       }).join("") + '<tr data-v-none' + (items.length ? " hidden" : "") + '><td colspan="4" class="spy__empty">' + (items.length ? "조건에 맞는 상품이 없습니다." : "등록된 상품이 없습니다.") + "</td></tr></tbody></table></div>" +
-      '<div class="spy__foot"><button type="button" class="spy__btn" data-v-close>닫기</button></div></div>';
-    d.showModal();
+      '<div class="spv__pages" data-v-pages></div>' + '<div class="spy__foot"><button type="button" class="spy__btn" data-v-close>닫기</button></div></div>';
+    viewPage(d, 1); d.showModal();
   }
   document.addEventListener("click", function (e) {
     var t = e.target.closest && e.target.closest("[data-c-view]");
