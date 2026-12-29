@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>부가서비스 늘리기 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="support" data-sub="addons/increase.html">
+    <!-- 부가서비스 늘리기 · S-ADSINC · 3팀 · 2차 (2026-12-29)
+         기준: 명세 F-ADSSUB › S-ADSINC, 정책 PL-ADSPOL ADS-27 · 31 · 32 · 55.
+         구독 관리 목록의 [늘리기]가 이 화면을 팝업으로 연다. 수량형만 늘린다. 오늘부터 마지막 종료일(이어 붙인 기간 포함)까지 늘어난다.
+         이용 중에 줄이는 방법은 없다. 줄이기는 이어 붙일 때만 한다(ADS-32). 최대 구독 수량에 닿은 구독은 목록의 [늘리기]가 비활성이다.
+         목업 상태
+           강남점: 강남점 점포 직원 수 추가. 오늘 ~ 2027-06-30 이 모두 10명이다.
+           신사점: 신사점 점포 직원 수 추가. 오늘 ~ 2027-01-25 이 5명이다. BP 화면에서만 연다.
+           기간마다 다름: 점포 수 추가 · ㈜한강상회 BP. 오늘 ~ 2027-03-31 은 2개, 이어 붙인 2027-04-01 ~ 09-30 은 3개라 기간마다 검사하고 확인 창에도 기간마다 보인다.
+         그 구독에 늘린 양만큼 결제 내역 한 줄이 쌓이고, 결제하는 곳은 늘린 사람 쪽이다(ADS-27 · 55).
+         목업의 오늘은 2026-12-28 이다. 기간마다 다름은 BP 마스터만 연다.
+         목업 권한 버튼은 두지 않았다. 이 화면은 권한마다 내용이 같고, 어느 권한이 어느 줄을 여는지는 목록(subscriptions.html)이 정한다. -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="si" style="display: contents">
+          <div class="titlebar">
+            <a class="iconbtn" href="subscriptions.html" aria-label="구독 관리로" data-icon="arrowleft" data-icon-size="18"></a>
+            <h1 class="t-h1">늘리기</h1>
+            <div class="titlebar__end">
+              <span class="filters__count mono">2차 · S-ADSINC</span>
+            </div>
+          </div>
+
+          <div class="content">
+            <div class="stack">
+              <div class="demo" data-demo="si">
+                <b>목업 상태</b>
+                <div class="seg">
+                  <button type="button" data-state="one" aria-pressed="true">강남점</button>
+                  <button type="button" data-state="sinsa" aria-pressed="false">신사점</button>
+                  <button type="button" data-state="split" aria-pressed="false">기간마다 다름</button>
+                </div>
+              </div>
+            </div>
+
+            <section class="panel">
+              <div class="panel__head"><h2 class="t-h2">지금 구독</h2></div>
+              <div class="panel__body">
+                <dl class="kv" data-show="one">
+                  <dt>서비스</dt><dd>점포 직원 수 추가 <span class="tag">수량형</span></dd>
+                  <dt>이용하는 곳</dt><dd>강남점 <span class="subtle">가맹</span></dd>
+                  <dt>마지막 종료일</dt><dd class="mono">2027-06-30</dd>
+                </dl>
+                <dl class="kv" data-show="sinsa" hidden>
+                  <dt>서비스</dt><dd>점포 직원 수 추가 <span class="tag">수량형</span></dd>
+                  <dt>이용하는 곳</dt><dd>신사점 <span class="subtle">직영</span></dd>
+                  <dt>마지막 종료일</dt><dd class="mono">2027-01-25</dd>
+                </dl>
+                <dl class="kv" data-show="split" hidden>
+                  <dt>서비스</dt><dd>점포 수 추가 <span class="tag">수량형</span></dd>
+                  <dt>이용하는 곳</dt><dd>㈜한강상회 <span class="subtle">BP</span></dd>
+                  <dt>마지막 종료일</dt><dd class="mono">2027-09-30</dd>
+                </dl>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel__head"><h2 class="t-h2">늘릴 양</h2></div>
+              <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
+                <div class="field" data-show="one sinsa">
+                  <label for="si-qty">늘릴 양 <span class="req">*</span></label>
+                  <select class="select" id="si-qty" style="max-width: 200px" data-show="one"><option>5명</option><option>10명</option><option>…</option><option>985명</option></select>
+                  <select class="select" aria-label="늘릴 양" style="max-width: 200px" data-show="sinsa" hidden><option>5명</option><option>10명</option><option>…</option><option>990명</option></select>
+                  <span class="help">5명씩 늘립니다. 늘린 뒤 수량은 995명을 넘을 수 없습니다.</span>
+                </div>
+                <div class="field" data-show="split" hidden>
+                  <label for="si-count">늘릴 양 <span class="req">*</span></label>
+                  <div class="inline" style="gap: 6px"><input class="input" id="si-count" type="number" min="1" max="96" value="1" style="max-width: 120px" /><span>개</span></div>
+                  <span class="help">1개씩 늘립니다. 늘린 뒤 수량은 기간마다 99개를 넘을 수 없습니다.</span>
+                </div>
+
+                <div class="tblwrap">
+                  <table class="tbl">
+                    <thead><tr><th scope="col">기간</th><th scope="col">지금 수량</th><th scope="col">늘린 뒤 수량</th><th scope="col">늘린 뒤 한도</th></tr></thead>
+                    <tbody>
+                      <tr data-show="one"><td class="mono">2026-12-28 ~ 2027-06-30</td><td>10명</td><td>15명</td><td>20명</td></tr>
+                      <tr data-show="sinsa" hidden><td class="mono">2026-12-28 ~ 2027-01-25</td><td>5명</td><td>10명</td><td>15명</td></tr>
+                      <tr data-show="split" hidden><td class="mono">2026-12-28 ~ 2027-03-31</td><td>2개</td><td>3개</td><td>4개</td></tr>
+                      <tr data-show="split" hidden><td class="mono">2027-04-01 ~ 2027-09-30</td><td>3개</td><td>4개</td><td>5개</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <dl class="kv"><dt>요금</dt><dd>무료</dd></dl>
+              </div>
+            </section>
+
+            <div class="inline" style="justify-content: center; gap: 6px">
+              <a class="btn btn--ghost" href="subscriptions.html">취소</a>
+              <button class="btn btn--primary" type="button" data-open="si-ok">늘리기</button>
+            </div>
+
+            <!-- 확인 창 — 늘린 뒤 수량(이어 붙인 기간의 수량이 다르면 기간마다), 기간(오늘 ~ 마지막 종료일), 금액을 보이고 확인을 받는다. -->
+            <div class="modal" id="si-ok" hidden role="dialog" aria-modal="true" aria-labelledby="si-ok-t">
+              <div class="modal__box">
+                <div class="modal__head">
+                  <h2 class="t-h2" id="si-ok-t">늘리시겠습니까?</h2>
+                  <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+                </div>
+                <div class="modal__body">
+                  <dl class="kv">
+                    <dt>서비스</dt><dd><span data-show="one">점포 직원 수 추가 · 강남점</span><span data-show="sinsa" hidden>점포 직원 수 추가 · 신사점</span><span data-show="split" hidden>점포 수 추가 · ㈜한강상회 BP</span></dd>
+                    <dt>기간</dt><dd class="mono"><span data-show="one">2026-12-28 ~ 2027-06-30</span><span data-show="sinsa" hidden>2026-12-28 ~ 2027-01-25</span><span data-show="split" hidden>2026-12-28 ~ 2027-09-30</span></dd>
+                    <dt>늘린 뒤 수량</dt><dd><span data-show="one">15명 <span class="subtle">(+5명)</span></span><span data-show="sinsa" hidden>10명 <span class="subtle">(+5명)</span></span><span data-show="split" hidden>2027-03-31까지 3개 · 2027-04-01부터 4개 <span class="subtle">(+1개)</span></span></dd>
+                    <dt>금액</dt><dd>무료</dd>
+                  </dl>
+                </div>
+                <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>취소</button><a class="btn btn--primary" href="subscriptions.html">늘리기</a></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>

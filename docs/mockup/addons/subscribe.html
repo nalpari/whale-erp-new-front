@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>부가서비스 구독 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="support" data-sub="addons/subscribe.html">
+    <!-- 부가서비스 구독 · S-ADSNEW · 3팀 · 2차 (2026-12-29)
+         기준: 명세 F-ADSSUB › S-ADSNEW, 정책 PL-ADSPOL ADS-17 · 18 · 21 · 22 · 23 · 26 · 27 · 31 · 32 · 35 · 36 · 41 · 46 · 55.
+         구독 관리 목록의 [구독]이 이 화면을 팝업으로 연다(?state= 로 어느 줄에서 열었는지 받는다).
+         목업 상태
+           직원 수량: BP 직원 수 추가 · ㈜한강상회 BP. 수량은 드롭다운에서 5명씩 선택한다(ADS-31 · 32).
+           기능형: Pick Up Order · 강남점(가맹마스터가 자기 점포를 구독).
+           점포 선택 · 수량형: 점포 직원 수 추가를 BP가 점포를 선택해 구독. 선택한 점포마다 수량을 정한다.
+           점포 선택 · 기능형: Pick Up Order를 BP가 점포를 선택해 구독.
+           점포 선택 · 재무관리: 재무관리 점포 구독. 강남점은 이미 구독중이다.
+           한 점포가 막힘: 선택한 점포 중 하나가 그 사이 미운영으로 바뀌어 아무것도 구독하지 않은 모습(S-ADSNEW 예외).
+             BP 마스터는 압구정점이, 일부 점포만 맡은 BP 관리자는 강남점이 바뀐 모습이다.
+         점포 선택에는 맡은 점포 중 운영 점포만 보인다(S-ADSNEW). BP 점포 · 미운영 점포(성수점) · 폐점한 점포(역삼점)는 목록에 없고, 이미 구독중인 점포는 이유를 보이고 선택할 수 없다.
+           일부 점포만 맡은 BP 관리자는 강남점 · 신사점만 보인다. 점포 직원 수 추가는 두 곳 모두 구독중이라 목록의 [구독]이 비활성이다.
+         압구정점은 점포 직원 수 추가의 7일 안 취소를 12-05 에 이미 썼다(history.html 「서비스 전체 · 직원」). 다시 구독하면 이번 구독은 취소할 수 없어 그 줄과 확인 창에 알린다(ADS-41).
+         가맹마스터는 목록에서 「기능형」(그 점포의 Pick Up Order)으로만 연다. 다른 상태는 BP 화면 표본이다.
+         목업 권한을 바꿔 그 권한의 목록에 없는 상태를 열면 위에 「아래는 ○○ 화면 표본」 안내를 보인다.
+           가맹마스터로 점포 선택 상태를 열면 일부 점포만 맡은 BP 관리자(강남점 · 신사점)와 같은 모습을 보인다.
+         기간은 오늘(2026-12-28)부터 선택한 제공기간만큼이고 종료일 당일까지 쓴다(ADS-21 · 22). 목업은 1개월을 선택한 날짜로 그렸다.
+         2차는 결제가 없어 [구독]을 누르고 확인하면 바로 구독된다. 그 구독에 결제 내역 한 줄이 쌓이고, 결제하는 곳은 구독한 사람 쪽(BP 또는 그 점포)이다(ADS-27 · 55). -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="sn" style="display: contents">
+          <div class="titlebar">
+            <a class="iconbtn" href="subscriptions.html" aria-label="구독 관리로" data-icon="arrowleft" data-icon-size="18"></a>
+            <h1 class="t-h1">구독</h1>
+            <div class="titlebar__end">
+              <span class="filters__count mono">2차 · S-ADSNEW</span>
+            </div>
+          </div>
+
+          <div class="content">
+            <div class="stack">
+              <div class="demo" data-demo="sn" data-demo-key="role">
+                <b>목업 권한</b>
+                <div class="seg">
+                  <button type="button" data-state="bp" aria-pressed="true">BP 마스터</button>
+                  <button type="button" data-state="part" aria-pressed="false">BP 관리자 · 일부 점포</button>
+                  <button type="button" data-state="fr" aria-pressed="false">가맹마스터</button>
+                </div>
+              </div>
+              <div class="demo" data-demo="sn">
+                <b>목업 상태</b>
+                <div class="seg">
+                  <button type="button" data-state="staff" aria-pressed="true">직원 수량</button>
+                  <button type="button" data-state="func" aria-pressed="false">기능형</button>
+                  <button type="button" data-state="store-staff" aria-pressed="false">점포 선택 · 수량형</button>
+                  <button type="button" data-state="store-func" aria-pressed="false">점포 선택 · 기능형</button>
+                  <button type="button" data-state="store-fin" aria-pressed="false">점포 선택 · 재무관리</button>
+                  <button type="button" data-state="blocked" aria-pressed="false">한 점포가 막힘</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 목록은 권한마다 보이는 줄만 [구독]을 연다. 목업 권한을 바꿔 그 권한의 목록에 없는 줄을 열면 이 안내를 함께 보인다. -->
+            <div class="band band--info" data-show="staff" data-show-role="part fr" hidden>
+              <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+              <div class="band__body"><p class="band__desc">BP 구독이라 BP 마스터 목록에서만 엽니다. 아래는 BP 마스터 화면 표본입니다.</p></div>
+            </div>
+            <div class="band band--info" data-show="store-staff store-func store-fin blocked" data-show-role="fr" hidden>
+              <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+              <div class="band__body"><p class="band__desc">가맹마스터는 점포를 선택해 구독하지 않고, 목록에서 「기능형」으로 자기 점포만 구독합니다. 아래는 일부 점포만 맡은 BP 관리자 화면 표본입니다.</p></div>
+            </div>
+            <div class="band band--info" data-show="func" data-show-role="bp part" hidden>
+              <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+              <div class="band__body"><p class="band__desc">BP 화면에서는 점포 구독을 「점포 선택」으로 엽니다. 아래는 강남점 가맹마스터 화면 표본입니다.</p></div>
+            </div>
+
+            <div class="band band--risk" data-show="blocked" hidden>
+              <span class="band__ic" data-icon="alert" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">구독하지 않았습니다</div>
+                <p class="band__desc" data-show-role="bp">압구정점이 미운영 점포로 바뀌어 구독할 수 없습니다. 압구정점의 선택을 해제한 뒤 다시 구독하세요. 함께 선택한 강남점도 구독하지 않았습니다.</p>
+                <p class="band__desc" data-show-role="part fr" hidden>강남점이 미운영 점포로 바뀌어 구독할 수 없습니다.</p>
+              </div>
+            </div>
+
+            <section class="panel">
+              <div class="panel__head"><h2 class="t-h2">서비스</h2></div>
+              <div class="panel__body">
+                <dl class="kv" data-show="staff" >
+                  <dt>서비스</dt><dd>BP 직원 수 추가</dd>
+                  <dt>설명</dt><dd>BP 점포에 재직하는 직원 한도를 5명씩 늘립니다.</dd>
+                  <dt>유형</dt><dd><span class="tag">수량형</span></dd>
+                  <dt>이용하는 곳</dt><dd>㈜한강상회 <span class="subtle">BP</span></dd>
+                </dl>
+                <dl class="kv" data-show="func" hidden>
+                  <dt>서비스</dt><dd>Pick Up Order</dd>
+                  <dt>설명</dt><dd>고객 앱 픽업 주문을 점포에서 받습니다.</dd>
+                  <dt>유형</dt><dd>기능형</dd>
+                  <dt>이용하는 곳</dt><dd>강남점 <span class="subtle">가맹</span></dd>
+                </dl>
+                <dl class="kv" data-show="store-staff" hidden>
+                  <dt>서비스</dt><dd>점포 직원 수 추가</dd>
+                  <dt>설명</dt><dd>점포에 재직하는 직원 한도를 5명씩 늘립니다.</dd>
+                  <dt>유형</dt><dd><span class="tag">수량형</span></dd>
+                  <dt>이용하는 곳</dt><dd>아래에서 선택한 점포</dd>
+                </dl>
+                <dl class="kv" data-show="store-func blocked" hidden>
+                  <dt>서비스</dt><dd>Pick Up Order</dd>
+                  <dt>설명</dt><dd>고객 앱 픽업 주문을 점포에서 받습니다.</dd>
+                  <dt>유형</dt><dd>기능형</dd>
+                  <dt>이용하는 곳</dt><dd>아래에서 선택한 점포</dd>
+                </dl>
+                <dl class="kv" data-show="store-fin" hidden>
+                  <dt>서비스</dt><dd>재무관리</dd>
+                  <dt>설명</dt><dd>입 · 출금, 매출 · 매입 거래, 계정별 현황을 관리합니다.</dd>
+                  <dt>유형</dt><dd>기능형</dd>
+                  <dt>이용하는 곳</dt><dd>아래에서 선택한 점포</dd>
+                </dl>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel__head"><h2 class="t-h2">구독 내용</h2></div>
+              <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
+                <div class="field">
+                  <label>제공기간 <span class="req">*</span></label>
+                  <div class="seg" aria-label="제공기간">
+                    <button type="button" aria-pressed="true">1개월</button>
+                    <button type="button" aria-pressed="false">6개월</button>
+                    <button type="button" aria-pressed="false">12개월</button>
+                  </div>
+                  <span class="help">선택할 수 있는 기간만 보입니다. 오늘부터 시작하고 종료일 당일까지 사용합니다.</span>
+                </div>
+                <div class="field" data-show="staff">
+                  <label for="sn-qty">수량 <span class="req">*</span></label>
+                  <select class="select" id="sn-qty" style="max-width: 200px"><option>5명</option><option>10명</option><option>15명</option><option>20명</option><option>…</option><option>995명</option></select>
+                  <span class="help">5명씩 최대 995명까지 구독할 수 있습니다. 구독하면 BP 직원 한도가 5명에서 10명이 됩니다.</span>
+                </div>
+                <dl class="kv">
+                  <dt>기간</dt><dd class="mono">2026-12-28 ~ 2027-01-27</dd>
+                  <dt>요금</dt><dd>무료</dd>
+                </dl>
+              </div>
+            </section>
+
+            <!-- 점포 선택 — BP 구독 화면에서 점포 구독 서비스를 구독할 때만(ADS-17 · 18 · 26 · 36). 맡은 점포 중 운영 점포만 보인다. -->
+            <section class="panel" data-show="store-staff store-func store-fin blocked" hidden>
+              <div class="panel__head">
+                <h2 class="t-h2">점포 선택</h2>
+                <span class="badge badge--quiet" data-show="store-func blocked" data-show-role="bp">2곳 선택</span>
+                <span class="badge badge--quiet" data-show="store-staff" data-show-role="bp">1곳 선택</span>
+                <span class="badge badge--quiet" data-show="store-func blocked store-fin" data-show-role="part fr" hidden>1곳 선택</span>
+                <span class="badge badge--quiet" data-show="store-fin" data-show-role="bp" hidden>2곳 선택</span>
+              </div>
+              <div class="tblwrap">
+                <table class="tbl">
+                  <thead><tr><th scope="col">선택</th><th scope="col">점포</th><th scope="col">점포 상태</th><th scope="col">이 서비스</th><th scope="col" data-show="store-staff">수량</th></tr></thead>
+                  <tbody>
+                    <tr>
+                      <td><span class="check" role="checkbox" aria-checked="true" tabindex="0" aria-label="강남점" data-icon="check" data-icon-size="11" data-show="store-func blocked"></span><span class="check" role="checkbox" aria-checked="false" aria-disabled="true" disabled aria-label="강남점" data-icon="check" data-icon-size="11" data-show="store-staff store-fin" style="opacity: 0.4"></span></td>
+                      <td>강남점 <span class="subtle">가맹</span></td>
+                      <td><span data-show="store-staff store-func store-fin">운영</span><span data-show="blocked" data-show-role="bp" hidden>운영</span><span class="err" data-show="blocked" data-show-role="part fr" hidden>미운영으로 바뀜</span></td>
+                      <td><span data-show="store-func blocked">미구독</span><span class="subtle" data-show="store-staff store-fin">구독중 · 선택할 수 없습니다</span></td>
+                      <td data-show="store-staff"><span class="nil">-</span></td>
+                    </tr>
+                    <tr>
+                      <td><span class="check" role="checkbox" aria-checked="false" aria-disabled="true" disabled aria-label="신사점" data-icon="check" data-icon-size="11" data-show="store-staff store-func blocked" style="opacity: 0.4"></span><span class="check" role="checkbox" aria-checked="true" tabindex="0" aria-label="신사점" data-icon="check" data-icon-size="11" data-show="store-fin" hidden></span></td>
+                      <td>신사점 <span class="subtle">직영</span></td>
+                      <td>운영</td>
+                      <td><span class="subtle" data-show="store-staff store-func blocked">구독중 · 선택할 수 없습니다</span><span data-show="store-fin" hidden>미구독</span></td>
+                      <td data-show="store-staff"><span class="nil">-</span></td>
+                    </tr>
+                    <tr data-show-role="bp">
+                      <td><span class="check" role="checkbox" aria-checked="true" tabindex="0" aria-label="압구정점" data-icon="check" data-icon-size="11"></span></td>
+                      <td>압구정점 <span class="subtle">가맹</span></td>
+                      <td><span data-show="store-staff store-func store-fin">운영</span><span class="err" data-show="blocked" hidden>미운영으로 바뀜</span></td>
+                      <td><span data-show="store-func store-fin blocked">미구독</span><span data-show="store-staff" hidden>미구독 <span class="subtle">· 7일 안 취소를 이미 사용함</span></span></td>
+                      <td data-show="store-staff"><select class="select" aria-label="압구정점 수량" style="max-width: 120px"><option>5명</option><option>10명</option><option>…</option><option>995명</option></select></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="panel__body" data-show="store-staff" data-show-role="part fr" hidden>
+                <p class="subtle">구독할 수 있는 점포가 없습니다. 맡은 점포가 모두 이 서비스를 구독중입니다.</p>
+              </div>
+            </section>
+
+            <div class="inline" style="justify-content: center; gap: 6px">
+              <a class="btn btn--ghost" href="subscriptions.html">취소</a>
+              <button class="btn btn--primary" type="button" data-open="sn-ok-staff" data-show="staff">구독</button>
+              <button class="btn btn--primary" type="button" data-open="sn-ok-func" data-show="func" hidden>구독</button>
+              <button class="btn btn--primary" type="button" data-open="sn-ok-sstaff" data-show="store-staff" data-show-role="bp" hidden>구독</button>
+              <button class="btn btn--primary" type="button" disabled data-show="store-staff" data-show-role="part fr" hidden>구독</button>
+              <button class="btn btn--primary" type="button" data-open="sn-ok-sfunc" data-show="store-func" hidden>구독</button>
+              <button class="btn btn--primary" type="button" data-open="sn-ok-sfin" data-show="store-fin" hidden>구독</button>
+              <button class="btn btn--primary" type="button" data-show="blocked" hidden>구독</button>
+            </div>
+
+            <!-- 확인 창 — 서비스, 이용하는 곳, 기간, 수량, 금액(「무료」)을 보이고 확인을 받는다(S-ADSNEW). [구독]을 누르면 구독되고 목록으로 돌아간다. -->
+            <div class="modal" id="sn-ok-staff" hidden role="dialog" aria-modal="true" aria-labelledby="sn-ok-staff-t">
+              <div class="modal__box">
+                <div class="modal__head">
+                  <h2 class="t-h2" id="sn-ok-staff-t">구독하시겠습니까?</h2>
+                  <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+                </div>
+                <div class="modal__body">
+                  <dl class="kv">
+                    <dt>서비스</dt><dd>BP 직원 수 추가</dd>
+                    <dt>이용하는 곳</dt><dd>㈜한강상회 BP</dd>
+                    <dt>기간</dt><dd class="mono">2026-12-28 ~ 2027-01-27</dd>
+                    <dt>수량</dt><dd>5명 <span class="subtle">· 한도 10명</span></dd>
+                    <dt>금액</dt><dd>무료</dd>
+                  </dl>
+                </div>
+                <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>취소</button><a class="btn btn--primary" href="subscriptions.html">구독</a></div>
+              </div>
+            </div>
+            <div class="modal" id="sn-ok-func" hidden role="dialog" aria-modal="true" aria-labelledby="sn-ok-func-t">
+              <div class="modal__box">
+                <div class="modal__head">
+                  <h2 class="t-h2" id="sn-ok-func-t">구독하시겠습니까?</h2>
+                  <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+                </div>
+                <div class="modal__body">
+                  <dl class="kv">
+                    <dt>서비스</dt><dd>Pick Up Order</dd>
+                    <dt>이용하는 곳</dt><dd>강남점</dd>
+                    <dt>기간</dt><dd class="mono">2026-12-28 ~ 2027-01-27</dd>
+                    <dt>금액</dt><dd>무료</dd>
+                  </dl>
+                </div>
+                <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>취소</button><a class="btn btn--primary" href="subscriptions.html">구독</a></div>
+              </div>
+            </div>
+            <div class="modal" id="sn-ok-sstaff" hidden role="dialog" aria-modal="true" aria-labelledby="sn-ok-sstaff-t">
+              <div class="modal__box">
+                <div class="modal__head">
+                  <h2 class="t-h2" id="sn-ok-sstaff-t">구독하시겠습니까?</h2>
+                  <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+                </div>
+                <div class="modal__body">
+                  <dl class="kv">
+                    <dt>서비스</dt><dd>점포 직원 수 추가</dd>
+                    <dt>이용하는 곳</dt><dd>압구정점 <span class="subtle">· 1곳</span></dd>
+                    <dt>기간</dt><dd class="mono">2026-12-28 ~ 2027-01-27</dd>
+                    <dt>수량</dt><dd>압구정점 5명 <span class="subtle">· 한도 10명</span></dd>
+                    <dt>금액</dt><dd>무료</dd>
+                  </dl>
+                  <p class="help" style="margin-top: 12px">압구정점은 이 서비스의 7일 안 취소를 이미 사용해서 이번 구독은 취소할 수 없습니다.</p>
+                </div>
+                <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>취소</button><a class="btn btn--primary" href="subscriptions.html">구독</a></div>
+              </div>
+            </div>
+            <div class="modal" id="sn-ok-sfunc" hidden role="dialog" aria-modal="true" aria-labelledby="sn-ok-sfunc-t">
+              <div class="modal__box">
+                <div class="modal__head">
+                  <h2 class="t-h2" id="sn-ok-sfunc-t">구독하시겠습니까?</h2>
+                  <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+                </div>
+                <div class="modal__body">
+                  <dl class="kv">
+                    <dt>서비스</dt><dd>Pick Up Order</dd>
+                    <dt>이용하는 곳</dt><dd><span data-show-role="bp">강남점 · 압구정점 <span class="subtle">· 2곳</span></span><span data-show-role="part fr" hidden>강남점 <span class="subtle">· 1곳</span></span></dd>
+                    <dt>기간</dt><dd class="mono">2026-12-28 ~ 2027-01-27</dd>
+                    <dt>금액</dt><dd>무료</dd>
+                  </dl>
+                  <p class="help" style="margin-top: 12px">점포마다 그 점포의 구독이 됩니다. 이어 붙이기 · 취소는 점포마다 따로 합니다.</p>
+                </div>
+                <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>취소</button><a class="btn btn--primary" href="subscriptions.html">구독</a></div>
+              </div>
+            </div>
+            <div class="modal" id="sn-ok-sfin" hidden role="dialog" aria-modal="true" aria-labelledby="sn-ok-sfin-t">
+              <div class="modal__box">
+                <div class="modal__head">
+                  <h2 class="t-h2" id="sn-ok-sfin-t">구독하시겠습니까?</h2>
+                  <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+                </div>
+                <div class="modal__body">
+                  <dl class="kv">
+                    <dt>서비스</dt><dd>재무관리</dd>
+                    <dt>이용하는 곳</dt><dd><span data-show-role="bp">신사점 · 압구정점 <span class="subtle">· 2곳</span></span><span data-show-role="part fr" hidden>신사점 <span class="subtle">· 1곳</span></span></dd>
+                    <dt>기간</dt><dd class="mono">2026-12-28 ~ 2027-01-27</dd>
+                    <dt>금액</dt><dd>무료</dd>
+                  </dl>
+                  <p class="help" style="margin-top: 12px">점포마다 그 점포의 구독이 됩니다. 이어 붙이기 · 취소는 점포마다 따로 합니다.</p>
+                </div>
+                <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>취소</button><a class="btn btn--primary" href="subscriptions.html">구독</a></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>
