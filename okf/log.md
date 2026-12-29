@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 
+* **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 점포 상품 관리를 탭 BP 주소 `/bp/{bpCodeId}/store-products` 로 옮겼다(`BP_PATH_SCREENS`). 빠져 있어 플랫폼 계정이 BP 를 선택하고 메뉴로 들어가면 BP 헤더 없이 불러 「기초정보를 볼 BP 를 골라 주세요.」만 보였다(PR #405 적대적 리뷰)
 * **Update**: [기초정보관리](/master.md) — 점포 상품 관리 PR #405 리뷰 반영: 폐점 점포 「판매 중」 표시 제외, 상품 탭 건수 제외, 일정 초안 유지 · 409 뒤 최신으로 다시 채우기(다른 화면과 같게), 잠긴 기간 막대에 카드 놓기 막기, 서버 액션 호출 실패 안내 · 복사 409 뒤 새로 받기 · 일괄 실패 때 선택 유지
 * **Update**: [기초정보관리](/master.md) — 점포 상품 관리: 기본 리스트가 삭제된 폐점 점포가 오류로 열리지 않던 것을 고쳤다 — 지금 기본은 선택칸에 「(삭제)」로 표시하고 상품 · 카테고리 분류 탭은 안내만
 * **Update**: [Whale ERP front](/whale-erp-front.md) — 점포 상품 관리 화면(`src/app/store-products/`) 줄을 더했다. 「기본 · 기간」 한글을 api enum `ProductListRole` 로 받고, 남은 「둔」 문구를 「설정한」으로 맞췄다
