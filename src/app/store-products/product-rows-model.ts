@@ -11,9 +11,14 @@ const matches: Record<RowFilter, (r: Row) => boolean> = {
   sold: (r) => r.isSoldOut,
 };
 
-export function filterRows<T extends Row>(rows: T[], filter: RowFilter, keyword: string): T[] {
+/** 상품명 · 상품 코드 찾기 — 상품 탭과 [상품 보기] 팝업이 같이 쓴다 */
+export function searchRows<T extends { name: string; productCode: string }>(rows: T[], keyword: string): T[] {
   const k = keyword.trim().toLowerCase();
-  return rows.filter((r) => matches[filter](r) && (!k || r.name.toLowerCase().includes(k) || r.productCode.toLowerCase().includes(k)));
+  return k ? rows.filter((r) => r.name.toLowerCase().includes(k) || r.productCode.toLowerCase().includes(k)) : rows;
+}
+
+export function filterRows<T extends Row>(rows: T[], filter: RowFilter, keyword: string): T[] {
+  return searchRows(rows.filter(matches[filter]), keyword);
 }
 
 export const countRows = (rows: Row[]) => ({ all: rows.length, show: rows.filter(matches.show).length, hide: rows.filter(matches.hide).length, sold: rows.filter(matches.sold).length });

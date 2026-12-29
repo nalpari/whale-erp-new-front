@@ -31,8 +31,6 @@ export function StoreProductsView({
   categories,
   services,
   reasons,
-  promotionStatuses,
-  listRoles,
   today,
 }: {
   query: StoreProductsQuery & { list: number };
@@ -43,8 +41,6 @@ export function StoreProductsView({
   categories: StoreCategories | null;
   services: EnumValue[];
   reasons: EnumValue[];
-  promotionStatuses: EnumValue[];
-  listRoles: EnumValue[];
   today: string;
 }) {
   const router = useRouter();
@@ -64,7 +60,7 @@ export function StoreProductsView({
       {apply.isClosed && <NoticeBand tone="info" title="폐점 점포는 조회만 할 수 있습니다." />}
       <div className="flex items-center gap-[10px]">
         <span className="text-[14px] font-medium text-erp-label">점포</span>
-        <StorePick stores={stores} value={storeId} confirmLeave={confirmLeave} onPick={(id) => go({ store: id, tab: query.tab, list: null, date: null })} />
+        <StorePick stores={stores} value={storeId} confirmLeave={confirmLeave} onPick={(id) => go({ store: id, tab: query.tab, list: null })} />
         <StoreTypeTag storeTypeCode={apply.store.storeTypeCode} />
       </div>
       <div className="flex flex-col gap-[12px]">
@@ -99,19 +95,16 @@ export function StoreProductsView({
             rows={rows}
             services={services}
             reasons={reasons}
-            promotionStatuses={promotionStatuses}
-            listRoles={listRoles}
-            onPickList={(list) => go({ ...query, list, date: null })}
-            onPickDate={(date) => go({ ...query, date })}
+            onPickList={(list) => go({ ...query, list })}
           />
         )}
         {query.tab !== "schedule" && lists.find((l) => l.productListId === query.list)?.deleted && (
           <div className="flex flex-col gap-[12px]">
-            <ListPick lists={lists} value={query.list} onPick={(list) => go({ ...query, list, date: null })} />
+            <ListPick lists={lists} value={query.list} onPick={(list) => go({ ...query, list })} />
             <NoticeBand tone="info" title={`삭제된 상품 리스트라 ${query.tab === "products" ? "상품을" : "카테고리 분류를"} 조회할 수 없습니다.`} />
           </div>
         )}
-        {categories && <CategoriesTab storeId={storeId} canWrite={canWrite} lists={lists} categories={categories} onPickList={(list) => go({ ...query, list, date: null })} />}
+        {categories && <CategoriesTab storeId={storeId} canWrite={canWrite} lists={lists} categories={categories} onPickList={(list) => go({ ...query, list })} />}
       </div>
     </StoreProductsFrame>
   );

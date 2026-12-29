@@ -1,9 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addDays, draftKey, draftOf, lockOf, PAST_MESSAGES, pastErrors, periodErrors, shouldAdopt, STANDARD_PRICE, toSaveInput, yearRows, type Draft, type DraftRow } from "./apply-model.ts";
+import { addDays, draftKey, draftOf, lockOf, PAST_MESSAGES, pastErrors, periodErrors, productsViewOf, shouldAdopt, STANDARD_PRICE, toSaveInput, yearRows, type Draft, type DraftRow } from "./apply-model.ts";
 
 const p = (productListId: number | null, startDate: string | null, endDate: string | null): DraftRow => ({ productListId, startDate, endDate, generalPriceListId: null, promotionPriceListId: null });
 const NAMES = new Map([[1, "여름 메뉴"], [2, "기본 메뉴"]]);
+
+test("상품 보기 - 저장된 줄만 열고, 바꾼 줄 · 삭제된 리스트는 이유로 막는다", () => {
+  const saved = (productListScheduleId: number | null, productListId: number, isProductListDeleted = false) => ({ ...p(productListId, "2026-12-20", "2026-12-31"), productListId, productListScheduleId, isProductListDeleted });
+  const rows = [saved(11, 1), saved(12, 2, true)];
+  assert.deepEqual(productsViewOf(p(1, "2026-12-20", "2026-12-31"), rows), { scheduleId: 11 });
+  assert.match(productsViewOf(p(1, "2026-12-20", "2026-12-30"), rows).reason!, /저장하지 않은/);
+  assert.match(productsViewOf({ ...p(1, "2026-12-20", "2026-12-31"), promotionPriceListId: 5 }, rows).reason!, /저장하지 않은/);
+  assert.match(productsViewOf(p(2, "2026-12-20", "2026-12-31"), rows).reason!, /삭제된/);
+  assert.deepEqual(productsViewOf(p(1, "2026-12-20", "2026-12-31"), [saved(null, 1)]), { scheduleId: null });
+});
 
 test("기간 오류 - 데모 ERROR_DRAFT: 두 줄 겹침 + 한 줄 종료일 앞섬(그 줄은 겹침을 따지지 않는다)", () => {
   const r = periodErrors([p(2, "2026-12-20", "2026-12-31"), p(2, "2026-12-28", "2027-01-05"), p(1, "2027-02-10", "2027-02-01")], NAMES);

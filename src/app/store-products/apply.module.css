@@ -157,7 +157,7 @@
 .ga__hatch { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, rgba(239, 99, 99, 0.22) 0 4px, transparent 4px 8px); border-left: 1px solid var(--e-off); border-right: 1px solid var(--e-off); pointer-events: none; z-index: 2; }
 
 /* 기간 막대 */
-.gb { position: absolute; height: 150px; border: 1px solid #dfe3ea; border-radius: 2px; background: #fff; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; padding: 14px 12px 20px 12px; cursor: grab; user-select: none; touch-action: none; overflow: hidden; z-index: 1; transition: border-color 0.15s var(--e-ease), background-color 0.15s var(--e-ease); }
+.gb { position: absolute; height: 184px; border: 1px solid #dfe3ea; border-radius: 2px; background: #fff; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; padding: 14px 12px 20px 12px; cursor: grab; user-select: none; touch-action: none; overflow: hidden; z-index: 1; transition: border-color 0.15s var(--e-ease), background-color 0.15s var(--e-ease); }
 .gb:hover { border-color: var(--e-brand); }
 .gb:focus-visible { outline: 2px solid var(--e-brand); outline-offset: 1px; }
 .gb.is-now { background: var(--e-on-bg); border-color: rgba(94, 140, 233, 0.55); }
@@ -190,6 +190,9 @@
 .gb__tag--warn { border: 1px solid rgba(239, 99, 99, 0.5); background: var(--e-off-bg); color: var(--e-off); }
 .gb__tag--warn > b, .gb__tag--warn > em { color: var(--e-off); }
 .gb__none { font-size: 13px; color: var(--e-empty); }
+/* 막대 아래쪽 [상품 보기] - 프로모션 날 띠(바닥 10px) 위 */
+.gb__products { position: absolute; z-index: 1; height: 184px; padding-top: 140px; pointer-events: none; }
+.gb__products > * { pointer-events: auto; }
 .gb__h { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
 .gb__h::after { content: ""; position: absolute; top: 12px; bottom: 12px; left: 3px; width: 2px; border-radius: 1px; background: var(--e-soft); opacity: 0; transition: opacity 0.15s var(--e-ease); }
 .gb:hover .gb__h::after { opacity: 1; }

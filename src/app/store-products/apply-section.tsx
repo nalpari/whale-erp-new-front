@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Blocked, Button, ConfirmDialog, DateField, NoticeBand, RowButton, useAction, useToast } from "@/components/common";
 import type { BaseHistory, StoreApply, StoreProductStore } from "@/lib/store-products";
@@ -12,17 +12,18 @@ import { dayDiff, dayIndexAt, isPromotionOut, nextFreeDate, todayRows } from "./
 import { ApplyCalendar, DAY_WIDTH, DragBubble, type CalendarHandle, type DropKey, type Selected } from "./apply-calendar";
 import { ApplyFields } from "./apply-fields";
 import { periodState } from "./apply-labels";
-import { addDays, draftKey, draftOf, periodErrors, STANDARD_PRICE, toSaveInput, type Combo, type Draft, type DraftRow, lockOf, PAST_MESSAGES, pastErrors, shouldAdopt, unknownResult } from "./apply-model";
+import { addDays, draftKey, draftOf, periodErrors, STANDARD_PRICE, toSaveInput, type Combo, type Draft, type DraftRow, lockOf, PAST_MESSAGES, pastErrors, productsViewOf, shouldAdopt, unknownResult } from "./apply-model";
 import { ApplyPicker, ComboCardBody, type CardHandlers } from "./apply-picker";
 import s from "./apply.module.css";
 import { CopyDialog } from "./copy-dialog";
 import type { CopyBandValue } from "./store-products-view";
 import { ScheduleHistoryButton } from "./schedule-history-dialog";
+import { ScheduleProductsDialog } from "./schedule-products-dialog";
 import { YearTableDialog } from "./year-table-dialog";
 
 // 상품 리스트 일정(데모 applySection · spCal) — 오늘 판매 한 줄 · 왼쪽 상품 리스트 선택 · 기본 줄 · 달력 · 오류 띠 · 버튼 줄.
 // 초안은 여기서 들고 저장하면 서버 화면을 다시 받는다(고친 것이 없을 때 · 내 저장 · 409 뒤에만 새 일정으로 바꾼다). 조합 카드를 달력에 놓는 일(끌기 · 키보드)도 여기서 맡는다.
-// 가맹 · 폐점은 보기만 한다(버튼 줄에 [연도별 표로 보기] · [일정 변경 이력]만).
+// 가맹 · 폐점은 보기만 한다(버튼 줄에 [연도별 표로 보기] · [일정 변경 이력]만). [상품 보기]는 모두 연다.
 /** 저장된 줄이 가리키지만 지금은 고를 수 없는 리스트 · 가격의 이름(끝난 프로모션 · 매핑이 풀린 리스트) — 선택칸 · 막대에 그대로 보이게 */
 function staleNamesOf(apply: StoreApply) {
   const rows = [apply.base, ...apply.periods];
@@ -105,6 +106,7 @@ export function ApplySection({
   const [conflict, setConflict] = useState<string | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
   const [yearOpen, setYearOpen] = useState(false);
+  const [viewing, setViewing] = useState<{ scheduleId: number | null } | null>(null);
   const calendar = useRef<CalendarHandle>(null);
   const baseBox = useRef<HTMLElement>(null);
   // 저장 뒤 화면을 다시 받는 동안 [저장]을 막는다 — 옛 updatedAt 으로 한 번 더 보내 409 가 나지 않게
@@ -152,6 +154,18 @@ export function ApplySection({
     return [productListName, general, promotion !== "-" && promotion].filter(Boolean).join(" · ");
   };
 
+  /** [상품 보기] — 기본 칸 · 달력 막대 · 막대 정보 줄에서 같은 팝업을 연다 */
+  const productsButton = (key: Selected) => {
+    const row = key === "base" ? draft.base : draft.periods[key];
+    const view = productsViewOf(row, key === "base" ? [apply.base] : apply.periods);
+    return (
+      <Blocked floating reason={view.reason}>
+        <RowButton disabled={view.reason !== undefined} aria-label={`${key === "base" ? "기본 " : ""}${describe(row).productListName} 상품 보기`} onClick={() => view.reason === undefined && setViewing({ scheduleId: view.scheduleId })}>
+          상품 보기
+        </RowButton>
+      </Blocked>
+    );
+  };
   const setPeriod = (key: number, row: DraftRow) => setDraft({ ...draft, periods: draft.periods.map((r, i) => (i === key ? row : r)) });
   const removePeriod = (key: number) => {
     const row = draft.periods[key];
@@ -319,7 +333,10 @@ export function ApplySection({
             <div className={s["spd-work"]}>
               <section ref={baseBox} className={s["spd-base"]} aria-labelledby="spd-base-h">
                 <div className={s["spd-base__head"]}>
-                  <h3 id="spd-base-h">기본</h3>
+                  <div className="flex items-center gap-[10px]">
+                    <h3 id="spd-base-h">기본</h3>
+                    {productsButton("base")}
+                  </div>
                   <p>기간 상품 리스트가 없는 날에 판매합니다.</p>
                 </div>
                 <ApplyFields isBase row={draft.base} choices={apply.choices} stale={stale} describe={describe} readonly={readonly} today={today} onChange={(base) => setDraft({ ...draft, base })} />
@@ -346,6 +363,7 @@ export function ApplySection({
                   setLive(`${describe(draft.periods[key]).productListName} ${spanText(span.from, span.to)}`);
                 }}
                 onBaseClick={() => showBase(!readonly)}
+                productsButton={productsButton}
               >
                 {selected === null || !selectedRow ? (
                   <span className={s.ga__info__hint}>
@@ -362,6 +380,7 @@ export function ApplySection({
                       readonly={readonly}
                       lock={locks[selected]}
                       today={today}
+                      productsButton={productsButton(selected)}
                       onChange={(row) => setPeriod(selected, row)}
                       onRemove={() => removePeriod(selected)}
                       onClose={() => setSelected(null)}
@@ -421,6 +440,7 @@ export function ApplySection({
         </ConfirmDialog>
       )}
       {copyOpen && <CopyDialog apply={apply} stores={stores} labelOf={comboText} onClose={() => setCopyOpen(false)} onCopied={onCopied} />}
+      {viewing && <ScheduleProductsDialog storeId={apply.store.storeId} scheduleId={viewing.scheduleId} today={today} onClose={() => setViewing(null)} />}
       {yearOpen && (
         <YearTableDialog
           draft={draft}
@@ -518,13 +538,14 @@ function TodayLine({
   );
 }
 
-/** 막대를 누르면 달력 아래에 뜨는 윗줄 — 상태 · 기간 · [기간 삭제] · [닫기] */
+/** 막대를 누르면 달력 아래에 뜨는 윗줄 — 상태 · 기간 · [상품 보기] · [기간 삭제] · [닫기] */
 function PeriodInfo({
   row,
   error,
   readonly,
   lock,
   today,
+  productsButton,
   onChange,
   onRemove,
   onClose,
@@ -535,6 +556,7 @@ function PeriodInfo({
   /** 저장된 지난 기간 — ended 는 보기만, running 은 종료일만 */
   lock: "ended" | "running" | null;
   today: string;
+  productsButton: ReactNode;
   onChange: (row: DraftRow) => void;
   onRemove: () => void;
   onClose: () => void;
@@ -566,6 +588,7 @@ function PeriodInfo({
       {isComplete && <span className={s.lbl}>{error === "rev" ? "종료일이 시작일보다 빠릅니다." : `${dayDiff(row.startDate!, row.endDate!) + 1}일`}</span>}
       <span className={`${s.ga__info__end} flex gap-[6px]`}>
         {lock && !readonly && <span className={s.lbl}>{lock === "ended" ? "종료된 기간은 변경할 수 없습니다." : "진행 중인 기간은 종료일만 변경할 수 있습니다."}</span>}
+        {productsButton}
         {!readonly && !lock && <RowButton onClick={onRemove}>기간 삭제</RowButton>}
         <RowButton onClick={onClose}>닫기</RowButton>
       </span>

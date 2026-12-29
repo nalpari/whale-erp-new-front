@@ -18,7 +18,8 @@ const rowOf = (r: SavedRow): DraftRow => ({ productListId: r.productListId, star
 export const draftOf = (apply: { base: SavedRow; periods: SavedRow[] }): Draft => ({ base: rowOf(apply.base), periods: apply.periods.map(rowOf) });
 
 /** 저장한 것과 다른가를 가르는 키 */
-export const draftKey = (d: Draft) => JSON.stringify([d.base, d.periods].flat().map((r) => [r.productListId, r.startDate, r.endDate, r.generalPriceListId, r.promotionPriceListId]));
+export const draftKey = (d: Draft) => JSON.stringify([d.base, d.periods].flat().map(rowKey));
+const rowKey = (r: DraftRow) => JSON.stringify([r.productListId, r.startDate, r.endDate, r.generalPriceListId, r.promotionPriceListId]);
 
 /** 기간 오류 — 종료일이 앞선 줄(rev)은 겹침을 따지지 않는다. 앞 종료일 = 뒤 시작일도 겹침 */
 export function periodErrors(periods: DraftRow[], names: Map<number, string>): { bad: Record<number, "overlap" | "rev">; messages: string[] } {
@@ -143,6 +144,18 @@ export const unknownResult =
     console.error(`점포 상품 관리 ${what} 호출 실패`, error);
     return { ok: false, status: undefined, message: `${what} 결과를 확인하지 못했습니다. 화면을 새로 받았으니 처리됐는지 확인한 뒤 다시 시도해 주세요.` };
   };
+
+/** [상품 보기] — 저장된 줄이면 그 일정 줄 ID(기본 줄이 없는 옛 데이터는 null), 볼 수 없으면 이유. api 는 저장된 줄만 셈한다 */
+export function productsViewOf(
+  row: DraftRow,
+  savedRows: (SavedRow & { productListScheduleId: number | null; isProductListDeleted: boolean })[],
+): { scheduleId: number | null; reason?: undefined } | { reason: string } {
+  const key = rowKey(row);
+  const saved = savedRows.find((s) => rowKey(s) === key);
+  if (!saved) return { reason: "저장하지 않은 일정입니다. 저장한 뒤 확인해 주세요." };
+  if (saved.isProductListDeleted) return { reason: "삭제된 상품 리스트라 상품을 조회할 수 없습니다." };
+  return { scheduleId: saved.productListScheduleId };
+}
 
 /**
  * 다시 받은 일정(latest)으로 초안을 바꿀지 — 다른 화면처럼 화면이 다시 읽혀도 고친 일정은 유지한다.

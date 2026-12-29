@@ -20,6 +20,8 @@ export type CopyStoreApplyInput = Schemas["CopyStoreApplyDto"];
 export type CopyStoreApplyResult = Schemas["CopyStoreApplyResponseDto"];
 export type StoreScheduleHistories = Schemas["StoreScheduleHistoriesResponseDto"];
 export type ScheduleHistory = Schemas["ScheduleHistoryDto"];
+export type ScheduleProducts = Schemas["StoreScheduleProductsResponseDto"];
+export type ScheduleProductRow = Schemas["ScheduleProductRowDto"];
 /** 판매 채널 코드는 생성 타입의 다섯 값이 아니라 문자열로 보낸다 — 화면은 GET /enums/SalesService 값을 쓴다(prices.ts 와 같다). 모르는 값이면 api 가 400 */
 export type StoreProductSettingInput = Omit<Schemas["StoreProductSettingInputDto"], "services"> & { services?: { serviceCode: string; isOnSale: boolean }[] };
 export type SaveStoreProductSettingsInput = { productListId: number; items: StoreProductSettingInput[] };
@@ -39,9 +41,14 @@ export async function saveStoreApply(storeId: number, input: SaveStoreApplyInput
   return send(`/store-products/${storeId}`, "PUT", input);
 }
 
-/** GET /store-products/:storeId/products?productListId=&priceDate= — 그 점포에 적용된 상품 리스트의 상품 줄. 가격은 기준일에 걸린 줄의 값, 빼면 api 가 날짜를 정한다 */
-export async function getStoreProductRows(storeId: number, productListId: number, priceDate: string | null): Promise<StoreProductRows> {
-  return request(`/store-products/${storeId}/products?${new URLSearchParams({ productListId: String(productListId), ...(priceDate && { priceDate }) })}`, { headers: await authHeaders() });
+/** GET /store-products/:storeId/products?productListId= — 그 점포에 적용된 상품 리스트의 상품 줄(노출 · 품절 · 채널 · 옵션). 가격 칸도 오지만 화면은 쓰지 않는다 */
+export async function getStoreProductRows(storeId: number, productListId: number): Promise<StoreProductRows> {
+  return request(`/store-products/${storeId}/products?${new URLSearchParams({ productListId: String(productListId) })}`, { headers: await authHeaders() });
+}
+
+/** GET /store-products/:storeId/schedule-products?productListScheduleId= — 일정 줄 하나의 상품과 적용 가격 · 프로모션 가격(채널별 포함). 빼면 오늘의 기본 줄 */
+export async function getScheduleProducts(storeId: number, scheduleId: number | null): Promise<ScheduleProducts> {
+  return request(`/store-products/${storeId}/schedule-products?${new URLSearchParams(scheduleId === null ? {} : { productListScheduleId: String(scheduleId) })}`, { headers: await authHeaders() });
 }
 
 /** PUT /store-products/:storeId/settings — 보낸 칸만 바뀐다(품절 · 채널을 빼면 그대로). 한 번에 1,000줄까지 */
