@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { baseSegments, calendarRange, clampSpan, dayDiff, dayIndexAt, isPromotionOut, monthFirst, moveRange, nextFreeDate, overlapSpans, packRows, resizeRange, spanOf, splitByPastBase, todayRows } from "./apply-cal.ts";
+import { baseSegments, calendarRange, clampSpan, dayDiff, dayIndexAt, isPromotionOut, monthFirst, moveRange, nextFreeDate, overlapSpans, packRows, promotionDays, resizeRange, spanOf, splitByPastBase, todayRows } from "./apply-cal.ts";
 
 const TODAY = "2026-12-18";
 const row = (startDate: string | null, endDate: string | null) => ({ productListId: 1, startDate, endDate, generalPriceListId: null, promotionPriceListId: null });
 const draft = (...periods: ReturnType<typeof row>[]) => ({ base: row(null, null), periods });
+
+test("상품 보기 - 프로모션이 적용되는 날: 겹치는 날 · 겹치지 않음, 기본 줄은 오늘부터", () => {
+  const promotion = { startDate: "2026-12-10", endDate: "2026-12-20" };
+  assert.deepEqual(promotionDays(row("2026-12-01", "2026-12-31"), promotion, false, TODAY), { from: "2026-12-10", to: "2026-12-20" });
+  assert.equal(promotionDays(row("2026-12-21", "2026-12-31"), promotion, false, TODAY), null);
+  assert.deepEqual(promotionDays(row(null, null), promotion, true, TODAY), { from: "2026-12-18", to: "2026-12-20" });
+  assert.equal(promotionDays(row(null, null), promotion, true, "2026-12-21"), null);
+  assert.equal(promotionDays(row("2026-12-01", null), promotion, true, "2026-12-21"), null); // 익일부터 복사해 시작일이 있는 기본 — 끝난 프로모션
+});
 
 test("날짜 셈 - 달 · 해를 넘긴다", () => {
   assert.equal(dayDiff("2026-12-30", "2027-01-02"), 3);

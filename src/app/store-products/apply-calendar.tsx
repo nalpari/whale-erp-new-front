@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { baseSegments, calendarRange, clampSpan, clipSpan, dayDiff, monthFirst, moveRange, overlapSpans, packRows, resizeRange, spanOf, splitByPastBase, type Span } from "./apply-cal";
 import type { BaseHistory } from "@/lib/store-products";
@@ -9,9 +9,11 @@ import { ApplyMinimap, type MiniBar } from "./apply-minimap";
 import { addDays, STANDARD_PRICE, type Draft, type DraftRow } from "./apply-model";
 import s from "./apply.module.css";
 
-/** 하루 칸 폭. 막대 한 줄 높이(막대 150 + 사이 10) */
+/** 하루 칸 폭. 막대 한 줄 높이(막대 184 + 사이 10) */
 export const DAY_WIDTH = 16;
-const ROW_HEIGHT = 160;
+const ROW_HEIGHT = 194;
+/** 막대 아래쪽 [상품 보기]가 들어가는 가장 짧은 막대(6일). 더 짧으면 막대를 눌러 여는 정보 줄의 버튼을 쓴다 */
+const PRODUCTS_BUTTON_MIN = 96;
 const TONE = { "진행 중": "now", 예정: "soon", 종료: "end", "-": "bad" } as const;
 
 export type Selected = "base" | number;
@@ -60,6 +62,7 @@ export function ApplyCalendar({
   onSelect,
   onMove,
   onBaseClick,
+  productsButton,
   children,
 }: {
   ref: Ref<CalendarHandle>;
@@ -84,6 +87,8 @@ export function ApplyCalendar({
   onSelect: (key: number | null) => void;
   onMove: (key: number, span: Span) => void;
   onBaseClick: () => void;
+  /** 막대 아래쪽에 놓을 [상품 보기] */
+  productsButton: (key: number) => ReactNode;
   /** 달력 아래 정보 줄 */
   children: ReactNode;
 }) {
@@ -354,8 +359,8 @@ export function ApplyCalendar({
                 const moving = move?.key === key && move.moved ? move.span : null;
                 const span = moving ?? spans[key];
                 return (
+                  <Fragment key={key}>
                   <div
-                    key={key}
                     role="button"
                     tabIndex={0}
                     {...(readonly ? { "data-bar": key } : { "data-drop": key })}
@@ -379,6 +384,13 @@ export function ApplyCalendar({
                     <span className={s.gb__date}>{isRev ? dates : `${spanText(span)} · ${daysOf(span)}일`}</span>
                     {tags(row, false)}
                   </div>
+                  {/* 막대(role=button) 안에 버튼을 넣지 않고 위에 겹친다. 카드를 놓는 동안에는 마우스 · Tab 모두 막대가 받게 비켜 준다 */}
+                  {!moving && width(span) >= PRODUCTS_BUTTON_MIN && (
+                    <div className={s.gb__products} inert={dropping} style={{ left: left(span.from) + 11, top: 10 + rows[key] * ROW_HEIGHT }}>
+                      {productsButton(key)}
+                    </div>
+                  )}
+                  </Fragment>
                 );
               })}
               {overlapSpans(draft.periods).map((o) => (

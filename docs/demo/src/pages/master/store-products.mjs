@@ -1,6 +1,6 @@
 // 점포 상품 관리. 목업 docs/mockup/master/store-products.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음). 기능은 원래 화면 store-products.html 과 같다.
 // 점포 하나를 찾기 선택칸으로 고르고 → 상품 리스트 일정(기본 · 기간 상품 리스트 · 리스트마다 일반 · 프로모션 가격 리스트)을 정하고 →
-// 그 점포의 상품(노출 · 적용 가격 · 품절 · 판매 채널 · 옵션)과 카테고리 분류 사용을 본다. 근거: PL-36 · PL-38 ~ PL-43.
+// 그 점포의 상품(노출 · 품절 · 판매 채널 · 옵션)과 카테고리 분류 사용을 본다. 근거: PL-36 · PL-38 ~ PL-43.
 // 2026-12-11 사용자 결정: 상품 방식(단위 상품 / 상품 리스트)을 없애고 상품 리스트 하나로 합쳤다. 기본 · 기간 상품 리스트 선택지 맨 위에 「표준 상품 리스트」를 둔다 -
 // 고르면 상품은 표준 상품 리스트(대상 점포가 전체이거나 이 점포를 고른 단위 상품), 카테고리는 표준 카테고리, 일반 가격 리스트는 없어 「표준가격」 고정,
 // 프로모션 가격 리스트는 표준 상품 리스트에 붙은 것(연말 단위 상품 할인)에서 고른다. 단위 상품 방식의 「프로모션」 [적용] · 방식 변경 확인창(PL-6)도 함께 없앴다.
@@ -18,7 +18,7 @@
 // 동작(점포 찾기 · 기간 달력 · 오류 다시 셈, 판매 채널 칩 · 품절 · 노출 다시 셈, 상품 거르기 · 일괄 처리,
 // 옵션 펼치기, 카테고리 분류 사용)은 끝의 인라인 스크립트가 한다. 오늘은 목업과 같이 2026-11-30 으로 둔다.
 // 수량 옵션의 기본 수량(2026-12-10 사용자 지정)은 상품 등록 · 수정에서 정한 값 하나다. 옵션 줄은 「기본 N개 · 최대 M개」를 읽기만 하고 점포에서 바꾸지 않는다(2026-12-14 사용자 결정).
-// 상품 표의 「프로모션 가격」 열(2026-12-10 회의) - 고른 상품 리스트 줄(기본 · 기간)에 건 프로모션 가격 리스트의 상품별 가격. 표준 상품 리스트도 같다(따로 [적용] 없음).
+// 상품 표에는 가격을 표시하지 않는다(2026-12-29 사용자 결정 - 가격 기준일 · 적용 가격 · 프로모션 가격 제외). 가격은 일정 줄마다 [상품 보기] 팝업(spCal)에서 본다.
 // 프로모션 여러 개 걸기는 하지 않는다(추후 논의 · 개발 검토).
 import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
@@ -39,7 +39,7 @@ const BASIC = listOf("basic")[1];
 // 상품 리스트마다 붙은 가격 리스트 — 고를 수 있는 것은 그 리스트에 붙은 것뿐이다(PL-34 · PL-36). 끝난 프로모션은 고를 수 없다
 // 프로모션 선택지는 이름 — 상태만, 고르면 칸 아래에 적용 기간(「2026.12.01 ~ 2026.12.31」)을 보인다. 종료된 프로모션은 넣지 않는다(2026-12-09 사용자 지정)
 // prices 는 상품 코드 → 그 프로모션 가격 리스트의 적용 가격(가격 정보 관리 데모 master-price-parts DETAIL 값). 비운 상품은 넣지 않는다 —
-// 상품 목록 「프로모션 가격」 열에 「-」로 보인다(2026-12-10 회의). short 는 그 열 아래 줄의 기간(「12.15 ~ 12.31」)
+// [상품 보기] 팝업의 「프로모션 가격」에 「-」로 보인다(2026-12-10 회의)
 const promoEntries = (key) =>
   PRICE_LISTS.filter((p) => p[3] === key && p[1] === "promotion" && p[5] !== "종료").map((p) => ({
     name: p[2],
@@ -91,7 +91,7 @@ function sellingOf(a, today) {
   return (a.periods || []).find((p) => p.list && p.from && p.to && p.from <= today && today <= p.to) || (a.base && a.base.list ? a.base : null);
 }
 // 선택칸 글자(상품 탭 · 카테고리 분류 탭 공통)
-// 선택칸에는 상품 리스트 이름만 둔다 — 같은 리스트를 기간 여럿에 걸어도 한 줄이다(2026-12-18 사용자 지정). 어느 기간의 가격인지는 가격 기준일 안내 줄이 말한다
+// 선택칸에는 상품 리스트 이름만 둔다 — 같은 리스트를 기간 여럿에 걸어도 한 줄이다(2026-12-18 사용자 지정). 기간마다의 가격은 [상품 보기] 팝업에서 본다
 function listLabelOf(a, key, today) {
   const on = today && sellingOf(a, today);
   return key + (on && on.list === key ? " · 오늘 판매 중" : "");
@@ -123,37 +123,6 @@ function periodErrors(ps, lock, today) {
 }
 // 노출 — 막힌 이유(미배정 · 비활성 · 분류 미사용)가 있으면 안 보임, 판매 채널을 모두 끄면 안 보임, 일부 끄면 일부 안 보임.
 // 품절은 보이되 주문만 막혀 노출로 센다(PL-38 · PL-39)
-// 상품 목록 「프로모션 가격」 칸(2026-12-10 회의) — 고른 프로모션 가격 리스트에 그 상품 가격이 있으면 가격 + 아래 줄 「상태 · 기간」(대기면 아직 적용 전임을 보인다),
-// 프로모션을 고르지 않았거나 그 상품이 프로모션에 없으면 「-」. 0원은 가격 정보 관리처럼 「무료」. 종료된 프로모션은 고를 수 없어 오지 않는다
-function promoCellHtml(pr, code, nilHtml, date) {
-  const v = pr && pr.prices ? pr.prices[code] : null;
-  // 기준일이 프로모션 기간 밖이면 그 날은 프로모션 가격이 아니다
-  if (date && pr && pr.from && (date < pr.from || date > pr.to)) return nilHtml;
-  if (v == null) return nilHtml;
-  return (v === 0 ? "무료" : v.toLocaleString("ko-KR") + "원") + '<span class="block text-[12px] whitespace-nowrap text-erp-label">' + pr.state + " · " + pr.short + "</span>";
-}
-// 가격 기준일(2026-12-18 사용자 지정) — 같은 상품 리스트를 기간마다 다른 일반 가격 · 프로모션으로 여러 번 걸 수 있어, 상품 탭의 「적용 가격」 · 「프로모션 가격」은
-// 고른 날짜에 그 상품 리스트로 걸린 줄(기간이 먼저, 그 날 기간이 없으면 기본)의 가격으로 보인다. 그 날 다른 기간 상품 리스트가 걸려 있거나 이 리스트가 없으면 null
-function rowAt(a, key, date) {
-  const ps = (a.periods || []).filter((p) => p.from && p.to && p.from <= date && date <= p.to);
-  if (ps.length) return ps.find((p) => p.list === key) || null;
-  // 예정된 기본(익일부터 복사로 받은 기본, PL-3)은 그 시작일부터
-  const b = a.nextBase && date >= a.nextBase.from ? a.nextBase : a.base;
-  return b && b.list === key ? Object.assign({ kind: "base" }, b) : null;
-}
-// 상품 리스트를 고르면 기준일 — 기본 상품 리스트면 오늘, 기간 상품 리스트면 그 리스트가 걸린 첫 기간의 시작일(2026-12-18 사용자 지정)
-function firstDateOf(a, key, today) {
-  const on = sellingOf(a, today);
-  if ((on && on.list === key) || (a.base && a.base.list === key)) return today;
-  const froms = (a.periods || []).filter((p) => p.list === key && p.from).map((p) => p.from).sort();
-  return froms[0] || (a.nextBase && a.nextBase.list === key ? a.nextBase.from : today);
-}
-// 「적용 가격」 칸 — 그 줄에 일반 가격 리스트가 있고 그 상품 가격이 있으면 일반 가격, 아니면 표준가격(쟁점 1).
-// 기준일에 이 상품 리스트가 걸려 있지 않아도(row 없음) 표준가격이다(2026-12-18 사용자 지정)
-function priceCellHtml(row, gen, std) {
-  const general = row && row.normal && gen != null;
-  return (general ? gen : std).toLocaleString("ko-KR") + '원<span class="block truncate text-[12px] text-erp-label">' + (general ? "일반 가격 · " + row.normal : "표준가격") + "</span>";
-}
 function visOf(blocked, offs, total) {
   if (blocked) return { k: "hide", why: "" };
   if (offs.length === total) return { k: "hide", why: "판매 중지(모든 채널)" };
@@ -267,7 +236,7 @@ const storeOf = (sample, R) => {
   const s = storeRow("ST000005");
   const st = {
     code: s[0], name: s[1], type: "가맹",
-    // 기본 메뉴를 기간마다 다른 프로모션 · 일반 가격으로 세 번 건다 — 상품 탭은 가격 기준일로 어느 줄의 가격인지 고른다(2026-12-18 사용자 지정)
+    // 기본 메뉴를 기간마다 다른 프로모션 · 일반 가격으로 세 번 건다 — 기간마다의 가격은 [상품 보기] 팝업에서 본다(2026-12-18 사용자 지정)
     // 11-09 까지는 기본이 표준 상품 리스트였다 — 지난 기본은 이력이라 바꿀 수 없다(PL-3, 2026-12-23 1팀 결정)
     pastBases: [{ list: STD, normal: "", promo: "", from: null, to: "2026-11-09" }],
     // 상품 리스트 일정 변경 이력(PL-3, 2026-12-24 사용자 결정) — 일정 줄을 등록 · 수정 · 삭제할 때마다 변경 후 값(삭제는 삭제된 값). 처음 등록부터 쌓이고 지금 값도 보인다. 최신이 위
@@ -327,8 +296,6 @@ const sel = (a, options, value) =>
 // 상품 리스트 선택지 - 맨 위에 표준 상품 리스트(모든 점포가 고를 수 있다), 그 아래 이 점포에 매핑된 상품 리스트(2026-12-11 사용자 결정)
 const listChoices = (mapped) => [STD, ...mapped.filter((n) => n !== STD)];
 const isStd = (list) => !!PRICE[list]?.std;
-// 상품 목록 「프로모션 가격」 열이 쓰는 프로모션 - 가격 기준일에 그 리스트로 걸린 줄(rowAt)에 고른 것. 표준 상품 리스트도 같다(2026-12-10 회의 · 2026-12-18 사용자 지정)
-const promoEntry = (key, name) => (name ? PRICE[key]?.promo.find((p) => p.name === name) : null);
 
 // 표 — 공통 표(ui.dataTable)와 같은 선 · 바탕이고, 줄에 동작 단서를 달려고 직접 그린다
 const thead = (cols) =>
@@ -428,7 +395,6 @@ const productsPanel = (A, R, st, role, draft) => {
   }
   // 줄은 그려 둔 모든 상품 리스트(표준 상품 리스트 포함)의 것을 그려 두고, 선택칸에서 고른 리스트의 줄만 보인다(처음은 첫 리스트 - 기본 상품 리스트)
   const first = keys[0];
-  const date0 = firstDateOf(draft, first, TODAY);
   const allRows = lists.flatMap((l) => l.products.map((p) => ({ p, list: l.key, v: visOf(p.block.length > 0, p.offs, CH.length) })));
   const rows = allRows.filter((r) => r.list === first);
   const c = { all: rows.length, show: rows.filter((r) => r.v.k === "ok").length, sold: rows.filter((r) => r.p.sold).length };
@@ -442,9 +408,7 @@ const productsPanel = (A, R, st, role, draft) => {
   // 상품 리스트 선택칸 — 카테고리 분류 탭과 같은 자리 · 모양. 기간 상품 리스트의 상품도 기간 전에 품절 · 판매 상태를 미리 정한다(2026-12-09 사용자 지정)
   // 기간 상품 리스트를 골라도 「…는 기간(…)에만 이 점포에 보입니다」 띠는 두지 않는다 — 선택칸 글자에 기간 · 상태가 이미 있다(2026-12-09 사용자 지정)
   const periodBand = () => "";
-  // 가격 기준일 — 「적용 가격」 · 「프로모션 가격」 열을 이 날짜에 걸린 줄의 가격으로 보인다. 옆에 어느 줄인지 적는다(2026-12-18 사용자 지정)
-  const dateBox = `<div class="flex items-center gap-[10px]"><span class="text-[14px] font-medium whitespace-nowrap text-erp-label">가격 기준일</span><div data-pdate class="w-[150px]">${ui.dateField(A, { label: "가격 기준일", value: date0 })}</div></div>`;
-  const pickList = `<div data-plist-wrap class="flex items-center gap-[18px]"><label class="flex items-center gap-[10px]"><span class="text-[14px] font-medium whitespace-nowrap text-erp-label">상품 리스트</span><span class="w-[240px]">${sel("data-plist", keys.map((k) => ({ v: k, t: listLabel(st, k) })), first)}</span></label>${dateBox}<div data-pdate-note role="status" class="min-w-0 flex-1"></div></div>${lists.map((l) => periodBand(l.key)).join("")}`;
+  const pickList = `<div data-plist-wrap class="flex items-center gap-[18px]"><label class="flex items-center gap-[10px]"><span class="text-[14px] font-medium whitespace-nowrap text-erp-label">상품 리스트</span><span class="w-[240px]">${sel("data-plist", keys.map((k) => ({ v: k, t: listLabel(st, k) })), first)}</span></label></div>${lists.map((l) => periodBand(l.key)).join("")}`;
   const tools = `<div class="flex items-center gap-[10px]">
     <div class="w-[260px]">${ui.searchField(A, { placeholder: "상품명 · 상품 코드", label: "상품 찾기" }).replace('type="search"', 'type="text" data-pq autocomplete="off"')}</div>
     <div role="group" aria-label="노출 상태" class="flex shrink-0 overflow-hidden rounded-[2px] border border-erp-button-line">${seg}</div>
@@ -463,9 +427,6 @@ const productsPanel = (A, R, st, role, draft) => {
     { h: ui.checkbox(A, sr("보이는 상품 모두 선택"), false, { "data-sp-pickall": true }).replace('class="flex', 'class="inline-flex'), w: "w-[52px]" },
     { h: "상품" },
     { h: "노출", w: "w-[240px]" },
-    { h: "적용 가격", w: "w-[130px]" },
-    // 프로모션 가격 - 늘 두고, 그 리스트 줄(표준 상품 리스트 포함)에 고른 프로모션으로 채운다(2026-12-10 회의 · 2026-12-11 사용자 결정). 노출 열을 300 → 240 으로 줄여 폭을 냈다
-    { h: "프로모션 가격", w: "w-[130px]" },
     { h: "품절", w: "w-[80px]" },
     { h: "판매 채널", w: "w-[340px]" },
     { h: "옵션", w: "w-[110px]" },
@@ -475,12 +436,10 @@ const productsPanel = (A, R, st, role, draft) => {
     .map(({ p, v, list }, i) => {
       const why = p.block.length ? p.block.map(([w, t, u]) => `<p>${w} ${ui.link(t, u)}</p>`).join("") : v.why;
       const main =
-        `<tr data-p="${i}" data-list="${list}" data-sync="${list}|${p.code}" data-k="${v.k}" data-block="${p.block.length ? 1 : 0}" data-name="${p.name}" data-code="${p.code}" data-std="${productOf(p.code)?.[3] ?? p.price}"${p.src === "일반" ? ` data-gen="${p.price}"` : ""}${v.k === "ok" ? "" : " data-hide"}${list === first ? "" : " hidden"} class="border-b border-erp-thead-line [&[data-hide]>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]">` +
+        `<tr data-p="${i}" data-list="${list}" data-sync="${list}|${p.code}" data-k="${v.k}" data-block="${p.block.length ? 1 : 0}" data-name="${p.name}" data-code="${p.code}"${v.k === "ok" ? "" : " data-hide"}${list === first ? "" : " hidden"} class="border-b border-erp-thead-line [&[data-hide]>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]">` +
         `<td class="h-[46px] text-center">${ui.checkbox(A, sr(`${p.name} 선택`), false, { "data-sp-pick": true }).replace('class="flex', 'class="inline-flex')}</td>` +
         `<td class="px-[10px] py-[8px] text-left"><div class="flex min-w-0 flex-col gap-[2px] leading-[1.3]"><span class="flex items-center gap-[6px]">${ui.link(p.name, productHref(R, p.sample))}<span data-soldtag${p.sold ? "" : " hidden"}>${SOLD}</span></span><span class="truncate text-[12px] text-erp-label">${p.code}${p.cat ? ` · ${p.cat}` : ""}</span></div></td>` +
         `<td class="px-[10px] py-[8px] text-left"><div class="flex flex-col items-start gap-[4px]"><span data-visbadge>${VIS_HTML[v.k]}</span><div data-why class="text-[13px] leading-[1.5] text-erp-label"${why ? "" : " hidden"}>${why}</div></div></td>` +
-        `<td data-price-cell class="pr-[18px] text-right">${priceCellHtml(rowAt(draft, list, date0), p.src === "일반" ? p.price : null, productOf(p.code)?.[3] ?? p.price)}</td>` +
-        `<td data-promo-cell class="pr-[18px] text-right">${promoCellHtml(promoEntry(list, rowAt(draft, list, date0)?.promo), p.code, nil, date0)}</td>` +
         `<td class="text-center">${sw(sr(`${p.name} 품절`), p.sold, "data-sold")}</td>` +
         `<td class="px-[10px] py-[8px]">${chips(p)}</td>` +
         `<td class="text-center">${p.opts.length ? ui.rowButton(`옵션 ${p.opts.length}${chev}`, { "data-optbtn": true, "aria-expanded": "false" }) : nil}</td></tr>`;
@@ -489,7 +448,7 @@ const productsPanel = (A, R, st, role, draft) => {
         .map(
           (o) =>
             `<tr data-opt-of="${i}" data-sync="${list}|${p.code}|${o.grp}|${o.name}" data-name="${p.name} ${o.name}" hidden class="border-b border-erp-thead-line bg-erp-thead-bg"><td></td>` +
-            `<td class="h-[46px] px-[10px] text-left"><span class="flex items-center gap-[6px]"><span class="text-erp-label">└ ${o.grp} ›</span>${o.name}${o.note ? tag(o.note) : ""}<span data-soldtag${o.sold ? "" : " hidden"}>${SOLD}</span></span></td><td class="px-[10px] text-left">${dqCell(o)}</td><td></td><td></td>` +
+            `<td class="h-[46px] px-[10px] text-left"><span class="flex items-center gap-[6px]"><span class="text-erp-label">└ ${o.grp} ›</span>${o.name}${o.note ? tag(o.note) : ""}<span data-soldtag${o.sold ? "" : " hidden"}>${SOLD}</span></span></td><td class="px-[10px] text-left">${dqCell(o)}</td>` +
             `<td class="text-center">${sw(sr(`${o.name} 품절`), o.sold, "data-sold")}</td><td class="px-[10px] py-[8px]">${chips(o)}</td><td></td></tr>`,
         )
         .join("");
@@ -635,6 +594,8 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
     today: TODAY,
     ch: CH,
     price: PRICE,
+    // [상품 보기] 팝업의 상품 - gen 은 그 리스트의 일반 가격, std 는 표준가격
+    items: Object.fromEntries(plistsOf(st).map((l) => [l.key, l.products.map((p) => ({ code: p.code, name: p.name, cat: p.cat, gen: p.src === "일반" ? p.price : null, std: productOf(p.code)?.[3] ?? p.price }))])),
     saved: st.apply,
     pastBases: st.pastBases || [],
     nextBaseId,
@@ -658,7 +619,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
   const script =
     `<style>${SPCAL_CSS}</style>` +
     `<script type="application/json" id="sp-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>` +
-    `<script>(() => {\n${appliedKeys}\n${sellingOf}\n${listLabelOf}\n${periodErrors}\n${visOf}\n${promoCellHtml}\n${rowAt}\n${firstDateOf}\n${priceCellHtml}\n${spCal}\n(${client})();\n})();</script>`;
+    `<script>(() => {\n${appliedKeys}\n${sellingOf}\n${listLabelOf}\n${periodErrors}\n${visOf}\n${spCal}\n(${client})();\n})();</script>`;
 
   return {
     title: { base: "점포 상품 관리", unit: "점포 상품 관리 · 표준 상품 리스트(서초점)", empty: "점포 상품 관리 · 새 점포(청담점)", periods: "점포 상품 관리 · 기간 상품 리스트 많음", many: "점포 상품 관리 · 상품 많음", franchise: "점포 상품 관리 · 가맹 마스터", copied: "점포 상품 관리 · 복사 결과", error: "점포 상품 관리 · 기간 오류" }[sample],
@@ -668,7 +629,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
 
 export default (ctx) => render(ctx);
 
-// ── 화면 동작(브라우저). 위 periodErrors · visOf · promoCellHtml 과 함께 인라인 스크립트로 실린다 ──
+// ── 화면 동작(브라우저). 위 periodErrors · visOf 와 함께 인라인 스크립트로 실린다 ──
 function client() {
   const D = JSON.parse(document.getElementById("sp-data").textContent);
   const $ = (s, r = document) => r.querySelector(s);
@@ -727,51 +688,6 @@ function client() {
     document.addEventListener("click", (e) => !pick.contains(e.target) && !pop.hidden && open(false));
   }
 
-  // 상품 목록 「적용 가격」 · 「프로모션 가격」 열 - 상품 리스트 일정 달력에 지금 고른 것(저장 전이어도)을 따르고, 가격 기준일에 그 상품 리스트로 걸린 줄의 가격을 보인다
-  // (2026-12-10 회의 · 2026-12-18 사용자 지정 - 같은 리스트를 기간마다 다른 프로모션 · 일반 가격으로 여러 번 걸 수 있어서). 옆에 어느 줄인지 적는다
-  let readApply = () => D.saved;
-  const dateInput = () => $("[data-pdate] input");
-  const sh = (v) => v.slice(5).replace("-", ".");
-  const fillPromo = () => {
-    const a = readApply();
-    const key = ($("[data-plist]") || {}).value || "";
-    const date = (dateInput() || {}).value || D.today;
-    const valid = /^\d{4}-\d{2}-\d{2}$/.test(date);
-    const row = valid ? rowAt(a, key, date) : null;
-    $$("[data-ptable] tr[data-p]").forEach((tr) => {
-      if (tr.dataset.list !== key) return;
-      const pr = row && row.promo ? ((D.price[key] || { promo: [] }).promo.find((p) => p.name === row.promo) || null) : null;
-      $("[data-price-cell]", tr).innerHTML = priceCellHtml(row, tr.dataset.gen ? Number(tr.dataset.gen) : null, Number(tr.dataset.std));
-      $("[data-promo-cell]", tr).innerHTML = promoCellHtml(pr, tr.dataset.code, D.nil, date);
-    });
-    const note = $("[data-pdate-note]");
-    if (!note) return;
-    // 걸려 있으면 「[기간 꼬리표] | 적용 가격 값 | 프로모션 값」, 걸려 있지 않으면 회색 「적용 기간 아님」 꼬리표에 표준가격. 날짜를 잘못 쳤을 때만 빨간 느낌표 안내(앱 GuideNote risk) — 회색 한 문장은 눈에 안 들어왔다(2026-12-18 사용자 지정)
-    const risk = (t) =>
-      '<span class="flex items-start gap-[6px] text-[13px] leading-[1.6] font-medium text-erp-off"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" class="mt-[3px] shrink-0"><circle cx="8" cy="8" r="8" fill="currentColor"/><rect x="7.3" y="3.6" width="1.4" height="5.6" rx="0.7" fill="#fff"/><circle cx="8" cy="11.6" r="0.95" fill="#fff"/></svg><span>' + t + "</span></span>";
-    if (!valid) return (note.innerHTML = risk("가격 기준일을 YYYY-MM-DD 로 입력해 주세요."));
-    const bar = '<span aria-hidden="true" class="h-[11px] w-px bg-[#d9d9d9]"></span>';
-    const item = (k, v, on) => '<span class="whitespace-nowrap"><span class="text-erp-label">' + k + '</span> <span class="ml-[4px] ' + (on ? "font-semibold text-erp-ink" : "text-erp-label") + '">' + v + "</span></span>";
-    note.innerHTML =
-      '<span class="flex flex-wrap items-center gap-x-[10px] gap-y-[4px] text-[14px]"><span class="rounded-[2px] border border-erp-thead-line px-[4px] py-px font-medium whitespace-nowrap text-erp-sub ' + (row ? "bg-erp-on-bg" : "bg-erp-thead-bg") + '">' +
-      (!row ? "적용 기간 아님" : row.kind === "base" ? "기본" : "기간 " + sh(row.from) + " ~ " + sh(row.to)) +
-      "</span>" + item("적용 가격", (row && row.normal) || "표준가격", true) + bar + item("프로모션", (row && row.promo) || "없음", !!(row && row.promo)) + "</span>";
-  };
-  // 상품 리스트를 바꾸면 기준일을 그 리스트가 걸린 날로 옮긴다
-  const moveDate = () => {
-    const i = dateInput();
-    const key = ($("[data-plist]") || {}).value || "";
-    if (i && key) i.value = firstDateOf(readApply(), key, D.today);
-    fillPromo();
-  };
-  const pd = $("[data-pdate]");
-  if (pd) {
-    // 날짜판은 고를 때 이벤트를 내지 않아(erp.js DateField) 누른 뒤 · 친 뒤에 값을 읽는다
-    pd.addEventListener("click", () => setTimeout(fillPromo));
-    pd.addEventListener("input", fillPromo);
-    pd.addEventListener("keyup", fillPromo);
-  }
-  fillPromo();
   // 상품 · 카테고리 분류 탭 선택칸 - 저장된 상품 리스트 일정(기본 먼저, 다음 기간)의 리스트로 다시 채운다. 그려 둔 리스트만 넣는다(데모)
   const relist = () => {
     [["[data-plist]", D.plistKeys], ["[data-catlist]", D.catKeys]].forEach(([s, have]) => {
@@ -805,7 +721,6 @@ function client() {
       if (dirty) dirty.hidden = key(draft) === key(D.saved);
       const dirtyTab = $("[data-dirty-tab]");
       if (dirtyTab) dirtyTab.hidden = key(draft) === key(D.saved);
-      fillPromo();
       cal.render();
     };
     const cal = spCal({
@@ -813,6 +728,8 @@ function client() {
       today: D.today,
       std: D.std,
       pastBases: D.pastBases,
+      saved: () => D.saved,
+      productsOf: (list) => D.items[list] || [],
       price: D.price,
       choices: () => D.choices,
       draft: () => draft,
@@ -821,10 +738,9 @@ function client() {
       storeName: () => D.storeName,
       dirty: () => key(draft) !== key(D.saved),
       priceHref: "prices.html",
-      // 초안을 바꾸면 오류 띠 · 저장 표시와 상품 목록 「프로모션 가격」 열(2026-12-10 회의)을 바로 따른다
+      // 초안을 바꾸면 오류 띠 · 저장 표시를 바로 따른다
       onChange: refresh,
     });
-    readApply = () => draft;
     ap.addEventListener("click", (e) => {
       if (e.target.closest("[data-sp-reset]")) {
         if (D.resetHref) return (location.href = D.resetHref);
@@ -991,7 +907,6 @@ function client() {
     };
     plist?.addEventListener("change", () => {
       showList(plist.value);
-      moveDate();
     });
     $("[data-bulk]").addEventListener("click", (e) => {
       const b = e.target.closest("[data-bulk-act]");

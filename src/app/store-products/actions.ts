@@ -8,6 +8,7 @@ import type { EnumValue } from "@/lib/enums";
 import { historyPageSizeOf } from "@/lib/history-paging";
 import {
   copyStoreApply,
+  getScheduleProducts,
   getStoreScheduleHistories,
   saveStoreApply,
   saveStoreCategories,
@@ -17,6 +18,7 @@ import {
   type SaveStoreApplyInput,
   type SaveStoreCategoriesInput,
   type SaveStoreProductSettingsInput,
+  type ScheduleProducts,
   type StoreScheduleHistories,
 } from "@/lib/store-products";
 
@@ -76,6 +78,17 @@ export async function copyStoreApplyAction(storeId: number, input: CopyStoreAppl
     return { ok: true, ...copied };
   } catch (error) {
     return baseInfoFailure(error, "복사", { ...FEATURE, storeId });
+  }
+}
+
+/** [상품 보기] 팝업 — 저장된 일정 줄 하나의 상품과 적용 가격 · 프로모션 가격. scheduleId 가 null 이면 오늘의 기본 줄 */
+export async function getScheduleProductsAction(storeId: number, scheduleId: number | null): Promise<ActionResult<ScheduleProducts & { services: EnumValue[]; listRoles: EnumValue[] }>> {
+  if (!isValidId(storeId) || (scheduleId !== null && !isValidId(scheduleId))) return NOT_FOUND;
+  try {
+    const [products, services, listRoles] = await Promise.all([getScheduleProducts(storeId, scheduleId), getEnum("SalesService"), getEnum("ProductListRole")]);
+    return { ok: true, ...products, services, listRoles };
+  } catch (error) {
+    return baseInfoFailure(error, "일정 상품 조회", { ...FEATURE, storeId, scheduleId });
   }
 }
 

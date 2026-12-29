@@ -7,12 +7,12 @@ export function spCal(o) {
   /* 점포 적용 - 기간 달력(2026-12-11 사용자 요청 「드래그 앤 드롭으로 조합하고, 날짜순으로 눈에 잘 보이게」). 목업 · 데모가 같은 코드를 쓴다.
      o = { root() 그릴 자리, today, std(표준 상품 리스트 이름), price(상품 리스트 → { std, normal: [이름], promo: [{ name, period: "YYYY.MM.DD ~ YYYY.MM.DD", off }] }),
            choices() 고를 수 있는 상품 리스트(맨 위 표준), draft() 고치는 중인 점포 적용({ base, periods }), readonly() 보기만(가맹 역할),
-           storeName() 연도별 표 창 제목 옆 점포 이름, dirty() 저장하지 않은 변경이 있는지(연도별 표 안내),
+           storeName() 연도별 표 창 제목 옆 점포 이름, dirty() 저장하지 않은 변경이 있는지(연도별 표 안내), saved() 저장된 일정 · productsOf(리스트) 그 리스트의 상품([상품 보기]),
            onChange() 초안을 바꾼 뒤 - 화면이 오류 띠 · 저장 표시 · 상품 탭을 다시 그리고 render() 를 부른다, toast(글), priceHref(가격 리스트 만들기 링크) }
      왼쪽 「상품 리스트 선택」에서 리스트를 누르면 그 리스트에 붙은 일반 가격 · 프로모션만 펼쳐지고(PL-34), 조합 카드 한 장을 끌어 달력에 놓는다 -
      기간 줄의 날짜 위에 놓으면 그 날부터 7일짜리 기간, 기본 줄에 놓으면 기본이 그 조합으로 바뀐다. 막대 가운데를 끌면 옮기고 양 끝을 끌면 늘리고 줄인다.
      일반 가격은 늘 맨 앞 「표준가」(상품 정보의 표준가격)가 기본이고, 표준 상품 리스트는 표준가격 고정이다. 프로모션은 하나만 고른다. */
-  var DAY = 86400000, TODAY = o.today, STD = o.std, STDP = "표준가", DAYW = 16, ROWH = 160;
+  var DAY = 86400000, TODAY = o.today, STD = o.std, STDP = "표준가", DAYW = 16, ROWH = 194;
   var S = { sel: null, q: "", open: null, pick: {}, scroll: null, palTop: 0 };
   var START = null, END = null, NDAYS = 0, ROW = [];
   var STATE_TXT = { now: "진행 중", soon: "예정", end: "종료" };
@@ -258,7 +258,7 @@ export function spCal(o) {
   /* ══ 기본 설정 줄 ══ */
   function renderBase() {
     $("[data-c-base-box]", box()).innerHTML =
-      '<div class="spd-base__head"><h3 id="spd-base-h">기본</h3><p>기간 상품 리스트가 없는 날에 판매합니다.</p></div>' + edFields(base(), "base");
+      '<div class="spd-base__head"><div style="display:flex;align-items:center;gap:10px"><h3 id="spd-base-h">기본</h3>' + viewBtn("base") + '</div><p>기간 상품 리스트가 없는 날에 판매합니다.</p></div>' + edFields(base(), "base");
   }
   /* 달력 기본 줄을 누르거나 기본 줄에 놓으면 - 설정 줄로 옮겨 테두리를 잠깐 밝힌다 */
   function hlBase(focus) {
@@ -431,7 +431,9 @@ export function spCal(o) {
         ' data-c-bar="' + x.i + '"' + (ro ? "" : ' data-c-drop="any" data-c-pid="' + x.i + '"') + ' style="left:' + X(c.from) + "px;width:" + (w + 1) + "px;top:" + (10 + ROW[x.i] * ROWH) + 'px">' +
         promoBand(p, c.from, c.to, X(c.from)) +
         (ro || lk ? "" : '<span class="gb__h gb__h--l" data-c-h="l" aria-hidden="true"></span>') + (ro || lk === "ended" ? "" : '<span class="gb__h gb__h--r" data-c-h="r" aria-hidden="true"></span>') +
-        '<span class="gb__top"><span class="gb__name">' + esc(p.list) + "</span>" + badge + '</span><span class="gb__date">' + md(p.from) + " ~ " + md(p.to) + " · " + (rev ? "날짜 확인" : days(p.from, p.to) + "일") + '</span><span class="gb__tags">' + barTags(p) + "</span></div>";
+        '<span class="gb__top"><span class="gb__name">' + esc(p.list) + "</span>" + badge + '</span><span class="gb__date">' + md(p.from) + " ~ " + md(p.to) + " · " + (rev ? "날짜 확인" : days(p.from, p.to) + "일") + '</span><span class="gb__tags">' + barTags(p) + "</span></div>" +
+        /* 막대(role=button) 안에 버튼을 넣지 않고 위에 겹친다. 6일보다 짧은 막대는 눌러 여는 정보 줄의 버튼을 쓴다 */
+        (w >= 96 ? '<div class="gb__view" style="left:' + (X(c.from) + 11) + "px;top:" + (10 + ROW[x.i] * ROWH) + 'px">' + viewBtn(String(x.i)) + "</div>" : "");
     }).join("");
     var hatch = overlaps().map(function (v) { var c = clip(v.from, v.to); return c ? '<div class="ga__hatch" style="left:' + X(c.from) + "px;width:" + (X(add(c.to, 1)) - X(c.from)) + 'px" title="' + md(v.from) + " ~ " + md(v.to) + ' 기간이 겹칩니다"></div>' : ""; }).join("");
     root.innerHTML =
@@ -492,7 +494,7 @@ export function spCal(o) {
       ? '<span class="lbl">기간</span><b>' + r.from + " ~ " + r.to + "</b> " + len
       : '<span class="lbl">기간</span>' + (lk === "running" ? "<b>" + r.from + "</b>" : '<input type="date" class="spd-date" min="2000-01-01" max="2099-12-31" data-c-date="from" data-c-pid="' + i + '" value="' + r.from + '" aria-label="시작일" />') + ' ~ <input type="date" class="spd-date" min="2000-01-01" max="2099-12-31" data-c-date="to" data-c-pid="' + i + '" value="' + r.to + '" aria-label="종료일" /> ' + len;
     return '<div class="ga__info__row">' + badge + dates +
-      '<span class="ga__info__end">' + (lk && !ro ? '<span class="lbl">' + (lk === "ended" ? "종료된 기간은 변경할 수 없습니다." : "진행 중인 기간은 종료일만 변경할 수 있습니다.") + "</span> " : "") + (ro || lk ? "" : '<button type="button" class="spd-btn-sm" data-c-remove="' + i + '">기간 삭제</button> ') + '<button type="button" class="spd-btn-sm" data-c-close>닫기</button></span></div>' +
+      '<span class="ga__info__end">' + (lk && !ro ? '<span class="lbl">' + (lk === "ended" ? "종료된 기간은 변경할 수 없습니다." : "진행 중인 기간은 종료일만 변경할 수 있습니다.") + "</span> " : "") + viewBtn(String(i)) + " " + (ro || lk ? "" : '<button type="button" class="spd-btn-sm" data-c-remove="' + i + '">기간 삭제</button> ') + '<button type="button" class="spd-btn-sm" data-c-close>닫기</button></span></div>' +
       '<div class="ga__info__row ga__info__row--ed">' + edFields(r, String(i)) + "</div>";
   }
   // 마우스로 누른 뒤에는 키보드 포커스 테두리를 그리지 않는다(mouse=true)
@@ -796,6 +798,60 @@ export function spCal(o) {
     if (t) { e.preventDefault(); openYear(t); }
   });
 
+  /* ══ [상품 보기] 팝업(2026-12-29 사용자 결정) - 저장된 일정 줄 하나의 상품 · 적용 가격 · 프로모션 가격. 보기 전용이라 가맹 역할도 연다 ══ */
+  function savedRow(row, isBase) {
+    var a = o.saved(), k = function (r) { return JSON.stringify(r ? [r.list, isBase ? "" : r.from, isBase ? "" : r.to, r.normal || "", r.promo || ""] : null); };
+    return (isBase ? [a.base] : a.periods).some(function (r) { return k(r) === k(row); });
+  }
+  function viewBtn(pid) {
+    var isBase = pid === "base", row = isBase ? base() : draft().periods[+pid], off = !savedRow(row, isBase);
+    return '<button type="button" class="spd-btn-sm" data-c-view="' + pid + '"' + (off ? ' disabled title="저장하지 않은 일정입니다. 저장한 뒤 확인해 주세요."' : "") + ' aria-label="' + (isBase ? "기본 " : "") + esc(row.list) + ' 상품 보기">상품 보기</button>';
+  }
+  /* 상품은 한 번에 모두 받고 화면에서 쪽을 나눈다 - 한 쪽 20 · 50, 검색어나 건수를 바꾸면 첫 쪽부터(2026-12-29 사용자 요청) */
+  function viewPage(d, page) {
+    var q = $("input", d).value.trim().toLowerCase(), size = +$("[data-v-size]", d).value, n = 0, pages, h = "";
+    $$("[data-v-row]", d).forEach(function (r) { var hit = r.getAttribute("data-v-row").indexOf(q) >= 0; if (hit) n++; r.hidden = !hit || Math.ceil(n / size) !== page; });
+    pages = Math.max(1, Math.ceil(n / size));
+    $("[data-v-n]", d).textContent = n; $("[data-v-none]", d).hidden = n > 0; $(".spy__wrap", d).scrollTop = 0;
+    for (var i = 1; i <= pages; i++) h += '<button type="button" data-v-page="' + i + '"' + (i === page ? ' aria-current="page"' : "") + ">" + i + "</button>";
+    $("[data-v-pages]", d).innerHTML = '<button type="button" class="spv__arrow" data-v-page="' + (page - 1) + '"' + (page <= 1 ? " disabled" : "") + ">‹ Prev</button>" + h +
+      '<button type="button" class="spv__arrow" data-v-page="' + (page + 1) + '"' + (page >= pages ? " disabled" : "") + ">Next ›</button>";
+  }
+  function openView(pid) {
+    var isBase = pid === "base", row = isBase ? base() : draft().periods[+pid], pm = promoFind(row.list, row.promo);
+    var raw = (pr(row.list).promo || []).filter(function (x) { return x.name === row.promo; })[0], amounts = (raw && (raw.prices || raw.p)) || {};
+    var from = isBase ? TODAY : row.from, to = isBase ? "9999-12-31" : row.to;
+    var a = pm && maxD(from, pm.from), z = pm && minD(to, pm.to), on = !!pm && a <= z, items = o.productsOf(row.list);
+    var won = function (v) { return v === 0 ? "무료" : v.toLocaleString("ko-KR") + "원"; };
+    var note = function (t) { return '<span class="spy__dirty" style="margin-left:0"><i aria-hidden="true">!</i>' + t + "</span>"; };
+    var d = document.getElementById("spv-dlg");
+    if (!d) {
+      d = document.createElement("dialog"); d.id = "spv-dlg"; d.className = "spy"; d.setAttribute("aria-labelledby", "spv-h"); document.body.appendChild(d);
+      d.addEventListener("click", function (e) { if (e.target === d || e.target.closest("[data-v-close]")) d.close(); });
+      d.addEventListener("click", function (e) { var t = e.target.closest("[data-v-page]"); if (t) viewPage(d, +t.getAttribute("data-v-page")); });
+      d.addEventListener("input", function () { viewPage(d, 1); });
+    }
+    var cell = function (k, v) { return '<div class="spv__c"><span>' + k + "</span><b>" + v + "</b></div>"; };
+    d.innerHTML = '<div class="spy__in"><div class="spy__head"><h2 id="spv-h">상품 보기</h2></div><div class="spv__sum">' +
+      cell("상품 리스트", esc(row.list)) + cell(isBase ? "기본" : "기간", isBase ? "기간 일정이 없는 날" : row.from + " ~ " + row.to) + cell("일반 가격", esc(isStd(row.list) || !row.normal ? "표준가격" : row.normal)) +
+      cell("프로모션", pm ? esc(pm.short) + " (" + pm.from + " ~ " + pm.to + ")" : "없음") + "</div>" +
+      (pm && !on ? note("프로모션 기간이 이 일정과 겹치지 않아 프로모션 가격이 적용되지 않습니다.") : "") +
+      (!isBase && row.to < TODAY ? note("종료된 일정입니다. 금액은 가격 리스트의 현재 금액이라 판매 당시 금액과 다를 수 있습니다.") : "") +
+      '<div class="spy__bar"><input type="text" class="spd-date" style="width:260px" placeholder="상품명 · 상품 코드" aria-label="상품 찾기" autocomplete="off"><span class="spy__n" style="margin-left:auto">총 <b data-v-n>' + items.length + '</b> 건</span><select class="spy__sel" data-v-size aria-label="페이지당 건수"><option>20</option><option>50</option></select></div>' +
+      '<div class="spy__wrap"><table class="spy__t"><colgroup><col><col style="width:240px"><col style="width:200px"><col style="width:200px"></colgroup><thead><tr><th>상품</th><th>분류</th><th>적용 가격</th><th>프로모션 가격</th></tr></thead><tbody>' +
+      items.map(function (p) {
+        var gen = row.normal && p.gen != null, v = on ? amounts[p.code] : null;
+        return '<tr data-v-row="' + esc((p.name + " " + p.code).toLowerCase()) + '"><td class="spy__when" style="text-align:left">' + esc(p.name) + "<small>" + p.code + '</small></td><td style="text-align:left">' + (esc(p.cat) || '<span class="spy__nil">-</span>') +
+          '</td><td class="spy__num spy__when">' + won(gen ? p.gen : p.std) + "<small>" + (gen ? "일반 가격 · " + esc(row.normal) : "표준가격") + '</small></td><td class="spy__num">' + (v == null ? '<span class="spy__nil">-</span>' : won(v)) + "</td></tr>";
+      }).join("") + '<tr data-v-none' + (items.length ? " hidden" : "") + '><td colspan="4" class="spy__empty">' + (items.length ? "조건에 맞는 상품이 없습니다." : "등록된 상품이 없습니다.") + "</td></tr></tbody></table></div>" +
+      '<div class="spv__pages" data-v-pages></div>' + '<div class="spy__foot"><button type="button" class="spy__btn" data-v-close>닫기</button></div></div>';
+    viewPage(d, 1); d.showModal();
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-c-view]");
+    if (t && inBox(t)) openView(t.getAttribute("data-c-view"));
+  });
+
   /* ── 그리기 ── */
   function render() {
     var el = box(); if (!el) return;
@@ -807,7 +863,7 @@ export function spCal(o) {
       '<div class="spd-board' + (ro ? " spd-board--ro" : "") + '">' +
       (ro ? "" : '<aside class="spd-pal" aria-labelledby="spd-pal-h"><div class="spd-pal__head"><h3 id="spd-pal-h">상품 리스트 선택</h3>' +
         '<input class="spd-pal__q" type="search" placeholder="상품 리스트 이름 찾기" aria-label="상품 리스트 찾기" autocomplete="off" data-c-q value="' + esc(S.q) + '" />' +
-        "<p>① 상품 리스트를 눌러 가격을 선택하세요.<br>② 아래 카드를 달력 날짜로 끌어 놓으세요.</p></div><div class=\"spd-pal__body\" data-c-pal></div></aside>") +
+        "<p>① 아래 상품 리스트를 선택하세요.<br>② 일반 가격 및 프로모션을 선택하세요.</p></div><div class=\"spd-pal__body\" data-c-pal></div></aside>") +
       '<div class="spd-work"><section class="spd-base" data-c-base-box aria-labelledby="spd-base-h" tabindex="-1"></section><div data-c-a></div></div></div>';
     renderNow(); renderPal(); renderBase(); renderA();
     var pal = $("[data-c-pal]", el); if (pal) pal.scrollTop = S.palTop;
@@ -1040,7 +1096,7 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 @media (prefers-reduced-motion: reduce) { .spy *, .spy__btn { transition: none !important; } }
 
 /* 기간 막대 */
-.gb { position: absolute; height: 150px; border: 1px solid #dfe3ea; border-radius: 2px; background: #fff; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; padding: 14px 12px 20px 12px; cursor: grab; user-select: none; touch-action: none; overflow: hidden; z-index: 1; transition: border-color 0.15s var(--e-ease), background-color 0.15s var(--e-ease); }
+.gb { position: absolute; height: 184px; border: 1px solid #dfe3ea; border-radius: 2px; background: #fff; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; padding: 14px 12px 20px 12px; cursor: grab; user-select: none; touch-action: none; overflow: hidden; z-index: 1; transition: border-color 0.15s var(--e-ease), background-color 0.15s var(--e-ease); }
 .gb:hover { border-color: var(--e-brand); }
 .gb:focus-visible { outline: 2px solid var(--e-brand); outline-offset: 1px; }
 .gb.is-now { background: var(--e-on-bg); border-color: rgba(94, 140, 233, 0.55); }
@@ -1092,6 +1148,22 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .ga__info__end { margin-left: auto; }
 .spd-btn-sm { height: 26px; padding: 0 10px; border: 1px solid var(--e-brand); border-radius: 2px; background: #fff; font: inherit; font-size: 13px; font-weight: 500; color: var(--e-ink); cursor: pointer; }
 .spd-btn-sm:hover { background: var(--e-subtle); }
+/* [상품 보기] - 막대 아래쪽(프로모션 날 띠 위) 버튼과 팝업 요약 띠 */
+.gb__view { position: absolute; z-index: 1; height: 184px; padding-top: 140px; pointer-events: none; }
+.gb__view > * { pointer-events: auto; }
+body.is-drag .gb__view > * { pointer-events: none; }
+.gb.is-moving + .gb__view { display: none; }
+.spd-btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
+.spv__sum { display: flex; border: 1px solid #c9d1de; border-radius: 8px; padding: 12px 8px; }
+.spv__c { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 0 12px; }
+.spv__c + .spv__c { border-left: 1px solid var(--e-line); }
+.spv__c span { font-size: 13px; font-weight: 500; color: var(--e-label); }
+.spv__c b { font-size: 15px; font-weight: 600; }
+.spv__pages { display: flex; justify-content: center; gap: 9px; font-size: 14px; font-weight: 500; }
+.spv__pages button { min-width: 38px; height: 38px; border: 1px solid var(--e-subtle); border-radius: 2px; background: #fff; color: var(--e-empty); cursor: pointer; }
+.spv__pages button[aria-current] { background: var(--e-subtle); color: var(--e-ink); font-weight: 600; }
+.spv__pages .spv__arrow { border: 0; color: var(--e-ink); }
+.spv__pages .spv__arrow:disabled { color: var(--e-label); cursor: default; }
 
 /* 덧붙임 - 보기만(가맹 역할)은 고르기 상자 없이 달력만, 칸은 글자로 */
 .spd-board--ro { grid-template-columns: minmax(0, 1fr); }
