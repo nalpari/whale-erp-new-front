@@ -273,7 +273,17 @@
           { text: "공지사항", href: "support/index.html#notices" },
           { text: "FAQ", href: "support/index.html#faq" },
           { text: "문의하기", href: "support/index.html#inquiries" },
-          { text: "부가서비스 구독 관리", phase: "2" },
+          // 부가서비스 구독 관리(MN000037)는 3팀 명세 F-ADSSUB 로 만들었다(2026-12-29). api 초기 데이터는 url 이 비어 있어
+          // 다른 고객지원 메뉴처럼 한 단계 경로로 적었다. 구독 · 이어 붙이기 · 늘리기 · 취소 · 이력은 목록에서 여는 팝업이다.
+          { key: "addons-sub", text: "부가서비스 구독 관리", phase: "2", href: "addons/subscriptions.html", sub: [
+            { text: "구독 관리", href: "addons/subscriptions.html", route: "/support-subscriptions" },
+            { text: "구독", href: "addons/subscribe.html", route: "/support-subscriptions (팝업)" },
+            { text: "이어 붙이기", href: "addons/extend.html", route: "/support-subscriptions (팝업)" },
+            { text: "늘리기", href: "addons/increase.html", route: "/support-subscriptions (팝업)" },
+            { text: "7일 안 취소", href: "addons/cancel.html", route: "/support-subscriptions (팝업)" },
+            { text: "구독 이력", href: "addons/history.html", route: "/support-subscriptions (팝업)" },
+            { text: "알림창", href: "addons/login-alert.html", route: "로그인 뒤 첫 화면 (알림창)" }
+          ]},
           { text: "구독료 청구 및 납부 현황", phase: "2" },
           { text: "결제수단 관리", phase: "2" },
           { text: "정산 현황 조회", phase: "2" }

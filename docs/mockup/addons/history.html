@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>부가서비스 구독 이력 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="support" data-sub="addons/history.html">
+    <!-- 부가서비스 구독 이력 · S-ADSHIS · 3팀 · 2차 (2026-12-29)
+         기준: 명세 F-ADSSUB › S-ADSHIS, 정책 PL-ADSPOL ADS-45. 플랫폼 관리자는 정보 관리 상세에서 같은 이력을 본다(S-ADSSBR · addons/detail.html).
+         구독 관리 목록의 [이력]이 이 화면을 팝업으로 연다. 최근 것이 위이고, 고치거나 삭제하는 버튼은 없다.
+         줄마다 구분(구독 · 이어 붙이기 · 늘리기 · 취소 · 종료), 일시, 한 사람(시스템 처리는 「시스템」)을 보인다. 결제가 있는 줄은 기간 · 수량 · 금액(2차 「무료」)도 보인다.
+           종료 줄은 사유(기간 끝 · 폐점 · 점포 삭제 · 탈퇴)를 보이고, 폐점 · 점포 삭제는 그 처리를 한 사람이 「한 사람」이다(2026-12-28 최창규 제안).
+         목업 상태 — 목록의 [이력] 줄마다 하나다.
+           강남점 · 신사점 · 성수점 직원: 점포 직원 수 추가의 점포 줄. 강남점은 정보 관리 상세의 강남점 이력과 같은 줄이다.
+           BP 점포 수 · BP 재무관리: BP 구독 줄. BP 마스터 화면에서만 연다.
+           강남점 재무관리 · 신사점 Pick Up Order: 점포 구독의 기능형 줄.
+           서비스 전체(직원 · Pick Up Order · 재무관리): 점포 구독 서비스 줄의 [이력](ADDONS-6 추천 A). 맡은 점포 전체의 이력을 점포 칸과 함께 보인다.
+             이용중이 아니라 목록에 줄이 없는 점포(압구정점 취소 · 역삼점 종료)의 이력도 여기서 본다. 일부 점포만 맡은 BP 관리자는 강남점 · 신사점 줄만 보인다.
+             재무관리의 역삼점 「종료 · 폐점」은 정보 관리 상세의 역삼점 이력과 같은 줄이다(폐점 처리한 사람이 「한 사람」).
+           이력 없음: 한 번도 구독하지 않은 서비스. BP 직원 수 추가(BP)와 강남점 Pick Up Order(가맹마스터)가 그 경우다. -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="sh" style="display: contents">
+          <div class="titlebar">
+            <a class="iconbtn" href="subscriptions.html" aria-label="구독 관리로" data-icon="arrowleft" data-icon-size="18"></a>
+            <h1 class="t-h1">구독 이력</h1>
+            <span class="badge badge--quiet" data-show="has">점포 직원 수 추가 · 강남점</span>
+            <span class="badge badge--quiet" data-show="sinsa" hidden>점포 직원 수 추가 · 신사점</span>
+            <span class="badge badge--quiet" data-show="sungsu" hidden>점포 직원 수 추가 · 성수점</span>
+            <span class="badge badge--quiet" data-show="bpsub" hidden>점포 수 추가 · ㈜한강상회 BP</span>
+            <span class="badge badge--quiet" data-show="func" hidden>재무관리 · ㈜한강상회 BP</span>
+            <span class="badge badge--quiet" data-show="fin-store" hidden>재무관리 · 강남점</span>
+            <span class="badge badge--quiet" data-show="pickup" hidden>Pick Up Order · 신사점</span>
+            <span class="badge badge--quiet" data-show="stores" hidden>점포 직원 수 추가 · 맡은 점포 전체</span>
+            <span class="badge badge--quiet" data-show="stores-pickup" hidden>Pick Up Order · 맡은 점포 전체</span>
+            <span class="badge badge--quiet" data-show="stores-fin" hidden>재무관리 · 맡은 점포 전체</span>
+            <span class="badge badge--quiet" data-show="none" hidden>BP 직원 수 추가 · ㈜한강상회 BP</span>
+            <span class="badge badge--quiet" data-show="none-pickup" hidden>Pick Up Order · 강남점</span>
+            <div class="titlebar__end">
+              <span class="filters__count mono">2차 · S-ADSHIS</span>
+            </div>
+          </div>
+
+          <div class="content">
+            <div class="stack">
+              <div class="demo" data-demo="sh" data-demo-key="role">
+                <b>목업 권한</b>
+                <div class="seg">
+                  <button type="button" data-state="bp" aria-pressed="true">BP 마스터</button>
+                  <button type="button" data-state="part" aria-pressed="false">BP 관리자 · 일부 점포</button>
+                  <button type="button" data-state="fr" aria-pressed="false">가맹마스터</button>
+                  <button type="button" data-state="view" aria-pressed="false">조회만</button>
+                </div>
+              </div>
+              <div class="demo" data-demo="sh">
+                <b>목업 상태</b>
+                <div class="seg">
+                  <button type="button" data-state="has" aria-pressed="true">강남점 직원</button>
+                  <button type="button" data-state="sinsa" aria-pressed="false">신사점 직원</button>
+                  <button type="button" data-state="sungsu" aria-pressed="false">성수점 직원</button>
+                  <button type="button" data-state="bpsub" aria-pressed="false">BP 점포 수</button>
+                  <button type="button" data-state="func" aria-pressed="false">BP 재무관리</button>
+                  <button type="button" data-state="fin-store" aria-pressed="false">강남점 재무관리</button>
+                  <button type="button" data-state="pickup" aria-pressed="false">신사점 Pick Up Order</button>
+                  <button type="button" data-state="stores" aria-pressed="false">서비스 전체 · 직원</button>
+                  <button type="button" data-state="stores-pickup" aria-pressed="false">서비스 전체 · Pick Up Order</button>
+                  <button type="button" data-state="stores-fin" aria-pressed="false">서비스 전체 · 재무관리</button>
+                  <button type="button" data-state="none" aria-pressed="false">이력 없음</button>
+                  <button type="button" data-state="none-pickup" aria-pressed="false">이력 없음 · 가맹</button>
+                </div>
+              </div>
+            </div>
+
+            <section class="panel">
+              <div class="tblwrap">
+                <table class="tbl" data-show="has sinsa sungsu bpsub func fin-store pickup">
+                  <thead><tr><th scope="col">일시</th><th scope="col">구분</th><th scope="col">기간 · 수량 · 금액</th><th scope="col">한 사람</th></tr></thead>
+                  <tbody>
+                    <tr data-show="has"><td class="mono">2026-12-20 14:02</td><td>늘리기</td><td class="mono">2026-12-20 ~ 2027-06-30 · +5 · 무료</td><td>김민지 <span class="subtle">가맹마스터</span></td></tr>
+                    <tr data-show="has"><td class="mono">2026-12-15 09:40</td><td>이어 붙이기</td><td class="mono">2027-01-01 ~ 2027-06-30 · 5 · 무료</td><td>김민지 <span class="subtle">가맹마스터</span></td></tr>
+                    <tr data-show="has"><td class="mono">2026-12-01 10:15</td><td>구독</td><td class="mono">2026-12-01 ~ 2026-12-31 · 5 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr data-show="sinsa" hidden><td class="mono">2026-12-26 14:10</td><td>구독</td><td class="mono">2026-12-26 ~ 2027-01-25 · 5 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr data-show="sungsu" hidden><td class="mono">2026-08-29 11:40</td><td>구독</td><td class="mono">2026-08-29 ~ 2027-02-28 · 5 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr data-show="bpsub" hidden><td class="mono">2026-12-24 15:30</td><td>이어 붙이기</td><td class="mono">2027-04-01 ~ 2027-09-30 · 3 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr data-show="bpsub" hidden><td class="mono">2026-10-01 09:12</td><td>구독</td><td class="mono">2026-10-01 ~ 2027-03-31 · 2 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr data-show="func" hidden><td class="mono">2026-12-05 10:00</td><td>구독</td><td class="mono">2026-12-05 ~ 2027-12-04 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr data-show="fin-store" hidden><td class="mono">2026-12-01 10:20</td><td>구독</td><td class="mono">2026-12-01 ~ 2027-11-30 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr data-show="pickup" hidden><td class="mono">2026-12-24 11:05</td><td>구독</td><td class="mono">2026-12-24 ~ 2027-12-23 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                  </tbody>
+                </table>
+                <table class="tbl" data-show="stores" hidden>
+                  <thead><tr><th scope="col">일시</th><th scope="col">점포</th><th scope="col">구분</th><th scope="col">기간 · 수량 · 금액 · 사유</th><th scope="col">한 사람</th></tr></thead>
+                  <tbody>
+                    <tr data-show-role="bp part view"><td class="mono">2026-12-26 14:10</td><td>신사점</td><td>구독</td><td class="mono">2026-12-26 ~ 2027-01-25 · 5 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr><td class="mono">2026-12-20 14:02</td><td>강남점</td><td>늘리기</td><td class="mono">2026-12-20 ~ 2027-06-30 · +5 · 무료</td><td>김민지 <span class="subtle">가맹마스터</span></td></tr>
+                    <tr><td class="mono">2026-12-15 09:40</td><td>강남점</td><td>이어 붙이기</td><td class="mono">2027-01-01 ~ 2027-06-30 · 5 · 무료</td><td>김민지 <span class="subtle">가맹마스터</span></td></tr>
+                    <tr data-show-role="bp view"><td class="mono">2026-12-10 00:00</td><td>역삼점</td><td>종료</td><td>기간 끝</td><td><span class="subtle">시스템</span></td></tr>
+                    <tr data-show-role="bp view"><td class="mono">2026-12-05 11:20</td><td>압구정점</td><td>취소</td><td class="mono">2026-12-03 ~ 2027-01-02 · 5 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr data-show-role="bp view"><td class="mono">2026-12-03 16:00</td><td>압구정점</td><td>구독</td><td class="mono">2026-12-03 ~ 2027-01-02 · 5 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr><td class="mono">2026-12-01 10:15</td><td>강남점</td><td>구독</td><td class="mono">2026-12-01 ~ 2026-12-31 · 5 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr data-show-role="bp view"><td class="mono">2026-11-10 16:30</td><td>역삼점</td><td>구독</td><td class="mono">2026-11-10 ~ 2026-12-09 · 5 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr data-show-role="bp view"><td class="mono">2026-08-29 11:40</td><td>성수점</td><td>구독</td><td class="mono">2026-08-29 ~ 2027-02-28 · 5 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                  </tbody>
+                </table>
+                <table class="tbl" data-show="stores-pickup" hidden>
+                  <thead><tr><th scope="col">일시</th><th scope="col">점포</th><th scope="col">구분</th><th scope="col">기간 · 수량 · 금액 · 사유</th><th scope="col">한 사람</th></tr></thead>
+                  <tbody>
+                    <tr data-show-role="bp part view"><td class="mono">2026-12-24 11:05</td><td>신사점</td><td>구독</td><td class="mono">2026-12-24 ~ 2027-12-23 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                  </tbody>
+                </table>
+                <table class="tbl" data-show="stores-fin" hidden>
+                  <thead><tr><th scope="col">일시</th><th scope="col">점포</th><th scope="col">구분</th><th scope="col">기간 · 수량 · 금액 · 사유</th><th scope="col">한 사람</th></tr></thead>
+                  <tbody>
+                    <tr data-show-role="bp view"><td class="mono">2026-12-20 18:05</td><td>역삼점</td><td>종료</td><td>폐점</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr><td class="mono">2026-12-01 10:20</td><td>강남점</td><td>구독</td><td class="mono">2026-12-01 ~ 2027-11-30 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                    <tr data-show-role="bp view"><td class="mono">2026-11-10 16:40</td><td>역삼점</td><td>구독</td><td class="mono">2026-11-10 ~ 2027-05-09 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                  </tbody>
+                </table>
+                <div class="empty" data-show="none none-pickup" hidden>
+                  <span class="empty__ic" data-icon="clock" data-icon-size="22"></span>
+                  <p>구독 이력이 없습니다.</p>
+                </div>
+              </div>
+            </section>
+
+            <div class="inline" style="justify-content: center; gap: 6px">
+              <a class="btn btn--secondary" href="subscriptions.html">닫기</a>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>

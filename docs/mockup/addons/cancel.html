@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>부가서비스 7일 안 취소 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="support" data-sub="addons/cancel.html">
+    <!-- 부가서비스 7일 안 취소 · S-ADSCNL · 3팀 · 2차 (2026-12-29)
+         기준: 명세 F-ADSSUB › S-ADSCNL, 정책 PL-ADSPOL ADS-26 · 33 · 41 ~ 44.
+         구독 관리 목록의 [취소]가 이 화면을 팝업으로 연다. 그 구독의 가장 마지막 결제(처음 구독 · 이어 붙이기 · 늘리기 중 마지막)를 취소한다.
+         [취소]는 마지막 결제일 다음 날부터 세어 7일째 날 밤 12시(한국 시각)까지만 보이고, 이용하는 곳마다 서비스마다 한 번만 쓸 수 있다(ADS-41).
+         기간 중간에 끝내는 해지는 없다. 취소해도 그 서비스에서 쓰던 데이터는 삭제되지 않는다(ADS-44). 2차는 결제가 없어 결제 내역이 취소로 표시되기만 한다.
+         목업 상태
+           이어 붙이기 취소: 점포 수 추가 · ㈜한강상회 BP. 12-24 에 이어 붙인 2027-04-01 ~ 09-30(3개)을 취소하면 종료일이 2027-03-31 로 돌아간다.
+           처음 구독 취소: 신사점 점포 직원 수 추가(12-26 구독, 5명). 취소하면 구독이 끝나고 한도는 기본 5명이다. 재직 직원 4명이라 취소할 수 있다.
+           사용함 · 수량형: 같은 줄에서 신사점 재직 직원이 7명이라 취소 뒤 한도 5명보다 많다. 사용한 것이라 취소할 수 없고 퇴직 처리를 안내한다(ADS-33).
+           Pick Up Order: 신사점 Pick Up Order(12-24 구독). 그 뒤 주문이 들어오지 않아 취소할 수 있다.
+           사용함 · Pick Up Order: 구독한 뒤 신사점에 주문이 들어와 취소할 수 없다(2026-12-22 최창규 제안). 「주문이 들어온 때」의 기준은 주문 쪽과 맞춘다.
+         재무관리는 그 곳이 재무관리에 데이터를 1건이라도 등록했으면 사용한 것이다(2026-12-28 최창규 제안, 임시안). 목록에 7일 안인 재무관리가 없어 그리지 않았다.
+         메뉴를 열어 보기만 한 것은 사용이 아니다. BP가 선택해 구독한 점포 구독도 그 점포가 취소할 수 있다(ADS-26). 수정 권한이 있어야 한다. -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="sc" style="display: contents">
+          <div class="titlebar">
+            <a class="iconbtn" href="subscriptions.html" aria-label="구독 관리로" data-icon="arrowleft" data-icon-size="18"></a>
+            <h1 class="t-h1">7일 안 취소</h1>
+            <div class="titlebar__end">
+              <span class="filters__count mono">2차 · S-ADSCNL</span>
+            </div>
+          </div>
+
+          <div class="content">
+            <div class="stack">
+              <div class="demo" data-demo="sc" data-demo-key="role">
+                <b>목업 권한</b>
+                <div class="seg">
+                  <button type="button" data-state="bp" aria-pressed="true">BP 마스터</button>
+                  <button type="button" data-state="part" aria-pressed="false">BP 관리자 · 일부 점포</button>
+                  <button type="button" data-state="fr" aria-pressed="false">가맹마스터</button>
+                </div>
+              </div>
+              <div class="demo" data-demo="sc">
+                <b>목업 상태</b>
+                <div class="seg">
+                  <button type="button" data-state="ext" aria-pressed="true">이어 붙이기 취소</button>
+                  <button type="button" data-state="qty" aria-pressed="false">처음 구독 취소</button>
+                  <button type="button" data-state="qty-used" aria-pressed="false">사용함 · 수량형</button>
+                  <button type="button" data-state="func" aria-pressed="false">Pick Up Order</button>
+                  <button type="button" data-state="func-used" aria-pressed="false">사용함 · Pick Up Order</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="band band--risk" data-show="qty-used func-used" hidden>
+              <span class="band__ic" data-icon="alert" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">이미 사용한 구독은 취소할 수 없습니다.</div>
+                <p class="band__desc" data-show="qty-used">신사점 재직 직원은 7명이고, 취소하면 한도는 5명입니다. 직원 2명을 퇴직 처리하면 취소할 수 있습니다.</p>
+                <p class="band__desc" data-show="func-used" hidden>구독한 뒤 신사점에 Pick Up Order 주문이 3건 들어왔습니다.</p>
+              </div>
+            </div>
+
+            <section class="panel">
+              <div class="panel__head"><h2 class="t-h2">취소할 결제</h2></div>
+              <div class="panel__body">
+                <dl class="kv" data-show="ext">
+                  <dt>서비스</dt><dd>점포 수 추가 · ㈜한강상회 BP</dd>
+                  <dt>구분</dt><dd>이어 붙이기 <span class="subtle">· 2026-12-24 정하윤</span></dd>
+                  <dt>기간 · 수량</dt><dd class="mono">2027-04-01 ~ 2027-09-30 · 3개</dd>
+                  <dt>금액</dt><dd>무료</dd>
+                  <dt>취소 기한</dt><dd class="mono">2026-12-31 24:00</dd>
+                </dl>
+                <dl class="kv" data-show="qty qty-used" hidden>
+                  <dt>서비스</dt><dd>점포 직원 수 추가 · 신사점</dd>
+                  <dt>구분</dt><dd>구독 <span class="subtle">· 2026-12-26 정하윤</span></dd>
+                  <dt>기간 · 수량</dt><dd class="mono">2026-12-26 ~ 2027-01-25 · 5명</dd>
+                  <dt>금액</dt><dd>무료</dd>
+                  <dt>취소 기한</dt><dd class="mono">2027-01-02 24:00</dd>
+                </dl>
+                <dl class="kv" data-show="func func-used" hidden>
+                  <dt>서비스</dt><dd>Pick Up Order · 신사점</dd>
+                  <dt>구분</dt><dd>구독 <span class="subtle">· 2026-12-24 정하윤</span></dd>
+                  <dt>기간</dt><dd class="mono">2026-12-24 ~ 2027-12-23</dd>
+                  <dt>금액</dt><dd>무료</dd>
+                  <dt>취소 기한</dt><dd class="mono">2026-12-31 24:00</dd>
+                </dl>
+              </div>
+            </section>
+
+            <section class="panel" data-show="ext qty func">
+              <div class="panel__head"><h2 class="t-h2">취소한 뒤</h2></div>
+              <div class="panel__body">
+                <dl class="kv" data-show="ext">
+                  <dt>종료일</dt><dd class="mono">2027-03-31 <span class="subtle">(2027-09-30에서 변경)</span></dd>
+                  <dt>수량 · 한도</dt><dd>2개 · 한도 3개 <span class="subtle">· 운영 점포 3개</span></dd>
+                </dl>
+                <dl class="kv" data-show="qty" hidden>
+                  <dt>구독</dt><dd>취소 <span class="subtle">· 목록에서 미구독으로 보입니다</span></dd>
+                  <dt>한도</dt><dd>5명 <span class="subtle">· 재직 직원 4명</span></dd>
+                </dl>
+                <dl class="kv" data-show="func" hidden>
+                  <dt>구독</dt><dd>취소 <span class="subtle">· 목록에서 미구독으로 보입니다</span></dd>
+                  <dt>사용</dt><dd>신사점은 Pick Up Order 주문을 받을 수 없습니다.</dd>
+                </dl>
+                <p class="help" style="margin-top: 12px">7일 안 취소는 이곳에서 이 서비스에 한 번만 사용할 수 있습니다. 취소해도 이 서비스에서 사용하던 데이터는 삭제되지 않습니다.</p>
+              </div>
+            </section>
+
+            <div class="inline" style="justify-content: center; gap: 6px">
+              <a class="btn btn--ghost" href="subscriptions.html">닫기</a>
+              <button class="btn btn--primary" type="button" data-open="sc-ok" data-show="ext">이어 붙이기 취소</button>
+              <button class="btn btn--primary" type="button" data-open="sc-ok" data-show="qty func" hidden>구독 취소</button>
+            </div>
+
+            <!-- 확인 창 — 되돌릴 수 없고 한 번만 쓰는 동작이라 한 번 더 묻는다. 다른 동작(구독 · 이어 붙이기 · 늘리기)과 같다. -->
+            <div class="modal" id="sc-ok" hidden role="dialog" aria-modal="true" aria-labelledby="sc-ok-t">
+              <div class="modal__box">
+                <div class="modal__head">
+                  <h2 class="t-h2" id="sc-ok-t"><span data-show="ext">이어 붙이기를 취소하시겠습니까?</span><span data-show="qty func" hidden>구독을 취소하시겠습니까?</span></h2>
+                  <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+                </div>
+                <div class="modal__body">
+                  <dl class="kv">
+                    <dt>서비스</dt><dd><span data-show="ext">점포 수 추가 · ㈜한강상회 BP</span><span data-show="qty" hidden>점포 직원 수 추가 · 신사점</span><span data-show="func" hidden>Pick Up Order · 신사점</span></dd>
+                    <dt>취소할 결제</dt><dd class="mono"><span data-show="ext">2027-04-01 ~ 2027-09-30 · 3개</span><span data-show="qty" hidden>2026-12-26 ~ 2027-01-25 · 5명</span><span data-show="func" hidden>2026-12-24 ~ 2027-12-23</span></dd>
+                    <dt>취소한 뒤</dt><dd><span data-show="ext">종료일 2027-03-31</span><span data-show="qty func" hidden>구독 종료 · 미구독</span></dd>
+                  </dl>
+                  <p class="help" style="margin-top: 12px">취소한 뒤에는 되돌릴 수 없고, 이곳에서 이 서비스의 7일 안 취소는 다시 사용할 수 없습니다.</p>
+                </div>
+                <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>닫기</button><a class="btn btn--primary" href="subscriptions.html"><span data-show="ext">이어 붙이기 취소</span><span data-show="qty func" hidden>구독 취소</span></a></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>
