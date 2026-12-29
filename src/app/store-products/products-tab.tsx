@@ -28,6 +28,9 @@ const Divider = () => <span className="mx-[6px] h-[14px] w-px bg-[#d9d9d9]" aria
 
 // 상품 탭(데모 productsPanel) — 고른 상품 리스트의 상품 줄: 노출 · 적용 가격 · 프로모션 가격(가격 기준일에 걸린 줄의 값) · 품절 · 판매 채널 · 옵션.
 // 품절 · 채널은 바꾸면 바로 저장하고 줄을 다시 받는다. 가맹 역할도 바꾼다, 폐점은 막힌다(canWrite).
+/** 일괄 변경 한 번에 보내는 상품 수 */
+const BULK_MAX = 1_000;
+
 export function ProductsTab({
   storeId,
   canWrite,
@@ -87,6 +90,8 @@ export function ProductsTab({
   };
   const channelText = (code: string) => (code === ALL_CHANNELS ? "모든 채널" : labelOf(services, code));
   const bulk = (act: "sold" | "unsold" | "on" | "off") => {
+    // api 가 한 번에 받는 판매 설정 줄(SETTINGS_MAX)과 같다 — 넘기면 보내지 않고 선택을 유지한다
+    if (picked.length > BULK_MAX) return toast(`한 번에 변경할 수 있는 상품은 ${BULK_MAX.toLocaleString()}개까지입니다. 나눠서 변경해 주세요.`);
     const channels = bulkChannel === ALL_CHANNELS ? codes : [bulkChannel];
     const items = picked.map((productId) =>
       act === "sold" || act === "unsold" ? { productId, isSoldOut: act === "sold" } : { productId, services: channels.map((serviceCode) => ({ serviceCode, isOnSale: act === "on" })) },
