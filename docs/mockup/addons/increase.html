@@ -9,14 +9,16 @@
   </head>
   <body data-root="../" data-page="support" data-sub="addons/increase.html">
     <!-- 부가서비스 늘리기 · S-ADSINC · 3팀 · 2차 (2026-12-29)
-         기준: 명세 F-ADSSUB › S-ADSINC, 정책 PL-ADSPOL ADS-27 · 31 · 32.
+         기준: 명세 F-ADSSUB › S-ADSINC, 정책 PL-ADSPOL ADS-27 · 31 · 32 · 55.
          구독 관리 목록의 [늘리기]가 이 화면을 팝업으로 연다. 수량형만 늘린다. 오늘부터 마지막 종료일(이어 붙인 기간 포함)까지 늘어난다.
          이용 중에 줄이는 방법은 없다. 줄이기는 이어 붙일 때만 한다(ADS-32). 최대 구독 수량에 닿은 구독은 목록의 [늘리기]가 비활성이다.
          목업 상태
            강남점: 강남점 점포 직원 수 추가. 오늘 ~ 2027-06-30 이 모두 10명이다.
            신사점: 신사점 점포 직원 수 추가. 오늘 ~ 2027-01-25 이 5명이다. BP 화면에서만 연다.
            기간마다 다름: 점포 수 추가 · ㈜한강상회 BP. 오늘 ~ 2027-03-31 은 2개, 이어 붙인 2027-04-01 ~ 09-30 은 3개라 기간마다 검사하고 확인 창에도 기간마다 보인다.
-         결제 내역 한 줄은 늘린 사람 쪽에 늘린 양만큼 기록된다(ADS-27). -->
+         그 구독에 늘린 양만큼 결제 내역 한 줄이 쌓이고, 결제하는 곳은 늘린 사람 쪽이다(ADS-27 · 55).
+         목업의 오늘은 2026-12-28 이다. 기간마다 다름은 BP 마스터만 연다.
+         목업 권한 버튼은 두지 않았다. 이 화면은 권한마다 내용이 같고, 어느 권한이 어느 줄을 여는지는 목록(subscriptions.html)이 정한다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
       <main class="main" id="main">
@@ -31,14 +33,6 @@
 
           <div class="content">
             <div class="stack">
-              <div class="demo" data-demo="si" data-demo-key="role">
-                <b>목업 권한</b>
-                <div class="seg">
-                  <button type="button" data-state="bp" aria-pressed="true">BP 마스터</button>
-                  <button type="button" data-state="part" aria-pressed="false">BP 관리자 · 일부 점포</button>
-                  <button type="button" data-state="fr" aria-pressed="false">가맹마스터</button>
-                </div>
-              </div>
               <div class="demo" data-demo="si">
                 <b>목업 상태</b>
                 <div class="seg">

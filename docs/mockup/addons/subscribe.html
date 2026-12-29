@@ -9,10 +9,10 @@
   </head>
   <body data-root="../" data-page="support" data-sub="addons/subscribe.html">
     <!-- 부가서비스 구독 · S-ADSNEW · 3팀 · 2차 (2026-12-29)
-         기준: 명세 F-ADSSUB › S-ADSNEW, 정책 PL-ADSPOL ADS-17 · 18 · 21 · 22 · 23 · 26 · 27 · 32 · 35 · 36 · 46 · 55.
+         기준: 명세 F-ADSSUB › S-ADSNEW, 정책 PL-ADSPOL ADS-17 · 18 · 21 · 22 · 23 · 26 · 27 · 31 · 32 · 35 · 36 · 41 · 46 · 55.
          구독 관리 목록의 [구독]이 이 화면을 팝업으로 연다(?state= 로 어느 줄에서 열었는지 받는다).
          목업 상태
-           직원 수량: BP 직원 수 추가 · ㈜한강상회 BP. 수량은 드롭다운에서 5명씩 고른다(ADS-31 · 32).
+           직원 수량: BP 직원 수 추가 · ㈜한강상회 BP. 수량은 드롭다운에서 5명씩 선택한다(ADS-31 · 32).
            기능형: Pick Up Order · 강남점(가맹마스터가 자기 점포를 구독).
            점포 선택 · 수량형: 점포 직원 수 추가를 BP가 점포를 선택해 구독. 선택한 점포마다 수량을 정한다.
            점포 선택 · 기능형: Pick Up Order를 BP가 점포를 선택해 구독.
@@ -21,10 +21,11 @@
              BP 마스터는 압구정점이, 일부 점포만 맡은 BP 관리자는 강남점이 바뀐 모습이다.
          점포 선택에는 맡은 점포 중 운영 점포만 보인다(S-ADSNEW). BP 점포 · 미운영 점포(성수점) · 폐점한 점포(역삼점)는 목록에 없고, 이미 구독중인 점포는 이유를 보이고 선택할 수 없다.
            일부 점포만 맡은 BP 관리자는 강남점 · 신사점만 보인다. 점포 직원 수 추가는 두 곳 모두 구독중이라 목록의 [구독]이 비활성이다.
-         압구정점은 점포 직원 수 추가의 7일 안 취소를 12-05 에 이미 썼다(history.html 「서비스 전체」). 다시 구독하면 이번 구독은 취소할 수 없어 그 줄과 확인 창에 알린다(ADS-41).
+         압구정점은 점포 직원 수 추가의 7일 안 취소를 12-05 에 이미 썼다(history.html 「서비스 전체 · 직원」). 다시 구독하면 이번 구독은 취소할 수 없어 그 줄과 확인 창에 알린다(ADS-41).
          가맹마스터는 목록에서 「기능형」(그 점포의 Pick Up Order)으로만 연다. 다른 상태는 BP 화면 표본이다.
+         목업 권한을 바꿔 그 권한의 목록에 없는 상태를 열면 위에 「아래는 ○○ 화면 표본」 안내를 보인다.
          기간은 오늘(2026-12-28)부터 선택한 제공기간만큼이고 종료일 당일까지 쓴다(ADS-21 · 22). 목업은 1개월을 선택한 날짜로 그렸다.
-         2차는 결제가 없어 [구독]을 누르고 확인하면 바로 구독된다. 결제 내역 한 줄은 구독한 사람 쪽(BP 또는 그 점포)에 기록된다(ADS-27 · 55). -->
+         2차는 결제가 없어 [구독]을 누르고 확인하면 바로 구독된다. 그 구독에 결제 내역 한 줄이 쌓이고, 결제하는 곳은 구독한 사람 쪽(BP 또는 그 점포)이다(ADS-27 · 55). -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
       <main class="main" id="main">
@@ -58,6 +59,20 @@
                   <button type="button" data-state="blocked" aria-pressed="false">한 점포가 막힘</button>
                 </div>
               </div>
+            </div>
+
+            <!-- 목록은 권한마다 보이는 줄만 [구독]을 연다. 목업 권한을 바꿔 그 권한의 목록에 없는 줄을 열면 이 안내를 함께 보인다. -->
+            <div class="band band--info" data-show="staff" data-show-role="part fr" hidden>
+              <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+              <div class="band__body"><p class="band__desc">BP 구독이라 BP 마스터 목록에서만 엽니다. 아래는 BP 마스터 화면 표본입니다.</p></div>
+            </div>
+            <div class="band band--info" data-show="store-staff store-func store-fin blocked" data-show-role="fr" hidden>
+              <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+              <div class="band__body"><p class="band__desc">가맹마스터는 점포를 선택해 구독하지 않고, 목록에서 「기능형」으로 자기 점포만 구독합니다. 아래는 BP 화면 표본입니다.</p></div>
+            </div>
+            <div class="band band--info" data-show="func" data-show-role="bp part" hidden>
+              <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+              <div class="band__body"><p class="band__desc">BP 화면에서는 점포 구독을 「점포 선택」으로 엽니다. 아래는 강남점 가맹마스터 화면 표본입니다.</p></div>
             </div>
 
             <div class="band band--risk" data-show="blocked" hidden>

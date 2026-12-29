@@ -9,20 +9,22 @@
   </head>
   <body data-root="../" data-page="support" data-sub="addons/extend.html">
     <!-- 부가서비스 이어 붙이기 · S-ADSEXT · 3팀 · 2차 (2026-12-29)
-         기준: 명세 F-ADSSUB › S-ADSEXT, 정책 PL-ADSPOL ADS-17 · 21 · 23 · 26 · 27 · 32 · 46 · 50 · 56.
+         기준: 명세 F-ADSSUB › S-ADSEXT, 정책 PL-ADSPOL ADS-17 · 21 · 23 · 26 · 27 · 31 · 32 · 46 · 50 · 56.
          구독 관리 목록의 [이어 붙이기]가 이 화면을 팝업으로 연다(?state= 로 어느 줄에서 열었는지 받는다). 자동 갱신이 없어 계속 쓰려면 이어 붙인다.
          시작일은 마지막 종료일(이미 이어 붙인 기간 포함) 다음 날이다. 목업은 1개월을 선택한 날짜로 그렸다.
          수량의 처음 값은 마지막 기간의 수량이다(ADDONS-8 추천 A). 이어 붙인 기간이 없으면 오늘 수량과 같다.
+           ADS-32 · S-ADSEXT 는 아직 「그날 쓰는 수량」이다(2026-12-29 기준). 목업의 오늘은 2026-12-28 이다.
          목업 상태 — 줄마다 하나다.
            강남점 직원: 점포 직원 수 추가 · 강남점. 마지막 종료일 2027-06-30, 10명.
            신사점 직원: 점포 직원 수 추가 · 신사점. 마지막 종료일 2027-01-25, 5명. 재직 직원 4명이다.
            한도를 넘음: 강남점 줄에서 수량을 5명으로 낮춘 모습. 재직 직원 12명이 이어 붙인 기간의 한도 10명보다 많아 「○월 ○일부터 한도를 넘습니다」를 보인다(ADS-32).
-           점포 수량: 점포 수 추가 · ㈜한강상회 BP. 오늘은 2개이고 이어 붙인 2027-04-01 ~ 09-30 은 3개다. 처음 값은 3개다.
+           BP 점포 수: 점포 수 추가 · ㈜한강상회 BP. 오늘은 2개이고 이어 붙인 2027-04-01 ~ 09-30 은 3개다. 처음 값은 3개다.
              점포는 숫자 입력으로 1개씩 최대 99개까지다(ADS-31 · 32). 2개로 낮추면 2027-10-01 부터 한도가 3개가 되고, 운영 점포가 3곳이라 경고는 뜨지 않는다.
            BP 재무관리: 재무관리 · ㈜한강상회 BP. 기능형이라 수량이 없다.
            강남점 재무관리 · 신사점 Pick Up Order: 점포 구독의 기능형 줄.
-         결제 내역 한 줄은 이어 붙인 사람 쪽에 기록된다. BP가 선택해 구독한 점포 구독도 그 점포가 이어 붙일 수 있다(ADS-26 · 27).
-         BP 줄(점포 수량 · BP 재무관리)은 BP 마스터만, 신사점 줄은 BP 화면에서만 연다. -->
+         그 구독에 결제 내역 한 줄이 쌓이고, 결제하는 곳은 이어 붙인 사람 쪽이다(ADS-27 · 55). BP가 선택해 구독한 점포 구독도 그 점포가 이어 붙일 수 있다(ADS-26 · 27).
+         BP 줄(BP 점포 수 · BP 재무관리)은 BP 마스터만, 신사점 줄은 BP 화면에서만 연다.
+         목업 권한 버튼은 두지 않았다. 이 화면은 권한마다 내용이 같고, 어느 권한이 어느 줄을 여는지는 목록(subscriptions.html)이 정한다. -->
     <a class="skip" href="#main">본문으로 건너뛰기</a>
     <div class="shell">
       <main class="main" id="main">
@@ -37,21 +39,13 @@
 
           <div class="content">
             <div class="stack">
-              <div class="demo" data-demo="se" data-demo-key="role">
-                <b>목업 권한</b>
-                <div class="seg">
-                  <button type="button" data-state="bp" aria-pressed="true">BP 마스터</button>
-                  <button type="button" data-state="part" aria-pressed="false">BP 관리자 · 일부 점포</button>
-                  <button type="button" data-state="fr" aria-pressed="false">가맹마스터</button>
-                </div>
-              </div>
               <div class="demo" data-demo="se">
                 <b>목업 상태</b>
                 <div class="seg">
                   <button type="button" data-state="staff" aria-pressed="true">강남점 직원</button>
                   <button type="button" data-state="sinsa" aria-pressed="false">신사점 직원</button>
                   <button type="button" data-state="over" aria-pressed="false">한도를 넘음</button>
-                  <button type="button" data-state="count" aria-pressed="false">점포 수량</button>
+                  <button type="button" data-state="count" aria-pressed="false">BP 점포 수</button>
                   <button type="button" data-state="func" aria-pressed="false">BP 재무관리</button>
                   <button type="button" data-state="fin-store" aria-pressed="false">강남점 재무관리</button>
                   <button type="button" data-state="pickup" aria-pressed="false">신사점 Pick Up Order</button>

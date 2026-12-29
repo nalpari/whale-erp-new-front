@@ -273,8 +273,9 @@
           { text: "공지사항", href: "support/index.html#notices" },
           { text: "FAQ", href: "support/index.html#faq" },
           { text: "문의하기", href: "support/index.html#inquiries" },
-          // 부가서비스 구독 관리(MN000037)는 3팀 명세 F-ADSSUB 로 만들었다(2026-12-29). api 초기 데이터는 url 이 비어 있어
-          // 다른 고객지원 메뉴처럼 한 단계 경로로 적었다. 구독 · 이어 붙이기 · 늘리기 · 취소 · 이력은 목록에서 여는 팝업이다.
+          // 부가서비스 구독 관리(MN000037)는 3팀 명세 F-ADSSUB 로 만들었다(2026-12-29). api 초기 데이터는 url 이 두 단계(/support/subscriptions)라
+          // 다른 고객지원 메뉴처럼 한 단계 경로로 그렸다. 구독 · 이어 붙이기 · 늘리기 · 취소 · 이력은 목록에서 여는 팝업이다.
+          // 알림창은 F-ADSJDG › S-ADSPOP 이고 로그인 뒤 첫 화면에 뜨지만, 같은 영역이라 여기에 함께 붙였다.
           { key: "addons-sub", text: "부가서비스 구독 관리", phase: "2", href: "addons/subscriptions.html", sub: [
             { text: "구독 관리", href: "addons/subscriptions.html", route: "/support-subscriptions" },
             { text: "구독", href: "addons/subscribe.html", route: "/support-subscriptions (팝업)" },
