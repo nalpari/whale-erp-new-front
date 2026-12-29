@@ -508,7 +508,7 @@
             <div>
               <div class="tabs" data-tabs="spz-tabs">
                 <button type="button" data-tab="schedule" aria-selected="true">상품 리스트 일정<span data-dirty-tab hidden style="margin-left:8px;font-size:12px;font-weight:500;color:var(--e-off,#ef6363)">저장하지 않은 변경 있음</span></button>
-                <button type="button" data-tab="products" aria-selected="false">상품 <span class="count" data-n-products>0</span></button>
+                <button type="button" data-tab="products" aria-selected="false">상품</button>
                 <button type="button" data-tab="categories" aria-selected="false">카테고리 분류</button>
               </div>
               <div id="spz-tabs" style="margin-top: var(--s-4)">
@@ -786,6 +786,9 @@
             var pid = el.getAttribute("data-c-pid");
             isBase = pid === "base";
             row = rowOf(pid);
+            /* 종료 · 진행 중 기간 막대에는 카드를 놓지 않는다(2026-12-28 PR 리뷰 반영, 화면과 같은 문구) */
+            var lk = !isBase && lockOf(row);
+            if (lk) { var msg = lk === "ended" ? "종료된 기간은 변경하거나 삭제할 수 없습니다." : "진행 중인 기간은 시작일 · 상품 리스트 · 가격을 변경하거나 삭제할 수 없습니다."; toast(msg); live(msg); return; }
             row.list = item.list; row.normal = item.normal; row.promo = item.promo;
             if (isBase) toast("기본을 " + comboText(item) + ro_(comboText(item)) + " 바꿨습니다."); else S.sel = row;
             live((isBase ? "기본" : "이 기간") + "을 " + comboText(item) + ro_(comboText(item)) + " 바꿨습니다.");
@@ -1688,7 +1691,6 @@
         }
         function renderProducts() {
           var st = store(), c = counts(st), box = $("[data-products]"), ls = plists(st), cl = curList(st), ps = prods(st);
-          $("[data-n-products]").textContent = c.all;
           if (!ps.length) {
             var why = !st.apply.base
               ? (st.mapped.length ? "매핑된 상품 리스트(" + esc(st.mapped.join(" · ")) + ")는 있지만 기본 상품 리스트를 선택하지 않았습니다." : "이 점포에 매핑된 상품 리스트가 없습니다.")

@@ -572,7 +572,7 @@ const copyModeGuide = (id) => {
   return `<div id="${id}" popover data-copy-guide role="dialog" aria-label="상품 리스트 일정 복사 방식 안내" class="m-auto max-h-[85dvh] w-[600px] flex-col gap-[14px] overflow-y-auto rounded-[6px] border border-erp-brand bg-white p-[16px] shadow-[0_2px_6px_rgba(40,47,55,0.08)] [&:popover-open]:flex">
     <div class="flex items-center justify-between border-b border-erp-thead-line pb-[8px]"><p class="text-[14px] font-semibold text-erp-ink">복사 방식 안내 <span class="text-[12px] font-normal text-erp-label">· 예: 오늘 12-23, 강남점 → 판교점</span></p><button type="button" aria-label="안내 닫기" data-plain-pop popovertarget="${id}" popovertargetaction="hide" class="grid size-[24px] place-items-center rounded-[2px] text-erp-label hover:text-erp-ink">✕</button></div>
     ${block("복사 전", "회색은 종료, 파랑은 진행 중, 흰 막대는 예정 기간입니다.", gLane("강남점", G_SOURCE) + gLane("판교점", G_TARGET))}
-    ${option("1", "오늘부터 적용", "2026-12-23", "판교점의 지난 기간은 그대로 유지되고, 진행 중인 기간은 어제 날짜로 종료됩니다. 오늘부터 강남점 일정이 적용됩니다 — 강남점의 진행 중 기간은 오늘부터 남은 날만, 종료된 기간은 복사하지 않습니다.", gLane("판교점", [["크리스마스", "2026-12-10", "2026-12-18", "end"], ["연말 메뉴", "2026-12-22", "2026-12-22", "end", "어제 종료"], ["겨울 메뉴", "2026-12-23", "2027-01-05", "now"], ["여름 메뉴", "2027-01-16", "2027-01-28", "soon"]], "2026-12-23"))}
+    ${option("1", "오늘부터 적용", "2026-12-23", "판교점의 지난 기간은 그대로 유지되고, 진행 중인 기간은 어제 날짜로 종료됩니다. 오늘부터 강남점 일정이 적용됩니다 — 강남점의 진행 중인 기간은 오늘부터 종료일까지 복사하며, 종료된 기간은 복사하지 않습니다.", gLane("판교점", [["크리스마스", "2026-12-10", "2026-12-18", "end"], ["연말 메뉴", "2026-12-22", "2026-12-22", "end", "어제 종료"], ["겨울 메뉴", "2026-12-23", "2027-01-05", "now"], ["여름 메뉴", "2027-01-16", "2027-01-28", "soon"]], "2026-12-23"))}
     ${option("2", "익일부터 적용", "2026-12-24", "판교점의 지난 기간은 그대로 유지되고, 진행 중인 기간은 오늘 종료됩니다. 익일부터 강남점 일정이 적용됩니다 — 오늘은 지금 판매하던 일정 그대로입니다.", gLane("판교점", [["크리스마스", "2026-12-10", "2026-12-18", "end"], ["연말 메뉴", "2026-12-22", "2026-12-23", "now", "오늘 종료"], ["겨울 메뉴", "2026-12-24", "2027-01-05", "soon"], ["여름 메뉴", "2027-01-16", "2027-01-28", "soon"]], "2026-12-24"))}
   </div>`;
 };
@@ -621,7 +621,7 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
   const frBand = ro ? noticeBand("info", "맡은 가맹 점포만 확인할 수 있습니다. 판매 상태 · 품절 · 분류 사용만 바꿀 수 있습니다.") : "";
   const top = `<div class="flex items-center gap-[10px]"><span class="text-[14px] font-medium text-erp-label">점포</span>${storePick(A, R, st, role)}${typeTag(st.type)}</div>`;
 
-  const productsTab = { id: "sp-products", label: `상품<span data-ptab-n class="ml-[6px] text-[13px] font-medium text-erp-label">${plistsOf(st).find((l) => l.key === appliedKeys(st.apply, TODAY)[0])?.products.length ?? 0}</span>`, html: productsPanel(A, R, st, role, draft) };
+  const productsTab = { id: "sp-products", label: "상품", html: productsPanel(A, R, st, role, draft) };
   const catsTab = { id: "sp-cats", label: "카테고리 분류", html: catsPanel(st) };
   const apply = applySection(A, R, st, { ro, draft, copyId, histId });
   // C안 「위쪽 탭」(2026-12-23 사용자 결정 — A안 한 화면 · B안 왼쪽 탭과 비교해 정했다). 상품 리스트 일정을 저장하지 않은 채 다른 탭에 가도 알 수 있게 탭 이름 옆에 표시한다
@@ -911,8 +911,6 @@ function client() {
         if (soldOf(tr)) c.sold++;
       });
       Object.keys(c).forEach((k) => ($('[data-pc="' + k + '"]').textContent = c[k]));
-      const tab = $("[data-ptab-n]");
-      if (tab) tab.textContent = c.all;
     };
     const bulk = () => {
       const picked = prows.filter((tr) => pickOf(tr).checked);

@@ -202,6 +202,9 @@ export function spCal(o) {
       var pid = el.getAttribute("data-c-pid");
       isBase = pid === "base";
       row = rowOf(pid);
+      /* 종료 · 진행 중 기간 막대에는 카드를 놓지 않는다(2026-12-28 PR 리뷰 반영, 화면과 같은 문구) */
+      var lk = !isBase && lockOf(row);
+      if (lk) { var msg = lk === "ended" ? "종료된 기간은 변경하거나 삭제할 수 없습니다." : "진행 중인 기간은 시작일 · 상품 리스트 · 가격을 변경하거나 삭제할 수 없습니다."; toast(msg); live(msg); return; }
       row.list = item.list; row.normal = item.normal; row.promo = item.promo;
       if (isBase) toast("기본을 " + comboText(item) + ro_(comboText(item)) + " 바꿨습니다."); else S.sel = row;
       live((isBase ? "기본" : "이 기간") + "을 " + comboText(item) + ro_(comboText(item)) + " 바꿨습니다.");

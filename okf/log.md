@@ -1,5 +1,10 @@
 # Bundle history
 
+## 2026-12-29
+
+* **Update**: [기초정보관리](/master.md) — 점포 상품 관리 결과를 모를 때 안내 · 일괄 변경 실패 시 선택 유지를 더했다. 데모 · 목업도 화면에 맞췄다(상품 탭 이름 옆 건수 삭제, 종료 · 진행 중 막대에 카드 놓기 막음). 정책서 PL-STRPRD 는 spec-store 제안 8923 으로 올렸다(c335 · 9b6e 대신).
+* **Update**: [기초정보관리](/master.md) — PR #405 자동 리뷰 반영: 일괄 변경 1,000개 상한(화면에서 먼저 막음), 복사 안내 · okf 문구 규칙(「남은 · 고른 · 고를」) 정리.
+
 ## 2026-12-28
 
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — 점포 상품 관리를 탭 BP 주소 `/bp/{bpCodeId}/store-products` 로 옮겼다(`BP_PATH_SCREENS`). 빠져 있어 플랫폼 계정이 BP 를 선택하고 메뉴로 들어가면 BP 헤더 없이 불러 BP 선택 안내 띠만 보였다(PR #405 적대적 리뷰)
