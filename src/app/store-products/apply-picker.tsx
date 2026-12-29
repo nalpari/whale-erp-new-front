@@ -62,7 +62,7 @@ export function ApplyPicker({
         <SearchField value={keyword} onValueChange={setKeyword} onClear={() => setKeyword("")} placeholder="상품 리스트 이름 찾기" aria-label="상품 리스트 찾기" />
         <p>
           ① 아래 상품 리스트를 선택하세요.
-          <br />② 구성할 가격을 선택하세요.
+          <br />② 일반가격 및 프로모션을 선택하세요.
         </p>
       </div>
       <div className={s["spd-pal__body"]}>
