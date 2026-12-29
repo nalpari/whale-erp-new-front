@@ -166,7 +166,7 @@ LOGICAL_ONLY = {"facility_repairs", "facility_repair_parts",
                 "product_option_sets", "product_options", "product_store_mappings", "product_lists", "product_list_items",
                 "category_lists", "categories", "category_products", "price_lists", "price_list_items",
                 "price_list_item_service_prices", "price_change_histories", "store_master_data_settings",
-                "store_product_lists", "product_list_schedules", "store_product_settings", "store_product_service_settings", "store_category_settings"}
+                "store_product_lists", "product_list_schedules", "product_list_schedule_histories", "store_product_settings", "store_product_service_settings", "store_category_settings"}
 
 # 타입·기본값 개별 지정
 PHYS = {
@@ -571,10 +571,10 @@ LAYOUT = {
                 "full": {"p_store", "p_image", "plist", "product", "p_badge", "badge", "plist_item", "component", "opt_set", "opt",
                          "fav", "opt_product"}},
     "pricing": {"cols": {"cat_list": 0, "category": 0, "cat_product": 0, "plist_ref": 1, "price_list": 1,
-                         "price_item": 1, "service_price": 1, "store_cat": 1, "store_plist": 2, "store_schedule": 2, "product_ref": 2,
+                         "price_item": 1, "service_price": 1, "store_cat": 1, "store_plist": 2, "store_schedule": 2, "store_schedule_hist": 2, "product_ref": 2,
                          "price_hist": 2, "store_ref": 3, "store_setting": 3, "store_product": 3, "store_service": 3},
                 "full": {"cat_list", "category", "cat_product", "price_list", "price_item", "service_price",
-                         "store_cat", "store_plist", "store_schedule", "price_hist", "store_setting", "store_product", "store_service"}},
+                         "store_cat", "store_plist", "store_schedule", "store_schedule_hist", "price_hist", "store_setting", "store_product", "store_service"}},
 }
 
 # 관계 연결점·꺾는 위치 지정 (영역, 관계 순번) → dict. 자동 배치로 선이 박스를 지나갈 때만 쓴다.
@@ -746,7 +746,7 @@ VIEW_NOTE = {
 
 # 그림 끌어 옮기기: 마우스로 그림을 잡고 끌면 가로는 그림 영역이, 세로는 페이지가 스크롤된다.
 # 1팀 ERD 모든 장에 붙인다.
-DRAG_PAN_SLUGS = {"index", "auth", "store", "bp", "system", "facility"}
+DRAG_PAN_SLUGS = {"index", "auth", "store", "bp", "system", "facility", "product", "pricing"}
 DRAG_PAN_CSS = """
 .diagram.pan{cursor:grab}
 .diagram.pan.dragging{cursor:grabbing;user-select:none}

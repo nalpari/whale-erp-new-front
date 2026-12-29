@@ -27,7 +27,7 @@ export function useListNavigation<Q>(query: Q, hrefOf: (q: Q) => string) {
 }
 
 /** 화면 위 탭 - 탭마다 화면이 따로라 그 화면으로 가는 링크다(상품 정보 관리 · 카테고리 정보 관리). href 는 탭 BP 를 붙인 주소 */
-export function LinkTabs({ active, tabs }: { active: string; tabs: { key: string; label: string; href: string; count?: number }[] }) {
+export function LinkTabs({ active, tabs }: { active: string; tabs: { key: string; label: ReactNode; href: string; count?: number }[] }) {
   return (
     <nav aria-label="보기" className="flex shrink-0 border-b border-erp-bar-line">
       {tabs.map(({ key, label, href, count }) => (
