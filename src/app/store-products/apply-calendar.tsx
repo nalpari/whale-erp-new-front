@@ -384,9 +384,9 @@ export function ApplyCalendar({
                     <span className={s.gb__date}>{isRev ? dates : `${spanText(span)} · ${daysOf(span)}일`}</span>
                     {tags(row, false)}
                   </div>
-                  {/* 막대(role=button) 안에 버튼을 넣지 않고 위에 겹친다. 카드를 놓는 동안에는 막대가 받게 비켜 준다 */}
+                  {/* 막대(role=button) 안에 버튼을 넣지 않고 위에 겹친다. 카드를 놓는 동안에는 마우스 · Tab 모두 막대가 받게 비켜 준다 */}
                   {!moving && width(span) >= PRODUCTS_BUTTON_MIN && (
-                    <div className={s.gb__products} style={{ left: left(span.from) + 11, top: 10 + rows[key] * ROW_HEIGHT }}>
+                    <div className={s.gb__products} inert={dropping} style={{ left: left(span.from) + 11, top: 10 + rows[key] * ROW_HEIGHT }}>
                       {productsButton(key)}
                     </div>
                   )}
