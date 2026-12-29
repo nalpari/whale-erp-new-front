@@ -1,11 +1,12 @@
+import { redirect } from "next/navigation";
 import { NoticeBand, PageBar } from "@/components/common";
-import { deniedMessageOf, getEnum } from "@/lib/api";
+import { bpHref, deniedMessageOf, getEnum } from "@/lib/api";
 import { firstOf, type RawSearch } from "@/lib/base-info-list";
 import { kstToday } from "@/lib/staff-members";
-import { scopeOfParam } from "@/lib/store-scope";
+import { scopeOfParam, withScope } from "@/lib/store-scope";
 import { getStoreApply, getStoreCategories, getStoreProductRows, getStoreProductStores } from "@/lib/store-products";
 import { appliedLists } from "./apply-labels";
-import { openingStore, parseStoreProductsQuery } from "./store-products-query";
+import { openingStore, parseStoreProductsQuery, storeProductsHref } from "./store-products-query";
 import { NoStoreProductsStores, TITLE } from "./store-products-frame";
 import { StoreProductsView } from "./store-products-view";
 
@@ -31,7 +32,13 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
     );
   const stores = loaded.items;
   if (stores.length === 0) return <NoStoreProductsStores />;
-  const store = openingStore(stores, query.store, scopeOfParam(firstOf(raw.scope))).storeId;
+  const scope = scopeOfParam(firstOf(raw.scope));
+  const store = openingStore(stores, query.store, scope).storeId;
+  // 연 점포를 주소에 고정한다 — 저장 뒤 다시 받을 때 「첫 점포」를 새로 계산하면 폐점 · 새 점포 때문에 보던 점포가 바뀐다
+  if (query.store !== store) {
+    const href = storeProductsHref({ ...query, store, list: null });
+    redirect(await bpHref(scope ? withScope(href, scope) : href));
+  }
 
   const today = kstToday();
   const apply = await getStoreApply(store);
