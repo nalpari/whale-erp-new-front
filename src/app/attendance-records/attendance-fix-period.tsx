@@ -44,6 +44,20 @@ export function FixPeriod({ from, to, today, fixAll }: { from: string; to: strin
   );
 }
 
+/** 폐점 조건에서 와 퇴근 기록이 없는 출근만 보고 있을 때(openOnly) 서는 스위치 — 끄면 원래의 보정이 필요한 기록으로 돌아간다(2026-12-30) */
+export function OpenOnlyToggle() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const [, startTransition] = useTransition();
+  const off = () => {
+    const params = new URLSearchParams(search.toString());
+    params.delete("openOnly");
+    startTransition(() => router.replace(`${pathname}?${params}`, { scroll: false }));
+  };
+  return <Toggle label="퇴근 기록이 없는 출근만 보기" checked onChange={off} />;
+}
+
 /**
  * 「전체 기록 보기」(WHALEERP-792, 2026-12-04 사용자 결정) — 직원이 한 명으로 좁혀졌을 때 그 직원의 기간 기록을 정상 · 지각까지 모두 보인다. 급여명세서에서 연
  * 기간 기록 전체(fixAll)와 같은 목록이라 켜면 주소에 staffMemberId · fixAll=1 을 싣고, 끄면 fixAll 만 지운다(직원 조건은 둔다). 여기서 골라 일괄 보정한다.

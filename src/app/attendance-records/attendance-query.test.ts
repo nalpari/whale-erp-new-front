@@ -1,7 +1,7 @@
 // node --test src/app/attendance-records/attendance-query.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyBulkResult, BULK_CORRECTION_MAX, bulkFailureAction, bulkItemOf, bulkLineView, bulkSaveSummary, CHANGED_NOT_RELOADED, bulkPickable, bulkPreviewOf, byLabel, type DayRow, defaultQuery, editTail, fixRowsOf, fixPairIndex, leavesFixList, lateMinutes, matchesFilter, matchesSummary, mondayOf, needsFix, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, overnightNote, pairFrom, parseAttendanceQuery, proxyPoints, soleStaffOf, sortForBulk, storeParams, toAttendanceSearch, weekSummary } from "./attendance-query.ts";
+import { applyBulkResult, BULK_CORRECTION_MAX, bulkFailureAction, bulkItemOf, bulkLineView, bulkSaveSummary, CHANGED_NOT_RELOADED, bulkPickable, bulkPreviewOf, byLabel, type DayRow, defaultQuery, editTail, fixRowsOf, fixPairIndex, leavesFixList, lateMinutes, matchesFilter, matchesSummary, mondayOf, needsFix, openCheckInSearch, fixSaveNote, fixPoints, forcedNextDay, hasFutureTime, initialNextDay, laterDayMark, overnightNote, pairFrom, parseAttendanceQuery, proxyPoints, soleStaffOf, sortForBulk, storeParams, toAttendanceSearch, weekSummary } from "./attendance-query.ts";
 
 const TODAY = "2026-10-23";
 const def = defaultQuery(TODAY);
@@ -38,6 +38,28 @@ test("보정 패널은 고칠 짝(사유 · 빈 쪽)으로 연다, 없으면 첫
   assert.equal(fixPairIndex(pairs([[punch("09:00"), punch("12:00")], [punch("13:00"), null]])), 1);
   assert.equal(fixPairIndex(pairs([[punch("09:00"), punch("12:00")], [punch("13:00"), punch("18:00", "OUT_OF_RADIUS_CHECKOUT")]])), 1);
   assert.equal(fixPairIndex(pairs([[punch("09:00"), punch("12:00")]])), 0);
+});
+
+test("openCheckInSearch: 그 점포 · 보정할 수 있는 3개월로 열고, 92일이 넘는 달에도 기본 한 달로 돌아가지 않는다", () => {
+  const open = (today: string) => parseAttendanceQuery(Object.fromEntries(new URLSearchParams(openCheckInSearch(67, today))), today);
+  assert.deepEqual(open("2026-12-30"), { ...defaultQuery("2026-12-30"), storeIds: [67], fixFrom: "2026-09-30", fixTo: "2026-12-30", openOnly: true });
+  // 07-01 ~ 10-01 은 93일이라 첫날을 하루 뒤로 자른다
+  assert.equal(open("2026-10-01").fixFrom, "2026-07-02");
+});
+
+test("fixRowsOf openOnly — 근무 중인 정상 줄까지 퇴근 없는 출근만, 다른 보정 대상은 뺀다", () => {
+  const open = [{ checkIn: punch("09:00"), checkOut: null }];
+  const rows = [
+    row({ staffMemberId: 1, pairs: open, status: "NORMAL" }),
+    row({ staffMemberId: 2, pairs: open, status: "MISSING_CHECK_OUT" }),
+    row({ staffMemberId: 3, pairs: [{ checkIn: null, checkOut: punch("18:00") }], status: "MISSING_CHECK_IN" }),
+    row({ staffMemberId: 4 }),
+  ];
+  const ids = (openOnly: boolean) => fixRowsOf(rows, { ...def, openOnly }).map((r) => r.staffMemberId);
+  assert.deepEqual(ids(true), [1, 2]);
+  assert.deepEqual(ids(false), [2, 3]);
+  // 직원 한 명의 기간 기록 전체(fixAll)가 앞선다
+  assert.deepEqual(fixRowsOf(rows, { ...def, fixAll: true, openOnly: true }).map((r) => r.staffMemberId), [1, 2, 3, 4]);
 });
 
 test("기본값 — 체크 묶음 전부 · 재직 · 오늘 · 이번 주 · 한 달", () => {

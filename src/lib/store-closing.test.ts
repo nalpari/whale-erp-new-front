@@ -1,7 +1,7 @@
 // node --test src/lib/store-closing.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closingBlockOf, closingCheckLines, closingPayslipText, closingResultLines, type StoreClosingCounts } from "./store-closing.ts";
+import { closingBlockOf, closingCheckLines, closingPayslipText, closingResultLines, openCheckInsFor, type StoreClosingCounts } from "./store-closing.ts";
 
 const counts = (patch: Partial<StoreClosingCounts> = {}): StoreClosingCounts => ({
   openCheckIns: { count: 0, hiddenCount: 0 },
@@ -71,4 +71,10 @@ test("결과 안내는 계약을 한 줄로 묶고, 앞당긴 퇴직을 덧붙�
     { key: "contracts", text: "근로계약 3건 종료", note: "작성 중 1건, 직원 서명 대기 · 직원 수정 요청 2건" },
     { key: "invitations", text: "초대 1건 만료" },
   ]);
+});
+
+test("openCheckInsFor — 본사 역할만 가려지고 가맹 · 플랫폼 계정은 모두 본다", () => {
+  const counts = { openCheckIns: { count: 1, hiddenCount: 2 } };
+  for (const role of ["BM", "BA"]) assert.deepEqual(openCheckInsFor(counts, role), { visible: 1, hidden: 2 });
+  for (const role of ["FM", "FA", "PM", "PA"]) assert.deepEqual(openCheckInsFor(counts, role), { visible: 3, hidden: 0 });
 });
