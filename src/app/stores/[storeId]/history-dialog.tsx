@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { Button, DataTable, NoticeBand, Pagination, useAction, type Column } from "@/components/common";
+import { Button, DataTable, NoticeBand, Pagination, RoundButton, useAction, type Column } from "@/components/common";
 import { HistoryScroll, HistoryTotalBar, WideDialog } from "@/components/site/wide-dialog";
 import { formatDateTime } from "@/lib/format";
 import { FIRST_HISTORY_PAGE_SIZE, type HistoryPageSize } from "@/lib/history-paging";
@@ -9,8 +9,7 @@ import type { StoreHistory, StoreHistoryList } from "@/lib/store-types";
 import { getStoreHistoriesAction } from "../actions";
 
 // 변경이력 버튼과 그 팝업(플랫폼 관리자 history-dialog.tsx 와 같은 생김새 — 확인창(ConfirmDialog)과 같은 네이티브
-// <dialog> 다, 표가 넓어 확인창보다 넓힌다). 등록 · 최종수정은 기본정보의 변경이력 행에 이미 보이므로 팝업에는
-// 다시 적지 않고 표를 바로 둔다. 열 때마다 첫 쪽을 새로 받는다 — 방금 고친 내용이 이력에 바로 보여야 한다.
+// <dialog> 다, 표가 넓어 확인창보다 넓힌다). 최근 3건은 상세의 변경이력 상자에 바로 보이고, 이 팝업은 전체다. 열 때마다 첫 쪽을 새로 받는다 — 방금 고친 내용이 이력에 바로 보여야 한다.
 // 폭 1000 · 총 건수 · 한 쪽 건수(20 · 50) · 제목과 [닫기] 고정 · 표 줄만 스크롤(머리 고정)은 1팀 변경이력 팝업 모두 같다
 // (WideDialog, 2026-11-04 사용자 지정 — 전엔 표를 5줄 높이 273px 로 묶었다).
 const empty = (v: string | null) => (v ? v : <span className="text-erp-muted">-</span>);
@@ -23,8 +22,8 @@ const COLUMNS: Column<StoreHistory>[] = [
   { header: "변경 후", align: "left", cell: (h) => empty(h.afterValue) },
 ];
 
-/** variant — 표 안 버튼이 무거우면 outline(흰 바탕 · 브랜드 테두리)으로 둔다(점포 상세 변경이력 줄, 2026-11-03 사용자 지정) */
-export function HistoryButton({ storeId, variant = "soft" }: { storeId: number; variant?: "soft" | "outline" }) {
+/** 상세 변경이력 상자 제목 줄의 점선 알약 [전체 N건 보기](2026-12-30 사용자 지정, 전엔 [변경이력]). total 을 모르면(최근 이력 조회 실패) [전체 보기]다 */
+export function HistoryButton({ storeId, total }: { storeId: number; total: number | null }) {
   const getStoreHistories = useAction(getStoreHistoriesAction, { overlay: false });
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
@@ -62,8 +61,7 @@ export function HistoryButton({ storeId, variant = "soft" }: { storeId: number; 
 
   return (
     <>
-      <Button
-        variant={variant}
+      <RoundButton
         onClick={() => {
           // 지난 번 열었을 때의 줄 · 쪽 번호 · 오류가 새로 열 때까지 그대로 보이지 않게 비운다(2026-10-16 코드리뷰).
           setOpen(true);
@@ -71,8 +69,8 @@ export function HistoryButton({ storeId, variant = "soft" }: { storeId: number; 
           load(1, FIRST_HISTORY_PAGE_SIZE);
         }}
       >
-        변경이력
-      </Button>
+        {total === null ? "전체 보기" : `전체 ${total.toLocaleString("ko-KR")}건 보기`}
+      </RoundButton>
       <WideDialog
         open={open}
         title="변경이력"

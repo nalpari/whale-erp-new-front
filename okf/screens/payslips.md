@@ -4,7 +4,7 @@ title: 급여명세서 관리 화면 (구현)
 description: /payslips 목록(급여명세서 작성 팝업 포함)과 /payslips/[payslipId] 검토 화면. 데이터는 급여명세서 api(GET /payslips · GET /payslips/:id · GET /payslips/candidates · POST /payslips · POST /payslips/bulk · POST /payslips/:id/split-deductions)이고, api 에 칸이 없어 뺀 것과 아직 동작이 없는 버튼.
 tags: [staff, payroll, screen]
 status: draft
-generated: { by: claude-code/opus-5.5, at: 2026-12-21T06:46:57Z }
+generated: { by: claude-code/opus-5.6, at: 2026-12-30T05:45:20Z }
 sources:
   - id: payslips-lib
     resource: ../../src/lib/payslips.ts
@@ -226,7 +226,7 @@ page 가 `updatedAt` 을 `PayslipReview` 의 key 로 줘 금액 칸 · 스위치
   근로기준법 시행령 제27조의2 계산방법 · 시간 수: 시스템 계산 항목은 식, 고친 금액 · 야간 · 휴일근로수당은 「시간 · 사업장 지급 금액」, 고친 3.3% 는 「사업장 공제 금액」).
   직원 앱 상세 · PDF 가 같은 차례 · 표 · 색이다.
 * **확인창 문구**(2026-12-11 통합테스트) — 확정 · 확정 취소 · 발송 · 다시 계산 · 불러오기 확인창은 짧게, 문장마다 줄을 바꾼다. 발송은 「<b>이름</b> 님에게 급여명세서를 발송합니다.」 ·
-  「… 직원 근무 앱과 이메일로 급여명세서를 확인할 수 있습니다.」. 「급여명세서 수정 및 처리내역」 상자는 처음에 접혀 있고 [펼치기] · [접기]로 연다(`FoldableRoundBox`).
+  「… 직원 근무 앱과 이메일로 급여명세서를 확인할 수 있습니다.」. 「급여명세서 수정 및 처리내역」 상자는 처음에 접혀 있고 [펼치기] · [접기]로 연다(공통 `FoldableRoundBox` — 점포 상세 변경이력도 쓴다. 접고 펼 때 제목 줄 높이가 같다, 2026-12-30).
 
 금액은 `adjustedAmount ?? calculatedAmount`(넣지 않았으면 빈 칸), 3.3% 를 켜면(공제 항목 상자의 「3.3% 원천징수 적용」) 소득세 · 지방소득세 칸이 빠지고 사업소득세(3%) ·
 지방소득세(0.3%)가 선다 — 4대보험 줄은 3.3% 와 관계없이 근로계약서의 가입 체크대로 보인다(WHALEERP-756, 2026-11-20 김지영): 건강보험 · 국민연금이면

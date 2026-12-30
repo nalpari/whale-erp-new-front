@@ -5,13 +5,13 @@
 import * as ui from "../../ui.mjs";
 import * as f from "../../biz-form.mjs";
 import { erpHeader, link } from "../../site.mjs";
-import { IMAGE_NOTE, LOCATION_NOTE, address, introField, note, operationGroup, snsField, statusBadge, storeImage, subImagesField, typeCards, locationApplyField } from "../../store-parts.mjs";
+import { IMAGE_NOTE, LOCATION_NOTE, address, note, pickupGroup, statusBadge, storeImage, typeCards, locationApplyField } from "../../store-parts.mjs";
 
 export const render = ({ A, R }, { bpStatus } = {}) => {
   // 대표 이미지(184px 점포 아이콘)는 기본정보 맨 아래 — 버튼 · 안내는 그림 아래쪽에 맞춘다(앱과 같다)
   const image = f.group(
     "대표 이미지",
-    `<div class="flex items-end gap-[18px]">${storeImage(184)}<div class="flex min-w-0 flex-col gap-[8px]"><div class="flex gap-[6px]">${ui.button("이미지 올리기", { variant: "soft" })}</div>${note(IMAGE_NOTE)}</div></div>`,
+    `<div class="flex items-end gap-[18px]">${storeImage(184)}<div class="flex min-w-0 flex-col gap-[8px]"><div class="flex gap-[6px]">${ui.rowButton("이미지 올리기")}</div>${note(IMAGE_NOTE)}</div></div>`,
   );
 
   // 점포상태를 맨 위에 두고 그다음 점포유형(앱과 같다). 새 점포는 미운영으로만 생기고,
@@ -37,18 +37,15 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
         ui.field("위도", ui.textField({ inputmode: "decimal", placeholder: "예: 37.556312" }), "w-[160px]"),
         ui.field("경도", ui.textField({ inputmode: "decimal", placeholder: "예: 126.901845" }), "w-[160px]"),
         locationApplyField(ui.select(["사용", "미사용"], { "aria-label": "출퇴근 위치적용", value: "미사용", disabled: true, title: "위도 · 경도가 있어야 사용으로 바꿀 수 있습니다." })),
-        `<div class="self-end">${ui.button("주소로 다시 계산", { variant: "soft", disabled: true })}</div>`,
+        `<div class="flex h-[34px] items-center self-end">${ui.rowButton("주소로 다시 계산", { disabled: true })}</div>`,
       ) +
       LOCATION_NOTE +
       `</div>`,
-    snsField(),
-    introField(),
     image,
-    subImagesField(0),
   );
 
   // 층별 표는 처음엔 줄 없이 안내 한 줄 — [층 추가]로 줄을 더한다(앱 FloorTable)
-  const floors = ui.formGroup("점포 공간정보", f.floorTable([]));
+  const floors = ui.formGroup(f.floorTitle, f.floorTable([]));
 
   // 순서는 사업자등록번호 인증 상자 → 상호명 · 대표자 연락처 → 업태 · 종목 → 사업자주소(2026-10-16 점검). 둘 다 반씩이다.
   // 인증 상자는 앱 공통 상자와 같다(S-VRNTHD) — 세 칸 한 줄, 인증 상태는 묶음 제목 배지(인증일은 저장 시점 값이라 등록 화면은 미인증)
@@ -57,7 +54,7 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
     f.bizVerifyBox(A, {
       id: "sbiz",
       row: true,
-      buttons: ui.button("인증하기", { variant: "soft" }),
+      buttons: ui.rowButton("인증하기"),
       guide: `${f.BIZ_GUIDE}<br>점포 등록 시 사업자 인증은 선택사항이나, 점포상태를 ‘운영’으로 변경하려면 반드시 인증을 완료해야 합니다.`,
     }),
     ui.formRow(
@@ -77,13 +74,17 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
   // 등록할 BP 가 탈퇴 · 미사용이면 들어오자마자 제목 줄 위에 알리고 저장을 막는다 — 미사용 · 탈퇴를 가르지 않는 한 문장(앱 store-form-view.tsx BP_BLOCKED_TEXT.create 와 같다, 2026-10-28)
   const blocked = bpStatus ? "BP가 탈퇴 또는 미사용 상태로, 점포를 등록할 수 없습니다." : "";
   const save = blocked ? ui.button("저장", { disabled: true }) : ui.button("저장", { href: link(R, "stores/detail.html") });
+  // 화면이 길어 맨 아래에도 같은 버튼을 둔다 — 근로계약서 작성과 같다(2026-12-30 사용자 지정)
+  const buttons = ui.button("취소", { variant: "off", href: link(R, "stores/index.html") }) + save;
   const body = ui.detailBody(
     (blocked ? f.noticeBand(blocked) : "") +
-      ui.sectionHead("점포 등록", ui.button("취소", { variant: "off", href: link(R, "stores/index.html") }) + save) +
+      ui.sectionHead("점포 등록", buttons) +
       // 두 묶음은 각자 내용만큼의 높이로 둔다. 높이를 맞추려 늘리면 짧은 쪽 상자에 빈 자리가 남는다.
-      // 점포 운영정보(픽업오더 앱이 읽는 값, 2026-11-27 spec-store S-STRINF · 1팀 확인 필요)는 사업자정보 아래 — 모두 선택이라 빈 칸으로 연다(2026-11-30 사용자 지정)
-      `<div class="grid grid-cols-2 items-start gap-[24px]">${basic}<div class="flex flex-col gap-[24px]">${biz}${operationGroup(A)}</div></div>` +
+      // 픽업오더 매장정보(spec-store S-STRINF)는 점포 층별정보 아래 — 모두 선택이라 빈 칸으로 연다(2026-12-30 사용자 지정)
+      `<div class="grid grid-cols-2 items-start gap-[24px]">${basic}${biz}</div>` +
       floors +
+      pickupGroup(A, "none") +
+      `<div class="flex items-center justify-end gap-[6px]">${buttons}</div>` +
       f.SWAP_SCRIPT,
   );
   return { title: bpStatus ? `점포 등록 · BP ${bpStatus}` : "점포 등록", html: ui.erpFrame({ header: erpHeader(A, R, { bpStatus }), title: "점포 정보 관리", body }) };

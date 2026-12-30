@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { Badge, Button, DateField, Field, TextField } from "@/components/common";
+import { Badge, Button, DateField, Field, RowButton, TextField } from "@/components/common";
 import { FieldMessage } from "@/components/site/side-parts";
 import {
   BIZ_CEO_NAME_MAX,
@@ -24,6 +24,12 @@ import {
 export function BizVerifiedStatus({ verified, date }: { verified: boolean; date: string }) {
   return <Badge tone={verified ? "on" : "off"}>{bizVerifiedLabel(verified, date)}</Badge>;
 }
+
+const SoftButton = ({ onClick, disabled, children }: { onClick?: () => void; disabled?: boolean; children: ReactNode }) => (
+  <Button variant="soft" onClick={onClick} disabled={disabled}>
+    {children}
+  </Button>
+);
 
 /** struck 일 때 쓰는 칸 — 입력칸이 아니라 "지워질 값"을 보여주기만 한다(마이페이지 "사용안함", 2026-10-23
  * 사용자 지정). TextField 는 className 을 안 받아(공통 컴포넌트 규칙) 취소선을 못 넣으므로, 같은 높이 ·
@@ -129,6 +135,8 @@ export function BizVerificationBox({
   const cell = layout === "row" ? "flex min-w-px flex-1 flex-col" : "flex flex-col";
   // 좁은 패널(compactRow)에서는 칸 오류 문구를 칸 아래가 아니라 세 칸 줄 아래 한 줄로 둔다 — 사업자등록번호 칸이 좁아
   // 「이미 등록된 사업자등록번호입니다.」가 글자 중간에서 꺾였다(2026-11-18 사용자 지정, 마이페이지 사업자정보)
+  // 점포 등록 · 수정의 상자 안 버튼은 모두 26px 이다(2026-12-30 사용자 지정). 좁은 패널(compactRow) · 세로 배치는 전처럼 34px
+  const ActionButton = layout === "row" && !compactRow ? RowButton : SoftButton;
   const messagesBelow = layout === "row" && compactRow;
   const cellMessage = (key: BizVerifyField) => (messagesBelow ? null : <FieldMessage id={messageId(key)} message={fieldErrors[key]} />);
   const compactCell = (grow: string) => (layout === "row" && compactRow ? `flex min-w-px ${grow} flex-col` : cell);
@@ -229,24 +237,24 @@ export function BizVerificationBox({
           {/* struck 일 땐 숨긴다 — 지워질 값을 두고 "재인증/인증하기"를 누르는 건 말이 안 된다. 바꿔 타려면
               먼저 되돌리기(onRevert)로 돌아와야 한다(2026-10-23 사용자 지정). */}
           {!struck && (
-            <Button variant="soft" onClick={onVerify} disabled={off}>
+            <ActionButton onClick={onVerify} disabled={off}>
               {verifying ? "인증 중…" : verified ? "재인증" : "인증하기"}
-            </Button>
+            </ActionButton>
           )}
           {onClearSaved && (
-            <Button variant="soft" onClick={onClearSaved} disabled={off}>
+            <ActionButton onClick={onClearSaved} disabled={off}>
               사용안함
-            </Button>
+            </ActionButton>
           )}
           {showClear && (
-            <Button variant="soft" onClick={onClear} disabled={off}>
+            <ActionButton onClick={onClear} disabled={off}>
               지우기
-            </Button>
+            </ActionButton>
           )}
           {onRevert && (
-            <Button variant="soft" onClick={onRevert} disabled={off}>
+            <ActionButton onClick={onRevert} disabled={off}>
               {revertLabel}
-            </Button>
+            </ActionButton>
           )}
         </div>
         {/* 성공은 상자 머리의 상태가 바뀌는 것으로 보이고, 화면 낭독기에만 따로 알린다 */}

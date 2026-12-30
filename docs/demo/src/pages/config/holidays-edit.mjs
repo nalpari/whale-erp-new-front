@@ -17,7 +17,7 @@ export const editForm = (A, { panel = false } = {}) =>
       name: "정기휴무",
       type: "반복",
       date: "2026-09-21",
-      desc: "월요일마다 쉬는 정기 휴무",
+      desc: "월요일마다 쉬는 정기휴무",
       rep: "매주",
       until: "종료일 없음",
       locked: true,
