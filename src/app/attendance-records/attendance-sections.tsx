@@ -5,7 +5,7 @@ import { DataTable, DetailTable, type Column } from "@/components/common";
 import { labelOf, type EnumValue } from "@/lib/enums";
 import { storeOptionLabel } from "@/lib/store-scope";
 import { DayFixButton, FixList, ProxyButton } from "./attendance-fix-list";
-import { FixAllToggle, FixPeriod } from "./attendance-fix-period";
+import { FixAllToggle, FixPeriod, OpenOnlyToggle } from "./attendance-fix-period";
 import { BackdropInert } from "./backdrop-inert";
 import { addDays, dayLabel, hoursLabel, lateMinutes, monthDayLabel, type DayRow, type FixRow, type WeekSummary } from "./attendance-query";
 
@@ -228,7 +228,7 @@ export function FixSection({
   soleStaff,
 }: {
   rows: FixRow[];
-  query: { fixFrom: string; fixTo: string; fixAll: boolean };
+  query: { fixFrom: string; fixTo: string; fixAll: boolean; openOnly: boolean };
   /** 「전체 기록 보기」를 켤 직원 — 필터에 걸린 기간 줄의 직원이 하나일 때만(soleStaffOf) */
   soleStaff: number | null;
   today: string;
@@ -240,16 +240,17 @@ export function FixSection({
   /** 결근 꼬리표 이름 */
   statusLabels: EnumValue[];
 }) {
+  const openOnly = query.openOnly && !query.fixAll;
   return (
     <Section
-      // 급여명세서에서 와 그 직원의 기간 기록을 모두 보일 때는 보정 대상만이 아니라서 이름을 바꾼다(WHALEERP-664)
-      title={query.fixAll ? "기간 출·퇴근 기록" : "보정이 필요한 기록"}
+      // 폐점 조건에서 와 퇴근이 없는 출근만 보일 때(openOnly)도 근무 중인 줄이 섞여 이름을 바꾼다. 급여명세서에서 와 그 직원의 기간 기록을 모두 보일 때는 보정 대상만이 아니라서 이름을 바꾼다(WHALEERP-664)
+      title={query.fixAll ? "기간 출·퇴근 기록" : openOnly ? "퇴근 기록이 없는 출근" : "보정이 필요한 기록"}
       fill
       right={
         <span className="flex items-center gap-[6px]">
           <BackdropInert>
             <span className="flex items-center gap-[12px]">
-              <FixAllToggle on={query.fixAll} soleStaff={soleStaff} />
+              {openOnly ? <OpenOnlyToggle /> : <FixAllToggle on={query.fixAll} soleStaff={soleStaff} />}
               <FixPeriod from={query.fixFrom} to={query.fixTo} today={today} fixAll={query.fixAll} />
             </span>
           </BackdropInert>
@@ -257,7 +258,7 @@ export function FixSection({
         </span>
       }
     >
-      <FixList rows={rows} reasonLabels={reasonLabels} statusLabels={statusLabels} editableFrom={editableFrom} fixAll={query.fixAll} empty={query.fixAll ? "기간 안 출·퇴근 기록이 없습니다." : undefined} />
+      <FixList rows={rows} reasonLabels={reasonLabels} statusLabels={statusLabels} editableFrom={editableFrom} fixAll={query.fixAll || openOnly} empty={query.fixAll ? "기간 안 출·퇴근 기록이 없습니다." : openOnly ? "퇴근 기록이 없는 출근이 없습니다." : undefined} />
       {/* 급여명세서 경고 띠의 「출근·퇴근 미등록」은 근로계약 근무 요일로 세지만, 이 목록의 줄은 근무스케줄이나 출퇴근 기록이 있는 날만 생긴다(WHALEERP-664 리뷰) */}
       {query.fixAll && <p className="pt-[8px] text-[13px] text-erp-label">근무스케줄과 출퇴근 기록이 모두 없는 근로계약 근무 요일은 이 목록에 나오지 않습니다.</p>}
     </Section>

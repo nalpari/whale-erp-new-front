@@ -6,7 +6,7 @@ import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import * as f from "../../biz-form.mjs";
 import { tag, warnBand } from "../../config-parts.mjs";
-import { historyLines, foldableRoundBox, roundButton } from "../../staff-parts.mjs";
+import { closingCondition, historyLines, foldableRoundBox, roundButton } from "../../staff-parts.mjs";
 import { STORES, erpHeader, link } from "../../site.mjs";
 import { CLOSED_STORE, EMPTY_OPERATION, SAMPLE_OPERATION, blocked, locationApplyHelp, noticeBand, noticeControl, pickupDetail, pickupGuide, pickupTabBadge, splitTable, statusBadge } from "../../store-parts.mjs";
 
@@ -223,10 +223,7 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code ==
   // 폐점은 확인 창(「폐점으로 변경하시겠습니까?」)을 한 번 더 거치고, 그 창에 폐점하면 함께 처리될 것을 빨간 상자로 보인다(앱 store-closing-parts.tsx).
   // 부가서비스 구독 · 정산 대기 금액은 1차 범위 밖이라 뺐다(2026-10-19 점검).
   // 막혀도 건수만 — 직원 이름 · 출근 시각(api 가 건수만 준다, 2026-11-04) · 할 일 안내(2026-11-05 사용자 지정)는 보이지 않는다
-  const closeItem =
-    d.openCheckIns
-      ? `<li class="text-erp-off"><a class="underline underline-offset-[3px]" href="../staff/attendance.html" target="_blank" rel="noopener">퇴근 기록이 없는 출근 <b class="font-semibold">${d.openCheckIns}건</b></a></li>`
-      : `<li>퇴근 기록이 없는 출근 <b class="font-semibold">0건</b></li>`;
+  const closeBox = closingCondition(d.openCheckIns || 0, "../staff/attendance.html");
   // 폐점하면 함께 처리될 것 — 0건인 줄은 빼고, 줄마다 무슨 뜻인지 회색으로 덧붙인다(앱 closingCheckLines)
   const c = d.closing ?? {};
   const closingLines = [
@@ -253,9 +250,9 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code ==
     ? `<div class="flex flex-col gap-[12px]"><p class="flex items-center gap-[6px]">현재 상태 ${statusBadge(state)}</p>` +
       `<div role="radiogroup" aria-label="바꿀 상태" class="flex gap-[18px]">${ui.radio("운영", "storeStatus", true, { "data-target": "op" })}${ui.radio("폐점", "storeStatus", false, { "data-target": "close" })}</div>` +
       conditionBox("운영 조건", opItems, ' data-show="op"') +
-      conditionBox("폐점 조건", closeItem, ' data-show="close" hidden') +
+      `<div data-show="close" hidden>${closeBox}</div>` +
       `</div>`
-    : `<div class="flex flex-col gap-[12px]"><p class="flex items-center gap-[6px]">현재 상태 ${statusBadge(state)}</p>${conditionBox("폐점 조건", closeItem)}</div>`;
+    : `<div class="flex flex-col gap-[12px]"><p class="flex items-center gap-[6px]">현재 상태 ${statusBadge(state)}</p>${closeBox}</div>`;
   const statusDialog =
     state === "폐점" || bpBlocked
       ? ""

@@ -443,7 +443,7 @@ export const pickupGuide = (A, state, editable) => {
   if (state === "none") return pickupBanner(A, pickupNote, SAMPLE_OPERATION);
   const [tone, name, detail] = PICKUP_STATE[state] ?? ["closed", "미구독", "이용 중인 구독이 없습니다."];
   return pickupBanner(A, pickupNote, SAMPLE_OPERATION, {
-    side: `<div class="flex flex-1 items-center gap-[16px] border-l border-erp-bar-line pl-[24px]"><div class="flex flex-1 flex-col items-start gap-[2px] text-[14px]">${ui.badge(tone, name)}<span class="px-[4px] text-erp-label">${detail}</span></div>${pickupSubscribe(state, editable)}</div>`,
+    side: `<div class="flex flex-1 items-center gap-[16px] border-l border-erp-bar-line pl-[24px]"><div class="flex flex-1 flex-col items-start justify-between self-stretch text-[14px]"><span class="flex h-[22px] items-center">${ui.badge(tone, name)}</span><span class="flex h-[26px] items-center px-[4px] text-erp-label">${detail}</span></div>${pickupSubscribe(state, editable)}</div>`,
   });
 };
 // 제목 줄(42px) — 제목 뒤에 게시 상태 · 버튼이나 안내 글자를 붙인다

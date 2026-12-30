@@ -63,6 +63,11 @@ export interface AttendanceQuery {
    * 있을 때만 켜지고, 직원 칸을 고쳐 레코드 조건이 풀리면 함께 풀린다.
    */
   fixAll: boolean;
+  /**
+   * 보정 목록에 퇴근이 없는 출근만 보인다 — 폐점 조건의 [출퇴근 기록 보기]로 왔을 때(`openOnly=1`). 아직 근무 중이라 보정 대상이 아닌 줄(정상 · 지각)도
+   * 넣어 폐점 조건의 건수와 맞춘다(2026-12-30 사용자 지적). `fixAll` 이 켜져 있으면 그쪽이 앞선다.
+   */
+  openOnly: boolean;
 }
 
 type RawSearch = Record<string, string | string[] | undefined>;
@@ -113,6 +118,7 @@ export const defaultQuery = (today: string): AttendanceQuery => ({
   week: mondayOf(today),
   ...defaultFixPeriod(today),
   fixAll: false,
+  openOnly: false,
 });
 
 /** 쉼표 체크 묶음 — 없으면 전부, 있으면 아는 값만(남는 게 없으면 빈 배열 = 0건) */
@@ -156,6 +162,7 @@ export function parseAttendanceQuery(raw: RawSearch, today: string): AttendanceQ
     fixFrom,
     fixTo,
     fixAll: first(raw.fixAll) === "1" && staffMemberId !== null && !periodReset,
+    openOnly: first(raw.openOnly) === "1",
   };
 }
 
@@ -182,18 +189,20 @@ export function toAttendanceSearch(q: AttendanceQuery, today: string): string {
     params.set("fixTo", q.fixTo);
   }
   if (q.fixAll && q.staffMemberId !== null) params.set("fixAll", "1");
+  if (q.openOnly) params.set("openOnly", "1");
   const s = params.toString();
   return s ? `?${s}` : "";
 }
 
 /**
  * 폐점을 막는 「퇴근 기록이 없는 출근」을 찾으러 여는 주소 — 그 점포 하나, 보정 목록 기간은 보정할 수 있는 3개월(api 폐점 확인이 세는 범위). 3개월이
- * `MAX_PERIOD_DAYS` 보다 길면 앞을 자른다 — 넘기면 기본 한 달로 돌아간다. 상태로는 좁히지 않는다 — 오늘 출근해 아직 근무 중인 줄은 퇴근 미등록이 아니라 정상 · 지각이다.
+ * `MAX_PERIOD_DAYS` 보다 길면 앞을 자른다 — 넘기면 기본 한 달로 돌아간다. 상태가 아니라
+ * `openOnly` 로 좁힌다 — 오늘 출근해 아직 근무 중인 줄은 퇴근 미등록이 아니라 정상 · 지각이다.
  */
 export function openCheckInSearch(storeId: number, today: string): string {
   const oldest = addDays(today, 1 - MAX_PERIOD_DAYS);
   const editableFrom = editableFromOf(today);
-  return toAttendanceSearch({ ...defaultQuery(today), storeIds: [storeId], fixFrom: editableFrom < oldest ? oldest : editableFrom, fixTo: today }, today);
+  return toAttendanceSearch({ ...defaultQuery(today), storeIds: [storeId], fixFrom: editableFrom < oldest ? oldest : editableFrom, fixTo: today, openOnly: true }, today);
 }
 
 /** api 점포 조건 — 고른 점포 · 점포 하나 범위면 storeIds, 직영 · 가맹 범위면 storeTypes, 전체 · 비운 「전체」면 싣지 않는다(TO-DO 목록과 같다) */
@@ -236,9 +245,9 @@ export function matchesFilter(r: DayRow, q: AttendanceQuery): boolean {
   return true;
 }
 
-/** 보정 목록에 보일 줄 — 보통은 보정이 필요한 기록만, `fixAll` 이면 그 직원의 기간 기록 모두(필터는 그대로 건다) */
+/** 보정 목록에 보일 줄 — 보통은 보정이 필요한 기록만, `fixAll` 이면 그 직원의 기간 기록 모두, `openOnly` 면 퇴근이 없는 출근만(필터는 그대로 건다) */
 export const fixRowsOf = <T extends DayRow>(rows: readonly T[], q: AttendanceQuery): T[] =>
-  rows.filter((r) => (q.fixAll || needsFix(r)) && matchesFilter(r, q));
+  rows.filter((r) => (q.fixAll || (q.openOnly ? r.pairs.some((p) => p.checkIn && !p.checkOut) : needsFix(r))) && matchesFilter(r, q));
 
 /** 보정이 필요한 기록 — 퇴근 · 출근 미등록과 확인 필요 사유가 남은 기록, 그리고 보정 · 대신 등록한 기록(데모 「보정이 필요한 기록」) */
 /**

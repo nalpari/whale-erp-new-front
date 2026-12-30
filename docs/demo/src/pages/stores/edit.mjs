@@ -5,6 +5,7 @@
 import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import * as f from "../../biz-form.mjs";
+import { closingCondition } from "../../staff-parts.mjs";
 import { STORES, erpHeader, link } from "../../site.mjs";
 import { EMPTY_OPERATION, IMAGE_NOTE, LOCATION_NOTE, SAMPLE_OPERATION, address, note, pickupGroup, storeImage, locationApplyField } from "../../store-parts.mjs";
 
@@ -119,8 +120,7 @@ export const render = ({ A, R }, { bpStatus, pickup = "on" } = {}) => {
   const closeBlocked = x.dialog(
     blockedId,
     "폐점할 수 없습니다.",
-    `<div class="flex flex-col gap-[12px]"><div class="rounded-[2px] border border-erp-panel-line bg-erp-thead-bg p-[16px]"><p class="font-semibold">폐점 조건</p>` +
-      `<ul class="mt-[6px] list-disc pl-[18px]"><li class="text-erp-off"><a class="underline underline-offset-[3px]" href="../staff/attendance.html" target="_blank" rel="noopener">퇴근 기록이 없는 출근 <b class="font-semibold">1건</b></a></li></ul></div>` +
+    `<div class="flex flex-col gap-[12px]">${closingCondition(1, "../staff/attendance.html")}` +
       `<p class="text-erp-label">점포상태를 이전 값으로 되돌렸습니다.</p></div>`,
     ui.button("확인", { "data-close": true }),
     "w-[480px]",

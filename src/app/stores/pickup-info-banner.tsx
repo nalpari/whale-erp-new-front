@@ -24,10 +24,11 @@ export function PickupInfoBanner({ subscription }: { subscription?: { canManage:
   const [open, setOpen] = useState(false);
   const toast = useToast();
   return (
-    <div className={`${subscription ? "grid grid-cols-2" : "flex"} items-center rounded-[8px] border border-erp-panel-line bg-erp-thead-bg px-[16px] py-[12px]`}>
-      <div className={`flex min-w-0 items-center gap-[16px] ${subscription ? "pr-[24px]" : ""}`}>
-        <Image src="/icons/pickup/preview-thumb.webp" alt="" width={72} height={60} unoptimized className="shrink-0" />
-        <div className="flex min-w-0 flex-col items-start gap-[8px]">
+    <div className={`${subscription ? "grid grid-cols-2" : "flex"} items-center rounded-[8px] border border-erp-panel-line bg-erp-thead-bg px-[16px] py-[8px]`}>
+      <div className={`flex min-w-0 items-center gap-[12px] ${subscription ? "pr-[12px]" : ""}`}>
+        <Image src="/icons/pickup/preview-thumb.webp" alt="" width={60} height={50} unoptimized className="shrink-0" />
+        {/* 줄맞춤 — 문구 첫 줄(22px)과 「구독중」, [미리보기](26px)와 종료일이 같은 줄에 선다. 두 칸 모두 배너 안쪽 높이를 채우고 위 · 아래 끝에 붙인다(2026-12-30 사용자 지정) */}
+        <div className="flex min-w-0 flex-col items-start justify-between gap-[4px] self-stretch">
           <p className="text-[14px] leading-[1.6] font-medium break-keep text-erp-ink">
             {"픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다."}
           </p>
@@ -37,9 +38,11 @@ export function PickupInfoBanner({ subscription }: { subscription?: { canManage:
       {subscription && (
         <div className="flex self-stretch">
           <div className="flex flex-1 items-center gap-[16px] border-l border-erp-bar-line pl-[24px]">
-            <span className="flex flex-1 flex-col items-start gap-[2px] text-[14px]">
-              <Badge tone="on">구독중</Badge>
-              <span className="px-[4px] text-erp-label">{subscription.endDate ?? NO_END_DATE}까지</span>
+            <span className="flex flex-1 flex-col items-start justify-between self-stretch text-[14px]">
+              <span className="flex h-[22px] items-center">
+                <Badge tone="on">구독중</Badge>
+              </span>
+              <span className="flex h-[26px] items-center px-[4px] text-erp-label">{subscription.endDate ?? NO_END_DATE}까지</span>
             </span>
             {subscription.canManage && <RowButton onClick={() => toast("구독 관리 화면은 준비 중입니다.")}>구독 관리</RowButton>}
           </div>
