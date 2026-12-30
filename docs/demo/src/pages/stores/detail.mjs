@@ -50,7 +50,7 @@ const DETAIL = {
       ["2025-08-05 15:30", "정하윤", "점포 연락처", "", "02-322-1100"],
       ["2025-08-01 14:22", "박서윤", "사업자정보 인증", "미인증", "인증"],
       ["2025-07-28 10:12", null, "위도 · 경도", "", "37.562000 · 126.925500"],
-      ["2025-07-28 10:10", "정하윤", "점포", "", "등록 · 모리커피 · 가맹점포"],
+      ["2025-07-28 10:10", "정하윤", "등록", "", "모리커피 연남점"],
     ],
     historyTotal: 14,
     // 폐점을 막는 퇴근하지 않은 출근(앱 transition-check closing) · 폐점하면 함께 처리될 것
@@ -67,8 +67,8 @@ const DETAIL = {
     updated: "",
     biz: null,
     floors: [],
-    history: [],
-    historyTotal: 0,
+    history: [["2026-09-10 10:05", "정하윤", "등록", "", "모리커피 청담점"]],
+    historyTotal: 1,
     openCheckIns: 0,
     closing: { retiringStaff: 0, draftContracts: 1 },
     missing: ["BUSINESS_VERIFICATION"],
@@ -184,9 +184,7 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code ==
   const historyBox = roundBox(
     "변경이력",
     historyLines(
-      d.history.length
-        ? d.history.slice(0, 3).map(([at, by, item, from, to]) => [`${item} · ${from && from !== "-" ? `${from} → ` : ""}${to}`, by ?? "시스템", at])
-        : [["점포 · 등록", d.created.split(" · ")[1], d.created.split(" · ")[0]]],
+      d.history.slice(0, 3).map(([at, by, item, from, to]) => [`${item} · ${from && from !== "-" ? `${from} → ` : ""}${to}`, by ?? "시스템", at]),
     ),
     d.historyTotal > 0 ? roundButton(`전체 ${d.historyTotal}건 보기`, histId) : "",
   );

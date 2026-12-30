@@ -1,6 +1,6 @@
 import { notFound, unstable_rethrow } from "next/navigation";
-import { Badge, DetailTable, DetailValues, NoticeBand, RoundBox, RoundEmpty, Tag, type DetailRow } from "@/components/common";
-import { getEnum } from "@/lib/api";
+import { ClampText, Badge, DetailTable, DetailValues, NoticeBand, RoundBox, RoundEmpty, Tag, type DetailRow } from "@/components/common";
+import { deniedMessageOf, getEnum } from "@/lib/api";
 import { formatDateTime, formatPhone } from "@/lib/format";
 import { storeImageFailureText, storeSubImageFailureText } from "@/lib/store-image";
 import { getStore, getStoreAmenityLabels, getStoreHistories } from "@/lib/stores";
@@ -77,7 +77,8 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
     // 최근 이력을 못 받아도 상세는 연다 — 상자에 못 받았다고 알리고 팝업에서 다시 받는다
     getStoreHistories(storeId, 1, FIRST_HISTORY_PAGE_SIZE).catch((error: unknown) => {
       unstable_rethrow(error);
-      console.error("점포 최근 이력 조회 실패", storeId, error);
+      // 권한 · 범위 거절은 점포 조회도 함께 알린다 — 장애 기록과 섞이지 않게 경고로 남긴다(storeDenied 와 같다)
+      (deniedMessageOf(error) === null ? console.error : console.warn)("점포 최근 이력 조회 실패", storeId, error);
       return null;
     }),
   ]);
@@ -306,7 +307,7 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
                     : [{ label: "층구분", value: muted("등록한 층별 정보가 없습니다.") }]
                 }
               />
-              {/* 변경이력 — 근로계약 상세 「상태 변경이력」과 같은 둥근 상자 · 한 줄 모양. 최근 3건만 두 줄까지 보이고 전체는 팝업에서 본다(2026-12-30 사용자 지정) */}
+              {/* 변경이력 — 근로계약 상세 「상태 변경이력」과 같은 둥근 상자 · 한 줄 모양. 최근 3건만 두 줄까지 보이고(넘치면 [더보기]) 전체는 팝업에서 본다(2026-12-30 사용자 지정) */}
               <RoundBox title="변경이력" action={(histories === null || histories.total > 0) && <HistoryButton storeId={store.storeId} total={histories?.total ?? null} />}>
                 {!histories?.items.length ? (
                   <RoundEmpty>{histories ? "변경이력이 없습니다." : "최근 변경이력을 불러오지 못했습니다."}</RoundEmpty>
@@ -314,7 +315,7 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
                   <ul className="flex flex-col">
                     {histories.items.slice(0, RECENT_HISTORIES).map((h) => (
                       <li key={h.changeId} className="flex items-start gap-[12px] border-t border-erp-divider py-[12px] text-[14px] leading-[1.6] last:pb-0">
-                        <span className="line-clamp-2 min-w-0 flex-1 break-words text-erp-ink">{historyText(h)}</span>
+                        <ClampText text={historyText(h)} />
                         <span className="flex shrink-0 items-center gap-[8px] text-erp-label">
                           <span className="max-w-[100px] truncate">{h.changedByName ?? "시스템"}</span>
                           {/* #d9d9d9 — DESIGN.md 의 값 구분선, Figma 전용 색이라 토큰이 없다 */}

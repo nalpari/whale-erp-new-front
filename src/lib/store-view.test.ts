@@ -54,6 +54,6 @@ test("폐점 조건 문구", () => {
 
 test("변경이력 한 줄 — 전 값이 없으면 후 값만, 지운 값은 「-」", () => {
   assert.equal(historyText({ field: "점포 연락처", beforeValue: "02-1", afterValue: "02-2" }), "점포 연락처 · 02-1 → 02-2");
-  assert.equal(historyText({ field: "점포", beforeValue: null, afterValue: "등록" }), "점포 · 등록");
+  assert.equal(historyText({ field: "등록", beforeValue: null, afterValue: "모리커피 연남점" }), "등록 · 모리커피 연남점");
   assert.equal(historyText({ field: "점포 공지", beforeValue: "휴무 안내", afterValue: null }), "점포 공지 · 휴무 안내 → -");
 });

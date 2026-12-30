@@ -341,13 +341,13 @@ export const introField = (intro = "") =>
   `<label class="flex flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">점포 소개</span>${ui.textarea({ rows: 4, value: intro, maxlength: 500, placeholder: "500자 이내로 입력해 주세요." })}` +
   `<span class="self-end text-[13px] text-erp-label">${intro.length} / 500</span></label>`;
 
-// SNS 링크 — 점포 소개 위(2026-12-16 사용자 지정). http(s) 로 시작하지 않으면 칸을 떠날 때 아래에 빨간 문구를 띄운다
+// SNS 링크 — 서브 이미지 아래(2026-12-30 사용자 지정). http(s) 로 시작하지 않으면 칸을 떠날 때 아래에 빨간 문구를 띄운다
 export const snsField = (sns = "") =>
   `<div class="flex flex-col gap-[8px]">${ui.formRow(
     ui.field("SNS 링크", ui.textField({ type: "url", value: sns, placeholder: "예: https://www.instagram.com/계정이름", onchange: "const v=this.value.trim();this.closest('label').parentElement.nextElementSibling.hidden=!v||/^https?:\\/\\/\\S+$/i.test(v)" })),
   )}${fieldError("sns", "http:// 또는 https://로 시작하는 링크를 입력해 주세요.")}</div>`;
 
-// 서브 이미지 칸 — 대표 이미지 아래(최대 9장 · 끌어서 순서). 견본은 점포 아이콘 상자로 장수만 보인다.
+// 서브 이미지 칸 — 점포 소개 아래(최대 9장 · 끌어서 순서). 견본은 점포 아이콘 상자로 장수만 보인다.
 const thumb = (i, editable = true) =>
   `<span class="relative grid size-[72px] shrink-0 place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${editable ? "cursor-grab" : ""}" aria-label="서브 이미지 ${i}"><svg viewBox="0 0 24 24" width="22" height="22" class="fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON.store}</svg>` +
   `<span class="absolute left-[4px] top-[4px] rounded-[2px] bg-white/90 px-[4px] text-[11px] font-semibold text-erp-ink">${i}</span>` +
@@ -359,10 +359,10 @@ export const subImagesField = (count = 0) =>
   note("점포 사진을 최대 9장까지 등록할 수 있습니다. (JPG · PNG, 5MB까지)<br>앱에서 대표 이미지 다음에 표시되며, 이미지를 끌어서 순서를 변경할 수 있습니다.") +
   `</div>`;
 
-// 상세의 점포 소개 줄 — 점포 기본정보 표 제목 아래 · 대표 이미지 위(2026-11-30 사용자 지정)
+// 상세의 점포 소개 줄 — 「픽업오더 앱 매장정보」 점포 공지 아래(2026-12-30 사용자 지정)
 export const introRow = (intro = "") => ["점포 소개", intro ? `<span class="whitespace-pre-line py-[4px]">${intro}</span>` : '<span class="text-erp-label">-</span>', true];
 
-// 상세의 SNS 링크 줄 — 점포 소개 위, 새 창으로 연다(2026-12-16 사용자 지정)
+// 상세의 SNS 링크 줄 — 서브 이미지 아래, 새 창으로 연다(2026-12-16 사용자 지정)
 export const snsRow = (sns = "") => [
   "SNS 링크",
   sns ? `<a href="${sns}" target="_blank" rel="noopener noreferrer" class="min-w-0 truncate text-erp-link hover:underline">${sns}</a>` : '<span class="text-erp-label">-</span>',
@@ -389,7 +389,7 @@ export const operationRows = (v = SAMPLE_OPERATION) => {
     ["영업시간", `<span class="flex flex-col gap-[4px] py-[4px]">${hourLine}</span>`, true],
     ["브레이크 타임", breakLine],
     ["편의시설", chips, true],
-    // 서브 이미지는 상세에서 대표 이미지 칸의 슬라이드로 본다(2026-11-30 사용자 지정) — 이 표에는 두지 않는다
+    // 서브 이미지 줄은 pickupDetail 이 따로 넣는다(2026-12-30 사용자 지정)
   ];
 };
 
