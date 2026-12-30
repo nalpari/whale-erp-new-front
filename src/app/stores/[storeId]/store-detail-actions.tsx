@@ -137,9 +137,12 @@ export function StoreDetailActions({
     reloadTransitions();
   };
 
-  /** 새 탭에서 보정하고 돌아왔을 때 — 조건을 다시 받는다. 처리 중이면 그 결과를 따르고, 옛 막힘 문구(409)는 내린다 */
+  /**
+   * 새 탭에서 보정하고 돌아왔을 때 — 조건을 다시 받는다. 처리 중이면 그 결과를 따르고, 옛 막힘 문구(409)는 내린다.
+   * 상태 변경 창은 닫혀도 마운트돼 있어, 열려 있을 때만 받는다 — 실패 문구를 삭제 창과 같이 쓴다
+   */
   const handleReturn = () => {
-    if (busy) return;
+    if (busy || dialog !== "status") return;
     setFailure(null);
     reloadTransitions();
   };

@@ -153,9 +153,11 @@ export function WithdrawPanel({ id, open, onClose, trigger }: { id: string; open
     void loadEligibility(saveNumber.current);
   }, [open]);
 
-  // 새 탭에서 보정하고 돌아왔을 때 — 입력한 내용은 그대로 두고 조건만 다시 받는다
+  // 새 탭에서 보정하고 돌아왔을 때 — 입력한 내용은 그대로 두고 조건만 다시 받는다. 옛 막힘 문구(409)는 내린다
   const handleReturn = () => {
-    if (!saving) void loadEligibility(saveNumber.current, true);
+    if (saving) return;
+    setFailure(null);
+    void loadEligibility(saveNumber.current, true);
   };
 
   // useCodes 는 그룹이 없으면 개발 중에만 경고한다 — 탈퇴를 막는 일이라 운영에서도 남긴다
