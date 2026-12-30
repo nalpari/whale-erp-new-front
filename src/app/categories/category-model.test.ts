@@ -2,22 +2,27 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { CategoryListItem, CategoryTree } from "../../lib/categories.ts";
 import {
+  allCategoryIds,
   assignedProductIds,
   categoryNamesByProduct,
+  copyCheckOf,
   copyNameOf,
   droppedCount,
   inRegisteredOrder,
   isGroup,
   isMissingList,
+  keepCopyChecks,
   moveNextTo,
   moveStep,
   NAME_MAX,
   nodesOf,
+  pickedCategoryTree,
   pickedList,
   productCountOf,
   selectedNode,
   settleForm,
   siblingIdsOf,
+  toggleCopyCategory,
   unassignedText,
   withCategoryOrder,
   withProducts,
@@ -146,4 +151,40 @@ test("복사하면 새 상품 리스트에 없는 상품만 배정에서 빠진�
   assert.equal(droppedCount(tree(), [1, 2, 3, 4]), 0);
   // 두 분류에 있는 상품 2도 한 번만 센다
   assert.deepEqual([droppedCount(tree(), []), assignedProductIds(tree()).size], [4, 4]);
+});
+
+test("복사할 카테고리 - 처음엔 모두 체크, 1단계를 끄면 2단계도 꺼지고 다시 켜면 함께 켜진다", () => {
+  const all = allCategoryIds(tree());
+  assert.deepEqual(all, [10, 11, 12, 20]);
+  assert.deepEqual(toggleCopyCategory(tree(), all, 10, false), [20]);
+  assert.deepEqual(toggleCopyCategory(tree(), [20], 10, true), [10, 11, 12, 20]);
+  // 2단계가 없는 1단계는 저 혼자
+  assert.deepEqual(toggleCopyCategory(tree(), all, 20, false), [10, 11, 12]);
+});
+
+test("복사할 카테고리 - 2단계 일부만 체크하면 1단계는 일부 선택이고 상위 id 를 함께 보낸다. 2단계를 모두 끄면 1단계도 빠진다", () => {
+  const some = toggleCopyCategory(tree(), allCategoryIds(tree()), 11, false);
+  assert.deepEqual(some, [10, 12, 20]);
+  assert.deepEqual(copyCheckOf(tree(), some, 10), { checked: false, indeterminate: true });
+  assert.deepEqual(copyCheckOf(tree(), some, 12), { checked: true, indeterminate: false });
+  const none = toggleCopyCategory(tree(), some, 12, false);
+  assert.deepEqual(none, [20]);
+  assert.deepEqual(copyCheckOf(tree(), none, 10), { checked: false, indeterminate: false });
+  // 2단계 하나만 다시 켜면 상위 1단계가 함께 들어간다
+  assert.deepEqual(toggleCopyCategory(tree(), none, 12, true), [10, 12, 20]);
+  assert.deepEqual(copyCheckOf(tree(), allCategoryIds(tree()), 10), { checked: true, indeterminate: false });
+});
+
+test("복사할 카테고리 - 체크한 분류만 세고, 빠진 분류의 배정은 빠지는 상품으로 세지 않는다", () => {
+  const picked = pickedCategoryTree(tree(), [10, 12]);
+  assert.deepEqual(nodesOf(picked).map((n) => n.categoryId), [10, 12]);
+  // 분류 12 의 상품 2 · 3 만 따라간다 - 새 상품 리스트에 2 만 있으면 3 하나가 빠진다
+  assert.equal(droppedCount(picked, [2]), 1);
+});
+
+test("복사할 카테고리 - 트리를 다시 받으면 삭제된 분류의 체크는 해제되고, 2단계가 모두 삭제된 1단계는 2단계 체크를 따른다", () => {
+  const next = tree({ categories: [{ ...child(10, []), children: [child(12, [2, 3])] }, { ...child(30, []), children: [] }] });
+  // 11 · 20 은 삭제됐고 30 은 새로 생겼다 - 새 분류는 체크하지 않는다
+  assert.deepEqual(keepCopyChecks(next, [10, 11, 20]), []);
+  assert.deepEqual(keepCopyChecks(next, [10, 11, 12, 20]), [10, 12]);
 });

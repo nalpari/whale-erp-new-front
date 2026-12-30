@@ -5560,6 +5560,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/categories/lists/standard/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 표준 카테고리 복사 — 분류 구조 · 사용 여부 · 순서 · 배정을 새 카테고리 리스트(사용 상태)로. `categoryIds` 를 보내면
+         *     체크한 분류만 옮긴다. 새 상품 리스트에 담지 않은 상품의 배정은 빠진다. `:id/copies` 보다 먼저 선언해야 한다.
+         */
+        post: operations["CategoryListsController_copyStandard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories/lists/{id}/copies": {
         parameters: {
             query?: never;
@@ -5569,7 +5589,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 복사 — 분류 구조 · 사용 여부 · 순서 · 배정을 새 리스트로. 새 상품 리스트에 담지 않은 상품의 배정은 빠진다. */
+        /**
+         * 복사 — 분류 구조 · 사용 여부 · 순서 · 배정을 새 리스트로. `categoryIds` 를 보내면 체크한 분류만 옮긴다. 새 상품
+         *     리스트에 담지 않은 상품의 배정은 빠진다.
+         */
         post: operations["CategoryListsController_copy"];
         delete?: never;
         options?: never;
@@ -5885,6 +5908,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pickup/pos/menus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 토스 POS 메뉴 목록 */
+        get: operations["PosMenusController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pickup/pos/menus/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 토스 POS 메뉴 상세 */
+        get: operations["PosMenusController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pickup/me/favorites": {
         parameters: {
             query?: never;
@@ -6047,6 +6104,126 @@ export interface paths {
          * @description 회원 장바구니를 열 때와 같은 정리를 한 줄을 준다. 아무것도 저장하지 않는다.
          */
         post: operations["GuestCartController_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pickup/me/orders/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 결제 전 확인
+         * @description [결제하기] — 점포 · 픽업시간 · 메뉴 · 가격을 지금 값으로 보고 걸린 것을 모두 준다. 아무것도 저장하지 않는다. isOrderable 이 true 면 취소 제한 안내를 띄운다.
+         */
+        post: operations["OrdersController_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pickup/me/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 주문 만들기([동의하고 결제])
+         * @description 다시 확인하고 결제 대기 주문을 만든다. 이 요청을 받은 시각이 취소 제한 안내 동의 시각이다. 그 회원의 앞 결제 대기 주문은 버린다(결제 실패).
+         */
+        post: operations["OrdersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pickup/me/orders/{orderId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 결제창 열기
+         * @description 결제 대기 주문의 결제 시도를 만들고 이니시스 결제창에 넘길 칸을 준다. [다시 결제하기] · [다른 수단으로 결제]도 새 시도다. 결제창을 마치면 앱은 결제 결과를 묻는다.
+         */
+        post: operations["OrdersController_startPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pickup/me/orders/{orderId}/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 결제 결과
+         * @description 결제창을 마친 뒤 결과를 묻는다. 승인된 결제가 있으면 PAID, 승인 결과를 아직 모르면 CONFIRMING(잠시 뒤 다시 묻는다), 아니면 마지막 시도의 FAILED 다.
+         */
+        get: operations["OrdersController_paymentOutcome"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pickup/me/orders/{orderId}/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 결제 대기 주문 버리기
+         * @description 결제 실패 화면의 [주문 취소] — 결제 대기 주문을 결제 실패로 남긴다. 이미 버렸으면 그대로 204.
+         */
+        post: operations["OrdersController_abandon"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pickup/me/orders/{orderId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 주문 취소
+         * @description 접수대기 주문을 고객이 취소하고 환불을 요청한다. 이미 고객이 취소했으면 처음 결과를 준다.
+         */
+        post: operations["OrdersController_cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6473,7 +6650,7 @@ export interface paths {
          *
          *     인증은 `Authorization: Bearer` 헤더로 연결할 때 한 번 본다 — 브라우저 기본 EventSource 는 헤더를 못 붙여 쓸 수 없다.
          *
-         *     15초마다 `: ping` 을 보낸다. 접속 토큰이 만료되는 시각에 끊고, 로그아웃 · 접속 종료는 다음 ping 때(15초 안) 끊는다.
+         *     15초마다 `: ping` 을 보낸다. 접속 토큰이 만료되는 시각에 끊고, 로그아웃 · 접속 종료는 1초마다 하는 이벤트 조회 차례에 확인해 끊는다.
          *
          *     놓친 이벤트는 다시 보내지 않는다(`Last-Event-ID` 를 읽지 않는다) — 다시 연결하면 처리할 주문(`GET /pickup/pos/active-orders`)으로 채운다.
          */
@@ -6501,6 +6678,46 @@ export interface paths {
          */
         post: operations["StoreOrderEventsController_acknowledge"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pickup/me/request-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 최근 요청사항
+         * @description 요청사항 바텀시트 — 결제가 승인된 주문의 요청사항을 최근 것이 위로 최대 5개. 같은 글은 한 줄이다.
+         */
+        get: operations["RequestNotesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pickup/me/request-notes/{requestNoteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 최근 요청사항 삭제
+         * @description 줄 오른쪽 [삭제] — 확인 없이 최근 목록에서 삭제한다. 이미 삭제했거나 남의 것이면 아무것도 하지 않고 204.
+         */
+        delete: operations["RequestNotesController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6695,6 +6912,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pickup/pos/auth/toss-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 토스 POS 플러그인 로그인 — 웨일ERP 아이디 · 비밀번호와 토스 가맹점 값으로 로그인하고, 그 가맹점을 점포와 연결한다.
+         *     이미 연결된 가맹점은 그 점포로 로그인한다. 다른 점포코드를 보내면 첫 매출 전에만, 같은 BP 이고 연결 때와 같은
+         *     사업자등록번호인 점포로 옮긴다. 응답은 erp-login 과 같다.
+         */
+        post: operations["PosAuthController_tossLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pickup/pos/auth/refresh": {
         parameters: {
             query?: never;
@@ -6793,6 +7031,46 @@ export interface paths {
         /** 프로그램 종료 알림. */
         post: operations["AcceptanceController_close"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pickup/pos/toss-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 웨일ERP 상품이 포함된 주문이 결제됐다고 알린다. 가맹점의 첫 매출 시각을 한 번 기록하고, 그 뒤로는 이 가맹점을 다른
+         *     점포로 옮길 수 없다. 여러 번 보내도 된다.
+         */
+        post: operations["PosTossSalesController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pickup/pos/toss-merchants/{tossMerchantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 토스 가맹점 ↔ 점포 연결을 해제한다. 남의 가맹점 ID 로 먼저 연결해 실제 주인의 로그인을 막는 경우에 쓴다. 그 가맹점의
+         *     살아 있는 접속은 `TOSS_MERCHANT_UNLINKED` 로 끝나고 첫 매출 기록도 함께 삭제된다. 다음 플러그인 로그인이 다시 연결한다.
+         */
+        delete: operations["PosTossMerchantsController_unlink"];
         options?: never;
         head?: never;
         patch?: never;
@@ -15897,6 +16175,17 @@ export interface components {
              */
             updatedAt: string;
         };
+        CopyCategoryListDto: {
+            /** @description 리스트명 1~30자 — BP 안에서 겹치면 409 */
+            name: string;
+            /** @description 붙일 상품 리스트 — 카테고리 리스트가 아직 없는 것만. 등록한 뒤 바꿀 수 없다 */
+            productListId: number;
+            /**
+             * @description 복사할 분류 — 복사 창 트리에서 체크한 분류. 비우면(보내지 않으면) 전부 복사한다. 2단계를 넣으면 상위 1단계도 함께
+             *     복사하고, 1단계만 넣으면 하위 2단계는 따라가지 않는다. 원본에 없는 분류가 섞이거나 빈 배열이면 400
+             */
+            categoryIds?: number[];
+        };
         UpdateCategoryListDto: {
             /** @description 리스트명 1~30자 — BP 안에서 겹치면 409 */
             name: string;
@@ -16379,6 +16668,29 @@ export interface components {
             /** @description 활성인 SET 만 노출 순서로. 비면 옵션 영역을 두지 않는다 */
             optionSets: components["schemas"]["PickupOptionSetDto"][];
         };
+        /** @enum {string} */
+        PosErrorCode: "INVALID_CREDENTIALS" | "ACCOUNT_UNAVAILABLE" | "PASSWORD_CHANGE_REQUIRED" | "STORE_NOT_MANAGED" | "LOGIN_LOCKED" | "SESSION_EXPIRED" | "LOGIN_BUSY" | "RUN_ENDED" | "STORE_NOT_FOUND" | "MENU_NOT_FOUND" | "TOSS_MERCHANT_LINKED" | "BUSINESS_NUMBER_MISMATCH" | "STORE_SELECTION_REQUIRED" | "TOSS_MERCHANT_HAS_SALES" | "TOSS_SESSION_REQUIRED";
+        PosErrorResponseDto: {
+            code?: components["schemas"]["PosErrorCode"];
+            statusCode: number;
+            message: string;
+            error?: string;
+            /** @description `LOGIN_LOCKED` 에만 있다. 한국 시각 +09:00. */
+            lockExpiresAt?: string;
+        };
+        PosMenuDetailResponseDto: {
+            productId: number;
+            name: string;
+            description: string | null;
+            /** @description 목록 이미지 원본의 주소 */
+            imageUrl: string | null;
+            badges: components["schemas"]["PickupBadgeDto"][];
+            priceAmount: number;
+            listPriceAmount: number | null;
+            isSoldOut: boolean;
+            /** @description 활성인 SET 만 노출 순서로. 비면 옵션 영역을 두지 않는다 */
+            optionSets: components["schemas"]["PickupOptionSetDto"][];
+        };
         PickupFavoriteDto: {
             storeId: number;
             /** @description 웨일ERP 점포명 */
@@ -16516,6 +16828,103 @@ export interface components {
             /** @description 같은 productOptionId 는 한 번만 */
             options: components["schemas"]["CartOptionInputDto"][];
         };
+        OrderOptionInputDto: {
+            productOptionId: number;
+            /** @description 옵션 수량 — 수량을 정하지 않는 옵션은 1. 옵션마다의 최대 수량은 서비스가 메뉴 값으로 본다 */
+            quantity: number;
+        };
+        OrderLineInputDto: {
+            productId: number;
+            /** @description 1~20 */
+            quantity: number;
+            /** @description 같은 productOptionId 는 한 번만 */
+            options: components["schemas"]["OrderOptionInputDto"][];
+            /**
+             * Format: int64
+             * @description 앱이 보인 줄 금액(원) — 지금 가격과 다르면 PRICE_CHANGED. 비교에만 쓰므로 정수 칸 상한이 아니라 안전한 정수까지 받는다 —
+             *     결제 상한을 넘는 줄도 400 이 아니라 ABOVE_MAXIMUM_AMOUNT 로 알린다
+             */
+            shownLineAmount: number;
+        };
+        OrderRequestDto: {
+            storeId: number;
+            /** @description 선택한 예상 픽업시간(분) — 0(지금) · 5 · 10 · 15 · 20 · 30 이 아니면 PICKUP_MINUTES_UNAVAILABLE */
+            pickupMinutes: number;
+            /** @description 요청사항 — 앞뒤 공백을 뗀 뒤 1~80자(코드 포인트). 떼고 비면 없는 것(null). 길이는 공백을 뗀 뒤에 센다 */
+            requestNote?: string | null;
+            /** @description 20줄을 넘으면 CART_FULL */
+            lines: components["schemas"]["OrderLineInputDto"][];
+        };
+        OrderCheckLineDto: {
+            productId: number;
+            /** @description 비었으면 그대로 주문할 수 있는 줄 */
+            issues: ("PRODUCT_REMOVED" | "PRODUCT_UNAVAILABLE" | "SOLD_OUT" | "OPTION_UNAVAILABLE" | "OPTION_INVALID" | "PRICE_CHANGED")[];
+            /** @description 지금 가격으로 셈한 줄 금액(원). 셈할 수 없으면 null */
+            lineAmount: number | null;
+        };
+        OrderCheckDto: {
+            isOrderable: boolean;
+            issues: ("CART_FULL" | "STORE_NOT_ACCEPTING" | "PICKUP_MINUTES_UNAVAILABLE" | "ZERO_AMOUNT" | "BELOW_MINIMUM_AMOUNT" | "ABOVE_MAXIMUM_AMOUNT")[];
+            /** @description 지금 가격으로 셈한 결제 금액(원). 셈할 수 없는 줄이 있으면 null */
+            paymentAmount: number | null;
+            /** @description 보낸 순서 그대로. 앱에 보이지 않는 점포면 비어 있다 */
+            lines: components["schemas"]["OrderCheckLineDto"][];
+        };
+        CreatedOrderDto: {
+            orderId: number;
+            paymentAmount: number;
+        };
+        OrderCheckFailedResponseDto: {
+            statusCode: number;
+            error: string;
+            /** @description ORDER_CHECK_FAILED */
+            code: string;
+            message: string;
+            /** @description 결제 전 확인과 같은 모양 */
+            check: components["schemas"]["OrderCheckDto"];
+        };
+        PaymentStartRequestDto: {
+            /**
+             * @description 신용 · 체크카드를 선택하면 결제창에서 간편결제를 감춘다. 카드사 · 할부는 결제창에서 선택한다
+             * @enum {string}
+             */
+            method: "CARD" | "KAKAO_PAY" | "NAVER_PAY" | "TOSS_PAY";
+        };
+        PaymentWindowDto: {
+            /**
+             * @description 이니시스 결제창(INIpay PRO)에 그대로 넘길 칸. 앱의 웹뷰가 이 칸들을 POST · UTF-8 form 으로 이니시스 결제 JS
+             *     (https://paypro.inicis.com/std/payment/js/INIPayPro_v2.js)에 넘긴다. 고객이 결제창을 마치면 이니시스가 P_NEXT_URL 로 돌아온다.
+             * @example {
+             *       "P_MID": "INIpayTest",
+             *       "P_OID": "PK0f…",
+             *       "P_AMT": "8400"
+             *     }
+             */
+            fields: {
+                [key: string]: string;
+            };
+        };
+        PaidOrderDto: {
+            orderId: number;
+            orderNumber: string;
+            pickupNumber: number;
+            /** @description 도착 예정 시각 = 결제 시각 + 선택한 분 */
+            arrivalAt: string;
+        };
+        PaymentOutcomeDto: {
+            /** @enum {string} */
+            status: "PAID" | "FAILED" | "CONFIRMING";
+            /** @description PAID 일 때만 — 픽업번호 · 도착 예정 시각 */
+            order?: components["schemas"]["PaidOrderDto"];
+            /** @description FAILED 일 때만 — 이니시스 결과코드나 우리 코드(AMOUNT_MISMATCH · SOLD_OUT · CUSTOMER_INACTIVE 등) */
+            code?: string;
+            /** @description FAILED 일 때만 — 결제 실패 화면에 보일 문장 */
+            message?: string;
+        };
+        CanceledOrderDto: {
+            orderId: number;
+            canceledAt: string;
+        };
         CustomerLoginDto: {
             password: string;
             /** @description 자동로그인. 켜면 마지막 사용 뒤 30일, 끄면 7일 유지한다(MBR-20). */
@@ -16640,6 +17049,13 @@ export interface components {
             marketingPush: boolean;
             marketingSms: boolean;
             location: boolean;
+            /**
+             * Format: date-time
+             * @description 위치 동의를 마지막으로 바꾼 일시. 동의도 철회도 한 적이 없으면 null
+             */
+            locationChangedAt: string | null;
+            /** @description 동의한 위치 약관 버전. 동의하지 않은 상태면 null. 지금 약관 버전과 다르면 앱이 다시 동의를 받는다 */
+            locationTermsVersion: string | null;
         };
         CustomerConsentUpdateDto: {
             /**
@@ -16666,16 +17082,6 @@ export interface components {
             version: string;
             /** @description Markdown */
             content: string;
-        };
-        /** @enum {string} */
-        PosErrorCode: "INVALID_CREDENTIALS" | "ACCOUNT_UNAVAILABLE" | "PASSWORD_CHANGE_REQUIRED" | "STORE_NOT_MANAGED" | "LOGIN_LOCKED" | "SESSION_EXPIRED" | "LOGIN_BUSY" | "RUN_ENDED";
-        PosErrorResponseDto: {
-            code?: components["schemas"]["PosErrorCode"];
-            statusCode: number;
-            message: string;
-            error?: string;
-            /** @description `LOGIN_LOCKED` 에만 있다. 한국 시각 +09:00. */
-            lockExpiresAt?: string;
         };
         /** @enum {string} */
         StoreOrderStatus: "WAITING_ACCEPTANCE" | "PREPARING" | "READY" | "PICKED_UP" | "STORE_CANCELED" | "CUSTOMER_CANCELED" | "REFUNDED";
@@ -16835,6 +17241,16 @@ export interface components {
             /** @description 이벤트를 만든 시각 */
             occurredAt: string;
             order: components["schemas"]["StoreOrderDto"];
+        };
+        RecentRequestNoteDto: {
+            /** @description [삭제]에 쓰는 번호 */
+            requestNoteId: number;
+            /** @description 요청사항(1~80자) */
+            note: string;
+        };
+        RecentRequestNoteListDto: {
+            /** @description 최근 것이 위, 최대 5개. 쓴 적이 없으면 빈 배열(「저장된 요청사항이 없습니다.」) */
+            items: components["schemas"]["RecentRequestNoteDto"][];
         };
         StoreProductStoreDto: {
             storeId: number;
@@ -17087,7 +17503,7 @@ export interface components {
             priceSource: "GENERAL" | "STANDARD";
             /** @description 일정 줄의 일반 가격 리스트 기본 가격, 비면 표준가격 — 가격 리스트의 현재 금액 */
             priceAmount: number;
-            /** @description 프로모션 가격 리스트의 기본 가격 — 없으면 null, 0 은 무료 */
+            /** @description 프로모션 가격 리스트의 기본 가격, 0 은 무료. null 이어도 채널별 가격(promotionServicePrices)은 있을 수 있다 */
             promotionAmount: number | null;
             /** @description 프로모션의 채널별 가격이 있는 것만, serviceCodes 순서 */
             promotionServicePrices: components["schemas"]["ScheduleProductServicePriceDto"][];
@@ -17109,7 +17525,7 @@ export interface components {
             promotion: components["schemas"]["ScheduleProductPromotionDto"] | null;
             /** @description 판매 채널 — GET /enums/SalesService 값 전부 */
             serviceCodes: string[];
-            /** @description 상품 코드순 */
+            /** @description 지금 그 상품 리스트에 있는 상품, 상품 코드순 — 끝난 일정도 같다. 당시 판매한 상품의 기록이 아니다 */
             items: components["schemas"]["ScheduleProductRowDto"][];
         };
         StoreProductServiceInputDto: {
@@ -17351,6 +17767,12 @@ export interface components {
             /** @description 권한 유형 — 공통코드 `ROLE_TYPE`. */
             roleTypeCode: string;
         };
+        PosTossMerchantDto: {
+            /** @description 토스 가맹점 ID */
+            tossMerchantId: string;
+            /** @description 첫 매출이 기록됐으면 true — 점포를 변경할 수 없으니 화면이 점포 변경을 표시하지 않는다. */
+            hasSales: boolean;
+        };
         PosSubscriptionDto: {
             /** @description 구독 종료일(YYYY-MM-DD). 지금은 늘 null(무기한). */
             endDate: string | null;
@@ -17368,9 +17790,34 @@ export interface components {
             accessTokenExpiresAt: string;
             /** @description 재발급 응답에서는 null — 쓰던 것을 계속 쓴다. */
             refreshToken: string | null;
-            /** @description 마지막 사용부터 웨일ERP 계정 1시간, 점포번호 계정 30일. */
+            /** @description 마지막 사용부터 웨일ERP 계정 1시간, 점포번호 계정 · 토스 POS 플러그인 30일. */
             refreshTokenExpiresAt: string;
+            /** @description 토스 POS 플러그인 접속만. 그 밖에는 null. */
+            tossMerchant: components["schemas"]["PosTossMerchantDto"] | null;
             subscription: components["schemas"]["PosSubscriptionDto"];
+        };
+        PosTossLoginDto: {
+            /** @description 관리자 로그인ID. 대소문자를 구분한다. */
+            loginId: string;
+            password: string;
+            /**
+             * Format: uuid
+             * @description PC 식별값 — 매장 프로그램이 처음 실행 때 만들어 저장한다.
+             */
+            deviceUid: string;
+            /** @description Windows 컴퓨터 이름. */
+            deviceName?: string | null;
+            /**
+             * @description 점포코드(ST000001). 비면(`null` 도 같다) 연결된 점포, 처음이면 토스 사업자등록번호로 점포를 찾는다. 보내면 처음 연결할
+             *     점포이거나, 첫 매출 전 점포 변경의 새 점포다.
+             */
+            storeCode?: string;
+            /** @description 토스 가맹점 ID — SDK `merchant.getMerchant().id`(숫자)를 글자로 */
+            tossMerchantId: string;
+            /** @description 토스 가맹점의 사업자등록번호 — 숫자 10자리, 하이픈은 있어도 된다 */
+            tossBusinessNumber: string;
+            /** @description 토스 가맹점 상호명 */
+            tossMerchantName?: string;
         };
         PosRefreshDto: {
             refreshToken: string;
@@ -36274,6 +36721,67 @@ export interface operations {
             };
         };
     };
+    CategoryListsController_copyStandard: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyCategoryListDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateCategoryListResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없는 카테고리 리스트 · 표준 카테고리를 리스트로 다룸 · 없거나 지운 상품 리스트 · 표준 상품 리스트 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 이미 있는 리스트명 · 이미 카테고리 리스트가 있는 상품 리스트 · 분류 코드를 다 씀 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CategoryListsController_copy: {
         parameters: {
             query?: never;
@@ -36288,7 +36796,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateCategoryListDto"];
+                "application/json": components["schemas"]["CopyCategoryListDto"];
             };
         };
         responses: {
@@ -37255,10 +37763,7 @@ export interface operations {
     PickupStoresController_store: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description 임시 고객 번호 — 받는 환경에서 맞으면 내 찜 여부를 본다 */
-                "x-pickup-dev-customer"?: string;
-            };
+            header?: never;
             path: {
                 storeId: string;
             };
@@ -37273,6 +37778,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PickupStoreResponseDto"];
                 };
+            };
+            /** @description 보낸 고객 토큰이 맞지 않는다 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -37340,15 +37852,106 @@ export interface operations {
             };
         };
     };
+    PosMenusController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupStoreMenusResponseDto"];
+                };
+            };
+            /** @description 접근 토큰이 없거나 끝난 접속 — `code` 가 없다 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+            /** @description 매장 프로그램 토큰이 아니다 — `code` 가 없다 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+            /** @description `STORE_NOT_FOUND` — 점포가 폐점 · 삭제됐다 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PosMenusController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosMenuDetailResponseDto"];
+                };
+            };
+            /** @description 접근 토큰이 없거나 끝난 접속 — `code` 가 없다 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+            /** @description 매장 프로그램 토큰이 아니다 — `code` 가 없다 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+            /** @description `MENU_NOT_FOUND` — 이 점포 POS 메뉴가 아니다 · `STORE_NOT_FOUND` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+        };
+    };
     FavoritesController_list: {
         parameters: {
             query?: {
                 q?: string;
             };
-            header: {
-                /** @description 임시 고객 번호 — APP_ENV local · dev · test 에서만 받는다 */
-                "x-pickup-dev-customer": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -37362,7 +37965,7 @@ export interface operations {
                     "application/json": components["schemas"]["PickupFavoriteListResponseDto"];
                 };
             };
-            /** @description 고객 번호를 받을 수 없다 */
+            /** @description 로그인하지 않았거나 접속이 끝났다 */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -37374,10 +37977,7 @@ export interface operations {
     FavoritesController_add: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 임시 고객 번호 — APP_ENV local · dev · test 에서만 받는다 */
-                "x-pickup-dev-customer": string;
-            };
+            header?: never;
             path: {
                 storeId: string;
             };
@@ -37391,7 +37991,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 고객 번호를 받을 수 없다 */
+            /** @description 로그인하지 않았거나 접속이 끝났다 */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -37410,10 +38010,7 @@ export interface operations {
     FavoritesController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 임시 고객 번호 — APP_ENV local · dev · test 에서만 받는다 */
-                "x-pickup-dev-customer": string;
-            };
+            header?: never;
             path: {
                 storeId: string;
             };
@@ -37427,7 +38024,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 고객 번호를 받을 수 없다 */
+            /** @description 로그인하지 않았거나 접속이 끝났다 */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -37499,10 +38096,7 @@ export interface operations {
     CartsController_open: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 임시 고객 번호 — APP_ENV local · dev · test 에서만 받는다 */
-                "x-pickup-dev-customer": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -37516,7 +38110,7 @@ export interface operations {
                     "application/json": components["schemas"]["CartDto"];
                 };
             };
-            /** @description 고객 번호를 받을 수 없다 */
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -37528,10 +38122,7 @@ export interface operations {
     CartsController_replace: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 임시 고객 번호 — APP_ENV local · dev · test 에서만 받는다 */
-                "x-pickup-dev-customer": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -37549,7 +38140,7 @@ export interface operations {
                     "application/json": components["schemas"]["CartDto"];
                 };
             };
-            /** @description 고객 번호를 받을 수 없다 */
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -37561,10 +38152,7 @@ export interface operations {
     CartsController_add: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 임시 고객 번호 — APP_ENV local · dev · test 에서만 받는다 */
-                "x-pickup-dev-customer": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -37582,7 +38170,7 @@ export interface operations {
                     "application/json": components["schemas"]["CartDto"];
                 };
             };
-            /** @description 고객 번호를 받을 수 없다 */
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -37608,10 +38196,7 @@ export interface operations {
     CartsController_remove: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 임시 고객 번호 — APP_ENV local · dev · test 에서만 받는다 */
-                "x-pickup-dev-customer": string;
-            };
+            header?: never;
             path: {
                 cartItemId: string;
             };
@@ -37627,7 +38212,7 @@ export interface operations {
                     "application/json": components["schemas"]["CartDto"];
                 };
             };
-            /** @description 고객 번호를 받을 수 없다 */
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -37646,10 +38231,7 @@ export interface operations {
     CartsController_changeQuantity: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 임시 고객 번호 — APP_ENV local · dev · test 에서만 받는다 */
-                "x-pickup-dev-customer": string;
-            };
+            header?: never;
             path: {
                 cartItemId: string;
             };
@@ -37669,7 +38251,7 @@ export interface operations {
                     "application/json": components["schemas"]["CartDto"];
                 };
             };
-            /** @description 고객 번호를 받을 수 없다 */
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -37688,10 +38270,7 @@ export interface operations {
     CartsController_changeOptions: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 임시 고객 번호 — APP_ENV local · dev · test 에서만 받는다 */
-                "x-pickup-dev-customer": string;
-            };
+            header?: never;
             path: {
                 cartItemId: string;
             };
@@ -37711,7 +38290,7 @@ export interface operations {
                     "application/json": components["schemas"]["CartDto"];
                 };
             };
-            /** @description 고객 번호를 받을 수 없다 */
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -37754,6 +38333,267 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CartDto"];
                 };
+            };
+        };
+    };
+    OrdersController_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCheckDto"];
+                };
+            };
+            /** @description 요청 검사 — 줄 1~100개 · 수량 1~20 · 옵션 50개 · 같은 옵션 두 번 · 요청사항 1~80자 · 정수가 아닌 값 · 모르는 칸. 본문은 ValidationPipe 꼴(message 목록, code 없음) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedOrderDto"];
+                };
+            };
+            /** @description 요청 검사 — 줄 1~100개 · 수량 1~20 · 옵션 50개 · 같은 옵션 두 번 · 요청사항 1~80자 · 정수가 아닌 값 · 모르는 칸. 본문은 ValidationPipe 꼴(message 목록, code 없음) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ORDER_CHECK_FAILED — 결제 전 확인에 걸렸다. 본문의 check 가 결제 전 확인과 같은 모양이다 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCheckFailedResponseDto"];
+                };
+            };
+        };
+    };
+    OrdersController_startPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentStartRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentWindowDto"];
+                };
+            };
+            /** @description 모르는 결제수단 · 모르는 칸 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ORDER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 결제 대기가 아닌 주문 · 앞 결제의 승인 결과를 아직 모른다(잠시 뒤 결제 결과를 묻는다) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 결제를 설정하지 않은 서버(이니시스 키 · API_PUBLIC_URL) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_paymentOutcome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOutcomeDto"];
+                };
+            };
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ORDER_NOT_FOUND · 결제를 연 적이 없는 주문 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_abandon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 버림 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ORDER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ORDER_ALREADY_PAID — 이미 결제됐다 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanceledOrderDto"];
+                };
+            };
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ORDER_NOT_FOUND — 없거나 결제 전 주문 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description STORE_ALREADY_ACCEPTED — 매장이 이미 접수했다 · ORDER_ALREADY_CANCELED — 점포가 취소했다(본문 status) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -38894,6 +39734,66 @@ export interface operations {
             };
         };
     };
+    RequestNotesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentRequestNoteListDto"];
+                };
+            };
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RequestNotesController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestNoteId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 삭제했거나 삭제할 것이 없음 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 고객 토큰이 없거나 끝난 접속 · 탈퇴한 회원 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REQUEST_NOTE_NOT_FOUND — 번호 모양이 아니다 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     StoreProductsController_stores: {
         parameters: {
             query?: never;
@@ -39198,7 +40098,7 @@ export interface operations {
                     "application/json": components["schemas"]["StoreScheduleProductsResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 선택할 수 없는 리스트 · 기간 줄끼리 겹침 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 상품 리스트가 삭제된 일정 줄 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -39212,7 +40112,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 없거나 지운 점포 · 관리 범위 밖 · 본사 점포 · 다른 BP 의 점포 */
+            /** @description 없거나 삭제된 점포 · 관리 범위 밖 · 본사 점포 · 다른 BP 의 점포 · 없는 일정 줄 · 다른 점포의 일정 줄 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -39629,6 +40529,74 @@ export interface operations {
             };
         };
     };
+    PosAuthController_tossLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosTossLoginDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosSessionResponseDto"];
+                };
+            };
+            /** @description 입력 검사 실패 — `code` 가 없다 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosValidationErrorResponseDto"];
+                };
+            };
+            /** @description `INVALID_CREDENTIALS` — 아이디 · 비밀번호 불일치 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+            /** @description `ACCOUNT_UNAVAILABLE` · `PASSWORD_CHANGE_REQUIRED` · `STORE_NOT_MANAGED` · `BUSINESS_NUMBER_MISMATCH` — 토스 사업자등록번호와 같은 관리 점포가 없다(점포 변경은 연결 때의 번호와 같아야 한다) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+            /** @description `STORE_SELECTION_REQUIRED` 와 `stores`(storeCode · storeName) — 같은 번호 점포가 여럿, 점포코드를 넣어 다시 보낸다 · `TOSS_MERCHANT_LINKED` — 다른 점포에 연결된 가맹점(점포코드 없이 로그인했거나 다른 BP 의 점포로 변경) · `TOSS_MERCHANT_HAS_SALES` — 매출이 있어 점포를 변경할 수 없다 · `LOGIN_BUSY` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+            /** @description `LOGIN_LOCKED` 와 `lockExpiresAt` — 계정 잠금. `code` 가 없으면 요청 제한 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+        };
+    };
     PosAuthController_refresh: {
         parameters: {
             query?: never;
@@ -39964,6 +40932,76 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PosErrorResponseDto"];
                 };
+            };
+        };
+    };
+    PosTossSalesController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 기록했다(이미 기록됐으면 그대로) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 접근 토큰이 없거나 끝난 접속 — `code` 가 없다 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+            /** @description `TOSS_SESSION_REQUIRED` — 토스 POS 플러그인 접속이 아니다. 매장 프로그램 토큰이 아니면 `code` 가 없다 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PosTossMerchantsController_unlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tossMerchantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 해제했다 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 플랫폼 관리자가 아니거나 사용할 수 없는 관리자 계정 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 연결이 없다 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

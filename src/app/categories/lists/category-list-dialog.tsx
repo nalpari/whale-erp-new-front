@@ -2,22 +2,50 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { Badge, Button, FailedBand, FieldMessage, GuideNote, TextField, useAction, useToast } from "@/components/common";
+import { Badge, Blocked, Button, Checkbox, FailedBand, FieldMessage, GuideNote, NoticeBand, TextField, useAction, useToast } from "@/components/common";
 import { FieldBox, focusOnOpen, unknownResult, useDetail, useRefreshOnClose } from "@/components/base-info/parts";
 import { WideDialog } from "@/components/site/wide-dialog";
+import { bff, BffError, isSessionExpired } from "@/lib/bff";
 import type { CategoryListChoices, CategoryTree } from "@/lib/categories";
 import { useBpPath } from "../../products/product-parts";
 import { copyCategoryListAction, createCategoryListAction } from "../actions";
-import { copyNameOf, droppedCount, listHref, NAME_MAX, NAME_TAKEN, nodesOf } from "../category-model";
+import {
+  allCategoryIds,
+  COPY_GONE,
+  COPY_NONE,
+  copyCheckOf,
+  copyNameOf,
+  droppedCount,
+  keepCopyChecks,
+  listHref,
+  NAME_MAX,
+  NAME_TAKEN,
+  nodesOf,
+  pickedCategoryTree,
+  toggleCopyCategory,
+} from "../category-model";
 import { FindList } from "../category-parts";
 
 const NO_PRODUCT_LIST = "카테고리 리스트가 없는 상품 리스트가 없습니다.";
 
 /**
- * 카테고리 리스트 등록 · 복사 팝업. source 가 있으면 그 리스트를 복사한다. 붙일 상품 리스트는 카테고리 리스트가 아직 없는 것만 고른다(1:1, PL-25).
- * 만들면 그 리스트로 옮긴다. taken 은 쓰고 있는 이름 - 먼저 막고, 그 사이 생긴 것은 api 가 409 로 막는다.
+ * 카테고리 리스트 등록 · 복사 팝업. source 가 있으면 그 리스트를 복사한다(standard 면 표준 카테고리). 붙일 상품 리스트는 카테고리 리스트가 아직 없는 것만 고른다(1:1, PL-25).
+ * 복사는 「복사할 카테고리」 트리에서 체크한 분류만 옮긴다(처음엔 모두 체크, 2026-12-30 api 요청). 만들면 그 리스트로 옮긴다.
+ * taken 은 쓰고 있는 이름 - 먼저 막고, 그 사이 생긴 것은 api 가 409 로 막는다.
  */
-export function CategoryListDialog({ source, taken, open, onClose }: { source?: CategoryTree; taken: string[]; open: boolean; onClose: () => void }) {
+export function CategoryListDialog({
+  source: initial,
+  standard = false,
+  taken,
+  open,
+  onClose,
+}: {
+  source?: CategoryTree;
+  standard?: boolean;
+  taken: string[];
+  open: boolean;
+  onClose: () => void;
+}) {
   const id = useId();
   const router = useRouter();
   const at = useBpPath();
@@ -27,35 +55,72 @@ export function CategoryListDialog({ source, taken, open, onClose }: { source?: 
   const copy = useAction(copyCategoryListAction, { kind: "create" });
   const { detail: choices, failed: choicesFailed } = useDetail<CategoryListChoices>("/categories/lists/choices");
   const productLists = choices?.productLists ?? [];
-  const [name, setName] = useState(source ? copyNameOf(source.name, taken) : "");
+  // 원본 트리 - 그 사이 원본 분류가 삭제돼 api 가 막으면 다시 받는다
+  const [source, setSource] = useState(initial);
+  const [checked, setChecked] = useState(() => (initial ? allCategoryIds(initial) : []));
+  const [name, setName] = useState(initial ? copyNameOf(initial.name, taken) : "");
   // 등록은 고를 것이 하나뿐이면 골라 둔다. 복사는 처음에 고르지 않는다(2026-12-14 사용자 결정)
   const [picked, setPicked] = useState<number | null>(null);
   const productListId = picked ?? (!source && productLists.length === 1 ? productLists[0].productListId : null);
   const [errors, setErrors] = useState<{ name?: string; productList?: string }>({});
+  // 원본 분류가 바뀌어 트리를 다시 받았다는 안내 - 다시 받기에 실패하면 실패 띠(failed)가 대신 알린다
+  const [reloaded, setReloaded] = useState("");
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const word = source ? "복사" : "등록";
   const target = productLists.find((p) => p.productListId === productListId);
-  const dropped = source && target ? droppedCount(source, target.productIds) : 0;
+  const copied = source && pickedCategoryTree(source, checked);
+  const dropped = copied && target ? droppedCount(copied, target.productIds) : 0;
+  // 원본에 분류가 없으면 고를 것이 없어 categoryIds 를 보내지 않는다(빈 리스트로 복사된다)
+  const hasCategories = !!source?.categories.length;
+  const noneChecked = hasCategories && checked.length === 0;
   const focus = (field: "name" | "product-list") => document.getElementById(`${id}-${field}`)?.focus();
+
+  /** 원본 트리를 다시 받는다 - 남아 있는 분류의 체크만 유지하고, 새로 생긴 분류는 체크하지 않은 채 수를 알린다. 실패하면 api 문구를 그대로 둔다 */
+  const reloadSource = async (old: CategoryTree) => {
+    try {
+      const next = await bff<CategoryTree>(standard ? "/categories/lists/standard" : `/categories/lists/${old.categoryListId}`);
+      const before = new Set(allCategoryIds(old));
+      const added = allCategoryIds(next).filter((categoryId) => !before.has(categoryId)).length;
+      setSource(next);
+      setChecked((prev) => keepCopyChecks(next, prev));
+      setFailed("");
+      setReloaded(
+        `원본 분류가 변경되어 복사할 카테고리를 다시 불러왔습니다.${added ? ` 새로 추가된 분류 ${added.toLocaleString("ko-KR")}개는 체크하지 않았습니다.` : ""} 체크를 확인한 뒤 다시 복사해 주세요.`,
+      );
+    } catch (e) {
+      if (isSessionExpired(e)) return;
+      if (!(e instanceof BffError)) console.error("복사할 카테고리 다시 받기 실패", e);
+    }
+  };
 
   const handleSave = async () => {
     if (busy || !choices) return;
     const next = name.trim();
     const found = {
       name: !next ? "리스트명을 입력해 주세요." : taken.includes(next) ? NAME_TAKEN : undefined,
-      productList: productListId !== null ? undefined : productLists.length ? "상품 리스트를 골라 주세요." : NO_PRODUCT_LIST,
+      productList: productListId !== null ? undefined : productLists.length ? "상품 리스트를 선택해 주세요." : NO_PRODUCT_LIST,
     };
     setErrors(found);
     setFailed("");
+    setReloaded("");
     if (found.name) return focus("name");
+    if (noneChecked) return;
     if (productListId === null) return focus("product-list");
     setBusy(true);
     const input = { name: next, productListId };
-    const result = await (source ? copy(source.categoryListId, input) : create(input)).catch(unknownResult(word));
+    const result = await (source ? copy(standard ? "standard" : source.categoryListId, { ...input, categoryIds: hasCategories ? checked : undefined }) : create(input)).catch(
+      unknownResult(word),
+    );
     if (!result.ok) {
-      setBusy(false);
       markStale(result);
+      // 그 사이 원본 분류가 삭제됐다(api CATEGORY_NOT_IN_SOURCE) - 다시 받는 동안 [복사]를 막아 옛 체크로 또 보내지 않는다
+      if (source && result.status === 400 && result.message === COPY_GONE) {
+        setFailed(COPY_GONE);
+        await reloadSource(source);
+        return setBusy(false);
+      }
+      setBusy(false);
       if (result.message !== NAME_TAKEN) return setFailed(result.message);
       setErrors({ name: NAME_TAKEN });
       return focus("name");
@@ -76,9 +141,11 @@ export function CategoryListDialog({ source, taken, open, onClose }: { source?: 
           <Button variant="off" onClick={close} disabled={busy}>
             취소
           </Button>
-          <Button type="submit" form={id} disabled={busy || !choices}>
-            {word}
-          </Button>
+          <Blocked floating reason={noneChecked && !busy ? COPY_NONE : undefined}>
+            <Button type="submit" form={id} disabled={busy || !choices || noneChecked}>
+              {word}
+            </Button>
+          </Blocked>
         </>
       }
     >
@@ -92,11 +159,12 @@ export function CategoryListDialog({ source, taken, open, onClose }: { source?: 
         className="flex min-h-0 flex-col gap-[18px] overflow-y-auto"
       >
         {failed && <FailedBand message={failed} />}
+        {reloaded && <NoticeBand tone="info" title={reloaded} />}
         {choicesFailed && <FailedBand message={choicesFailed} />}
         {source && (
           <p className="leading-[1.6] break-keep">
-            「{source.name}」의 분류 {nodesOf(source).length.toLocaleString("ko-KR")}개(사용 여부 · 순서 포함)를 복사해 새 카테고리 리스트를 만듭니다. 붙일 상품 리스트는 카테고리 리스트가 아직 없는 것만 고를 수 있고, 그
-            상품 리스트에 있는 상품의 배정만 따라갑니다.
+            「{source.name}」에서 체크한 분류(사용 여부 · 순서 포함)를 복사해 새 카테고리 리스트를 만듭니다. 붙일 상품 리스트는 카테고리 리스트가 아직 없는 것만 선택할 수 있고, 그 상품 리스트에
+            있는 상품의 배정만 따라갑니다.
           </p>
         )}
         <FieldBox
@@ -127,6 +195,30 @@ export function CategoryListDialog({ source, taken, open, onClose }: { source?: 
           />
           <FieldMessage id={`${id}-name-error`} message={errors.name} />
         </FieldBox>
+        {source && (
+          <FieldBox
+            label="복사할 카테고리"
+            required
+            aside={
+              hasCategories && (
+                <span className="ml-auto text-[13px] font-normal text-erp-muted">
+                  {nodesOf(copied ?? source).length.toLocaleString("ko-KR")} / {nodesOf(source).length.toLocaleString("ko-KR")}개 선택
+                </span>
+              )
+            }
+          >
+            <CopyTree
+              tree={source}
+              checked={checked}
+              describedBy={noneChecked ? `${id}-categories-error` : undefined}
+              onToggle={(categoryId, on) => {
+                setChecked((prev) => toggleCopyCategory(source, prev, categoryId, on));
+                setFailed("");
+              }}
+            />
+            <FieldMessage id={`${id}-categories-error`} message={noneChecked ? COPY_NONE : undefined} />
+          </FieldBox>
+        )}
         <FieldBox id={`${id}-product-list`} label="상품 리스트" required>
           <FindList
             id={`${id}-product-list`}
@@ -156,9 +248,39 @@ export function CategoryListDialog({ source, taken, open, onClose }: { source?: 
             }}
           />
           <FieldMessage id={`${id}-product-list-error`} message={errors.productList} />
-          {dropped > 0 && <GuideNote>고른 상품 리스트에 없는 상품 {dropped.toLocaleString("ko-KR")}개는 배정에서 빠집니다.</GuideNote>}
+          {dropped > 0 && <GuideNote>선택한 상품 리스트에 없는 상품 {dropped.toLocaleString("ko-KR")}개는 배정에서 제외됩니다.</GuideNote>}
         </FieldBox>
       </form>
     </WideDialog>
+  );
+}
+
+/** 「복사할 카테고리」 - 원본 분류 트리(1단계 아래 2단계 들여쓰기). 1단계를 켜고 끄면 2단계도 함께, 2단계 일부만 체크하면 1단계는 「일부 선택」 */
+function CopyTree({ tree, checked, describedBy, onToggle }: { tree: CategoryTree; checked: number[]; describedBy?: string; onToggle: (categoryId: number, on: boolean) => void }) {
+  if (!tree.categories.length) return <p className="text-[14px] text-erp-muted">복사할 분류가 없습니다. 분류 없이 새 카테고리 리스트를 만듭니다.</p>;
+  const row = (node: { categoryId: number; name: string; isActive: boolean }, level: 1 | 2) => {
+    const state = copyCheckOf(tree, checked, node.categoryId);
+    return (
+      // 긴 분류명은 말줄임 - 공통 Checkbox 라벨이 줄어들 수 있게 감싸는 쪽이 min-w-0 을 준다
+      <li key={node.categoryId} className={`flex min-h-[34px] min-w-0 items-center [&>label]:min-w-0 ${level === 2 ? "pl-[28px]" : ""}`}>
+        <Checkbox
+          label={
+            <span className={`flex min-w-0 items-center gap-[6px] ${level === 1 ? "font-medium" : ""}`}>
+              <span className="truncate">{node.name}</span>
+              {!node.isActive && <Badge tone="off">미사용</Badge>}
+            </span>
+          }
+          checked={state.checked}
+          indeterminate={state.indeterminate}
+          aria-describedby={describedBy}
+          onChange={(e) => onToggle(node.categoryId, e.target.checked)}
+        />
+      </li>
+    );
+  };
+  return (
+    <ul aria-label="복사할 카테고리" className="flex max-h-[240px] flex-col overflow-y-auto rounded-[2px] border border-erp-field-line px-[10px] py-[4px]">
+      {tree.categories.flatMap((top) => [row(top, 1), ...top.children.map((child) => row(child, 2))])}
+    </ul>
   );
 }

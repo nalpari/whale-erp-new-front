@@ -146,6 +146,7 @@
                 <button type="button" data-st="empty" aria-pressed="false">분류 없음</button>
                 <button type="button" data-st="many" aria-pressed="false">미배정 상품 많음</button>
                 <button type="button" data-st="subblock" aria-pressed="false">2단계 추가 막힘</button>
+                <button type="button" data-st="copy" aria-pressed="false">표준 카테고리 복사</button>
               </div></div>
               <div class="cz" data-scope="std"></div>
             </div>
@@ -238,7 +239,7 @@
       </div>
     </div>
 
-    <!-- 카테고리 리스트 복사 - 새 리스트명 · 상품 리스트를 정한다. 분류 구조 · 상품 배정을 그대로 가진 새 리스트를 만든다(2026-12-10 회의) -->
+    <!-- 카테고리 리스트 · 표준 카테고리 복사 - 새 리스트명 · 복사할 카테고리(체크 트리, 처음엔 모두 체크 - 2026-12-30 api 요청) · 상품 리스트를 정한다. 체크한 분류의 구조 · 상품 배정을 가진 새 리스트를 만든다(2026-12-10 회의) -->
     <div class="modal" id="pop-listcopy" hidden role="dialog" aria-modal="true" aria-labelledby="plc-t">
       <div class="modal__box">
         <div class="modal__head">
@@ -248,6 +249,10 @@
         <div class="modal__body" style="display: flex; flex-direction: column; gap: var(--s-4)">
           <p style="margin: 0" data-lc-src></p>
           <div class="field"><label for="lc-name">리스트명 <span class="req">*</span></label><input class="input" id="lc-name" maxlength="30" /><span class="err" data-lc-err hidden></span></div>
+          <div class="field"><div style="display: flex; align-items: center"><span style="font-size: 12.5px; font-weight: 500; color: var(--ink)">복사할 카테고리 <span class="req">*</span></span><span class="subtle" style="margin-left: auto; font-size: 13px" data-lc-count></span></div>
+            <ul data-lc-tree aria-label="복사할 카테고리" style="margin: 0; padding: 4px 10px; list-style: none; max-height: 240px; overflow-y: auto; border: 1px solid var(--hairline); border-radius: 8px"></ul>
+            <span class="err" data-lc-terr hidden></span>
+          </div>
           <div class="field"><label for="lc-plq">상품 리스트 <span class="req">*</span></label>
             <div class="inputwrap"><span data-icon="search" data-icon-size="15"></span><input class="input" id="lc-plq" placeholder="상품 리스트 찾기" autocomplete="off" aria-controls="lc-pllist" /></div>
             <div class="cz-pick__list" id="lc-pllist" role="listbox" aria-label="상품 리스트" style="max-height: 180px; border: 1px solid var(--hairline); border-radius: 8px; padding: 4px"></div>
@@ -320,7 +325,9 @@
             '<button class="btn btn--secondary" type="button" data-open="pop-listnew" data-listnew>' + ic("plus", 14) + "카테고리 리스트 등록</button></div>" +
             '<section class="panel" data-listinfo><div class="panel__head"><h2 class="t-h2">리스트 정보</h2><div class="panel__end"><button class="btn btn--secondary btn--sm" type="button" data-list-copy>리스트 복사</button><button class="btn btn--secondary btn--sm" type="button" data-list-del>리스트 삭제</button><button class="btn btn--primary btn--sm" type="button" data-list-save>저장</button></div></div>' +
             '<div class="panel__body"><dl class="cz-kv"><dt>리스트명 <span class="risk">*</span></dt><dd><input class="input" data-list-name maxlength="30" aria-label="리스트명" /></dd><dt>상태</dt><dd><span class="inline" style="gap: 6px"><span class="toggle" role="switch" tabindex="0" aria-label="카테고리 리스트 상태" data-list-use></span><span class="cz-usetext" data-list-usetext></span></span></dd>' +
-            '<dt>상품 리스트</dt><dd><a class="tlink" data-list-pl href="product-lists-detail.html"></a></dd><dt>리스트 코드</dt><dd class="mono" data-list-code></dd></dl></div></section>' : "";
+            '<dt>상품 리스트</dt><dd><a class="tlink" data-list-pl href="product-lists-detail.html"></a></dd><dt>리스트 코드</dt><dd class="mono" data-list-code></dd></dl></div></section>' :
+            /* 표준 카테고리는 [표준 카테고리 복사]로 새 카테고리 리스트를 만든다(2026-12-30 api 요청) */
+            '<div class="cz-pickrow" style="justify-content: flex-end"><button class="btn btn--secondary" type="button" data-std-copy>표준 카테고리 복사</button></div>';
           root(k).innerHTML = listTop +
             '<div class="cz-miss" data-miss hidden></div>' +
             '<div class="cz-grid" data-grid>' +
@@ -592,7 +599,8 @@
             draw("list"); toast("「" + l.name + "」를 저장했습니다."); return;
           }
           if ((x = t.closest("[data-list-del]"))) { if (inUseOf(S.cur)) openInUse("category", "delete", inUseOf(S.cur)); else askDel("list", "list"); return; }
-          if ((x = t.closest("[data-list-copy]"))) { openListCopy(); return; }
+          if ((x = t.closest("[data-list-copy]"))) { openListCopy("list"); return; }
+          if ((x = t.closest("[data-std-copy]"))) { openListCopy("std"); return; }
           /* 스위치는 app.js 가 이 처리 뒤에 바꾼다 — 바뀐 뒤 글자를 맞춘다 */
           if ((x = t.closest("[data-node-use], [data-list-use]"))) setTimeout(function () {
             var on = x.getAttribute("aria-pressed") === "true";
@@ -812,56 +820,96 @@
            붙일 상품 리스트는 카테고리 리스트가 아직 없는 것만 고른다(PL-25 1:1, 2026-12-14 사용자 결정 - 카테고리 정보만 복사하고 원래 상품 리스트 연결은 복사하지 않는다). 처음엔 고르지 않은 상태다.
            고른 상품 리스트에 없는 상품의 배정은 빠지고, 그 상품 리스트에만 있는 상품은 미배정으로 남는다.
            리스트명 검사는 등록과 같고(필수 · 30자) 같은 이름은 막는다. */
-        var lcSel = null;
+        var lcSel = null, lcK = "list", lcChk = {};
+        /* 원본 - 표준 카테고리 패널이면 표준 카테고리, 리스트 패널이면 보고 있는 리스트 */
+        function lcSrc() { return sc(lcK); }
+        function lcName() { return lcK === "std" ? "표준 카테고리" : lcSrc().name; }
+        /* 복사할 카테고리 - 1단계를 켜고 끄면 2단계도 함께, 2단계가 있는 1단계는 2단계가 하나라도 체크돼 있을 때만 복사한다(api 는 2단계를 받으면 상위 1단계도 함께 복사).
+           2단계 일부만 체크하면 1단계는 「일부 선택」(mixed). 하나도 체크하지 않으면 [복사]를 막고 「복사할 분류를 선택해 주세요.」(2026-12-30 api 요청) */
+        function lcToggle(id, on) {
+          var s = lcSrc(), n = s.nodes[id], set = function (x) { if (on) lcChk[x] = 1; else delete lcChk[x]; };
+          set(id);
+          if (n.lvl === 1) n.kids.forEach(set);
+          else if (n.parent) { if (s.nodes[n.parent].kids.some(function (k) { return lcChk[k]; })) lcChk[n.parent] = 1; else delete lcChk[n.parent]; }
+        }
+        function drawLcTree() {
+          var s = lcSrc(), all = ids(s), box = $("[data-lc-tree]"), te = $("[data-lc-terr]");
+          if (!all.length) { box.innerHTML = '<li class="subtle" style="padding: 8px 0">복사할 분류가 없습니다. 분류 없이 새 카테고리 리스트를 만듭니다.</li>'; $("[data-lc-count]").textContent = ""; te.hidden = true; $("[data-lc-yes]").disabled = false; return; }
+          box.innerHTML = all.map(function (id) {
+            var n = s.nodes[id], on = n.kids.filter(function (k) { return lcChk[k]; }).length;
+            var st = n.kids.length ? (on === n.kids.length ? "true" : on ? "mixed" : "false") : (lcChk[id] ? "true" : "false");
+            var mark = st === "mixed" ? '<span style="width: 8px; height: 2px; border-radius: 1px; background: currentColor"></span>' : '<svg width="11" height="11" aria-hidden="true"><use href="#i-check" /></svg>';
+            return '<li style="display: flex; align-items: center; min-height: 34px' + (n.lvl === 2 ? "; padding-left: 28px" : "") + '"><label class="inline" style="gap: 8px' + (n.lvl === 1 ? "; font-weight: 500" : "") + '"><span class="check" role="checkbox" aria-checked="' + st + '" tabindex="0" data-lc-chk="' + id + '">' + mark + "</span>" + esc(n.name) + useTag(n.use) + "</label></li>";
+          }).join("");
+          var cnt = all.filter(function (id) { return lcChk[id]; }).length;
+          $("[data-lc-count]").textContent = cnt + " / " + all.length + "개 선택";
+          te.innerHTML = ic("alert") + "복사할 분류를 선택해 주세요."; te.hidden = cnt > 0;
+          $("[data-lc-yes]").disabled = cnt === 0;
+        }
+        /* 공통 .check 누름(app.js)보다 먼저 받아 트리를 다시 그린다 */
+        document.addEventListener("click", function (e) {
+          var b = e.target.closest("[data-lc-chk]"); if (!b) return;
+          lcToggle(b.dataset.lcChk, b.getAttribute("aria-checked") !== "true"); drawLcTree(); drawLc();
+        }, true);
+        document.addEventListener("keydown", function (e) {
+          var b = e.target.closest && e.target.closest("[data-lc-chk]"); if (!b || (e.key !== " " && e.key !== "Enter")) return;
+          e.preventDefault(); var id = b.dataset.lcChk;
+          lcToggle(id, b.getAttribute("aria-checked") !== "true"); drawLcTree(); drawLc();
+          var again = $('[data-lc-chk="' + id + '"]'); if (again) again.focus();
+        });
         /* 고를 수 있는 상품 리스트 - 카테고리 리스트가 아직 없는 것만(등록과 같은 후보). 목업은 상품 리스트를 이름으로 가른다 */
         function lcOpts() { return S.freePl.map(function (p) { return { name: p[0], pool: p[1] }; }); }
         function lcFind(name) { return lcOpts().filter(function (p) { return p.name === name; })[0]; }
         /* 바뀐 상품 리스트에 없어 배정에서 빠지는 상품 수 */
-        function lcDrop(pool) { return Object.keys(assigned(S.lists[S.cur])).filter(function (c) { return pool.indexOf(c) < 0; }).length; }
+        function lcDrop(pool) { var s = lcSrc(), m = {}; ids(s).filter(function (id) { return lcChk[id]; }).forEach(function (id) { s.nodes[id].items.forEach(function (c) { m[c] = 1; }); }); return Object.keys(m).filter(function (c) { return pool.indexOf(c) < 0; }).length; }
         function drawLc() {
-          var q = $("#lc-plq").value.trim().toLowerCase(), src = S.lists[S.cur];
+          var q = $("#lc-plq").value.trim().toLowerCase();
           var rows = lcOpts().filter(function (p) { return !q || p.name.toLowerCase().indexOf(q) > -1; });
           $("#lc-pllist").innerHTML = rows.length ? rows.map(function (p) {
             return '<div class="cz-opt" role="option" data-lc-pl="' + esc(p.name) + '" aria-selected="' + (p.name === lcSel) + '"><span>' + mark(p.name, q) + '<span class="cz-opt__sub">상품 ' + p.pool.length + "개</span></span>" + (p.name === lcSel ? '<span class="cz-opt__end">' + ic("check", 14) + "</span>" : "") + "</div>";
           }).join("") : '<div class="cz-opt__none">' + (S.freePl.length ? "조건에 맞는 상품 리스트가 없습니다." : "카테고리 리스트가 없는 상품 리스트가 없습니다.") + "</div>";
           var pl = lcFind(lcSel), drop = pl ? lcDrop(pl.pool) : 0, d = $("[data-lc-drop]");
-          d.innerHTML = drop ? '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#6b7988"/><rect x="9.1" y="4.8" width="1.8" height="6.6" rx="0.9" fill="#fff"/><circle cx="10" cy="14.4" r="1.1" fill="#fff"/></svg>고른 상품 리스트에 없는 상품 ' + drop + "개는 배정에서 빠집니다." : "";
+          d.innerHTML = drop ? '<svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#6b7988"/><rect x="9.1" y="4.8" width="1.8" height="6.6" rx="0.9" fill="#fff"/><circle cx="10" cy="14.4" r="1.1" fill="#fff"/></svg>선택한 상품 리스트에 없는 상품 ' + drop + "개는 배정에서 제외됩니다." : "";
           d.hidden = !drop;
         }
-        function openListCopy() {
-          var src = S.lists[S.cur]; if (!src) return;
+        function openListCopy(k) {
+          lcK = k || "list";
+          var src = lcSrc(); if (!src) return;
           var taken = function (n) { return Object.keys(S.lists).some(function (key) { return S.lists[key].name === n; }); };
-          var nm = (src.name + " 복사본").slice(0, 30), i = 2;
-          while (taken(nm)) nm = (src.name + " 복사본 " + i++).slice(0, 30);
-          $("[data-lc-src]").textContent = "「" + src.name + "」의 분류 " + ids(src).length + "개(사용 여부 · 순서 포함)를 복사해 새 카테고리 리스트를 만듭니다. 붙일 상품 리스트는 카테고리 리스트가 아직 없는 것만 고를 수 있고, 그 상품 리스트에 있는 상품의 배정만 따라갑니다.";
+          var nm = (lcName() + " 복사본").slice(0, 30), i = 2;
+          while (taken(nm)) nm = (lcName() + " 복사본 " + i++).slice(0, 30);
+          $("[data-lc-src]").textContent = "「" + lcName() + "」에서 체크한 분류(사용 여부 · 순서 포함)를 복사해 새 카테고리 리스트를 만듭니다. 붙일 상품 리스트는 카테고리 리스트가 아직 없는 것만 선택할 수 있고, 그 상품 리스트에 있는 상품의 배정만 따라갑니다.";
           $("#lc-name").value = nm; $("[data-lc-err]").hidden = true; $("[data-lc-plerr]").hidden = true;
-          $("#lc-plq").value = ""; lcSel = null; drawLc();
+          $("#lc-plq").value = ""; lcSel = null; lcChk = {}; ids(src).forEach(function (id) { lcChk[id] = 1; }); drawLcTree(); drawLc();
           $("#pop-listcopy").hidden = false; $("#lc-name").focus();
         }
         document.addEventListener("input", function (e) { if (e.target.id === "lc-plq") drawLc(); if (e.target.id === "lc-name") $("[data-lc-err]").hidden = true; });
         document.addEventListener("click", function (e) { var o = e.target.closest("[data-lc-pl]"); if (o) { lcSel = o.dataset.lcPl; $("[data-lc-plerr]").hidden = true; drawLc(); } });
         function copyList() {
-          var src = S.lists[S.cur], nm = $("#lc-name").value.trim(), er = $("[data-lc-err]"), pe = $("[data-lc-plerr]");
+          var src = lcSrc(), nm = $("#lc-name").value.trim(), er = $("[data-lc-err]"), pe = $("[data-lc-plerr]");
           er.hidden = true; pe.hidden = true;
           if (!nm) { er.innerHTML = ic("alert") + "리스트명을 입력해 주세요."; er.hidden = false; $("#lc-name").focus(); return; }
           if (Object.keys(S.lists).some(function (key) { return S.lists[key].name === nm; })) { er.innerHTML = ic("alert") + "이미 있는 리스트명입니다."; er.hidden = false; $("#lc-name").focus(); return; }
           var pl = lcFind(lcSel);
-          if (!pl) { pe.innerHTML = ic("alert") + "상품 리스트를 골라 주세요."; pe.hidden = false; return; }
+          if (ids(src).length && !ids(src).some(function (id) { return lcChk[id]; })) return;
+          if (!pl) { pe.innerHTML = ic("alert") + "상품 리스트를 선택해 주세요."; pe.hidden = false; return; }
           /* 새 코드 - 리스트 코드는 지금 있는 것 다음 번호, 분류 코드는 모든 리스트의 분류 코드 · 채번 다음 번호부터 */
           var num = function (c) { return parseInt(String(c).slice(2), 10) || 0; }, all = Object.keys(S.lists).map(function (key) { return S.lists[key]; });
           var ct = Math.max.apply(null, [0].concat(all.map(function (l) { return num(l.code); }))) + 1;
           var seq = 0;
           all.forEach(function (l) { seq = Math.max(seq, l.seq); Object.keys(l.nodes).forEach(function (id) { seq = Math.max(seq, num(l.nodes[id].code)); }); });
-          var map = {}, no = {}, nodes = {};
-          ids(src).forEach(function (id) { no[id] = ++seq; map[id] = "n" + seq; });
-          ids(src).forEach(function (id) {
+          /* 체크한 분류만 옮긴다 */
+          var map = {}, no = {}, nodes = {}, keep = ids(src).filter(function (id) { return lcChk[id]; });
+          keep.forEach(function (id) { no[id] = ++seq; map[id] = "n" + seq; });
+          keep.forEach(function (id) {
             var n = src.nodes[id];
             nodes[map[id]] = { name: n.name, code: src.prefix + String(no[id]).padStart(4, "0"), lvl: n.lvl, parent: n.parent ? map[n.parent] : null,
-              items: n.items.filter(function (c) { return pl.pool.indexOf(c) > -1; }), kids: n.kids.map(function (k) { return map[k]; }), use: n.use };
+              items: n.items.filter(function (c) { return pl.pool.indexOf(c) > -1; }), kids: n.kids.filter(function (k) { return lcChk[k]; }).map(function (k) { return map[k]; }), use: n.use };
           });
           var key = "L" + Date.now();
-          S.lists[key] = { name: nm, code: "CT" + String(ct).padStart(6, "0"), plist: pl.name, use: src.use, prefix: src.prefix, seq: seq, pool: pl.pool,
-            order: src.order.map(function (id) { return map[id]; }), sel: map[src.sel] || map[src.order[0]] || null, nodes: nodes };
+          var order = src.order.filter(function (id) { return lcChk[id]; }).map(function (id) { return map[id]; });
+          S.lists[key] = { name: nm, code: "CT" + String(ct).padStart(6, "0"), plist: pl.name, use: lcK === "std" ? true : src.use, prefix: "CL", seq: seq, pool: pl.pool,
+            order: order, sel: map[src.sel] || order[0] || null, nodes: nodes };
           /* 고른 상품 리스트는 이제 카테고리 리스트가 있어 후보에서 뺀다 */
           S.freePl = S.freePl.filter(function (p) { return p[0] !== pl.name; });
           S.cur = key; adding.list = null;
@@ -888,6 +936,7 @@
             draw("std");
             if (st === "delcat") askDel("node", "std");
             if (st === "subblock") addSub("std", "bakery");
+            if (st === "copy") openListCopy("std");
           } else {
             S.lists = fresh.lists; S.freePl = fresh.freePl; S.cur = "summer"; onlyMiss.list = false;
             if (st === "sub" || st === "delcat") S.lists.summer.sel = "cafelatte";
@@ -907,7 +956,7 @@
             if (st === "dellist") askDel("list", "list");
             if (st === "inuselist") openInUse("category", "delete", inUseOf(S.cur));
             if (st === "newlist") { fillListNew(); $("#pop-listnew").hidden = false; $("#ln-name").focus(); }
-            if (st === "copylist") openListCopy();
+            if (st === "copylist") openListCopy("list");
           }
         }
         document.addEventListener("click", function (e) {

@@ -146,3 +146,56 @@ export const droppedCount = (tree: CategoryTree, productIds: number[]) => {
   const kept = new Set(productIds);
   return [...assignedProductIds(tree)].filter((id) => !kept.has(id)).length;
 };
+
+// 복사 창의 「복사할 카테고리」 체크 트리. checked 는 체크한 분류 id 이고, 2단계가 있는 1단계는 2단계가 하나라도 체크돼 있을 때만 들어 있다 -
+// api 는 2단계를 받으면 상위 1단계를 함께 복사하지만 1단계를 받아도 하위를 넣지 않으므로, 화면이 하위 id 까지 직접 보낸다.
+export const COPY_NONE = "복사할 분류를 선택해 주세요.";
+/** api 400 - 그 사이 원본 분류가 삭제됐다. 트리를 다시 받는다 */
+export const COPY_GONE = "복사할 리스트에 없는 분류가 있습니다. 화면을 새로 고친 뒤 다시 선택해 주세요.";
+
+/** 처음에는 모두 체크한 채 연다 */
+export const allCategoryIds = (tree: CategoryTree) => nodesOf(tree).map((n) => n.categoryId);
+
+/** 분류 하나를 켜고 끈다 - 1단계는 2단계도 함께, 2단계는 상위 1단계를 2단계 체크 여부에 맞춘다. 트리 차례로 돌려준다 */
+export function toggleCopyCategory(tree: CategoryTree, checked: number[], categoryId: number, on: boolean): number[] {
+  const next = new Set(checked);
+  const set = (id: number) => (on ? next.add(id) : next.delete(id));
+  for (const top of tree.categories) {
+    if (top.categoryId === categoryId) {
+      set(top.categoryId);
+      top.children.forEach((c) => set(c.categoryId));
+    } else if (top.children.some((c) => c.categoryId === categoryId)) {
+      set(categoryId);
+      if (top.children.some((c) => next.has(c.categoryId))) next.add(top.categoryId);
+      else next.delete(top.categoryId);
+    }
+  }
+  return allCategoryIds(tree).filter((id) => next.has(id));
+}
+
+/** 체크 상자 모양 - 2단계가 있는 1단계는 2단계가 모두 체크면 체크, 일부면 「일부 선택」 */
+export function copyCheckOf(tree: CategoryTree, checked: number[], categoryId: number): { checked: boolean; indeterminate: boolean } {
+  const has = new Set(checked);
+  const top = tree.categories.find((c) => c.categoryId === categoryId);
+  if (!top?.children.length) return { checked: has.has(categoryId), indeterminate: false };
+  const on = top.children.filter((c) => has.has(c.categoryId)).length;
+  return { checked: on === top.children.length, indeterminate: on > 0 && on < top.children.length };
+}
+
+/** 체크한 분류만 남긴 트리 - 복사할 분류 수 · 배정에서 빠지는 상품 수를 셀 때 쓴다 */
+export function pickedCategoryTree(tree: CategoryTree, checked: number[]): CategoryTree {
+  const has = new Set(checked);
+  return { ...tree, categories: tree.categories.filter((c) => has.has(c.categoryId)).map((c) => ({ ...c, children: c.children.filter((x) => has.has(x.categoryId)) })) };
+}
+
+/** 트리를 다시 받은 뒤 - 남아 있는 분류의 체크만 유지하고, 2단계가 있는 1단계는 2단계 체크에 맞춘다 */
+export function keepCopyChecks(tree: CategoryTree, checked: number[]): number[] {
+  const has = new Set(checked);
+  const next = new Set<number>();
+  for (const top of tree.categories) {
+    const kids = top.children.filter((x) => has.has(x.categoryId)).map((x) => x.categoryId);
+    kids.forEach((id) => next.add(id));
+    if (top.children.length ? kids.length > 0 : has.has(top.categoryId)) next.add(top.categoryId);
+  }
+  return allCategoryIds(tree).filter((id) => next.has(id));
+}

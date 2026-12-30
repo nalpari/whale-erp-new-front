@@ -1,5 +1,12 @@
 # Bundle history
 
+## 2026-12-30
+
+* **Update**: [기초정보관리](/master.md) — 카테고리 복사 팝업에 「복사할 카테고리」 체크 트리를 넣고(처음엔 모두 체크, 1단계는 2단계와 함께, 일부면 「일부 선택」) 표준 카테고리 탭에 [표준 카테고리 복사]를 더했다(`POST /categories/lists/standard/copies`, `categoryIds`). api petra 워크트리 openapi 로 `api-types.generated.ts` 를 다시 만들었다(api 커밋 전). 앱 · 목업 · 데모를 같이 맞췄다(2026-12-30 api 요청).
+* **Update**: [기초정보관리](/master.md) — 가격 정보 등록 · 상세의 「가격 적은 상품」 문구를 「가격 입력한 상품」으로, 「고른 점포」를 「선택한 점포」로 바꿨다(가격 목록 · 상세 · 상품 리스트 상세의 가격 리스트 표, 문구 규칙, 앱 · 목업 · 데모 함께). <!-- wording-check-ignore -->
+* **Update**: [기초정보관리](/master.md) — 가격 정보 등록 · 수정의 일괄 적용 줄(정액 · 정률 할인 · 지정가)을 늘 표시하고, 체크한 상품 없이 [적용]을 누르면 토스트 「일괄 적용할 상품을 선택해 주세요.」로 알린다(값을 입력하지 않았을 때와 같은 토스트). 상품 리스트 [전체검색]의 「상품 일괄 검색」 팝업은 「추가하지 않은 상품만」을 체크한 채 연다. 앱 · 목업 · 데모를 같이 맞췄다(2026-12-30 사용자 지정).
+* **Update**: 3팀 논리 ERD(`docs/erd/_build.py` · `README.md`)에 「매장 프로그램 · 토스 POS」 장을 추가했다 — api 에 먼저 만든 `pos_sessions` · `pos_devices` · `pos_login_attempts` · `pos_toss_merchants`(api 마이그레이션 `20261223161555_team3_pos_sessions` · `20261229160100_team3_pos_toss_merchants`)를 카탈로그로 옮겼다. 3팀 물리 ERD(`docs/erd/physical/`)는 api 생성기가 만들어 api 세션에서 다시 생성한다.
+
 ## 2026-12-29
 
 * **Update**: [Whale ERP Frontend](/whale-erp-front.md) — PR #407 리뷰 반영: 점포 상품 관리가 연 점포를 주소(`?store=`)에 고정해, 저장 뒤 폐점 · 새 점포 때문에 다른 점포로 바뀌지 않게 했다.

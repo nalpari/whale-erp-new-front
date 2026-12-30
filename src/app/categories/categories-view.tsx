@@ -1,14 +1,31 @@
 "use client";
 
+import { Button } from "@/components/common";
+import { useDialog } from "@/components/base-info/parts";
+import { usePagePermission } from "@/components/site/session-gate";
 import type { CategoryTree } from "@/lib/categories";
 import { CategoryEditor } from "./category-editor";
 import { CategoryFrame } from "./category-parts";
+import { CategoryListDialog } from "./lists/category-list-dialog";
 
-/** 「표준 카테고리」 탭 - BP 마다 하나이고 이름 · 사용 여부 · 삭제가 없다(PL-23) */
-export function StandardCategoriesView({ tree, listCount }: { tree: CategoryTree; listCount: number }) {
+/**
+ * 「표준 카테고리」 탭 - BP 마다 하나이고 이름 · 사용 여부 · 삭제가 없다(PL-23).
+ * [표준 카테고리 복사]는 카테고리 리스트 복사와 같은 팝업으로 새 카테고리 리스트를 만든다(2026-12-30 api 요청). listNames 는 쓰고 있는 리스트명
+ */
+export function StandardCategoriesView({ tree, listCount, listNames }: { tree: CategoryTree; listCount: number; listNames: string[] }) {
+  const can = usePagePermission();
+  const dialog = useDialog<{ source: CategoryTree }>();
+  const copy = can.create && (
+    <Button variant="soft" onClick={() => dialog.show({ source: tree })}>
+      표준 카테고리 복사
+    </Button>
+  );
   return (
-    <CategoryFrame tab="standard" listCount={listCount}>
-      <CategoryEditor key={tree.categoryListId} tree={tree} />
-    </CategoryFrame>
+    <>
+      <CategoryFrame tab="standard" listCount={listCount} actions={copy}>
+        <CategoryEditor key={tree.categoryListId} tree={tree} />
+      </CategoryFrame>
+      {dialog.target && <CategoryListDialog key={dialog.key} source={dialog.target.source} standard taken={listNames} open={dialog.open} onClose={dialog.hide} />}
+    </>
   );
 }
