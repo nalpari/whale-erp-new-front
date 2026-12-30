@@ -154,16 +154,16 @@ test("api 의 주소 · 연락처 · 운영정보 거절 문구는 그 칸에 �
   assert.equal(storeServerErrorField(400, "SNS 링크는 2048자까지입니다."), "snsUrl");
   assert.equal(storeServerErrorField(400, "영업 시작 · 끝 시각은 함께 넣거나 함께 비웁니다."), "hours");
   // 24시간 · 익일 문구(api store-operation-info.ts, 2026-12-10)도 영업시간 칸이다
-  assert.equal(storeServerErrorField(400, "영업 끝 시각은 시작보다 뒤여야 합니다. 다음 날 새벽에 마감하면 익일마감으로 보냅니다."), "hours");
+  assert.equal(storeServerErrorField(400, "영업 끝 시각은 시작보다 뒤여야 합니다. 다음 날 새벽에 마감하면 익일 마감으로 보냅니다."), "hours");
   assert.equal(storeServerErrorField(400, "시작과 끝이 같습니다. 24시간 영업이면 00:00 ~ 00:00 으로 입력해 주세요."), "hours");
-  assert.equal(storeServerErrorField(400, "24시간 영업과 익일마감은 함께 지정할 수 없습니다."), "hours");
+  assert.equal(storeServerErrorField(400, "24시간 영업과 익일 마감은 함께 지정할 수 없습니다."), "hours");
   assert.equal(storeServerErrorField(400, "24시간 영업은 시각을 넣지 않습니다."), "hours");
-  assert.equal(storeServerErrorField(400, "익일마감은 영업 시작 · 끝 시각을 함께 넣습니다."), "hours");
-  assert.equal(storeServerErrorField(400, "익일마감이면 끝 시각이 시작보다 일러야 합니다."), "hours");
+  assert.equal(storeServerErrorField(400, "익일 마감은 영업 시작 · 끝 시각을 함께 넣습니다."), "hours");
+  assert.equal(storeServerErrorField(400, "익일 마감이면 끝 시각이 시작보다 일러야 합니다."), "hours");
   assert.equal(storeServerErrorField(400, "금요일 마감(익일 02:00)이 토요일 영업 시작보다 늦습니다."), "hours");
   // 「익일」이 든 브레이크 문구는 브레이크 칸이다 — 브레이크를 먼저 본다
   assert.equal(storeServerErrorField(400, "주말 브레이크 타임의 끝(익일 00:30)이 다음 날 영업시간 밖입니다."), "breakWeekend");
-  assert.equal(storeServerErrorField(400, "평일 브레이크 타임의 끝은 시작보다 뒤여야 합니다. 자정을 넘는 브레이크 타임은 익일마감 · 24시간 영업 요일에만 넣습니다."), "breakWeekday");
+  assert.equal(storeServerErrorField(400, "평일 브레이크 타임의 끝은 시작보다 뒤여야 합니다. 자정을 넘는 브레이크 타임은 익일 마감 · 24시간 영업 요일에만 넣습니다."), "breakWeekday");
   assert.equal(storeServerErrorField(400, "평일 브레이크 타임을 넣으려면 그 요일들의 영업시간이 필요합니다."), "breakWeekday");
   assert.equal(storeServerErrorField(400, "편의시설이 겹칩니다."), null);
 });
