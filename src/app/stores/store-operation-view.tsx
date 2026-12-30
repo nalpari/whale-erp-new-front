@@ -58,8 +58,8 @@ export function PickupInfoNote() {
     <div className="flex gap-[8px] text-[14px] leading-[1.5] break-keep">
       <GuideIcon offset />
       <div className="min-w-0">
-        <p className="font-medium text-erp-ink">픽업오더 앱에서 소개, 공지, 영업시간 등 손님에게 보여줄 정보를 관리합니다.</p>
-        <p className="text-erp-label">구독 전에도 정보를 미리 등록할 수 있으며, 구독 후 앱에 표시됩니다.</p>
+        <p className="font-medium text-erp-ink">{"픽업오더 앱에서 손님에게 보여줄 '점포 소개, 공지, 영업시간' 등의 정보를 관리합니다."}</p>
+        <p className="text-erp-label">구독 전에도 정보를 미리 등록할 수 있습니다.</p>
       </div>
     </div>
   );

@@ -409,7 +409,7 @@ const pickupIcon = `<svg viewBox="0 0 14 14" width="14" height="14" class="mt-[3
 export const pickupBadge = (state) =>
   state === "on" ? ui.badge("on", "구독중 · 2027-12-23까지") : state === "ended" ? ui.badge("closed", "구독 종료") : ui.badge("closed", "미구독");
 const pickupTitle = (state) => `${PICKUP_TITLE}<span class="ml-[10px] inline-flex align-middle">${pickupBadge(state)}</span>`;
-const pickupNote = `<div class="flex gap-[8px] text-[14px] leading-[1.5] break-keep">${pickupIcon}<div class="min-w-0"><p class="font-medium text-erp-ink">픽업오더 앱에서 소개, 공지, 영업시간 등 손님에게 보여줄 정보를 관리합니다.</p><p class="text-erp-label">구독 전에도 정보를 미리 등록할 수 있으며, 구독 후 앱에 표시됩니다.</p></div></div>`;
+const pickupNote = `<div class="flex gap-[8px] text-[14px] leading-[1.5] break-keep">${pickupIcon}<div class="min-w-0"><p class="font-medium text-erp-ink">픽업오더 앱에서 손님에게 보여줄 '점포 소개, 공지, 영업시간' 등의 정보를 관리합니다.</p><p class="text-erp-label">구독 전에도 정보를 미리 등록할 수 있습니다.</p></div></div>`;
 // 구독 버튼은 상세 제목 줄에만 둔다(입력 중에 화면을 떠나지 않게)
 // 구독중은 [구독 관리] — 기간 중간 해지가 없는 정책이라(목업 addons) 「해지」라고 하지 않는다
 const PICKUP_ACTION = { on: "구독 관리", off: "구독하기", ended: "다시 구독하기" };
