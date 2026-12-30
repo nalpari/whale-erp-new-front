@@ -375,9 +375,9 @@ export function PriceNewForm({
         onCancel={() => setPending(null)}
       >
         <p>
-          적은 가격 {edits.size.toLocaleString("ko-KR")}개 상품의 값이 지워집니다.
+          입력한 가격 {edits.size.toLocaleString("ko-KR")}개 상품의 값이 삭제됩니다.
           <br />
-          가격은 상품 리스트에 담긴 상품마다 적기 때문입니다.
+          가격은 상품 리스트에 포함된 상품마다 입력하기 때문입니다.
         </p>
       </ConfirmDialog>
     </PriceFrame>
