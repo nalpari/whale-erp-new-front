@@ -54,7 +54,7 @@ export async function savePricePeriod(id: number, input: SavePricePeriodInput): 
   return send(`/prices/${id}/period`, "PUT", input);
 }
 
-/** DELETE /prices/:id - 끝난 프로모션도 지울 수 있다. 고른 점포는 선택이 풀린다 */
+/** DELETE /prices/:id - 끝난 프로모션도 지울 수 있다. 선택한 점포는 선택이 풀린다 */
 export async function deletePriceList(id: number, updatedAt: string): Promise<void> {
   await send(`/prices/${id}?${new URLSearchParams({ updatedAt })}`, "DELETE");
 }

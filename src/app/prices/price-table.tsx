@@ -115,6 +115,8 @@ export function PriceTable({
   const first = checkedRows[0];
   const preview = first && typeof bulkValue === "number" ? `예) ${first.name} ${basisLabel} ${amountText(basis(first))}원 → ${amountText(bulkAmountOf(method, bulkValue, basis(first)))}원` : null;
   const handleBulk = () => {
+    // 선택한 상품 없이 누르면 값 입력 안내와 같은 토스트로 알린다(2026-12-30 사용자 지정)
+    if (!checkedRows.length) return toast("일괄 적용할 상품을 선택해 주세요.");
     if (typeof bulkValue !== "number") return toast(method === "RATE" ? "할인율을 입력해 주세요." : "금액을 입력해 주세요.");
     const block = bulkBlockOf(method, bulkValue, checkedRows.map(basis));
     if (block) return toast(block);
@@ -143,8 +145,8 @@ export function PriceTable({
     ...(editable
       ? [
           {
-            header: "선택",
-            srHeader: "보이는 상품 모두 선택",
+            // 열 이름 자리는 비우고 머리 칸 체크 상자(아래 표 감싸기)가 그 자리에 보인다 - 공통 표의 열 이름은 글자뿐이다. 체크 상자는 th 밖에 겹쳐 그려서 화면 낭독기에는 열 이름이 비어 있다
+            header: "",
             width: "w-[52px]",
             cell: (r: PriceRow) => (
               <Checkbox
@@ -220,16 +222,16 @@ export function PriceTable({
       ? [
           {
             header: "부가서비스별 가격",
-            width: "w-[260px]",
+            width: "w-[300px]",
             align: "left",
             cell: (r: PriceRow) => {
               const cells = cellsOf(r, edits);
               const chips = serviceColumns.filter((s) => cells.services[s.code] !== undefined);
               if (!chips.length) return null;
               return (
-                <span className="flex min-w-0 flex-wrap gap-[4px] text-[12px]">
+                <span className="flex min-w-0 flex-wrap gap-[6px] text-[14px] font-medium text-erp-sub">
                   {chips.map((s) => (
-                    <span key={s.code} className={`rounded-[2px] border px-[4px] ${detail && cells.services[s.code] !== r.services[s.code] ? "border-erp-on bg-erp-on-bg" : "border-erp-thead-line bg-erp-thead-bg"}`}>
+                    <span key={s.code} className={`rounded-[2px] border px-[6px] py-px whitespace-nowrap ${detail && cells.services[s.code] !== r.services[s.code] ? "border-erp-on bg-erp-on-bg" : "border-erp-thead-line bg-erp-thead-bg"}`}>
                       {s.label} {cells.services[s.code] === 0 ? "무료" : amountText(cells.services[s.code])}
                     </span>
                   ))}
@@ -276,7 +278,7 @@ export function PriceTable({
       <div className="flex items-center gap-[10px]">
         <h3 className="flex-1 text-[18px] font-semibold text-erp-ink">{title}</h3>
         <span className="text-[14px] text-erp-label">
-          가격 적은 상품 <b className="font-semibold text-erp-ink">{filled.toLocaleString("ko-KR")}</b> / {rows.length.toLocaleString("ko-KR")}개
+          가격 입력한 상품 <b className="font-semibold text-erp-ink">{filled.toLocaleString("ko-KR")}</b> / {rows.length.toLocaleString("ko-KR")}개
         </span>
         {headActions}
       </div>
@@ -331,9 +333,9 @@ export function PriceTable({
         </GuideNote>
       )}
 
-      {editable && checkedRows.length > 0 && (
+      {editable && rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-[6px] rounded-[2px] border border-erp-panel-line bg-erp-thead-bg px-[12px] py-[8px] text-[14px]">
-          <span className="font-medium">{checkedRows.length.toLocaleString("ko-KR")}개 상품 선택</span>
+          <span className={checkedRows.length ? "font-medium" : "text-erp-label"}>{checkedRows.length ? `${checkedRows.length.toLocaleString("ko-KR")}개 상품 선택` : "선택한 상품 없음"}</span>
           <div className="w-[150px]">
             <Select aria-label="일괄 적용 대상" value={target} onChange={(e) => setTarget(e.target.value as BulkTarget)}>
               <option value="BASE">적용 가격</option>
@@ -373,25 +375,40 @@ export function PriceTable({
           </div>
           <Button onClick={handleBulk}>적용</Button>
           {preview && <span className="text-[13px] text-erp-label">{preview}</span>}
-          <button type="button" className="ml-auto text-[13px] text-erp-link hover:underline" onClick={() => setChecked(new Set())}>
-            선택 해제
-          </button>
+          {checkedRows.length > 0 && (
+            <button type="button" className="ml-auto text-[13px] text-erp-link hover:underline" onClick={() => setChecked(new Set())}>
+              선택 해제
+            </button>
+          )}
         </div>
       )}
 
-      {editable && visible.length > 0 && (
-        <div className="-mb-[6px]">
-          <Checkbox label="보이는 상품 모두 선택" checked={allVisibleChecked} indeterminate={!allVisibleChecked && someVisibleChecked} onChange={(e) => toggleVisible(e.target.checked)} />
-        </div>
-      )}
-
-      <DataTable
-        columns={columns}
-        rows={visible}
-        rowKey={(r) => r.productId}
-        empty={rows.length ? "조건에 맞는 상품이 없습니다." : "상품 리스트에 담긴 상품이 없습니다."}
-        minWidth={expanded ? "min-w-[1240px]" : undefined}
-      />
+      <div className="relative">
+        {/* 보이는 상품 모두 선택 - 선택 열 머리 칸 위에 겹쳐 둔다(목업 · 데모와 같은 자리).
+            일부만 선택이면 중간 표시이고 누르면 모두 선택한다. 보이는 상품이 없으면 막는다(2026-12-23 사용자 지정, 전엔 표 위 줄).
+            가로는 줄 체크 상자와 같은 시작선 - 줄 칸은 왼쪽 여백 10px 에서 시작하고(td 는 text-center 지만 Checkbox 의 label 이 flex 라 왼쪽에서 시작한다) 열 폭도 표 폭에 따라 늘어난다. 0.5px 은 겹친 표 테두리 반 칸.
+            탭 순서 · 화면 낭독 순서가 표보다 먼저이게 표 앞에 두고 z-[1] 로 표 위에 그린다.
+            막혔을 때는 공통 Checkbox 에 막힘 모양이 없어 감싸는 칸에서 40% 흐림 · 금지 커서로 보인다(DESIGN.md 막힌 버튼 40%) */}
+        {editable && (
+          <span className={`absolute top-0 left-[0.5px] z-[1] flex h-[42px] items-center pl-[10px] ${visible.length === 0 ? "cursor-not-allowed opacity-40" : ""}`}>
+            <Checkbox
+              label=""
+              aria-label="보이는 상품 모두 선택"
+              checked={allVisibleChecked}
+              indeterminate={!allVisibleChecked && someVisibleChecked}
+              disabled={visible.length === 0}
+              onChange={(e) => toggleVisible(e.target.checked)}
+            />
+          </span>
+        )}
+        <DataTable
+          columns={columns}
+          rows={visible}
+          rowKey={(r) => r.productId}
+          empty={rows.length ? "조건에 맞는 상품이 없습니다." : "상품 리스트에 담긴 상품이 없습니다."}
+          minWidth={expanded ? "min-w-[1240px]" : undefined}
+        />
+      </div>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 // 가격 정보 관리 데모(목록 · 상세 · 등록)가 같이 쓰는 값과 부품.
 // 기준은 목업 docs/mockup/master/prices.html · prices-detail.html · prices-new.html 과 공용 가격 표 docs/mockup/assets/prices-table.js(「· UI 보완」안).
 // 근거 정책: 「기초정보(상품 · 카테고리 · 가격) 정책서」 PL-30 ~ 37. 앱 화면은 아직 없다(2차).
-// 가격 리스트 · 상품 리스트 · 상품 값은 master-parts.mjs 의 것을 쓰고, 여기엔 상세에만 있는 값(고른 점포 · 상품별 가격)만 둔다.
+// 가격 리스트 · 상품 리스트 · 상품 값은 master-parts.mjs 의 것을 쓰고, 여기엔 상세에만 있는 값(선택한 점포 · 상품별 가격)만 둔다.
 import * as ui from "./ui.mjs";
 import { PRICE_LISTS, PRODUCT_LISTS, href, linkTabs, productOf, promoBadge, tag } from "./master-parts.mjs";
 
@@ -94,20 +94,20 @@ export const VBAR = '<span class="h-[11px] w-px shrink-0 bg-[#d9d9d9]"></span>';
 // 빈 적용 가격은 일반이면 표준가, 프로모션이면 일반 가격이 적용된다(PL-34).
 // 2026-12-10 회의: 적용 가격 · 부가서비스별 가격 칸의 회색 플레이스홀더(「표준가 적용」 · 「일반가 적용」 · 「적용 가격과 같음」)를 없애고 표 위 느낌표 안내 한 줄로 알린다.
 // 「판매 가격」 열은 「비고」로 바꾸고 금액은 빼 설명(「표준가 대비 +10%」 · 무료)만 둔다. 적용 가격이 빈 줄은 비고도 비운다(2026-12-11). 프로모션의 기준가격은 저장한다(DETAIL ref).
-// 상품을 체크하면 일괄 적용 줄(정액 할인 · 정률 할인 · 지정가, 원 미만 버림)이 열리고, 바꾼 칸은 파란 테두리로 알린다(「이전 값」 글자는 두지 않는다, 2026-12-01 사용자 지정).
+// 일괄 적용 줄(정액 할인 · 정률 할인 · 지정가, 원 미만 버림)은 늘 보이고 체크한 상품이 없이 [적용]을 누르면 토스트로 알린다(2026-12-30 사용자 지정), 바꾼 칸은 파란 테두리로 알린다(「이전 값」 글자는 두지 않는다, 2026-12-01 사용자 지정).
 // 겉 틀은 여기서 그리고 줄 · 머리는 GRID_SCRIPT 가 그린다. 표는 erp.js 의 목록 거르기가 잡지 않게 DOMContentLoaded 뒤에 그린다.
 // head: { title, right } — 표 위 제목 줄. ro 는 고칠 수 없는 표(종료된 프로모션), isNew 는 등록 화면(바뀐 칸 표시 · 바뀐 항목 · 입력 항목 없음)
 export const gridShell = (A, { title, right = "", ro = false, isNew = false }) => {
   const sel = ro
     ? ""
-    : `<div data-pg-sel hidden class="flex flex-wrap items-center gap-[10px] rounded-[2px] border border-erp-panel-line bg-erp-thead-bg px-[16px] py-[8px] text-[14px] text-erp-ink">` +
+    : `<div data-pg-sel class="flex flex-wrap items-center gap-[10px] rounded-[2px] border border-erp-panel-line bg-erp-thead-bg px-[16px] py-[8px] text-[14px] text-erp-ink">` +
       `<b data-pg-picked class="font-semibold"></b>` +
       `<label class="w-[150px]"><span class="sr-only">적용할 칸</span>${ui.select(["적용 가격", ...SVC, "부가서비스 모두"], { "data-bk": "col" })}</label><span>에</span>` +
       `<label class="w-[120px]"><span class="sr-only">적용 방식</span>${ui.select(["정액 할인", "정률 할인", "지정가"], { "data-bk": "how" })}</label>` +
       `<label class="w-[110px]"><span class="sr-only">값</span><input data-bk="val" inputmode="numeric" placeholder="원" autocomplete="off" class="${ui.FIELD} pr-[10px] text-right"></label>` +
-      ui.button("적용", { "data-bk-go": true, disabled: true }) +
+      ui.button("적용", { "data-bk-go": true }) +
       `<span data-bk-prev class="text-[13px] text-erp-label"></span>` +
-      `<button type="button" data-bk-clear class="ml-auto text-[13px] font-medium text-erp-label underline-offset-2 hover:text-erp-ink hover:underline">선택 해제</button></div>`;
+      `<button type="button" data-bk-clear hidden class="ml-auto text-[13px] font-medium text-erp-label underline-offset-2 hover:text-erp-ink hover:underline">선택 해제</button></div>`;
   return (
     `<section data-pg class="flex flex-col gap-[12px]">` +
     `<div class="flex min-h-[34px] items-center gap-[6px]"><h3 class="flex-1 text-[15px] font-semibold text-erp-ink">${title}</h3>${right}</div>` +
@@ -140,6 +140,8 @@ window.PriceGrid = (() => {
   const FIELD = ${JSON.stringify(ui.FIELD)};
   const CHECK = ${JSON.stringify(ui.checkbox(A, "", false, { "data-slot": true }))};
   const TAG = ${JSON.stringify(tag("@"))};
+  // 부가서비스별 가격 꼬리표 - 공통 꼬리표(14px 500)에 좌우만 6px, 앱과 맞춤(2026-12-23 사용자 지정, 전엔 앱이 12px 이라 눈에 잘 띄지 않았다)
+  const SVC_TAG = TAG.replace("px-[4px]", "px-[6px]");
   const won = (n) => Number(n).toLocaleString("ko-KR");
   const num = (v) => { const d = String(v == null ? "" : v).replace(/\\D/g, ""); return d === "" ? null : +d; };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -204,7 +206,7 @@ window.PriceGrid = (() => {
     };
     function head() {
       // 열 폭 — 상품 열이 남는 폭을 갖는다(체크 · 상품 · 표준가격(기준가격) · 적용 가격 · 비고 · 부가서비스 · 최종수정)
-      const cols = [...(ro ? [] : ["w-[52px]"]), "", "w-[110px]", "w-[150px]", "w-[150px]", ...(!promo ? [] : st.open ? SVC.map(() => "w-[124px]") : ["w-[260px]"]), ...(opt.showUpd ? ["w-[200px]"] : [])];
+      const cols = [...(ro ? [] : ["w-[52px]"]), "", "w-[110px]", "w-[150px]", "w-[150px]", ...(!promo ? [] : st.open ? SVC.map(() => "w-[124px]") : ["w-[300px]"]), ...(opt.showUpd ? ["w-[200px]"] : [])];
       $("[data-pg-cols]").innerHTML = cols.map((c) => (c ? '<col class="' + c + '">' : "<col>")).join("");
       const th = (t, right) => '<th scope="col" class="px-[10px] font-medium text-erp-thead-text' + (right ? " pr-[18px] text-right" : "") + '">' + t + "</th>";
       $("[data-pg-head]").innerHTML = '<tr class="h-[42px] border-y border-erp-thead-line bg-erp-thead-bg">' +
@@ -225,7 +227,7 @@ window.PriceGrid = (() => {
           '<td class="px-[10px]">' + input(r, "base") + "</td>" +
           '<td data-eff class="px-[10px] leading-[1.4]">' + eff(r) + "</td>" +
           (!promo ? "" : st.open ? SVC.map((s) => '<td class="px-[10px]">' + input(r, s) + "</td>").join("")
-            : '<td class="px-[10px]">' + (set.length ? '<span class="flex flex-wrap gap-[4px]">' + set.map((s) => TAG.replace("@", s + " " + (r.svc[s] === 0 ? "무료" : won(r.svc[s])))).join("") + "</span>" : "") + "</td>") + // 비면 빈 칸(2026-12-10 회의 — 전엔 「적용 가격과 같음」)
+            : '<td class="px-[10px]">' + (set.length ? '<span class="flex flex-wrap gap-[6px]">' + set.map((s) => SVC_TAG.replace("@", s + " " + (r.svc[s] === 0 ? "무료" : won(r.svc[s])))).join("") + "</span>" : "") + "</td>") + // 비면 빈 칸(2026-12-10 회의 — 전엔 「적용 가격과 같음」)
           (opt.showUpd ? '<td class="truncate px-[10px] text-center text-erp-label">' + (r.upd || '<span class="text-erp-muted">-</span>') + "</td>" : "") + "</tr>";
       }).join("");
       $("[data-pg-empty]").hidden = vs.length > 0;
@@ -246,20 +248,20 @@ window.PriceGrid = (() => {
       const v = num(bk.val), first = rows.find((r) => r.on);
       return v == null || !first ? "" : "예) " + esc(first.name) + " " + refWord + " " + won(refOf(first)) + '원 → <b class="font-semibold text-erp-ink">' + won(calc(refOf(first), bk.how, v)) + "원</b>";
     };
-    // 일괄 적용 줄 — 체크한 상품이 있을 때만 열린다. 적용 전에 첫 상품으로 결과를 미리 보인다
+    // 일괄 적용 줄 — 늘 보인다. 적용 전에 첫 상품으로 결과를 미리 보인다
     function sel() {
       const box = $("[data-pg-sel]");
       if (!box) return;
       const picked = rows.filter((r) => r.on).length;
-      box.hidden = !picked;
-      if (!picked) return;
-      $("[data-pg-picked]").textContent = picked + "개 상품 선택";
+      const label = $("[data-pg-picked]");
+      label.textContent = picked ? picked + "개 상품 선택" : "선택한 상품 없음";
+      label.className = picked ? "font-semibold" : "font-normal text-erp-label";
+      $("[data-bk-clear]").hidden = !picked;
       box.querySelector('[data-bk="col"]').selectedIndex = COLS.indexOf(bk.col);
       box.querySelector('[data-bk="how"]').selectedIndex = HOWS.indexOf(bk.how);
       const val = box.querySelector('[data-bk="val"]');
       val.value = bk.val;
       val.placeholder = bk.how === "pct" ? "%" : "원";
-      $("[data-bk-go]").disabled = num(bk.val) == null;
       $("[data-bk-prev]").innerHTML = preview();
     }
     // 저장 · 되돌리기 버튼은 표 겉(제목 줄)에 있어 화면 전체에서 찾는다
@@ -273,7 +275,7 @@ window.PriceGrid = (() => {
     el.addEventListener("input", (e) => {
       const t = e.target;
       if (t.matches("[data-pg-q]")) { st.q = t.value; body(); tools(); return; }
-      if (t.matches('[data-bk="val"]')) { bk.val = t.value.replace(/\\D/g, ""); t.value = bk.val; $("[data-bk-go]").disabled = bk.val === ""; $("[data-bk-prev]").innerHTML = preview(); return; }
+      if (t.matches('[data-bk="val"]')) { bk.val = t.value.replace(/\\D/g, ""); t.value = bk.val; $("[data-bk-prev]").innerHTML = preview(); return; }
       if (t.matches("input[data-k]")) {
         const r = rowOf(t), v = num(t.value), k = t.dataset.k;
         t.value = v == null ? "" : won(v);
@@ -306,6 +308,8 @@ window.PriceGrid = (() => {
       if (t.closest("[data-bk-clear]")) { rows.forEach((r) => (r.on = false)); body(); sel(); return; }
       if (t.closest("[data-bk-go]")) {
         const v = num(bk.val), picked = rows.filter((r) => r.on), cols = bk.col === "allsvc" ? SVC : [bk.col];
+        if (!picked.length) return toast("일괄 적용할 상품을 선택해 주세요.");
+        if (v == null) return toast(bk.how === "pct" ? "할인율을 입력해 주세요." : "금액을 입력해 주세요.");
         // 잘못 친 값이 0원(무료)으로 바뀌지 않게 막는다 — 할인율 100% 초과 · 기준 가격보다 큰 할인 금액(리뷰 반영)
         if (bk.how === "pct" && v > 100) return toast("할인율은 100% 이하로 입력해 주세요.");
         if (bk.how === "amt") { const over = picked.filter((r) => refOf(r) < v).length; if (over) return toast("할인 금액이 기준 가격보다 큰 상품이 " + over + "개 있습니다. 금액을 줄이거나 그 상품의 체크를 풀어 주세요."); }
