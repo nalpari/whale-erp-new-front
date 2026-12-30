@@ -355,6 +355,8 @@
           if (none) return;
           if (s.sel && !s.nodes[s.sel]) s.sel = s.order[0] || null;
           drawTree(k); drawSide(k); drawMiss(k);
+          /* 분류가 없으면 복사할 것이 없어 [리스트 복사] · [표준 카테고리 복사]를 감춘다 - 빈 리스트는 [카테고리 리스트 등록]으로 만든다(앱과 같다) */
+          $$("[data-list-copy], [data-std-copy]", r).forEach(function (b) { b.hidden = !s.order.length; });
         }
         function drawLists() {
           var r = root("list"), keys = Object.keys(S.lists);
@@ -834,7 +836,7 @@
         }
         function drawLcTree() {
           var s = lcSrc(), all = ids(s), box = $("[data-lc-tree]"), te = $("[data-lc-terr]");
-          if (!all.length) { box.innerHTML = '<li class="subtle" style="padding: 8px 0">복사할 분류가 없습니다. 분류 없이 새 카테고리 리스트를 만듭니다.</li>'; $("[data-lc-count]").textContent = ""; te.hidden = true; $("[data-lc-yes]").disabled = false; return; }
+          if (!all.length) { box.innerHTML = '<li class="subtle" style="padding: 8px 0">복사할 분류가 없습니다. 빈 카테고리 리스트는 [카테고리 리스트 등록]으로 만들어 주세요.</li>'; $("[data-lc-count]").textContent = ""; te.hidden = true; $("[data-lc-yes]").disabled = true; return; }
           box.innerHTML = all.map(function (id) {
             var n = s.nodes[id], on = n.kids.filter(function (k) { return lcChk[k]; }).length;
             var st = n.kids.length ? (on === n.kids.length ? "true" : on ? "mixed" : "false") : (lcChk[id] ? "true" : "false");
@@ -891,7 +893,7 @@
           if (!nm) { er.innerHTML = ic("alert") + "리스트명을 입력해 주세요."; er.hidden = false; $("#lc-name").focus(); return; }
           if (Object.keys(S.lists).some(function (key) { return S.lists[key].name === nm; })) { er.innerHTML = ic("alert") + "이미 있는 리스트명입니다."; er.hidden = false; $("#lc-name").focus(); return; }
           var pl = lcFind(lcSel);
-          if (ids(src).length && !ids(src).some(function (id) { return lcChk[id]; })) return;
+          if (!ids(src).some(function (id) { return lcChk[id]; })) return;
           if (!pl) { pe.innerHTML = ic("alert") + "상품 리스트를 선택해 주세요."; pe.hidden = false; return; }
           /* 새 코드 - 리스트 코드는 지금 있는 것 다음 번호, 분류 코드는 모든 리스트의 분류 코드 · 채번 다음 번호부터 */
           var num = function (c) { return parseInt(String(c).slice(2), 10) || 0; }, all = Object.keys(S.lists).map(function (key) { return S.lists[key]; });

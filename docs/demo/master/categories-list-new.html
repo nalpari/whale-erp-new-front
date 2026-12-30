@@ -63,6 +63,8 @@
     if (none) return;
     if (s.sel && !s.nodes[s.sel]) s.sel = s.order[0] || null;
     drawTree(); drawSide(); drawMiss();
+    // 분류가 없으면 복사할 것이 없어 [리스트 복사] · [표준 카테고리 복사]를 감춘다 - 빈 리스트는 [카테고리 리스트 등록]으로 만든다(앱과 같다)
+    $$('button[data-dialog="cat-list-copy"]').forEach((b) => (b.hidden = !s.order.length));
   }
   function drawLists() {
     const keys = Object.keys(S.lists), l = S.lists[S.cur];
@@ -498,7 +500,7 @@
   }
   function drawLcTree() {
     const s = lcSrc(), all = ids(s), box = $("[data-lc-tree]");
-    if (!all.length) { box.innerHTML = '<li class="py-[8px] text-[14px] text-erp-muted">복사할 분류가 없습니다. 분류 없이 새 카테고리 리스트를 만듭니다.</li>'; $("[data-lc-count]").textContent = ""; $("[data-lc-terr]").innerHTML = ""; return; }
+    if (!all.length) { box.innerHTML = '<li class="py-[8px] text-[14px] text-erp-muted">복사할 분류가 없습니다. 빈 카테고리 리스트는 [카테고리 리스트 등록]으로 만들어 주세요.</li>'; $("[data-lc-count]").textContent = ""; $("[data-lc-terr]").innerHTML = ""; $("[data-lc-yes]").disabled = true; return; }
     box.innerHTML = all.map((id) => {
       const n = s.nodes[id], label = '<span class="flex min-w-0 items-center gap-[6px]' + (n.lvl === 1 ? " font-medium" : "") + '"><span class="truncate">' + esc(n.name) + "</span>" + (n.use ? "" : T.badgeOff) + "</span>";
       return '<li class="flex min-h-[34px] items-center' + (n.lvl === 2 ? " pl-[28px]" : "") + '">' + fill(T.lcChk, { L: label, I: id }) + "</li>";

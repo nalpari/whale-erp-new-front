@@ -150,6 +150,8 @@ export const droppedCount = (tree: CategoryTree, productIds: number[]) => {
 // 복사 창의 「복사할 카테고리」 체크 트리. checked 는 체크한 분류 id 이고, 2단계가 있는 1단계는 2단계가 하나라도 체크돼 있을 때만 들어 있다 -
 // api 는 2단계를 받으면 상위 1단계를 함께 복사하지만 1단계를 받아도 하위를 넣지 않으므로, 화면이 하위 id 까지 직접 보낸다.
 export const COPY_NONE = "복사할 분류를 선택해 주세요.";
+/** 원본에 분류가 없다 - 복사 버튼을 두지 않지만, 창을 연 뒤 다시 받은 트리가 비었을 때 [복사]를 막는다 */
+export const COPY_EMPTY = "복사할 분류가 없습니다. 빈 카테고리 리스트는 [카테고리 리스트 등록]으로 만들어 주세요.";
 /** api 400(CATEGORY_NOT_IN_SOURCE) 문구 - 그 사이 원본 분류가 삭제됐다. 이 문구를 받으면 복사 창이 원본 트리를 다시 받는다 */
 export const COPY_GONE = "복사할 리스트에 없는 분류가 있습니다. 화면을 새로 고친 뒤 다시 선택해 주세요.";
 

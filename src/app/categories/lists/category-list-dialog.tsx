@@ -11,6 +11,7 @@ import { useBpPath } from "../../products/product-parts";
 import { copyCategoryListAction, createCategoryListAction } from "../actions";
 import {
   allCategoryIds,
+  COPY_EMPTY,
   COPY_GONE,
   COPY_NONE,
   copyCheckOf,
@@ -71,19 +72,19 @@ export function CategoryListDialog({
   const target = productLists.find((p) => p.productListId === productListId);
   const copied = source && pickedCategoryTree(source, checked);
   const dropped = copied && target ? droppedCount(copied, target.productIds) : 0;
-  // 원본에 분류가 없으면 고를 것이 없어 categoryIds 를 보내지 않는다 - api 는 그때 원본 전체를 복사하므로, 복사 직전에 원본을 다시 확인한다(handleSave)
+  // 분류가 없는 원본은 [복사] 버튼을 두지 않는다. 다시 받은 트리가 비었을 때도 막는다 - categoryIds 를 보내지 않으면 api 가 원본 전체를 복사하므로 늘 체크한 id 를 보낸다
   const hasCategories = !!source?.categories.length;
-  const noneChecked = hasCategories && checked.length === 0;
+  const noneChecked = !!source && checked.length === 0;
+  const blockReason = !source ? undefined : !hasCategories ? COPY_EMPTY : noneChecked ? COPY_NONE : undefined;
   const focus = (field: "name" | "product-list") => document.getElementById(`${id}-${field}`)?.focus();
 
   /**
    * 원본 트리를 다시 받는다 - keepCopyChecks 로 체크를 맞추고(새로 생긴 분류는 체크하지 않는다) 새 분류 수를 안내한다.
-   * onlyIfGrown 이면 분류가 새로 생겼을 때만 트리를 바꾸고 안내한다(빈 원본 복사 직전 확인). 받은 트리를 돌려주고, 실패하면 이유를 실패 띠에 표시하고 null 이다
+   * 실패하면 이유를 실패 띠에 표시한다
    */
-  const reloadSource = async (old: CategoryTree, onlyIfGrown = false): Promise<CategoryTree | null> => {
+  const reloadSource = async (old: CategoryTree) => {
     try {
       const next = await bff<CategoryTree>(standard ? "/categories/lists/standard" : `/categories/lists/${old.categoryListId}`);
-      if (onlyIfGrown && !next.categories.length) return next;
       const before = new Set(allCategoryIds(old));
       const added = allCategoryIds(next).filter((categoryId) => !before.has(categoryId)).length;
       setSource(next);
@@ -92,14 +93,12 @@ export function CategoryListDialog({
       setReloaded(
         `원본 분류가 변경되어 복사할 카테고리를 다시 불러왔습니다.${added ? ` 새로 추가된 분류 ${added.toLocaleString("ko-KR")}개는 체크하지 않았습니다.` : ""} 체크를 확인한 뒤 다시 복사해 주세요.`,
       );
-      return next;
     } catch (e) {
-      if (isSessionExpired(e)) return null;
+      if (isSessionExpired(e)) return;
       if (!(e instanceof BffError)) console.error("복사할 카테고리 다시 받기 실패", e);
       // 원본 리스트가 삭제됐거나(404) 연결이 끊긴 경우 - 이 창에서 다시 선택해도 풀리지 않으니 이유와 함께 닫았다 여는 길을 알린다
       const why = e instanceof BffError ? e.message : "복사할 카테고리를 다시 불러오지 못했습니다.";
       setFailed(`${why} 창을 닫았다 다시 열어 주세요.`);
-      return null;
     }
   };
 
@@ -117,13 +116,8 @@ export function CategoryListDialog({
     if (noneChecked) return;
     if (productListId === null) return focus("product-list");
     setBusy(true);
-    // 원본에 분류가 없던 채 열었으면 그 사이 생긴 분류가 체크 없이 모두 복사되지 않게 다시 확인한다 - 생겼으면 트리를 보이고 멈춘다
-    if (source && !hasCategories) {
-      const fresh = await reloadSource(source, true);
-      if (!fresh || fresh.categories.length) return setBusy(false);
-    }
     const input = { name: next, productListId };
-    const result = await (source ? copy(standard ? "standard" : source.categoryListId, { ...input, categoryIds: hasCategories ? checked : undefined }) : create(input)).catch(
+    const result = await (source ? copy(standard ? "standard" : source.categoryListId, { ...input, categoryIds: checked }) : create(input)).catch(
       unknownResult(word),
     );
     if (!result.ok) {
@@ -155,7 +149,7 @@ export function CategoryListDialog({
           <Button variant="off" onClick={close} disabled={busy}>
             취소
           </Button>
-          <Blocked floating reason={noneChecked && !busy ? COPY_NONE : undefined}>
+          <Blocked floating reason={busy ? undefined : blockReason}>
             <Button type="submit" form={id} disabled={busy || !choices || noneChecked}>
               {word}
             </Button>
@@ -224,13 +218,13 @@ export function CategoryListDialog({
             <CopyTree
               tree={source}
               checked={checked}
-              describedBy={noneChecked ? `${id}-categories-error` : undefined}
+              describedBy={blockReason ? `${id}-categories-error` : undefined}
               onToggle={(categoryId, on) => {
                 setChecked((prev) => toggleCopyCategory(source, prev, categoryId, on));
                 setFailed("");
               }}
             />
-            <FieldMessage id={`${id}-categories-error`} message={noneChecked ? COPY_NONE : undefined} />
+            <FieldMessage id={`${id}-categories-error`} message={hasCategories && noneChecked ? COPY_NONE : undefined} />
           </FieldBox>
         )}
         <FieldBox id={`${id}-product-list`} label="상품 리스트" required>
@@ -271,7 +265,7 @@ export function CategoryListDialog({
 
 /** 「복사할 카테고리」 - 원본 분류 트리(1단계 아래 2단계 들여쓰기). 1단계를 켜고 끄면 2단계도 함께, 2단계 일부만 체크하면 1단계는 「일부 선택」 */
 function CopyTree({ tree, checked, describedBy, onToggle }: { tree: CategoryTree; checked: number[]; describedBy?: string; onToggle: (categoryId: number, on: boolean) => void }) {
-  if (!tree.categories.length) return <p className="text-[14px] text-erp-muted">복사할 분류가 없습니다. 분류 없이 새 카테고리 리스트를 만듭니다.</p>;
+  if (!tree.categories.length) return <p className="text-[14px] text-erp-muted">{COPY_EMPTY}</p>;
   const row = (node: { categoryId: number; name: string; isActive: boolean }, level: 1 | 2) => {
     const state = copyCheckOf(tree, checked, node.categoryId);
     return (
