@@ -165,7 +165,7 @@ export function FixList({
   fixAll = false,
 }: {
   rows: FixRow[];
-  /** 급여명세서에서 와 그 직원의 기간 기록을 모두 보일 때 — 이상 없음 처리해도 줄이 목록에 남는다 */
+  /** 급여명세서에서 와 그 직원의 기간 기록을 모두 보이거나 폐점 조건에서 와 퇴근 기록이 없는 출근만 보일 때(openOnly) — 이상 없음 처리해도 줄이 목록에 남는다 */
   fixAll?: boolean;
   reasonLabels: EnumValue[];
   /** 결근 꼬리표 이름(GET /enums AttendanceDayStatus) */
@@ -345,7 +345,7 @@ export function FixList({
             startTransition={startBulk}
             onClose={() => setBulk(null)}
             onSaved={(allDone) => {
-              // 저장한 줄은 목록에서 「수정됨」으로 남는다 — 선택은 비우고 패널이 결과를 들고 있는다
+              // 저장한 줄은 목록에서 「수정됨」으로 남는다(openOnly 면 퇴근을 넣은 줄은 빠진다) — 선택은 비우고 패널이 결과를 들고 있는다
               setPicked([]);
               if (allDone) setBulk(null);
             }}

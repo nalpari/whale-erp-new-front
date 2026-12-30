@@ -137,6 +137,13 @@ export function StoreDetailActions({
     reloadTransitions();
   };
 
+  /** 새 탭에서 보정하고 돌아왔을 때 — 조건을 다시 받는다. 처리 중이면 그 결과를 따르고, 옛 막힘 문구(409)는 내린다 */
+  const handleReturn = () => {
+    if (busy) return;
+    setFailure(null);
+    reloadTransitions();
+  };
+
   const allowed =
     target === "OPERATING" ? !transitions.missingForOperation.length : target === "CLOSED" ? transitions.canClose : false;
 
@@ -301,7 +308,7 @@ export function StoreDetailActions({
             {target === "CLOSED" && (
               // 폐점 조건은 퇴근하지 않은 출근 0건 하나다 — 근로계약은 막지 않는다(api 2026-11-04). 부가서비스 구독 · 정산 대기 금액은
               // 1차 범위 밖이라 뺐다 — 그 기능을 만들 때 다시 더한다. 폐점일 안내 문구도 같이 뺐다(2026-10-19 점검 — 실사용자 확인).
-              <ClosingCondition counts={transitions.closing?.total} storeId={store.storeId} />
+              <ClosingCondition counts={transitions.closing?.total} storeId={store.storeId} onReturn={handleReturn} />
             )}
             {failure && <p role="alert" className="text-erp-off">{failure}</p>}
           </div>

@@ -30,6 +30,15 @@ export function closingBlockOf(counts: Pick<StoreClosingCounts, "openCheckIns">)
   return { count: total };
 }
 
+/**
+ * 퇴근 기록이 없는 출근 가운데 이 역할이 출퇴근 현황에서 볼 수 있는 수(visible)와 가려지는 수(hidden).
+ * api 의 hiddenCount 는 누가 묻든 BP 마스터 기준이지만, 실제로 줄이 가려지는 것은 본사 역할(BM · BA)뿐이다 — 가맹 · 플랫폼 계정은 모두 볼 수 있다
+ */
+export function openCheckInsFor(counts: Pick<StoreClosingCounts, "openCheckIns">, roleTypeCode: string): { visible: number; hidden: number } {
+  const { count, hiddenCount } = counts.openCheckIns;
+  return roleTypeCode === "BM" || roleTypeCode === "BA" ? { visible: count, hidden: hiddenCount } : { visible: count + hiddenCount, hidden: 0 };
+}
+
 /** 확인 팝업의 한 줄 — 수가 0 인 줄은 뺀다 */
 export type ClosingLine = { key: string; text: string; note?: string };
 

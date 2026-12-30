@@ -58,6 +58,8 @@ test("fixRowsOf openOnly — 근무 중인 정상 줄까지 퇴근 없는 출근
   const ids = (openOnly: boolean) => fixRowsOf(rows, { ...def, openOnly }).map((r) => r.staffMemberId);
   assert.deepEqual(ids(true), [1, 2]);
   assert.deepEqual(ids(false), [2, 3]);
+  // 직원 한 명의 기간 기록 전체(fixAll)가 앞선다
+  assert.deepEqual(fixRowsOf(rows, { ...def, fixAll: true, openOnly: true }).map((r) => r.staffMemberId), [1, 2, 3, 4]);
 });
 
 test("기본값 — 체크 묶음 전부 · 재직 · 오늘 · 이번 주 · 한 달", () => {

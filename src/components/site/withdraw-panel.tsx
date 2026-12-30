@@ -153,6 +153,11 @@ export function WithdrawPanel({ id, open, onClose, trigger }: { id: string; open
     void loadEligibility(saveNumber.current);
   }, [open]);
 
+  // 새 탭에서 보정하고 돌아왔을 때 — 입력한 내용은 그대로 두고 조건만 다시 받는다
+  const handleReturn = () => {
+    if (!saving) void loadEligibility(saveNumber.current, true);
+  };
+
   // useCodes 는 그룹이 없으면 개발 중에만 경고한다 — 탈퇴를 막는 일이라 운영에서도 남긴다
   useEffect(() => {
     if (open && reasons.length === 0) console.error("탈퇴 사유 공통코드(WITHDRAW_REASON)가 비어 있습니다");
@@ -362,7 +367,7 @@ export function WithdrawPanel({ id, open, onClose, trigger }: { id: string; open
                     </Select>
                   </Field>
                   <div className="text-[14px] leading-[1.6] text-erp-ink">
-                    <ClosingCondition counts={blockedStore} storeId={blockedStore.storeId} />
+                    <ClosingCondition counts={blockedStore} storeId={blockedStore.storeId} onReturn={handleReturn} />
                   </div>
                 </div>
               )}
