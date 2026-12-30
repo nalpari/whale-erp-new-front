@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>점포 상품 관리 · 복사 결과 · Whale ERP 데모</title>
-<link rel="stylesheet" href="../assets/erp.css?v=42f4a827">
-<script src="../assets/erp.js?v=42f4a827" defer></script>
+<link rel="stylesheet" href="../assets/erp.css?v=a5c11a01">
+<script src="../assets/erp.js?v=a5c11a01" defer></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=REM:wght@800&display=swap">
 </head>
 <body>
@@ -171,6 +171,9 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .spd-base__head { display: flex; flex-direction: column; gap: 2px; padding-top: 4px; }
 .spd-base__head h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .spd-base__head p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--e-label); white-space: nowrap; }
+/* 위 기본 칸과 달력의 기본 줄이 같은 설정임을 같은 왼쪽 선 · 바탕으로 보인다. 한쪽에 올리면 둘 다 강조한다 */
+.spd-base { border-left: 3px solid var(--e-brand); background: var(--e-subtle); }
+.spd-work:has(.spd-base:hover, .spd-base:focus-within, [data-c-base]:hover, .ga__seg__view:hover) :is(.spd-base, [data-c-base]) { border-color: var(--e-brand); box-shadow: 0 0 0 1px var(--e-brand); }
 .spd-base.is-hl { animation: spd-hl 1.2s var(--e-ease); }
 @keyframes spd-hl { 0%, 40% { border-color: var(--e-brand); box-shadow: inset 0 0 0 1px var(--e-brand); } 100% { border-color: var(--e-strong); box-shadow: inset 0 0 0 0 transparent; } }
 
@@ -186,6 +189,8 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .ga__wrap { display: grid; grid-template-columns: 92px minmax(0, 1fr); }
 .ga__labels { border-right: 1px solid var(--e-line); background: #fff; }
 .ga__labels > div { display: flex; flex-direction: column; justify-content: center; padding: 0 10px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--e-line); }
+.ga__labels > :is(.ga__labels__base, .ga__labels__per) { padding-left: 7px; border-left: 3px solid var(--e-brand); }
+.ga__labels > .ga__labels__per { border-left-color: var(--e-strong); }
 .ga__labels > div small { font-size: 11px; font-weight: 400; color: var(--e-label); line-height: 1.4; }
 .ga__labels > div:first-child { background: var(--e-thead); font-weight: 400; color: #858b94; font-size: 12px; }
 /* 전체 흐름 띠(미니맵) - 1년을 한 줄에. 막대 색은 아래 카드와 같은 상태 바탕 · 테두리(진행 중 연한 파랑 · 예정 연한 노랑 · 종료 회색 · 겹침 빨강, 2026-12-15 사용자 지정), 회청 상자는 아래 달력이 보이는 구간 */
@@ -221,13 +226,17 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .ga__grid { position: absolute; top: 52px; bottom: 0; width: 1px; background: var(--e-line); pointer-events: none; }
 .ga__grid--m { background: var(--e-strong); }
 .ga__lane { position: relative; border-bottom: 1px solid var(--e-line); }
-.ga__lane--base { height: 130px; }
-.ga__seg { position: absolute; z-index: 1; top: 10px; height: 110px; border-radius: 2px; display: flex; align-items: center; padding: 0 10px; font-size: 12.5px; overflow: clip; white-space: nowrap; }
+.ga__lane--base { height: 168px; }
+.ga__seg { position: absolute; z-index: 1; top: 10px; height: 148px; border-radius: 2px; display: flex; align-items: center; padding: 0 10px; font-size: 12.5px; overflow: clip; white-space: nowrap; }
 /* 기본 막대 안 - 위 리스트 이름, 아래 가격 · 프로모션 칸(기간 막대와 같은 모양) */
 .ga__seg__in { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ga__seg__in .gb__name { font-size: 15px; }
 .ga__seg--on { background: var(--e-subtle); border: 1px solid #dfe3ea; transition: border-color 0.15s var(--e-ease); color: var(--e-ink); font-weight: 500; cursor: pointer; }
 .ga__seg--on:hover { border-color: var(--e-brand); }
+/* 아래쪽 [상품 보기] 자리만큼 이름 · 가격을 올린다 */
+.ga__seg--on, .ga__seg--past { padding-bottom: 38px; }
+.ga__seg__view { position: absolute; z-index: 1; top: 10px; height: 148px; padding: 104px 11px 0; pointer-events: none; }
+.ga__seg__view > span { position: sticky; left: 14px; display: inline-block; pointer-events: auto; }
 .ga__seg--off { background: repeating-linear-gradient(135deg, #fff 0 5px, var(--e-thead) 5px 10px); border: 1px dashed #d9dee6; color: #b5bcc6; }
 .ga__seg > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; position: sticky; left: 14px; }
 /* 프로모션 날 띠 - 막대 바닥에서 4px 띄운 둥근 파란 막대(프로모션 칸과 같은 파랑) */
@@ -302,7 +311,7 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .gb.is-bad { border-color: var(--e-off); background: var(--e-off-bg); }
 /* 고른 막대는 연회청 바탕 · 흰 글자로 표시한다 - 바깥 테두리는 조절 선과 겹쳐 보였고, 옅은 회청 바탕은 진행 중(연한 파랑)과 갈리지 않았다(2026-12-23 사용자 지정). 상태는 꼬리표 글자로 보이고, 겹친 막대는 빨간 바탕을 유지한다 */
 .gb.is-sel:not(.is-bad) { background: var(--e-soft); border-color: var(--e-brand); }
-.gb.is-sel:not(.is-bad) .gb__name, .gb.is-sel:not(.is-bad) .gb__date { color: #fff; }
+.gb.is-sel:not(.is-bad) :is(.gb__name, .gb__date, .gb__none) { color: #fff; }
 .gb.is-moving { cursor: grabbing; z-index: 4; box-shadow: 0 6px 16px rgba(40, 47, 55, 0.16); transition: none; }
 /* 막대 머리 줄 - 왼쪽 리스트 이름, 오른쪽 위 상태(예정 · 진행 중 · 종료) */
 .gb__top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; position: relative; z-index: 1; }
@@ -333,7 +342,7 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .ga__info__row--ed > .spd-badge { margin-top: 7px; }
 .ga__info__row--ed .spd-ed { flex: 1 1 0; }
 .ga__info__row + .ga__info__row { padding-top: 10px; border-top: 1px solid var(--e-line); }
-.ga__info { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--e-panel); background: var(--e-thead); font-size: 13.5px; min-height: 52px; }
+.ga__info { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 14px 10px 11px; border-top: 1px solid var(--e-panel); border-left: 3px solid var(--e-strong); background: var(--e-thead); font-size: 13.5px; min-height: 52px; }
 .ga__info b { font-weight: 600; }
 .ga__info .lbl { color: var(--e-label); font-size: 12.5px; }
 .ga__info__sep { width: 1px; height: 14px; background: #d9d9d9; }
@@ -341,10 +350,12 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .ga__info__end { margin-left: auto; }
 .spd-btn-sm { height: 26px; padding: 0 10px; border: 1px solid var(--e-brand); border-radius: 2px; background: #fff; font: inherit; font-size: 13px; font-weight: 500; color: var(--e-ink); cursor: pointer; }
 .spd-btn-sm:hover { background: var(--e-subtle); }
+.spd-btn-sm--fill { background: var(--e-brand); color: #fff; }
+.spd-btn-sm--fill:hover { background: #fff; color: var(--e-ink); }
 /* [상품 보기] - 막대 아래쪽(프로모션 날 띠 위) 버튼과 팝업 요약 띠 */
 .gb__view { position: absolute; z-index: 1; height: 184px; padding-top: 140px; pointer-events: none; }
 .gb__view > * { pointer-events: auto; }
-body.is-drag .gb__view > * { pointer-events: none; }
+body.is-drag .gb__view > *, body.is-drag .ga__seg__view > * { pointer-events: none; }
 .gb.is-moving + .gb__view { display: none; }
 .spd-btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
 .spv__sum { display: flex; border: 1px solid #c9d1de; border-radius: 8px; padding: 12px 8px; }
@@ -845,7 +856,8 @@ function spCal(o) {
       if (s.next) return '<div class="ga__seg ga__seg--on" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="예정된 기본 ' + esc(s.next.list) + " " + md(s.next.from) + '부터 - 오늘 기본을 바꿔 저장하면 취소됩니다"><span>' + (w > 60 ? '<span class="ga__seg__in"><span class="gb__name">' + esc(s.next.list) + '</span><span class="ga__seg__sub">' + md(s.next.from) + "부터 · 예정된 기본</span></span>" : "") + "</span></div>";
       if (s.past) return '<div class="ga__seg ga__seg--past" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="지난 기본 ' + esc(s.past.list) + " " + md(s.from) + " ~ " + md(s.to) + ' - 기본을 바꾸기 전 값이라 변경할 수 없습니다"><span>' + (w > 60 ? '<span class="ga__seg__in"><span class="gb__name">' + esc(s.past.list) + '</span><span class="ga__seg__sub">지난 기본 · ' + esc(s.past.normal || STDP) + (s.past.promo ? " · " + esc(s.past.promo) : "") + "</span></span>" : "") + "</span></div>";
       return s.on
-        ? '<div class="ga__seg ga__seg--on' + (b && b.list ? "" : " ga__seg--none") + '" data-c-base style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="기본 ' + md(s.from) + " ~ " + md(s.to) + ' - 누르면 위 기본 칸으로"><span>' + (w > 60 ? baseLbl : "") + "</span>" + (b ? promoBand(b, s.from, s.to, X(s.from)) : "") + "</div>"
+        ? '<div class="ga__seg ga__seg--on' + (b && b.list ? "" : " ga__seg--none") + '" data-c-base style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="기본 ' + md(s.from) + " ~ " + md(s.to) + ' - 누르면 위 기본 칸으로"><span>' + (w > 60 ? baseLbl : "") + "</span>" + (b ? promoBand(b, s.from, s.to, X(s.from)) : "") + "</div>" +
+          (b && b.list && w >= 96 ? '<div class="ga__seg__view" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px"><span>' + viewBtn("base") + "</span></div>" : "")
         : '<div class="ga__seg ga__seg--off" style="left:' + X(s.from) + "px;width:" + (w - 2) + 'px" title="이 기간엔 기간 상품 리스트로 판매"><span>' + (w > 110 ? "기간 리스트로 판매" : "") + "</span></div>";
     }).join("");
     /* 기간 줄 */
@@ -869,7 +881,7 @@ function spCal(o) {
       '<div class="ga__tools"><button type="button" class="ga__nav" data-c-nav="-1" aria-label="앞으로">‹</button><button type="button" class="ga__nav" data-c-nav="1" aria-label="뒤로">›</button><button type="button" class="ga__today" data-c-today>오늘</button><span class="ga__range" data-c-range></span>' +
       '<span class="ga__legend"><span><i class="ga__lg ga__lg--base"></i>기본</span><span><i class="ga__lg ga__lg--now"></i>진행 중</span><span><i class="ga__lg ga__lg--soon"></i>예정</span><span><i class="ga__lg ga__lg--end"></i>종료</span><span><i class="ga__lg ga__lg--promo"></i>프로모션 날</span><span><i class="ga__lg ga__lg--bad"></i>겹침</span></span></div>' +
       miniHtml(xs, bad) +
-      '<div class="ga__wrap"><div class="ga__labels"><div style="height:53px">날짜</div><div style="height:131px">기본' + (ro ? "" : "<small>놓으면 기본이 바뀜</small>") + '</div><div style="height:' + (laneH + 1) + 'px">기간' + (ro ? "" : "<small>날짜 위에 놓기</small>") + "</div></div>" +
+      '<div class="ga__wrap"><div class="ga__labels"><div style="height:53px">날짜</div><div class="ga__labels__base" style="height:169px">기본</div><div class="ga__labels__per" style="height:' + (laneH + 1) + 'px">기간' + (ro ? "" : "<small>날짜 위에 놓기</small>") + "</div></div>" +
       '<div class="ga__scroll" data-c-scroll><div class="ga__canvas" style="width:' + W + 'px">' +
       '<div class="ga__head">' + head + "</div>" + grid +
       '<div class="ga__lane ga__lane--base"' + (ro ? "" : ' data-c-drop="any" data-c-pid="base"') + ">" + baseHtml + "</div>" +
@@ -1233,7 +1245,7 @@ function spCal(o) {
   }
   function viewBtn(pid) {
     var isBase = pid === "base", row = isBase ? base() : draft().periods[+pid], off = !savedRow(row, isBase);
-    return '<button type="button" class="spd-btn-sm" data-c-view="' + pid + '"' + (off ? ' disabled title="저장하지 않은 일정입니다. 저장한 뒤 확인해 주세요."' : "") + ' aria-label="' + (isBase ? "기본 " : "") + esc(row.list) + ' 상품 보기">상품 보기</button>';
+    return '<button type="button" class="spd-btn-sm spd-btn-sm--fill" data-c-view="' + pid + '"' + (off ? ' disabled title="저장하지 않은 일정입니다. 저장한 뒤 확인해 주세요."' : "") + ' aria-label="' + (isBase ? "기본 " : "") + esc(row.list) + ' 상품 보기">상품 보기</button>';
   }
   /* 상품은 한 번에 모두 받고 화면에서 쪽을 나눈다 - 한 쪽 20 · 50, 검색어나 건수를 바꾸면 첫 쪽부터(2026-12-29 사용자 요청) */
   function viewPage(d, page) {
