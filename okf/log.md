@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+* **Update**: [whale-erp-front](/whale-erp-front.md) — [표준 카테고리 복사]도 [리스트 복사]처럼 보이는 트리로 팝업을 열고 저장하는 동안 막는다(편집 화면 `onLive`). 서버 트리로 열면 방금 추가한 분류가 체크 트리에서 누락됐다(PR #411 리뷰).
 * **Update**: [기초정보관리](/master.md) — 분류가 없는 표준 카테고리 · 카테고리 리스트는 복사 버튼을 감추고, 복사는 늘 체크한 `categoryIds` 를 보낸다(빈 원본 복사 직전 다시 확인 대신 - 확인과 복사 사이에 생긴 분류가 모두 복사될 수 있었다, PR #411 리뷰). 앱 · 목업 · 데모를 같이 맞췄다.
 * **Update**: [직원 정보 관리 화면 (구현)](/screens/staff-members.md) — 출처 `api-types.generated.ts` 를 api main openapi 로 다시 만들었다(카테고리 복사 api #417 · 설명 문구 · 픽업 응답 필드). 직원 화면이 쓰는 타입은 변경되지 않아 본문은 그대로다.
 * **Update**: [기초정보관리](/master.md) — 카테고리 복사 팝업에 「복사할 카테고리」 체크 트리를 넣고(처음엔 모두 체크, 1단계는 2단계와 함께, 일부면 「일부 선택」) 표준 카테고리 탭에 [표준 카테고리 복사]를 더했다(`POST /categories/lists/standard/copies`, `categoryIds`). api petra 워크트리 openapi 로 `api-types.generated.ts` 를 다시 만들었다(api 커밋 전). 앱 · 목업 · 데모를 같이 맞췄다(2026-12-30 api 요청).
