@@ -88,7 +88,7 @@
 
 /* 기본 설정 줄 - 달력 위에 늘 보인다. 기간 상품 리스트가 없는 날에 판매하는 조합 */
 .spd-base { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 18px; align-items: start; padding: 12px 14px; border: 1px solid var(--e-strong); border-radius: 4px; background: #fff; transition: border-color 0.15s var(--e-ease), box-shadow 0.15s var(--e-ease); }
-/* 위 기본 칸과 달력의 기본 줄이 같은 설정임을 같은 왼쪽 선 · 바탕으로 보인다. 한쪽에 올리면 둘 다 강조한다 */
+/* 위 기본 칸과 달력의 기본 줄이 같은 설정임을 왼쪽 선(기본 줄 이름 칸) · 바탕(기본 막대)으로 보인다. 한쪽에 올리면 둘 다 강조한다 */
 .spd-base { border-left: 3px solid var(--e-brand); background: var(--e-subtle); }
 .spd-work:has(.spd-base:hover, .spd-base:focus-within, .ga__seg--current:hover, .ga__seg__products:hover) :is(.spd-base, .ga__seg--current) { border-color: var(--e-brand); box-shadow: 0 0 0 1px var(--e-brand); }
 .spd-base__head { display: flex; flex-direction: column; gap: 2px; padding-top: 4px; }

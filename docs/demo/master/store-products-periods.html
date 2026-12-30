@@ -195,7 +195,7 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .spd-base__head { display: flex; flex-direction: column; gap: 2px; padding-top: 4px; }
 .spd-base__head h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .spd-base__head p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--e-label); white-space: nowrap; }
-/* 위 기본 칸과 달력의 기본 줄이 같은 설정임을 같은 왼쪽 선 · 바탕으로 보인다. 한쪽에 올리면 둘 다 강조한다 */
+/* 위 기본 칸과 달력의 기본 줄이 같은 설정임을 왼쪽 선(기본 줄 이름 칸) · 바탕(기본 막대)으로 보인다. 한쪽에 올리면 둘 다 강조한다 */
 .spd-base { border-left: 3px solid var(--e-brand); background: var(--e-subtle); }
 .spd-work:has(.spd-base:hover, .spd-base:focus-within, [data-c-base]:hover, .ga__seg__view:hover) :is(.spd-base, [data-c-base]) { border-color: var(--e-brand); box-shadow: 0 0 0 1px var(--e-brand); }
 .spd-base.is-hl { animation: spd-hl 1.2s var(--e-ease); }
