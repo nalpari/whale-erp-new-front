@@ -276,6 +276,11 @@ export const historyLines = (items) =>
 const DASHED_PILL =
   "inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-[2px] rounded-full border border-dashed border-erp-brand px-[10px] text-[13px] font-medium whitespace-nowrap text-erp-brand transition-colors duration-150 hover:bg-erp-thead-bg active:border-solid active:bg-erp-brand active:text-white";
 const PILL_CHEVRON = '<svg aria-hidden="true" viewBox="0 0 12 12" class="size-[12px]"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// 새 탭으로 여는 이동(앱 RoundLink newTab) — 꺾쇠 대신 네모 밖으로 나가는 화살표
+export const newTabLink = (text, href) => `<a href="${href}" target="_blank" rel="noopener" class="${DASHED_PILL}">${text}<span class="sr-only">(새 탭에서 열림)</span><svg aria-hidden="true" viewBox="0 0 12 12" class="ml-[2px] size-[12px]"><path d="M5 2.5H2.5v7h7V7M7 1.5h3.5V5M10.5 1.5 5.5 6.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`;
+/** 폐점 조건 상자(앱 ClosingCondition) — 막혔으면 줄 오른쪽 끝에 그 점포의 출퇴근 기록을 새 탭으로 여는 버튼 */
+export const closingCondition = (count, href) =>
+  `<div class="rounded-[2px] border border-erp-panel-line bg-erp-thead-bg p-[16px] text-[14px]"><p class="font-semibold">폐점 조건</p><div class="mt-[6px] flex items-center justify-between gap-[12px]"><ul class="list-disc pl-[18px]"><li${count ? ' class="text-erp-off"' : ""}>퇴근 기록이 없는 출근 <b class="font-semibold">${count}건</b></li></ul>${count ? newTabLink("출퇴근 기록 보기", href) : ""}</div></div>`;
 export const roundButton = (text, dialogId) => `<button type="button" data-dialog="${dialogId}" class="${DASHED_PILL}">${text}</button>`;
 export const roundLink = (text, href) => `<a href="${href}" class="${DASHED_PILL}">${text}${PILL_CHEVRON}</a>`;
 // 누르면 확인창이 뜨는 점선 알약(ask 와 같다 — body 는 설명, ok 는 확인 버튼 글자)

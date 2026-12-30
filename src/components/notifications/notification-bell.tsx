@@ -57,7 +57,7 @@ export function NotificationBell({ data }: { data: { unreadCount: number; recent
         className={ring}
       >
         <BellGlyph />
-        {/* 서비스 바로가기와 같은 툴팁(2026-10-29 사용자 지정). 팝오버가 열려 있으면 그리지 않는다 — 옆 마이페이지 툴팁도 AccountControls 가 감춘다. */}
+        {/* 서비스 바로가기와 같은 툴팁(2026-10-29 사용자 지정). 팝오버가 열려 있으면 그리지 않는다. */}
         {!open && <HeaderTip label="내 알림" />}
         {badge && (
           // 숫자를 동그라미 한가운데에 — 전엔 테두리(2px × 2) · 좌우 여백(4px × 2)이 18px 안에서 숫자 칸을 6px 로 줄여 숫자가 오른쪽으로 비어져 나갔고,

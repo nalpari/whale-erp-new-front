@@ -321,7 +321,8 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
             }
             pickup={
               <div className="flex flex-col gap-[24px]">
-                <PickupInfoBanner subscription={{ canManage: !bpInactive }} />
+                {/* 구독 종료일은 점포 api 에 아직 없다 — 생기면 여기에 응답 값을 넣는다 */}
+                <PickupInfoBanner subscription={{ canManage: !bpInactive, endDate: null }} />
                 <StorePickupInfoTable
                   operation={operation}
                   amenityLabels={amenityLabels}

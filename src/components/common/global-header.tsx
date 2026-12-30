@@ -101,10 +101,11 @@ function Logo({ href = "/", onClick, suffix }: { href?: string; onClick?: (e: Mo
 // 아이콘 아래 뜨는 알약 모양 툴팁 — 버튼에 마우스를 올린 모양처럼 흰 바탕 · 회청 테두리 · 먹색 글자 500(2026-10-29 사용자 지정, 전엔 Figma Info on 의 연회색 테두리 · 회청 글자).
 // 이름은 부모가 aria-label 로 갖는다 — 툴팁은 보이기만 한다(aria-hidden). 모서리는 6px, 꼬리는 없다 — 알약형 · 꼬리는 짙은 메뉴 줄 위에서 거칠게 보였다(2026-10-29 사용자 지적). 부모에 group · relative 를 둔다(서비스 바로가기 · 알림 종 · 마이페이지).
 // 위치는 부모 가운데에서 26px 아래 — 부모 높이(아이콘 32 · 종 · 사람 42)가 달라도 헤더 줄 안에서 같은 높이에 뜬다(2026-10-29 사용자 지적).
+// 알림 종 팝업(z-50) · 마이페이지 메뉴(Popup z-20)가 열려 있어도 그 위에 뜨게 z-60 이다(2026-12-30 사용자 지정).
 // 떠오를 때 4px 아래에서 올라오고, 동작 줄이기 설정이면 올라오지 않고 나타나기만 한다.
 export function HeaderTip({ label }: { label: string }) {
   return (
-    <span data-header-tip aria-hidden className="pointer-events-none absolute top-[calc(50%+26px)] left-1/2 z-20 -translate-x-1/2 translate-y-[4px] rounded-[6px] border border-erp-brand bg-white px-[12px] py-[10px] text-[14px] leading-[2] font-medium whitespace-nowrap text-erp-ink opacity-0 transition-[opacity,translate] duration-150 ease-out [text-box:trim-both_cap_alphabetic] group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:translate-y-0">
+    <span aria-hidden className="pointer-events-none absolute top-[calc(50%+26px)] left-1/2 z-60 -translate-x-1/2 translate-y-[4px] rounded-[6px] border border-erp-brand bg-white px-[12px] py-[10px] text-[14px] leading-[2] font-medium whitespace-nowrap text-erp-ink opacity-0 transition-[opacity,translate] duration-150 ease-out [text-box:trim-both_cap_alphabetic] group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:translate-y-0">
       {label}
     </span>
   );
@@ -190,11 +191,11 @@ export function AlarmLink({ href }: { href: string }) {
 // 계정의 것이라, 플랫폼 계정이 BP 화면으로 넘어가도 종이 앞쪽 BP 컨트롤(범위 선택기 · 시작 가이드 · 서비스 바로가기)과 한 무리로 보이지 않게
 // 선으로 가른다(2026-11-13 사용자 지정 — 한 알약에 담아 보니 종 · 이름이 붙어 보여, 모양은 원래대로 두고 구분선만 넣었다). 사이 간격은 헤더의 12px.
 // 알림 팝업 · 마이페이지 메뉴는 이 묶음의 오른쪽 끝에 맞춰 뜬다 — 알림 종은 바깥에 relative 를 두지 않아 팝업이 이 묶음의 relative 를 기준으로 선다.
-// 어느 하나가 열려 있으면 두 툴팁 모두 감춘다 — 종 팝업이 열린 채 이름 위를 지나면 「마이페이지」 툴팁이 팝업 뒤에 깔려 비어져 보였다(2026-11-13 사용자 지적).
+// 어느 하나가 열려 있어도 다른 쪽 툴팁은 팝업 위에 뜬다(HeaderTip z-60, 2026-12-30 사용자 지정 — 전엔 팝업 뒤에 깔려 비어져 보여 둘 다 감췄다). 연 쪽은 제 툴팁을 그리지 않는다.
 // alarm 이 없으면(로그인 토큰을 읽지 못함) 이름만 둔다.
 export function AccountControls({ alarm, user }: { alarm?: ReactNode; user: ReactNode }) {
   return (
-    <div className="relative flex shrink-0 items-center gap-[12px] [&:has([aria-expanded=true])_[data-header-tip]]:hidden">
+    <div className="relative flex shrink-0 items-center gap-[12px]">
       <span aria-hidden className="h-[24px] w-px bg-erp-bar-line" />
       {alarm}
       {user}
