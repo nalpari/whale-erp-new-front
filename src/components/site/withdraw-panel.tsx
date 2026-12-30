@@ -143,9 +143,10 @@ export function WithdrawPanel({ id, open, onClose, trigger }: { id: string; open
       console.error("탈퇴 조건 조회 요청 실패", error);
       result = { ok: false, message: "탈퇴 조건을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." };
     }
-    if (mine !== saveNumber.current) return;
+    if (mine !== saveNumber.current) return null;
     if (result.ok) setEligibility(result.data);
     else if (!keepCurrent) setLoadError(result.message);
+    return result;
   };
   useEffect(() => {
     if (!open) return;
@@ -153,11 +154,11 @@ export function WithdrawPanel({ id, open, onClose, trigger }: { id: string; open
     void loadEligibility(saveNumber.current);
   }, [open]);
 
-  // 새 탭에서 보정하고 돌아왔을 때 — 입력한 내용은 그대로 두고 조건만 다시 받는다. 옛 막힘 문구(409)는 내린다
-  const handleReturn = () => {
+  // 새 탭에서 보정하고 돌아왔을 때 — 입력한 내용은 그대로 두고 조건만 다시 받는다. 받으면 옛 막힘 문구(409)를 내리고, 못 받으면 그 사실을 알린다
+  const handleReturn = async () => {
     if (saving) return;
-    setFailure(null);
-    void loadEligibility(saveNumber.current, true);
+    const result = await loadEligibility(saveNumber.current, true);
+    if (result) setFailure(result.ok ? null : result.message);
   };
 
   // useCodes 는 그룹이 없으면 개발 중에만 경고한다 — 탈퇴를 막는 일이라 운영에서도 남긴다
