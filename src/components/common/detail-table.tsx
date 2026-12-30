@@ -56,7 +56,8 @@ export function DetailTable({
       {/* aside 가 있으면 칸과 줄을 나란히 — 칸이 왼쪽 선을 맡고 줄의 라벨은 왼쪽 선을 두지 않는다 */}
       <div className={aside ? "flex" : "contents"}>
         {aside && <div className="shrink-0 rounded-bl-[2px] border-b border-l border-erp-thead-line bg-white">{aside}</div>}
-      <dl className={`flex min-w-0 w-full flex-col ${title === undefined && !attached ? "rounded-t-[2px] border-t border-erp-thead-line" : ""}`}>
+      {/* 제목 줄만 쓰는 곳(rows 빈 배열)은 빈 목록을 그리지 않는다 — 화면 읽기 프로그램이 빈 목록으로 읽는다 */}
+      {rows.length > 0 && <dl className={`flex min-w-0 w-full flex-col ${title === undefined && !attached ? "rounded-t-[2px] border-t border-erp-thead-line" : ""}`}>
         {rows.map(({ label, required, help, helpSticky, value, multiline, labelTop }, i) => {
           const last = i === rows.length - 1;
           const height = multiline ? "min-h-[46px]" : "h-[46px]";
@@ -90,7 +91,7 @@ export function DetailTable({
             </div>
           );
         })}
-      </dl>
+      </dl>}
       </div>
     </div>
   );

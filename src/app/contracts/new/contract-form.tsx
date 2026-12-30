@@ -3,7 +3,7 @@
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { INSURANCE_TIP, NIGHT_TIP, OVERTIME_TIP, SumLabel, TipBody } from "../contract-tips";
-import { Blocked, Button, Checkbox, ConfirmDialog, DataTable, DateField, FieldMessage, FormGroup, FormRow, GuideIcon, GuideNote, HelpTip, Select, Textarea, TextField, useAction, useToast } from "@/components/common";
+import { Blocked, Button, Checkbox, ConfirmDialog, DataTable, DateField, DayToggle, FieldMessage, FormGroup, FormRow, GuideIcon, GuideNote, HelpTip, Select, Textarea, TextField, useAction, useToast } from "@/components/common";
 import { FieldErrors, useInvalid } from "../field-errors";
 import { useCurrentBp } from "@/components/site/session-gate";
 import { fetchSameOrigin } from "@/lib/bff";
@@ -1238,25 +1238,8 @@ ${paperTypes.join(", ")} 파일을 1개 첨부할 수 있습니다. (10MB 이하
           <div className="grid grid-cols-4 gap-[18px]">
             <Group label="근무요일" errors={errs.days}>
               <span className="flex gap-[6px]">
-                {/* 요일 단추는 34px 정사각형 카드 — 성별 · 고용 형태와 같은 테두리 모양(고르면 회청 테두리 · 옅은 바탕)에 오른쪽 위 작은 체크를 붙여
-                    여러 개를 고르는 칸임을 보인다(2026-11-19 사용자 지정 B안). 체크는 칸 밖으로 5px 나오지만 줄 높이는 그대로 둔다 — 옆 근무시간 칸과 같은 높이에 서게 */}
                 {WEEKDAYS.map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={form.days.includes(d)}
-                    onClick={() => toggleDay(d)}
-                    className="relative grid size-[34px] shrink-0 place-items-center rounded-[4px] border border-erp-panel-line bg-white text-[14px] text-erp-ink transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-erp-brand aria-pressed:border-erp-brand aria-pressed:bg-erp-thead-bg aria-pressed:font-medium"
-                  >
-                    {dayLabel(d)}
-                    {form.days.includes(d) && (
-                      <span aria-hidden className="absolute -top-[5px] -right-[5px] grid size-[12px] place-items-center rounded-full bg-erp-brand">
-                        <svg width="8" height="8" viewBox="0 0 8 8">
-                          <path d="M1.5 4.2 3.3 6 6.5 2.3" fill="none" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </span>
-                    )}
-                  </button>
+                  <DayToggle key={d} label={dayLabel(d)} selected={form.days.includes(d)} onToggle={() => toggleDay(d)} />
                 ))}
               </span>
             </Group>

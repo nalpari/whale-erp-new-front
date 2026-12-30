@@ -1,10 +1,11 @@
-// 점포 운영정보(픽업오더 앱이 읽는 값)의 보기 조각 — 편의시설 아이콘 · 상세 「점포 운영정보」 표. 서버 · 클라이언트 화면이 같이 쓴다(훅 없음).
-// 정책은 okf stores.md 「점포 운영정보」 · 데모 docs/demo/src/store-parts.mjs(operationTable).
+// 「픽업오더 매장정보」(픽업오더 앱이 읽는 값)의 보기 조각 — 편의시설 아이콘 · 안내 · 상세 표. 서버 · 클라이언트 화면이 같이 쓴다(훅 없음).
+// 정책은 okf stores.md 「픽업오더 매장정보」 · 데모 docs/demo/src/store-parts.mjs(pickupDetail).
 import type { ReactNode } from "react";
-import { DetailTable, DetailValues } from "@/components/common";
+import { DetailValues } from "@/components/common";
 import { labelOf, type EnumValue } from "@/lib/enums";
-import { BREAK_GROUP_LABEL, DAYS, DAY_LABEL, holidayText, hoursText, rangeText, type OperationForm } from "@/lib/store-operation";
+import { BREAK_GROUP_LABEL, DAYS, DAY_LABEL, hasOperationTime, holidayText, hoursText, isSnsUrl, PICKUP_INFO_TITLE, rangeText, type OperationForm } from "@/lib/store-operation";
 import type { StoreAmenity } from "@/lib/store-types";
+import { SplitTable } from "./split-table";
 
 // 편의시설 아이콘 — 한글은 GET /enums/StoreAmenity 에서 받고, 아이콘은 화면이 값마다 갖는다(공통코드가 아닌 까닭, okf stores.md).
 // 데모 견본 그림을 옮겼다. 값마다 적게 해 두어(satisfies Record) enum 에 값이 더해지면 컴파일이 깨진다
@@ -50,45 +51,26 @@ export function AmenityIcon({ value }: { value: string }) {
 const muted = (text: string) => <span className="text-erp-muted">{text}</span>;
 
 /**
- * 상세 「점포 운영정보」 표 — 정기 휴무 · 영업시간(일곱 요일) · 브레이크 타임(평일 · 주말 한 줄) · 편의시설. 서브 이미지는 대표 이미지 칸의 슬라이드로 본다.
- * 정기 휴무가 없으면 「연중무휴」, 영업시간 · 편의시설이 없으면 「-」, 브레이크가 없으면 「없음」(데모와 같다)
+ * 상세 「픽업오더 매장정보」 표 — 한 상자 두 단. 왼쪽 공지 · 소개 · 추가 이미지 · 편의시설 및 서비스 · SNS 링크, 오른쪽 정기휴무 · 영업시간(일곱 요일) · 브레이크 타임(평일 · 주말 한 줄)(2026-12-30 사용자 지정).
+ * 정기휴무 · 영업시간 · 브레이크를 하나도 입력하지 않았으면 「연중무휴」 · 일곱 줄 대신 「-」 하나씩이다(데모와 같다)
  */
-export function StoreOperationTable({ operation, amenityLabels }: { operation: OperationForm; amenityLabels: EnumValue[] }) {
+export function StorePickupInfoTable({ operation, amenityLabels, notice, subImages }: { operation: OperationForm; amenityLabels: EnumValue[]; notice: ReactNode; subImages: ReactNode }) {
+  const hasTime = hasOperationTime(operation);
   const breakValue = (text: string | null): ReactNode => text ?? <span className="text-erp-label">없음</span>;
   return (
-    <DetailTable
-      title="점포 운영정보"
-      rows={[
-        { label: "정기 휴무", value: holidayText(operation.holidays) },
+    <SplitTable
+      title={PICKUP_INFO_TITLE}
+      left={[
+        { label: "점포 공지", multiline: true, value: notice },
+        // 줄바꿈 그대로
         {
-          label: "영업시간",
+          label: "점포 소개",
           multiline: true,
-          value: (
-            <span className="flex flex-col gap-[4px] py-[4px]">
-              {DAYS.map((day) => (
-                <span key={day} className="flex items-center gap-[12px]">
-                  <b className="w-[20px] font-medium">{DAY_LABEL[day]}</b>
-                  {hoursText(operation.hours[day]) ?? muted("-")}
-                </span>
-              ))}
-            </span>
-          ),
+          value: operation.introduction ? <span className="min-w-0 py-[4px] break-words whitespace-pre-wrap">{operation.introduction}</span> : muted("-"),
         },
+        { label: "추가 이미지", multiline: true, value: subImages ?? muted("-") },
         {
-          label: "브레이크 타임",
-          value: (
-            <DetailValues
-              items={(["weekday", "weekend"] as const).map((group) => (
-                <span key={group}>
-                  <span className="mr-[10px] text-erp-label">{BREAK_GROUP_LABEL[group].name}</span>
-                  {breakValue(rangeText(operation.breaks[group]))}
-                </span>
-              ))}
-            />
-          ),
-        },
-        {
-          label: "편의시설",
+          label: "편의시설 및 서비스",
           multiline: true,
           value: operation.amenities.length ? (
             <span className="flex flex-wrap gap-x-[12px] gap-y-[4px] py-[4px]">
@@ -101,6 +83,50 @@ export function StoreOperationTable({ operation, amenityLabels }: { operation: O
             </span>
           ) : (
             muted("-")
+          ),
+        },
+        // 새 창으로 연다. http(s) 가 아닌 값은 링크로 만들지 않는다
+        {
+          label: "SNS 링크",
+          multiline: true,
+          value: !operation.snsUrl ? (
+            muted("-")
+          ) : isSnsUrl(operation.snsUrl) ? (
+            <a href={operation.snsUrl} target="_blank" rel="noopener noreferrer" className="break-all text-erp-link hover:underline">
+              {operation.snsUrl}
+            </a>
+          ) : (
+            <span className="break-all">{operation.snsUrl}</span>
+          ),
+        },
+      ]}
+      right={[
+        { label: "정기휴무", value: hasTime ? holidayText(operation.holidays) : muted("-") },
+        {
+          label: "영업시간",
+          multiline: true,
+          value: !hasTime ? muted("-") : (
+            <span className="flex flex-col gap-[4px] py-[4px]">
+              {DAYS.map((day) => (
+                <span key={day} className="flex items-center gap-[12px]">
+                  <b className="w-[20px] font-medium">{DAY_LABEL[day]}</b>
+                  {operation.holidays.includes(day) ? muted("정기휴무") : (hoursText(operation.hours[day]) ?? muted("-"))}
+                </span>
+              ))}
+            </span>
+          ),
+        },
+        {
+          label: "브레이크 타임",
+          value: !hasTime ? muted("-") : (
+            <DetailValues
+              items={(["weekday", "weekend"] as const).map((group) => (
+                <span key={group}>
+                  <span className="mr-[10px] text-erp-label">{BREAK_GROUP_LABEL[group].name}</span>
+                  {breakValue(rangeText(operation.breaks[group]))}
+                </span>
+              ))}
+            />
           ),
         },
       ]}

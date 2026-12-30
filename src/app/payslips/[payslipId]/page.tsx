@@ -1,9 +1,7 @@
-import { ClampText } from "./clamp-text";
-import { FoldableRoundBox } from "./foldable-round-box";
 import { formatAmount } from "@/lib/payslips";
 import type { Metadata } from "next";
 import { notFound, unstable_rethrow } from "next/navigation";
-import { Badge, PageBar, RoundBox, RoundEmpty, RoundLink, RoundRows } from "@/components/common";
+import { Badge, ClampText, PageBar, FoldableRoundBox, RoundBox, RoundEmpty, RoundLink, RoundRows } from "@/components/common";
 import { authHeaders, deniedMessageOf, getEnum, request, screenPath } from "@/lib/api";
 import { labelOf } from "@/lib/enums";
 import { formatDateTime } from "@/lib/format";

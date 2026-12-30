@@ -46,7 +46,7 @@ export type StoreNoticeInput = Schemas["SaveStoreNoticeDto"];
 export type Weekday = Schemas["Weekday"];
 /** enum StoreAmenity — 편의시설. 한글은 GET /enums/StoreAmenity, 아이콘은 화면이 값마다 갖는다 */
 export type StoreAmenity = Schemas["StoreAmenity"];
-/** 등록 · 수정 요청의 점포 운영정보 칸(SNS URL · 점포 소개 · 영업시간 · 브레이크 · 편의시설) */
+/** 등록 · 수정 요청의 픽업오더 매장정보 칸(SNS 링크 · 점포 소개 · 영업시간 · 브레이크 · 편의시설) */
 export type StoreOperationInput = Required<Pick<CreateStoreInput, "snsUrl" | "introduction" | "businessHours" | "breakTimes" | "amenities">>;
 
 /** 공통코드 STORE_STATUS */
