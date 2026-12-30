@@ -96,7 +96,7 @@ export function StorePickupInfoTable({ operation, amenityLabels, notice, subImag
               {operation.snsUrl}
             </a>
           ) : (
-            operation.snsUrl
+            <span className="break-all">{operation.snsUrl}</span>
           ),
         },
       ]}
