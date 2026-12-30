@@ -74,7 +74,7 @@ export function PriceDetailView({ detail, enums, backHref }: { detail: PriceList
           </span>
           <Divider />
           <span className="flex min-w-0 flex-wrap items-center gap-[6px]">
-            고른 점포
+            선택한 점포
             {detail.stores.length ? (
               detail.stores.map((s, i) => (
                 <span key={s.storeId} className="inline-flex items-center gap-[4px] text-erp-ink">
@@ -95,8 +95,8 @@ export function PriceDetailView({ detail, enums, backHref }: { detail: PriceList
       <SummaryStrip
         cells={[
           { label: "상품", value: `${rows.length.toLocaleString("ko-KR")}개` },
-          { label: "가격 적은 상품", value: `${filled.toLocaleString("ko-KR")} / ${rows.length.toLocaleString("ko-KR")}` },
-          { label: "고른 점포", value: `${detail.stores.length.toLocaleString("ko-KR")}곳` },
+          { label: "가격 입력한 상품", value: `${filled.toLocaleString("ko-KR")} / ${rows.length.toLocaleString("ko-KR")}` },
+          { label: "선택한 점포", value: `${detail.stores.length.toLocaleString("ko-KR")}곳` },
           ...(isPromotion
             ? [
                 { label: "기간", value: periodText(detail.startDate, detail.endDate) },
@@ -216,7 +216,7 @@ function PeriodSection({
       <FieldMessage id="price-period" message={error} />
       <ConfirmDialog open={asking} title="기간을 저장하시겠습니까?" confirmLabel="저장" busy={busy} onConfirm={handleConfirm} onCancel={() => setAsking(false)}>
         <p>
-          종료일({endDate})이 지나 저장하면 이 프로모션은 바로 끝나고, 고른 점포에 더는 적용되지 않습니다.
+          종료일({endDate})이 지나 저장하면 이 프로모션은 바로 끝나고, 선택한 점포에 더는 적용되지 않습니다.
           <br />
           끝난 프로모션은 가격 · 기간을 다시 고칠 수 없습니다.
         </p>
@@ -371,7 +371,7 @@ function PriceSection({
               가격 <b className="font-semibold">{cellCount}칸</b>을 바꿉니다.{" "}
             </>
           )}
-          {openStores ? `이 리스트를 고른 점포 ${openStores}곳에 바로 적용됩니다.` : "이 리스트를 고른 점포가 없어 점포에는 아직 적용되지 않습니다."}
+          {openStores ? `이 리스트를 선택한 점포 ${openStores}곳에 바로 적용됩니다.` : "이 리스트를 선택한 점포가 없어 점포에는 아직 적용되지 않습니다."}
         </p>
       </ConfirmDialog>
     </>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ConfirmDialog, GuideIcon, NoticeBand, RowButton, useAction, useToast } from "@/components/common";
 import { useDialog } from "@/components/base-info/parts";
 import { useCanOpen, usePagePermission } from "@/components/site/session-gate";
@@ -19,11 +19,21 @@ const BAND_MAX = 3;
 /**
  * 트리 하나를 고치는 화면 - 미배정 띠 · 분류 트리 · 분류 설정 · 배정 상품. 표준 카테고리와 카테고리 리스트가 같이 쓴다. 다른 트리로 바뀌면 key 로 새로 그린다.
  * header 는 트리 위에 두는 것(리스트 정보) - 같은 updatedAt 을 주고받아야 해 save 를 넘긴다.
+ * onLive 는 에디터 밖(페이지 제목 줄)에서 화면에 보이는 트리 · 저장 중 여부가 필요할 때 받는다(표준 카테고리 복사).
  */
-export function CategoryEditor({ tree, header }: { tree: CategoryTree; header?: (props: { tree: CategoryTree; saving: boolean; save: SaveTree }) => ReactNode }) {
+export function CategoryEditor({
+  tree,
+  header,
+  onLive,
+}: {
+  tree: CategoryTree;
+  header?: (props: { tree: CategoryTree; saving: boolean; save: SaveTree }) => ReactNode;
+  onLive?: (live: { tree: CategoryTree; saving: boolean }) => void;
+}) {
   const toast = useToast();
   const can = usePagePermission();
   const { shown, saving, save, unsure } = useTreeSave(tree);
+  useEffect(() => onLive?.({ tree: shown, saving }), [onLive, shown, saving]);
   const createCategory = useAction(createCategoryAction, { overlay: false });
   const reorder = useAction(reorderCategoriesAction, { overlay: false });
   const updateCategory = useAction(updateCategoryAction, { overlay: false });

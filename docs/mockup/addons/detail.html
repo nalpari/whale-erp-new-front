@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>부가서비스 상세 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="addons" data-sub="addons/detail.html">
+    <!-- 부가 서비스 정보 관리 · 상세 · S-ADSEDT(상세) · S-ADSSBR(구독한 BP · 점포와 구독 이력) · 3팀 · 2차 (2026-12-28)
+         기준: S-ADSEDT · S-ADSSBR · S-ADSHIS, ADS-09 · 14 · 15 · 45 · 47 · 54.
+         목업 상태 셋 — 수량형 운영중(점포 직원 수 추가) · 기능형 운영중(재무관리, 1팀이 메뉴를 켠 뒤의 모습) · 오픈예정(KIOSK, 구독 없음). 목록의 수량형 셋은 qty, 기능형 운영중 둘은 func, 오픈예정 아홉은 soon 으로 열리고, 상태마다 대표 서비스 하나만 그린다.
+         모든 항목은 읽기 전용이고 수정은 [수정]에서 한다. 삭제 버튼은 없다(ADS-09).
+         구독한 BP · 점포는 이용하는 곳마다 한 줄이다. 줄을 누르면 구독 관리의 구독 이력(S-ADSHIS)과 같은 내용을 읽기 전용으로 연다 — 플랫폼 관리자는 구독을 대신 바꾸지 않는다(ADS-15).
+         수량형은 처음부터 운영중으로 넣고(ADS-13), 재무관리는 연결 메뉴 MN000030 과 함께 오픈예정으로 넣은 뒤 운영중으로 바꿨다(ADDONS-1).
+         폐점으로 끝난 구독은 폐점한 사람이 기록된다(ADS-45). 구독 수 · 날짜 · 이름은 예시다. -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="ad" style="display: contents">
+        <div class="titlebar">
+          <h1 class="t-h1">부가 서비스 정보 관리</h1>
+          <span class="badge badge--dark">상세</span>
+          <div class="titlebar__end"><span class="filters__count mono">2차 · S-ADSEDT · /addon-services/[id]</span></div>
+        </div>
+
+        <div class="content">
+          <div class="stack">
+            <div class="demo" data-demo="ad" data-demo-key="role">
+              <b>목업 권한</b>
+              <div class="seg">
+                <button type="button" data-state="edit" aria-pressed="true">조회 · 수정</button>
+                <button type="button" data-state="view" aria-pressed="false">조회만</button>
+              </div>
+            </div>
+            <div class="demo" data-demo="ad">
+              <b>목업 상태</b>
+              <div class="seg">
+                <button type="button" data-state="qty" aria-pressed="true">수량형 · 운영중</button>
+                <button type="button" data-state="func" aria-pressed="false">기능형 · 운영중</button>
+                <button type="button" data-state="soon" aria-pressed="false">오픈예정</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="inline" style="gap: 10px">
+            <h2 class="t-h2" style="margin: 0"><span data-show="qty">점포 직원 수 추가</span><span data-show="func" hidden>재무관리</span><span data-show="soon" hidden>KIOSK</span></h2>
+            <span class="badge badge--ok" data-show="qty func">운영중</span>
+            <span class="badge badge--info" data-show="soon" hidden>오픈예정</span>
+          </div>
+
+          <div class="band band--info" data-show="soon" hidden>
+            <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+            <div class="band__body">
+              <div class="band__title">오픈예정 서비스는 구독 관리 목록에 보이지만 구독할 수 없습니다</div>
+              <p class="band__desc">구분 · 제공기간 · 연결 메뉴는 이 서비스를 여는 차수에 정합니다. [수정]에서 입력하고 운영중으로 바꿉니다. 메뉴를 연결한 기능형은 그 메뉴가 사용 상태여야 운영중으로 바꿀 수 있습니다.</p>
+            </div>
+          </div>
+
+          <div class="grid grid--2" style="align-items: start">
+            <section class="panel">
+              <div class="panel__head"><h2 class="t-h2">기본 정보</h2></div>
+              <div class="panel__body">
+                <dl class="kv">
+                  <dt>서비스 이름</dt>
+                  <dd><span data-show="qty">점포 직원 수 추가</span><span data-show="func" hidden>재무관리</span><span data-show="soon" hidden>KIOSK</span></dd>
+                  <dt>설명</dt>
+                  <dd><span data-show="qty">점포에 재직하는 직원 한도를 5명씩 늘립니다.</span><span data-show="func" hidden>입 · 출금, 매출 · 매입 거래, 계정별 현황을 관리합니다.</span><span data-show="soon" hidden>매장 키오스크 주문을 웨일ERP와 연결합니다.</span></dd>
+                  <dt>유형</dt>
+                  <dd><span data-show="qty"><span class="tag">수량형</span></span><span data-show="func soon" hidden>기능형</span></dd>
+                  <dt>구분</dt>
+                  <dd><span data-show="qty">점포만</span><span data-show="func" hidden>BP와 점포 모두</span><span class="nil" data-show="soon" hidden>-</span></dd>
+                  <dt>운영상태</dt>
+                  <dd><span class="badge badge--ok" data-show="qty func">운영중</span><span class="badge badge--info" data-show="soon" hidden>오픈예정</span></dd>
+                  <dt>표시 순서</dt>
+                  <dd class="mono"><span data-show="qty">3</span><span data-show="func" hidden>5</span><span data-show="soon" hidden>7</span></dd>
+                  <dt>등록</dt>
+                  <dd class="mono">2026-11-02 09:00 <span class="subtle">· 초기 데이터</span></dd>
+                </dl>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel__head"><h2 class="t-h2">구독 설정</h2></div>
+              <div class="panel__body">
+                <dl class="kv">
+                  <dt>제공기간</dt>
+                  <dd><span data-show="qty func">1개월 · 6개월 · 12개월</span><span class="nil" data-show="soon" hidden>-</span></dd>
+                  <dt>구독요금</dt>
+                  <dd><span data-show="qty func">기간마다 0원 <span class="subtle">· 무료(결제는 3차부터)</span></span><span class="nil" data-show="soon" hidden>-</span></dd>
+                  <dt data-show="qty">한 번에 늘리는 양</dt>
+                  <dd class="mono" data-show="qty">5</dd>
+                  <dt data-show="qty">최대 늘리는 횟수</dt>
+                  <dd class="mono" data-show="qty">199</dd>
+                  <dt data-show="qty">최대 구독 수량</dt>
+                  <dd class="mono" data-show="qty">995 <span class="subtle">= 5 × 199</span></dd>
+                  <dt data-show="func soon" hidden>연결 메뉴</dt>
+                  <dd data-show="func" hidden>재무관리 <span class="subtle mono">MN000030</span> <span class="badge badge--ok">사용</span><div class="subtle" style="font-size: 12px">하위 메뉴 3개(MN000031 ~ 033)도 같이 따릅니다.</div></dd>
+                  <dd data-show="soon" hidden><span class="nil">-</span></dd>
+                </dl>
+              </div>
+            </section>
+          </div>
+
+          <!-- 구독한 BP · 점포 — S-ADSSBR. 읽기 전용, 구독을 바꾸는 버튼 없음 -->
+          <section class="panel">
+            <div class="panel__head">
+              <h2 class="t-h2">구독한 BP · 점포</h2>
+              <span class="badge badge--quiet" data-show="qty">45곳 · 이용중 41</span>
+              <span class="badge badge--quiet" data-show="func" hidden>11곳 · 이용중 9</span>
+              <span class="badge badge--quiet" data-show="soon" hidden>0곳</span>
+              <div class="panel__end"><span class="filters__count mono">S-ADSSBR</span></div>
+            </div>
+            <div class="panel__body stack--lg" style="display: flex; flex-direction: column" data-show="qty func">
+              <div class="grid" style="align-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4)">
+                <div class="field">
+                  <label>구독상태</label>
+                  <div class="seg" aria-label="구독상태"><button type="button" aria-pressed="true">전체</button><button type="button" aria-pressed="false">구독중</button><button type="button" aria-pressed="false">종료</button><button type="button" aria-pressed="false">취소</button></div>
+                </div>
+                <div class="field">
+                  <label for="sb-q">BP 이름 · 점포 이름</label>
+                  <div class="inputwrap"><span data-icon="search" data-icon-size="15"></span><input class="input" id="sb-q" placeholder="이름으로 찾기" autocomplete="off" /></div>
+                </div>
+              </div>
+            </div>
+            <div data-show="qty">
+              <div class="tblwrap" data-pager="45" data-pager-unit="곳">
+                <table class="tbl">
+                  <thead><tr><th scope="col">이용하는 곳</th><th scope="col">소속 BP</th><th scope="col">구독상태</th><th scope="col">시작일</th><th scope="col">종료일</th><th scope="col" class="num">수량</th></tr></thead>
+                  <tbody>
+                    <tr><td class="k"><a class="tlink" href="#" data-open="pop-his-a">강남점</a> <span class="tag">점포</span></td><td>㈜한강상회 <span class="subtle mono">BP000017</span></td><td><span class="badge badge--ok">구독중</span></td><td class="mono">2026-12-01</td><td class="mono">2027-06-30</td><td class="num mono">10</td></tr>
+                    <tr><td class="k"><a class="tlink" href="#" data-open="pop-his-c">판교점</a> <span class="tag">점포</span></td><td>베이커리랩 <span class="subtle mono">BP000031</span></td><td><span class="badge badge--ok">구독중</span></td><td class="mono">2026-12-20</td><td class="mono">2027-01-19</td><td class="num mono">5</td></tr>
+                    <tr><td class="k"><a class="tlink" href="#" data-open="pop-his-b">역삼점</a> <span class="tag">점포</span></td><td>㈜한강상회 <span class="subtle mono">BP000017</span></td><td><span class="badge badge--quiet">종료</span></td><td class="mono">2026-11-10</td><td class="mono">2026-12-09</td><td class="num mono">5</td></tr>
+                    <tr><td class="k"><a class="tlink" href="#" data-open="pop-his-d">서현점</a> <span class="tag">점포</span></td><td>베이커리랩 <span class="subtle mono">BP000031</span></td><td><span class="badge badge--warn">취소</span></td><td class="mono">2026-12-22</td><td class="mono"><span class="nil">-</span></td><td class="num mono">5</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div data-show="func" hidden>
+              <div class="tblwrap" data-pager="11" data-pager-unit="곳">
+                <table class="tbl">
+                  <thead><tr><th scope="col">이용하는 곳</th><th scope="col">소속 BP</th><th scope="col">구독상태</th><th scope="col">시작일</th><th scope="col">종료일</th></tr></thead>
+                  <tbody>
+                    <tr><td class="k"><a class="tlink" href="#" data-open="pop-his-bp">㈜한강상회</a> <span class="tag">BP</span></td><td class="mono">BP000017</td><td><span class="badge badge--ok">구독중</span></td><td class="mono">2026-12-05</td><td class="mono">2027-12-04</td></tr>
+                    <tr><td class="k"><a class="tlink" href="#" data-open="pop-his-fa">강남점</a> <span class="tag">점포</span></td><td>㈜한강상회 <span class="subtle mono">BP000017</span></td><td><span class="badge badge--ok">구독중</span></td><td class="mono">2026-12-01</td><td class="mono">2027-11-30</td></tr>
+                    <tr><td class="k"><a class="tlink" href="#" data-open="pop-his-fb">역삼점</a> <span class="tag">점포</span></td><td>㈜한강상회 <span class="subtle mono">BP000017</span></td><td><span class="badge badge--quiet">종료</span></td><td class="mono">2026-11-10</td><td class="mono">2026-12-20</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="empty" data-show="soon" hidden>
+              <span class="empty__ic" data-icon="box" data-icon-size="22"></span>
+              <p>이 서비스를 구독한 곳이 없습니다.</p>
+            </div>
+          </section>
+
+          <!-- 변경이력 — ADS-14. 최근 것이 위, 수정 · 삭제 버튼 없음 -->
+          <section class="panel">
+            <div class="panel__head"><h2 class="t-h2">변경이력</h2></div>
+            <div class="tblwrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">일시</th><th scope="col">항목</th><th scope="col">변경 전</th><th scope="col">변경 후</th><th scope="col">변경자</th></tr></thead>
+                <tbody>
+                  <tr data-show="func" hidden><td class="mono">2026-11-06 10:00</td><td>운영상태</td><td><span class="badge badge--info">오픈예정</span></td><td><span class="badge badge--ok">운영중</span></td><td>박서준 <span class="subtle">플랫폼 관리자</span></td></tr>
+                  <tr data-show="qty"><td class="mono">2026-12-18 11:18</td><td>설명</td><td>점포 직원 한도를 늘립니다.</td><td>점포에 재직하는 직원 한도를 5명씩 늘립니다.</td><td>박서준 <span class="subtle">플랫폼 관리자</span></td></tr>
+                  <tr><td class="mono">2026-11-02 09:00</td><td>등록</td><td><span class="nil">-</span></td><td><span class="nil">-</span></td><td><span class="subtle">초기 데이터</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <div class="inline" style="justify-content: flex-end">
+            <a class="btn btn--secondary" href="index.html">목록</a>
+            <a class="btn btn--primary" href="edit.html?state=qty" data-show-role="edit" data-show="qty">수정</a>
+            <a class="btn btn--primary" href="edit.html?state=func" data-show-role="edit" data-show="func" hidden>수정</a>
+            <a class="btn btn--primary" href="edit.html?state=soon" data-show-role="edit" data-show="soon" hidden>수정</a>
+          </div>
+        </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- 구독 이력(읽기 전용) — S-ADSHIS 와 같은 내용. 최근 것이 위. 결제 줄은 기간 · 수량 · 금액, 종료 줄은 사유 -->
+    <div class="modal" id="pop-his-a" hidden role="dialog" aria-modal="true" aria-labelledby="ha-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="ha-t">구독 이력 · 강남점</h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body">
+          <div class="tblwrap">
+            <table class="tbl">
+              <thead><tr><th scope="col">일시</th><th scope="col">구분</th><th scope="col">기간 · 수량 · 금액</th><th scope="col">한 사람</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">2026-12-20 14:02</td><td>늘리기</td><td class="mono">2026-12-20 ~ 2027-06-30 · +5 · 무료</td><td>김민지 <span class="subtle">가맹마스터</span></td></tr>
+                <tr><td class="mono">2026-12-15 09:40</td><td>이어 붙이기</td><td class="mono">2027-01-01 ~ 2027-06-30 · 5 · 무료</td><td>김민지 <span class="subtle">가맹마스터</span></td></tr>
+                <tr><td class="mono">2026-12-01 10:15</td><td>구독</td><td class="mono">2026-12-01 ~ 2026-12-31 · 5 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal__foot"><button class="btn btn--secondary" type="button" data-close>닫기</button></div>
+      </div>
+    </div>
+    <div class="modal" id="pop-his-b" hidden role="dialog" aria-modal="true" aria-labelledby="hb-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="hb-t">구독 이력 · 역삼점</h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body">
+          <div class="tblwrap">
+            <table class="tbl">
+              <thead><tr><th scope="col">일시</th><th scope="col">구분</th><th scope="col">기간 · 수량 · 금액 · 사유</th><th scope="col">한 사람</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">2026-12-10 00:00</td><td>종료</td><td>기간 끝</td><td><span class="subtle">시스템</span></td></tr>
+                <tr><td class="mono">2026-11-10 16:30</td><td>구독</td><td class="mono">2026-11-10 ~ 2026-12-09 · 5 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal__foot"><button class="btn btn--secondary" type="button" data-close>닫기</button></div>
+      </div>
+    </div>
+    <div class="modal" id="pop-his-c" hidden role="dialog" aria-modal="true" aria-labelledby="hc-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="hc-t">구독 이력 · 판교점</h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body">
+          <div class="tblwrap">
+            <table class="tbl">
+              <thead><tr><th scope="col">일시</th><th scope="col">구분</th><th scope="col">기간 · 수량 · 금액</th><th scope="col">한 사람</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">2026-12-20 11:05</td><td>구독</td><td class="mono">2026-12-20 ~ 2027-01-19 · 5 · 무료</td><td>오세린 <span class="subtle">BP 마스터</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal__foot"><button class="btn btn--secondary" type="button" data-close>닫기</button></div>
+      </div>
+    </div>
+    <div class="modal" id="pop-his-d" hidden role="dialog" aria-modal="true" aria-labelledby="hd-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="hd-t">구독 이력 · 서현점</h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body">
+          <div class="tblwrap">
+            <table class="tbl">
+              <thead><tr><th scope="col">일시</th><th scope="col">구분</th><th scope="col">기간 · 수량 · 금액</th><th scope="col">한 사람</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">2026-12-24 13:12</td><td>취소</td><td class="mono">2026-12-22 ~ 2027-01-21 · 5 · 무료</td><td>한도윤 <span class="subtle">가맹마스터</span></td></tr>
+                <tr><td class="mono">2026-12-22 15:48</td><td>구독</td><td class="mono">2026-12-22 ~ 2027-01-21 · 5 · 무료</td><td>한도윤 <span class="subtle">가맹마스터</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal__foot"><button class="btn btn--secondary" type="button" data-close>닫기</button></div>
+      </div>
+    </div>
+    <div class="modal" id="pop-his-bp" hidden role="dialog" aria-modal="true" aria-labelledby="hbp-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="hbp-t">구독 이력 · ㈜한강상회</h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body">
+          <div class="tblwrap">
+            <table class="tbl">
+              <thead><tr><th scope="col">일시</th><th scope="col">구분</th><th scope="col">기간 · 금액</th><th scope="col">한 사람</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">2026-12-05 10:00</td><td>구독</td><td class="mono">2026-12-05 ~ 2027-12-04 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal__foot"><button class="btn btn--secondary" type="button" data-close>닫기</button></div>
+      </div>
+    </div>
+    <div class="modal" id="pop-his-fa" hidden role="dialog" aria-modal="true" aria-labelledby="hfa-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="hfa-t">구독 이력 · 강남점</h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body">
+          <div class="tblwrap">
+            <table class="tbl">
+              <thead><tr><th scope="col">일시</th><th scope="col">구분</th><th scope="col">기간 · 금액</th><th scope="col">한 사람</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">2026-12-01 10:20</td><td>구독</td><td class="mono">2026-12-01 ~ 2027-11-30 · 무료</td><td>김민지 <span class="subtle">가맹마스터</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal__foot"><button class="btn btn--secondary" type="button" data-close>닫기</button></div>
+      </div>
+    </div>
+    <div class="modal" id="pop-his-fb" hidden role="dialog" aria-modal="true" aria-labelledby="hfb-t">
+      <div class="modal__box">
+        <div class="modal__head">
+          <h2 class="t-h2" id="hfb-t">구독 이력 · 역삼점</h2>
+          <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+        </div>
+        <div class="modal__body">
+          <div class="tblwrap">
+            <table class="tbl">
+              <thead><tr><th scope="col">일시</th><th scope="col">구분</th><th scope="col">기간 · 금액 · 사유</th><th scope="col">한 사람</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">2026-12-20 18:05</td><td>종료</td><td>폐점</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+                <tr><td class="mono">2026-11-10 16:40</td><td>구독</td><td class="mono">2026-11-10 ~ 2027-05-09 · 무료</td><td>정하윤 <span class="subtle">BP 마스터</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal__foot"><button class="btn btn--secondary" type="button" data-close>닫기</button></div>
+      </div>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>

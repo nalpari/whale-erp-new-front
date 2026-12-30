@@ -103,7 +103,7 @@ test("바뀐 칸 수 - 적용 가격과 부가서비스 칸마다 하나", () =>
   assert.equal(changedCellCount({ base: 1000, services: { POS: 900 } }, { base: null, services: { KIOSK: 900 } }), 3);
 });
 
-test("등록할 줄 - 가격을 적은 상품만. 일반은 부가서비스별 가격을 아예 빼고, 프로모션은 부가서비스만 적어도 보낸다", () => {
+test("등록할 줄 - 가격을 입력한 상품만. 일반은 부가서비스별 가격을 아예 빼고, 프로모션은 부가서비스만 적어도 보낸다", () => {
   const rows = [row(1, 0), row(2, 0), row(3, 0)];
   const edited = new Map<number, PriceCells>([
     [1, { base: 0, services: {} }],

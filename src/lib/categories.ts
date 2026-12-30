@@ -27,8 +27,11 @@ export async function createCategoryList(input: Schemas["CreateCategoryListDto"]
   return send("/categories/lists", "POST", input);
 }
 
-/** POST /categories/lists/:id/copies - 분류 구조 · 순서 · 사용 여부를 옮기고, 새 상품 리스트에 없는 상품의 배정은 빠진다 */
-export async function copyCategoryList(id: number, input: Schemas["CreateCategoryListDto"]): Promise<Schemas["CreateCategoryListResponseDto"]> {
+/**
+ * POST /categories/lists/:id/copies · /categories/lists/standard/copies - 분류 구조 · 순서 · 사용 여부를 옮기고, 새 상품 리스트에 없는 상품의 배정은 빠진다.
+ * categoryIds 를 보내면 그 분류만 옮긴다(2단계를 보내면 상위 1단계도 함께). 보내지 않으면 모두 옮긴다
+ */
+export async function copyCategoryList(id: number | "standard", input: Schemas["CopyCategoryListDto"]): Promise<Schemas["CreateCategoryListResponseDto"]> {
   return send(`/categories/lists/${id}/copies`, "POST", input);
 }
 

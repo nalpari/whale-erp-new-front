@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>매출 출처 선택 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="sales" data-sub="sales/connections.html">
+    <!-- 매출 출처 선택 · S-SALSRC · 3팀 · 2차 (2026-12-29)
+         기준: 명세 F-SALCON › S-SALSRC, 범위 DC-P2ADSV 1장(출처는 점포마다 하나 · 출처 바꾸기 · 1월 범위).
+         매출 연결 화면의 [출처 선택](미연동 점포) · [출처 변경]이 이 화면을 팝업으로 연다. 화면 이름과 버튼은 문구 규칙에 따라 「선택」 · 「변경」으로 썼다(명세는 「고르기」, 버튼 [출처 고르기] · [출처 바꾸기]).
+         출처는 스마트로(VAN사) · 토스 둘이다. 카드사는 1월에는 목록에 보이지 않는다(S-SALSRC 규칙).
+         처음 선택할 때는 확인 없이 바로 저장한다. 처음 선택한 출처는 시작일이 없어 지난 달도 가져올 수 있다.
+         변경할 때는 확인 창을 띄운다. 확인 문구는 명세의 「어제까지의 매출은 그대로 둡니다.」를 문구 규칙에 맞춰 「그대로 유지됩니다.」로 바꿨다. 명세 변경 제안 P-20261229-141013-159c(2026-12-29, 승인 대기).
+           변경한 출처의 시작일은 오늘이다. 같은 날 다시 변경하면 마지막 것이 그날의 출처다. 이미 저장한 매출은 삭제하지 않는다.
+         목업 상태
+           처음 선택: 본점(미연동). 매출 연결의 성수점(미연동) [출처 선택]도 이 표본을 연다(제목은 본점).
+           변경: 신사점에서 스마트로 → 토스를 선택한 모습. [저장]을 누르면 확인 창이 열린다.
+           같은 출처: 신사점에서 지금 출처(스마트로)를 그대로 선택한 모습. 저장하지 않는다.
+           토스 저장 뒤: 신사점에서 토스로 변경하고 저장한 모습. [토스 연결 안내]는 신사점 연결 대기(toss.html 「연결 대기 · 신사점」)를 연다(S-SALTOS).
+             이 갈래에서만 신사점이 토스다. 일별 · 월별 · 매출 연결 화면의 신사점은 스마트로 그대로다.
+             처음 선택에서 토스를 저장해도 같은 안내로 이어져야 한다. 목업에는 그리지 않았다(처음 선택의 [저장]은 매출 연결로 돌아간다).
+           토스에서 변경: 강남점, 토스 → 스마트로. [저장]을 누르면 확인 창이 열리고, 토스 연결은 그대로라 해제 안내를 함께 보인다(SALES-4 추천 A). 해제 방법(토스포스에서 하는지 · API로 하는지)은 구현 때 토스 문서로 확인한다(S-SALTOS 미정 질문 「앱을 지울 때 처리」).
+         수정 권한과 맡은 점포를 서버에서도 검사한다. 목업 권한 버튼은 두지 않았다. 어느 권한이 어느 줄을 여는지는 매출 연결 목록이 정한다. -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="ss" style="display: contents">
+          <div class="titlebar">
+            <a class="iconbtn" href="connections.html" aria-label="매출 연결로" data-icon="arrowleft" data-icon-size="18"></a>
+            <h1 class="t-h1">매출 출처 선택</h1>
+            <div class="titlebar__end">
+              <span class="filters__count mono">2차 · S-SALSRC</span>
+            </div>
+          </div>
+
+          <div class="content">
+            <div class="stack">
+            <div class="demo" data-demo="ss">
+              <b>목업 상태</b>
+              <div class="seg">
+                <button type="button" data-state="first" aria-pressed="true">처음 선택</button>
+                <button type="button" data-state="change" aria-pressed="false">변경</button>
+                <button type="button" data-state="same" aria-pressed="false">같은 출처</button>
+                <button type="button" data-state="saved" aria-pressed="false">토스 저장 뒤</button>
+                <button type="button" data-state="from-toss" aria-pressed="false">토스에서 변경</button>
+              </div>
+            </div>
+            </div>
+
+            <section class="panel" data-show="first change same from-toss">
+              <div class="panel__head">
+                <h2 class="t-h2"><span data-show="first">본점</span><span data-show="change same" hidden>신사점</span><span data-show="from-toss" hidden>강남점</span></h2>
+                <span class="subtle" style="font-size: 13px" data-show="first change same from-toss">매장 결제 매출을 받을 곳을 선택합니다. 점포마다 하나입니다.</span>
+              </div>
+              <div class="panel__body">
+                <div class="stack" style="gap: 8px" role="radiogroup" aria-label="매출 출처">
+                  <label class="inline" style="gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-md)" data-show="first">
+                    <input type="radio" name="src-first" value="smartro" style="margin-top: 3px" />
+                    <span><b>스마트로(VAN사)</b><span class="subtle" style="display: block; font-size: 12.5px">스마트로 단말기 결제를 Bizzle에서 가져옵니다. Bizzle 로그인 정보를 입력해 한 달씩 가져옵니다.</span></span>
+                  </label>
+                  <label class="inline" style="gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-md)" data-show="first">
+                    <input type="radio" name="src-first" value="toss" style="margin-top: 3px" />
+                    <span><b>토스</b><span class="subtle" style="display: block; font-size: 12.5px">토스 POS · 키오스크 결제를 받습니다. 매장에서 서비스 코드로 연결하면 결제가 들어옵니다.</span></span>
+                  </label>
+                  <label class="inline" style="gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-md)" data-show="change" hidden>
+                    <input type="radio" name="src-change" value="smartro" style="margin-top: 3px" />
+                    <span><b>스마트로(VAN사)</b> <span class="badge badge--quiet">지금 출처</span><span class="subtle" style="display: block; font-size: 12.5px">스마트로 단말기 결제를 Bizzle에서 가져옵니다. Bizzle 로그인 정보를 입력해 한 달씩 가져옵니다.</span></span>
+                  </label>
+                  <label class="inline" style="gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-md)" data-show="change" hidden>
+                    <input type="radio" name="src-change" value="toss" checked style="margin-top: 3px" />
+                    <span><b>토스</b><span class="subtle" style="display: block; font-size: 12.5px">토스 POS · 키오스크 결제를 받습니다. 매장에서 서비스 코드로 연결하면 결제가 들어옵니다.</span></span>
+                  </label>
+                  <label class="inline" style="gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-md)" data-show="same" hidden>
+                    <input type="radio" name="src-same" value="smartro" checked style="margin-top: 3px" />
+                    <span><b>스마트로(VAN사)</b> <span class="badge badge--quiet">지금 출처</span><span class="subtle" style="display: block; font-size: 12.5px">스마트로 단말기 결제를 Bizzle에서 가져옵니다. Bizzle 로그인 정보를 입력해 한 달씩 가져옵니다.</span></span>
+                  </label>
+                  <label class="inline" style="gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-md)" data-show="same" hidden>
+                    <input type="radio" name="src-same" value="toss" style="margin-top: 3px" />
+                    <span><b>토스</b><span class="subtle" style="display: block; font-size: 12.5px">토스 POS · 키오스크 결제를 받습니다. 매장에서 서비스 코드로 연결하면 결제가 들어옵니다.</span></span>
+                  </label>
+                  <label class="inline" style="gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-md)" data-show="from-toss" hidden>
+                    <input type="radio" name="src-ft" value="smartro" checked style="margin-top: 3px" />
+                    <span><b>스마트로(VAN사)</b><span class="subtle" style="display: block; font-size: 12.5px">스마트로 단말기 결제를 Bizzle에서 가져옵니다. Bizzle 로그인 정보를 입력해 한 달씩 가져옵니다.</span></span>
+                  </label>
+                  <label class="inline" style="gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--hairline); border-radius: var(--r-md)" data-show="from-toss" hidden>
+                    <input type="radio" name="src-ft" value="toss" style="margin-top: 3px" />
+                    <span><b>토스</b> <span class="badge badge--quiet">지금 출처</span><span class="subtle" style="display: block; font-size: 12.5px">토스 POS · 키오스크 결제를 받습니다. 매장에서 서비스 코드로 연결하면 결제가 들어옵니다.</span></span>
+                  </label>
+                </div>
+                <p class="help" style="margin-top: 12px" data-show="first">처음 선택한 출처로는 지난 달 매출도 가져올 수 있습니다.</p>
+                <p class="help" style="margin-top: 12px" data-show="change same from-toss" hidden>변경하면 오늘부터 새 출처에서 매출을 가져오고, 어제까지의 매출은 그대로 유지됩니다.</p>
+                <span class="err" data-show="same" hidden>지금 출처와 같아 저장할 내용이 없습니다.</span>
+              </div>
+            </section>
+
+            <div class="band band--ok" data-show="saved" hidden>
+              <span class="band__ic" data-icon="check" data-icon-size="20"></span>
+              <div class="band__body">
+                <div class="band__title">신사점의 출처를 토스로 저장했습니다</div>
+                <p class="band__desc">오늘(2026-12-28)부터 신사점의 매출 출처는 토스입니다. 매장에서 토스 연결을 마치면 결제를 받고, 그 전까지 연결 상태는 「연결 대기」입니다.</p>
+              </div>
+              <div class="band__act"><a class="btn btn--primary btn--sm" href="toss.html?state=wait-sn">토스 연결 안내</a></div>
+            </div>
+
+            <div class="inline" style="justify-content: center; gap: 6px">
+              <a class="btn btn--ghost" href="connections.html">닫기</a>
+              <a class="btn btn--primary" href="connections.html" data-show="first">저장</a>
+              <button class="btn btn--primary" type="button" data-open="ss-ok" data-show="change from-toss" hidden>저장</button>
+              <button class="btn btn--primary" type="button" disabled data-show="same" hidden>저장</button>
+            </div>
+
+            <div class="modal" id="ss-ok" role="dialog" aria-modal="true" aria-labelledby="ss-ok-t" hidden>
+              <div class="modal__box">
+                <div class="modal__head">
+                  <h2 class="t-h2" id="ss-ok-t">출처를 변경하시겠습니까?</h2>
+                  <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+                </div>
+                <div class="modal__body">
+                  <p><span data-show="change" hidden>오늘부터 토스에서 매출을 가져옵니다. 어제까지의 매출은 그대로 유지됩니다.</span><span data-show="from-toss" hidden>오늘부터 스마트로(VAN사)에서 매출을 가져옵니다. 어제까지의 매출은 그대로 유지됩니다.</span></p>
+                  <div class="band band--warn" style="margin-top: 12px" data-show="from-toss" hidden>
+                    <span class="band__ic" data-icon="warn" data-icon-size="20"></span>
+                    <div class="band__body">
+                      <div class="band__title">토스 연결은 해제되지 않습니다</div>
+                      <p class="band__desc">토스포스에 웨일ERP 서비스가 설치되어 있으면 토스 연결은 유지됩니다. 토스에서 매출을 받지 않을 매장은 토스포스에서 서비스를 해제해 주세요.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>닫기</button><a class="btn btn--primary" href="source.html?state=saved" data-show="change" hidden>변경</a><a class="btn btn--primary" href="connections.html" data-show="from-toss" hidden>변경</a></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>

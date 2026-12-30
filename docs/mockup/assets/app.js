@@ -146,7 +146,7 @@
      서비스 바로가기·MY PAGE 에만 쓰고, 메뉴는 전부 좌측 Navigation 에 편다.
 
        team   업무 분배 — "1팀" 과 "3팀". 우리가 3팀이다.
-       phase  범위 — 적지 않으면 1차, "1.5" 와 "2" 는 그 차수.
+       phase  범위 — 적지 않으면 1차, "1.5" · "2" · "3" 은 그 차수("3" 은 2차와 같은 색으로 그린다).
               Depth 1 에 적으면 그 아래가 전부 같은 차수라는 뜻이다.
        href   목업에 있는 화면. 없으면 링크를 죽인다.
        mock   구조도에 없는 목업 전용 화면. */
@@ -246,9 +246,17 @@
           { text: "TO-DO 리스트 관리", href: "staff/index.html#todo" }
         ]},
 
-        { key: "sales", text: "매출조회", team: "3팀", phase: "1.5", items: [
-          { text: "매출 조회" },
-          { text: "매출 통계" }
+        /* 매출조회는 3팀 명세(R-SALLKP 매출 조회 › F-SALVEW 매출 보기 · F-SALCON 매출 연결)로 만들었다(2026-12-29).
+           상세 · 월별 · 매출 연결은 실제 메뉴(MN)가 아니라 「매출 조회」(MN000028) 안의 화면이다. 매출 통계는 3차다. */
+        { key: "sales", text: "매출조회", team: "3팀", toggle: 1, items: [
+          { text: "영역 개요", href: "sales/overview.html", mock: 1 },
+          { key: "sales-view", text: "매출 조회", phase: "2", href: "sales/index.html", sub: [
+            { text: "일별 매출", href: "sales/index.html", route: "/sales" },
+            { text: "일별 매출 상세", href: "sales/detail.html", route: "/sales/[storeId]/[date]" },
+            { text: "월별 매출", href: "sales/monthly.html", route: "/sales/monthly" },
+            { text: "매출 연결", href: "sales/connections.html", route: "/sales/connections" }
+          ]},
+          { text: "매출 통계", phase: "3" }
         ]},
 
         { key: "finance", text: "재무관리", team: "3팀", phase: "2", note: "부가서비스 구독 필요", items: [
@@ -273,7 +281,18 @@
           { text: "공지사항", href: "support/index.html#notices" },
           { text: "FAQ", href: "support/index.html#faq" },
           { text: "문의하기", href: "support/index.html#inquiries" },
-          { text: "부가서비스 구독 관리", phase: "2" },
+          // 부가서비스 구독 관리(MN000037)는 3팀 명세 F-ADSSUB 로 만들었다(2026-12-29). api 초기 데이터는 url 이 두 단계(/support/subscriptions)라
+          // 다른 고객지원 메뉴처럼 한 단계 경로로 그렸다. 구독 · 이어 붙이기 · 늘리기 · 취소 · 이력은 목록에서 여는 팝업이다.
+          // 알림창은 F-ADSJDG › S-ADSPOP 이고 로그인 뒤 첫 화면에 뜨지만, 같은 영역이라 여기에 함께 붙였다.
+          { key: "addons-sub", text: "부가서비스 구독 관리", phase: "2", href: "addons/subscriptions.html", sub: [
+            { text: "구독 관리", href: "addons/subscriptions.html", route: "/support-subscriptions" },
+            { text: "구독", href: "addons/subscribe.html", route: "/support-subscriptions (팝업)" },
+            { text: "이어 붙이기", href: "addons/extend.html", route: "/support-subscriptions (팝업)" },
+            { text: "늘리기", href: "addons/increase.html", route: "/support-subscriptions (팝업)" },
+            { text: "7일 안 취소", href: "addons/cancel.html", route: "/support-subscriptions (팝업)" },
+            { text: "구독 이력", href: "addons/history.html", route: "/support-subscriptions (팝업)" },
+            { text: "알림창", href: "addons/login-alert.html", route: "로그인 뒤 첫 화면 (알림창)" }
+          ]},
           { text: "구독료 청구 및 납부 현황", phase: "2" },
           { text: "결제수단 관리", phase: "2" },
           { text: "정산 현황 조회", phase: "2" }
@@ -305,8 +324,17 @@
           { text: "부가서비스 주문 내역" },
           { text: "부가서비스 정산" }
         ]},
-        { key: "addons", text: "부가서비스관리", phase: "2", items: [
-          { text: "부가 서비스 정보 관리" }
+        /* 부가서비스관리는 3팀 명세(R-ADSRVC 부가서비스 › F-ADSINF 정보 관리)와 정책 PL-ADSPOL 로 만들었다(2026-12-28).
+           상세 · 등록 · 수정은 실제 메뉴(MN)가 아니라 「부가 서비스 정보 관리」 안의 화면이다. 라우트를 보이려고 하위 줄(sub)로 적었다.
+           구독한 BP · 점포 목록은 상세 안에 있다. */
+        { key: "addons", text: "부가서비스관리", team: "3팀", toggle: 1, items: [
+          { text: "영역 개요", href: "addons/overview.html", mock: 1 },
+          { key: "addons-info", text: "부가 서비스 정보 관리", phase: "2", href: "addons/index.html", sub: [
+            { text: "부가서비스 목록", href: "addons/index.html", route: "/addon-services" },
+            { text: "부가서비스 상세", href: "addons/detail.html", route: "/addon-services/[id]" },
+            { text: "부가서비스 등록", href: "addons/new.html", route: "/addon-services/new" },
+            { text: "부가서비스 수정", href: "addons/edit.html", route: "/addon-services/[id]/edit" }
+          ]}
         ]},
         { key: "promo", text: "프로모션관리", phase: "2", items: [
           { text: "쿠폰 관리" },

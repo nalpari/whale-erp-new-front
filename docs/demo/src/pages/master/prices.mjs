@@ -76,7 +76,7 @@ export const render = ({ A, R }, { tab = "general" } = {}) => {
       { header: "리스트명", align: "left" },
       { header: "상품 리스트", width: "w-[160px]" },
       { header: "기간", width: "w-[220px]" },
-      { header: "고른 점포 수", width: "w-[110px]" },
+      { header: "선택한 점포 수", width: "w-[110px]" },
       { header: "최종수정", width: "w-[200px]" },
     ];
     const rows = promos.map(([id, , name, list, period, status, mod], i) => [
@@ -100,7 +100,7 @@ export const render = ({ A, R }, { tab = "general" } = {}) => {
       { header: "리스트명", align: "left" },
       { header: "상품 리스트", width: "w-[180px]" },
       { header: "상품 수", width: "w-[100px]" },
-      { header: "고른 점포 수", width: "w-[110px]" },
+      { header: "선택한 점포 수", width: "w-[110px]" },
       { header: "최종수정", width: "w-[200px]" },
     ];
     const rows = general.map(([id, , name, list, , , mod], i) => [

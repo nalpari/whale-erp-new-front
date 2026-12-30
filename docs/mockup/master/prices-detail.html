@@ -17,12 +17,12 @@
   <body data-root="../" data-page="master" data-sub="master/prices.html">
     <!-- 가격 정보 관리 · 가격 리스트 상세 · /price-lists/:priceListId · 1팀 · 2차 (2026-11-27 사용자 지정)
          일반 · 프로모션 가격 리스트 상세를 한 화면으로 합쳤다. 기능은 같다 — PL-30 ~ 37.
-         · 상품마다 적용 가격, 프로모션만 부가서비스 다섯 칸을 더 둔다(일반은 부가서비스별 가격을 입력할 수 없다, 2026-12-01 사용자 지정). 빈 칸 규칙 · 일괄 적용(정액 · 정률 · 지정가, 원 미만 버림) · 저장하면 이 리스트를 고른 점포에 바로 적용 · 바뀐 가격은 가격 변경 이력에 남는다.
+         · 상품마다 적용 가격, 프로모션만 부가서비스 다섯 칸을 더 둔다(일반은 부가서비스별 가격을 입력할 수 없다, 2026-12-01 사용자 지정). 빈 칸 규칙 · 일괄 적용(정액 · 정률 · 지정가, 원 미만 버림) · 저장하면 이 리스트를 선택한 점포에 바로 적용 · 바뀐 가격은 가격 변경 이력에 남는다.
          · 프로모션은 기간(시작 · 종료 필수, 종료일은 시작일 이후)과 상태(기간으로 셈: 대기 · 진행 중 · 종료). 종료된 프로모션은 가격 · 기간을 고칠 수 없다.
-         · 삭제하면 고른 점포의 선택이 풀리고 다음 순위 가격이 적용된다(PL-37).
+         · 삭제하면 선택한 점포의 선택이 풀리고 다음 순위 가격이 적용된다(PL-37).
          · 2026-12-22 사용자 지정: 쓰는 점포(기본 줄이거나 적용 기간이 끝나지 않은 기간 줄로 이 리스트를 선택한, 폐점 아닌 점포 - 오늘 끝나는 기간도 포함)가 있으면
            [삭제]는 확인창 대신 「쓰는 점포」 팝업으로 막는다. 지울 수 있을 때 나머지 선택(지난 기간 · 폐점 점포)은 함께 해제된다.
-         바꾼 것: ① 이름 줄 아래 요약 띠(상품 · 가격 적은 상품 · 고른 점포 · 기간 · 최종수정). ② 프로모션 기간은 이름 줄 아래에서 바로 고친다.
+         바꾼 것: ① 이름 줄 아래 요약 띠(상품 · 가격 입력한 상품 · 선택한 점포 · 기간 · 최종수정). ② 프로모션 기간은 이름 줄 아래에서 바로 고친다.
          ③ 가격 표는 공용 assets/prices-table.js — 부가서비스 칸 접기 · 적용 가격 열 · 체크하면 나타나는 일괄 적용 줄(미리보기) · 이전 값 · 바뀐 항목 · 입력 항목 · 늘 보이는 저장 줄.
          2026-12-09 기초정보 회의 반영: 입력 칸 「기본 가격」 → 「적용 가격」 · 결과 칸 → 「판매 가격」 · 「입력 항목」, 0원(무료)을 모든 가격에 넣을 수 있다.
          프로모션은 「기준가격」 열과 도구 줄 [기준가격] 선택칸(표준가격 · 같은 상품 리스트의 일반 가격 리스트) — 일괄 적용 · 대비 %가 고른 값으로 셈한다. 종료된 프로모션은 선택칸이 막힌다.
@@ -186,11 +186,11 @@
         var storeTxt = L.stores.length ? L.stores.map(function (s) { return esc(s) + (s === L.closed ? ' <span class="badge badge--risk">폐점</span>' : ""); }).join(" · ") : '<span class="subtle">없음</span>';
         function meta() {
           $("[data-meta]").innerHTML = '<span class="tag">' + (L.promo ? "프로모션" : "일반") + "</span>" + (st ? st[2] + ' <span class="mono">' + L.from + " ~ " + L.to + "</span>" : "") +
-            '<span>상품 리스트 ' + (L.list === "std" ? esc(list[0]) : '<a class="tlink" href="product-lists-detail.html">' + esc(list[0]) + "</a>") + "</span><span>고른 점포 " + storeTxt + "</span>";
+            '<span>상품 리스트 ' + (L.list === "std" ? esc(list[0]) : '<a class="tlink" href="product-lists-detail.html">' + esc(list[0]) + "</a>") + "</span><span>선택한 점포 " + storeTxt + "</span>";
         }
         function strip() {
           var filled = grid ? grid.filled() : 0, n = list[1].length;
-          var s = [["상품", n + "개"], ["가격 적은 상품", filled + " / " + n + (filled < n ? ' <span class="subtle" style="font-size: 12.5px; font-weight: 400">나머지 ' + (L.promo && L.list !== "std" ? "일반 가격" : "표준가") + " 적용</span>" : "")], ["고른 점포", L.stores.length + "곳"]];
+          var s = [["상품", n + "개"], ["가격 입력한 상품", filled + " / " + n + (filled < n ? ' <span class="subtle" style="font-size: 12.5px; font-weight: 400">나머지 ' + (L.promo && L.list !== "std" ? "일반 가격" : "표준가") + " 적용</span>" : "")], ["선택한 점포", L.stores.length + "곳"]];
           if (L.promo) s.push(["기간", L.from.slice(5) + " ~ " + L.to.slice(5)]);
           if (L.promo) s.push(["기준가격", esc(refText(grid ? grid.ref() : REF))]); /* 저장한 기준가격(2026-12-10 회의) */
           s.push(["최종수정", L.updated.split(" · ")[0]]);
@@ -228,7 +228,7 @@
           onChange: function () { if (grid) strip(); },
           onSave: function (n, ref) {
             /* 기준가격만 바꿨으면 그 말을, 가격도 바꿨으면 둘 다 말한다(2026-12-10 회의) */
-            $("[data-save-msg]").innerHTML = (ref != null ? "기준가격을 <b>" + esc(refText(ref)) + "</b>" + ro(refText(ref)) + " 바꿉니다." : "") + (n ? (ref != null ? " " : "") + "가격 <b>" + n + "칸</b>을 바꿉니다." : "") + (L.stores.length ? " 이 리스트를 고른 점포 " + L.stores.length + "곳에 바로 적용됩니다." : " 이 리스트를 고른 점포가 없어 점포에는 아직 적용되지 않습니다.");
+            $("[data-save-msg]").innerHTML = (ref != null ? "기준가격을 <b>" + esc(refText(ref)) + "</b>" + ro(refText(ref)) + " 바꿉니다." : "") + (n ? (ref != null ? " " : "") + "가격 <b>" + n + "칸</b>을 바꿉니다." : "") + (L.stores.length ? " 이 리스트를 선택한 점포 " + L.stores.length + "곳에 바로 적용됩니다." : " 이 리스트를 선택한 점포가 없어 점포에는 아직 적용되지 않습니다.");
             $("#pop-save").hidden = false;
           }
         });
@@ -243,7 +243,7 @@
         /* 「쓰는 점포」 팝업 - subject: product · category · price, action: off · delete, codes: 쓰는 점포 코드(폐점 제외). 문구는 api 409 와 같다(2026-12-22 사용자 지정) */
         var IU_STORE = { ST000001: ["모리커피 서초점", "직영", "운영"], ST000002: ["모리커피 성수점", "직영", "운영"], ST000005: ["모리커피 을지로점", "가맹", "운영"], ST000006: ["모리커피 연남점", "가맹", "운영"], ST000007: ["모리커피 청담점", "가맹", "미운영"] };
         var IU_NAME = { product: "상품 리스트", category: "카테고리 리스트", price: "가격 리스트" };
-        var IU_NEXT = { product: "적용 점포를 먼저 빼 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
+        var IU_NEXT = { product: "적용 점포를 먼저 빼 주세요. 판매 중인 점포는 점포의 상품 리스트 선택부터 바꿔 주세요.", category: "연결된 상품 리스트의 적용 점포를 먼저 빼 주세요. 판매 중인 점포는 점포의 상품 리스트 선택부터 바꿔 주세요.", price: "점포의 가격 리스트 선택을 먼저 바꿔 주세요." };
         var IU_OFF = { product: "비활성", category: "미사용", price: "비활성" };
         function openInUse(subject, action, codes) {
           var rows = codes.map(function (c) { return [c].concat(IU_STORE[c]); }).sort(function (a, b) { return a[1].localeCompare(b[1], "ko"); });

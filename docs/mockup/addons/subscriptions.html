@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>부가서비스 구독 관리 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="support" data-sub="addons/subscriptions.html">
+    <!-- 부가서비스 구독 관리 · 목록 · S-ADSMYL · 3팀 · 2차 (2026-12-29)
+         기준: 명세 R-ADSRVC › F-ADSSUB › S-ADSMYL, 정책 PL-ADSPOL ADS-03 · 10 · 12 · 16 ~ 18 · 24 ~ 29 · 35 ~ 37 · 41 · 46 · 54 · 56.
+         메뉴는 MN000037(고객지원 › 부가서비스 구독 관리). api 데이터는 사용 안 함 · url /support/subscriptions(두 단계) · 권한 PM000001 만이다(20261006000100 초기 데이터, 20261015150000 은 순서만 바꿈).
+           라우트는 고객지원의 다른 메뉴(/support-notices 등)처럼 한 단계 /support-subscriptions 로 그렸다. 메뉴를 켤 때 url 을 /support-subscriptions 로 바꾸고 마스터 권한(BM000001 · FM000001)을 넣고, 관리자 그룹 권한은 마스터가 준다(ADS-38 과 같은 방식).
+         구독 · 이어 붙이기 · 늘리기 · 취소 · 이력은 화면을 옮기지 않고 팝업으로 연다(app.js data-pagepop — 각 화면 파일을 팝업 안에 싣는다).
+         목업 권한
+           BP 마스터(정하윤, ㈜한강상회): BP 구독 · 점포 구독 · 오픈예정 세 묶음을 본다(ADS-26).
+           BP 관리자 · 일부 점포: 맡은 점포(강남점 · 신사점)만 보고 BP 구독은 보이지 않는다(ADS-36).
+           가맹마스터(김민지, 강남점): 강남점 구독 · 오픈예정 두 묶음을 본다(ADS-37).
+           조회만: 맡은 점포 전체를 맡은 BP 관리자로, 구독 관리 메뉴에 조회 권한만 있다. 줄은 BP 마스터와 같고 [이력]만 보인다(ADS-35).
+         목업 상태
+           운영중단 서비스: 재무관리가 운영중단된 모습. 이용중인 곳에만 보이고 안내 문구를 함께 보인다. 새 구독 · 이어 붙이기는 없다(ADS-03 · 46).
+           미운영 점포(가맹마스터): 가맹마스터 화면에서 강남점이 미운영인 모습. BP 화면은 성수점 줄이 같은 경우다(ADS-17 · 56).
+         [구독] · [이어 붙이기] · [늘리기] · [취소] · [이력]은 누른 줄에 맞는 팝업 상태(?state=)로 연다.
+         점포 구독 묶음은 서비스 줄 아래에 그 서비스를 이용중인 점포만 보인다. 새 점포는 서비스 줄의 [구독]에서 선택하고,
+           끝난 점포 구독의 이력은 서비스 줄의 [이력]에서 본다(ADDONS-6 추천 A). 맡은 점포가 30곳이어도 목록이 길어지지 않게 하려는 것이다.
+         ㈜한강상회 점포(부가서비스 목업 표본 — 상단 점포 선택의 점포 목록과 다르다): 본점(BP 점포) · 강남점(가맹, 운영) · 신사점(직영, 운영) · 압구정점(가맹, 운영) · 성수점(직영, 미운영) · 역삼점(폐점).
+           BP 점포는 점포 구독 대상이 아니라 없다(ADS-18). 압구정점은 이용중인 점포 구독이 없어 줄이 없고 [구독]의 점포 선택에 보인다.
+         오늘은 2026-12-28 로 그렸다. [취소]는 마지막 결제가 7일 안이고 그곳이 그 서비스에서 7일 안 취소를 아직 쓰지 않았을 때만 보인다(ADS-41).
+           점포 수 추가(12-24 이어 붙이기) · 신사점 점포 직원 수 추가(12-26 구독) · 신사점 Pick Up Order(12-24 구독)가 그 경우다.
+         수량 칸은 오늘의 구독 수량이고, 한도는 기본(점포 1개 · 직원 5명)에 구독 수량을 더한 값이다(ADS-28 · 29).
+           점포 수 추가는 이어 붙인 기간(2027-04-01 ~ 09-30)이 3개라 그날부터의 수량을 함께 보인다.
+         구분이 빈 오픈예정 9개는 BP · 점포 화면 모두에 보인다(ADDONS-4 추천 A). BP 화면은 두 묶음 아래에 오픈예정을 한 번만 보인다(ADDONS-5 추천 A).
+         헤더의 구독 관리 바로가기 아이콘은 1팀 몫이라 이 목업에서 그리지 않았다(1팀-2). -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="sl" style="display: contents">
+        <div class="titlebar">
+          <h1 class="t-h1">부가서비스 구독 관리</h1>
+          <span class="badge badge--quiet" data-show-role="bp part view">㈜한강상회</span>
+          <span class="badge badge--quiet" data-show-role="fr" hidden>강남점</span>
+          <div class="titlebar__end">
+            <span class="filters__count mono">2차 · S-ADSMYL · /support-subscriptions</span>
+          </div>
+        </div>
+
+        <div class="content">
+          <div class="stack">
+            <div class="demo" data-demo="sl" data-demo-key="role">
+              <b>목업 권한</b>
+              <div class="seg">
+                <button type="button" data-state="bp" aria-pressed="true">BP 마스터</button>
+                <button type="button" data-state="part" aria-pressed="false">BP 관리자 · 일부 점포</button>
+                <button type="button" data-state="fr" aria-pressed="false">가맹마스터</button>
+                <button type="button" data-state="view" aria-pressed="false">조회만</button>
+              </div>
+            </div>
+            <div class="demo" data-demo="sl">
+              <b>목업 상태</b>
+              <div class="seg">
+                <button type="button" data-state="base" aria-pressed="true">기본</button>
+                <button type="button" data-state="stop" aria-pressed="false">운영중단 서비스</button>
+                <button type="button" data-state="closed" aria-pressed="false">미운영 점포(가맹마스터)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="band band--warn" data-show="closed" data-show-role="fr" hidden>
+            <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+            <div class="band__body">
+              <div class="band__title">강남점은 미운영 점포입니다</div>
+              <p class="band__desc">미운영 점포는 새 구독 · 이어 붙이기 · 늘리기를 할 수 없습니다. 이미 구독한 서비스는 종료일까지 사용할 수 있습니다.</p>
+            </div>
+          </div>
+
+          <!-- BP 구독 — 구분이 「BP만」 · 「BP와 점포 모두」인 운영중 서비스. BP 점포에서 쓴다(ADS-16 · 26 ①). 운영중단 서비스는 이용중일 때만 보인다. -->
+          <section class="panel" data-show-role="bp view">
+            <div class="panel__head">
+              <h2 class="t-h2">BP 구독</h2>
+              <span class="badge badge--quiet">3건</span>
+              <span class="subtle" style="font-size: 13px">BP에서 사용하는 서비스입니다.</span>
+            </div>
+            <div class="tblwrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">서비스</th><th scope="col">유형</th><th scope="col">표시상태</th><th scope="col">종료일</th><th scope="col">수량</th><th scope="col">요금</th><th scope="col">동작</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td class="k">점포 수 추가<div class="subtle">운영할 수 있는 점포 수를 1개씩 늘립니다.</div></td>
+                    <td><span class="tag">수량형</span></td>
+                    <td><span class="badge badge--ok">구독중</span></td>
+                    <td class="mono">2027-09-30</td>
+                    <td>2개 <span class="subtle">· 한도 3개</span><div class="subtle">2027-04-01부터 3개</div></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--secondary btn--sm" href="extend.html?state=count" data-pagepop data-show-role="bp">이어 붙이기</a>
+                      <a class="btn btn--secondary btn--sm" href="increase.html?state=split" data-pagepop data-show-role="bp">늘리기</a>
+                      <a class="btn btn--secondary btn--sm" href="cancel.html?state=ext" data-pagepop data-show-role="bp">취소</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=bpsub" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr>
+                    <td class="k">BP 직원 수 추가<div class="subtle">BP 점포에 재직하는 직원 한도를 5명씩 늘립니다.</div></td>
+                    <td><span class="tag">수량형</span></td>
+                    <td><span class="badge badge--quiet">미구독</span></td>
+                    <td><span class="nil">-</span></td>
+                    <td><span class="nil">-</span> <span class="subtle">· 한도 5명</span></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--primary btn--sm" href="subscribe.html?state=staff" data-pagepop data-show-role="bp">구독</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=none" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr>
+                    <td class="k">재무관리<div class="subtle">입 · 출금, 매출 · 매입 거래, 계정별 현황을 관리합니다.</div></td>
+                    <td>기능형</td>
+                    <td><span class="badge badge--ok">구독중</span> <span class="badge badge--warn" data-show="stop" hidden>운영중단</span></td>
+                    <td class="mono">2027-12-04</td>
+                    <td><span class="nil">-</span></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--secondary btn--sm" href="extend.html?state=func" data-pagepop data-show-role="bp" data-show="base closed">이어 붙이기</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=func" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr data-show="stop" hidden>
+                    <td colspan="7" class="subtle">재무관리는 운영이 중단된 서비스입니다. 구독한 기간은 종료일까지 사용할 수 있고, 이어 붙이기는 할 수 없습니다.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- 점포 구독 — 구분이 「점포만」 · 「BP와 점포 모두」인 운영중 서비스(운영중단 서비스는 이용중일 때만 보인다). BP가 그 서비스를 쓸 점포를 선택해 구독하고, 점포마다 그 점포의 구독이 된다(ADS-26 ②).
+               서비스 줄 아래에 이용중인 점포만 보인다(ADDONS-6 추천 A). 서비스 줄의 [이력]은 맡은 점포 전체의 이력이고, 점포 줄의 [이력]은 그 점포의 이력이다. -->
+          <section class="panel" data-show-role="bp part view">
+            <div class="panel__head">
+              <h2 class="t-h2">점포 구독</h2>
+              <span class="badge badge--quiet">3건</span>
+              <span class="subtle" style="font-size: 13px">점포에서 사용하는 서비스입니다. 사용할 점포를 선택해 구독합니다.</span>
+            </div>
+            <div class="panel__body" style="padding-bottom: 0">
+              <div class="field" style="max-width: 280px">
+                <label for="q-store">점포</label>
+                <div class="inputwrap"><span data-icon="search" data-icon-size="15"></span><input class="input" id="q-store" placeholder="점포 이름으로 찾기" autocomplete="off" /></div>
+              </div>
+            </div>
+            <div class="tblwrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">서비스 · 점포</th><th scope="col">유형</th><th scope="col">표시상태</th><th scope="col">종료일</th><th scope="col">수량</th><th scope="col">요금</th><th scope="col">동작</th></tr></thead>
+                <tbody>
+                  <tr style="background: var(--canvas-soft)">
+                    <td class="k">점포 직원 수 추가<div class="subtle">점포에 재직하는 직원 한도를 5명씩 늘립니다.</div></td>
+                    <td><span class="tag">수량형</span></td>
+                    <td><span data-show-role="bp view">구독중 3곳</span><span data-show-role="part" hidden>구독중 2곳</span></td>
+                    <td></td><td></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--primary btn--sm" href="subscribe.html?state=store-staff" data-pagepop data-show-role="bp">구독</a>
+                      <button class="btn btn--primary btn--sm" type="button" disabled data-show-role="part" title="맡은 점포가 모두 구독중입니다" hidden>구독</button>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=stores" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr>
+                    <td style="padding-left: 28px">강남점 <span class="subtle">가맹</span></td>
+                    <td></td>
+                    <td><span class="badge badge--ok">구독중</span></td>
+                    <td class="mono">2027-06-30</td>
+                    <td>10명 <span class="subtle">· 한도 15명</span></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--secondary btn--sm" href="extend.html?state=staff" data-pagepop data-show-role="bp part">이어 붙이기</a>
+                      <a class="btn btn--secondary btn--sm" href="increase.html?state=one" data-pagepop data-show-role="bp part">늘리기</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=has" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr>
+                    <td style="padding-left: 28px">신사점 <span class="subtle">직영</span></td>
+                    <td></td>
+                    <td><span class="badge badge--ok">구독중</span></td>
+                    <td class="mono">2027-01-25</td>
+                    <td>5명 <span class="subtle">· 한도 10명</span></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--secondary btn--sm" href="extend.html?state=sinsa" data-pagepop data-show-role="bp part">이어 붙이기</a>
+                      <a class="btn btn--secondary btn--sm" href="increase.html?state=sinsa" data-pagepop data-show-role="bp part">늘리기</a>
+                      <a class="btn btn--secondary btn--sm" href="cancel.html?state=qty" data-pagepop data-show-role="bp part">취소</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=sinsa" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr data-show-role="bp view">
+                    <td style="padding-left: 28px">성수점 <span class="subtle">직영 · 미운영</span></td>
+                    <td></td>
+                    <td><span class="badge badge--ok">구독중</span></td>
+                    <td class="mono">2027-02-28</td>
+                    <td>5명 <span class="subtle">· 한도 10명</span></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <span class="subtle" style="font-size: 12px">미운영 점포</span>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=sungsu" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+
+                  <tr style="background: var(--canvas-soft)">
+                    <td class="k">Pick Up Order<div class="subtle">고객 앱 픽업 주문을 점포에서 받습니다.</div></td>
+                    <td>기능형</td>
+                    <td>구독중 1곳</td>
+                    <td></td><td></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--primary btn--sm" href="subscribe.html?state=store-func" data-pagepop data-show-role="bp part">구독</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=stores-pickup" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr>
+                    <td style="padding-left: 28px">신사점 <span class="subtle">직영</span></td>
+                    <td></td>
+                    <td><span class="badge badge--ok">구독중</span></td>
+                    <td class="mono">2027-12-23</td>
+                    <td><span class="nil">-</span></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--secondary btn--sm" href="extend.html?state=pickup" data-pagepop data-show-role="bp part">이어 붙이기</a>
+                      <a class="btn btn--secondary btn--sm" href="cancel.html?state=func" data-pagepop data-show-role="bp part">취소</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=pickup" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+
+                  <tr style="background: var(--canvas-soft)">
+                    <td class="k">재무관리<div class="subtle">입 · 출금, 매출 · 매입 거래, 계정별 현황을 관리합니다.</div></td>
+                    <td>기능형</td>
+                    <td>구독중 1곳 <span class="badge badge--warn" data-show="stop" hidden>운영중단</span></td>
+                    <td></td><td></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--primary btn--sm" href="subscribe.html?state=store-fin" data-pagepop data-show-role="bp part" data-show="base closed">구독</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=stores-fin" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr>
+                    <td style="padding-left: 28px">강남점 <span class="subtle">가맹</span></td>
+                    <td></td>
+                    <td><span class="badge badge--ok">구독중</span></td>
+                    <td class="mono">2027-11-30</td>
+                    <td><span class="nil">-</span></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--secondary btn--sm" href="extend.html?state=fin-store" data-pagepop data-show-role="bp part" data-show="base closed">이어 붙이기</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=fin-store" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr data-show="stop" hidden>
+                    <td colspan="7" class="subtle">재무관리는 운영이 중단된 서비스입니다. 구독한 기간은 종료일까지 사용할 수 있고, 새 구독 · 이어 붙이기는 할 수 없습니다.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- 가맹마스터 · 가맹관리자 — 맡은 점포의 점포 구독(「점포만」 · 「BP와 점포 모두」)만 보인다(ADS-12 · 37). 운영중단 서비스는 이용중일 때만 보인다. -->
+          <section class="panel" data-show-role="fr" hidden>
+            <div class="panel__head">
+              <h2 class="t-h2">강남점 구독</h2>
+              <span class="badge badge--quiet">3건</span>
+              <span class="subtle" style="font-size: 13px">이 점포에서 사용하는 서비스입니다.</span>
+            </div>
+            <div class="tblwrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">서비스</th><th scope="col">유형</th><th scope="col">표시상태</th><th scope="col">종료일</th><th scope="col">수량</th><th scope="col">요금</th><th scope="col">동작</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td class="k">점포 직원 수 추가<div class="subtle">점포에 재직하는 직원 한도를 5명씩 늘립니다.</div></td>
+                    <td><span class="tag">수량형</span></td>
+                    <td><span class="badge badge--ok">구독중</span></td>
+                    <td class="mono">2027-06-30</td>
+                    <td>10명 <span class="subtle">· 한도 15명</span></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--secondary btn--sm" href="extend.html?state=staff" data-pagepop data-show="base stop">이어 붙이기</a>
+                      <a class="btn btn--secondary btn--sm" href="increase.html?state=one" data-pagepop data-show="base stop">늘리기</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=has" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr>
+                    <td class="k">Pick Up Order<div class="subtle">고객 앱 픽업 주문을 점포에서 받습니다.</div></td>
+                    <td>기능형</td>
+                    <td><span class="badge badge--quiet">미구독</span></td>
+                    <td><span class="nil">-</span></td>
+                    <td><span class="nil">-</span></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--primary btn--sm" href="subscribe.html?state=func" data-pagepop data-show="base stop">구독</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=none-pickup" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr>
+                    <td class="k">재무관리<div class="subtle">입 · 출금, 매출 · 매입 거래, 계정별 현황을 관리합니다.</div></td>
+                    <td>기능형</td>
+                    <td><span class="badge badge--ok">구독중</span> <span class="badge badge--warn" data-show="stop" hidden>운영중단</span></td>
+                    <td class="mono">2027-11-30</td>
+                    <td><span class="nil">-</span></td>
+                    <td>무료</td>
+                    <td><div class="inline" style="gap: 6px">
+                      <a class="btn btn--secondary btn--sm" href="extend.html?state=fin-store" data-pagepop data-show="base">이어 붙이기</a>
+                      <a class="btn btn--ghost btn--sm" href="history.html?state=fin-store" data-pagepop>이력</a>
+                    </div></td>
+                  </tr>
+                  <tr data-show="stop" hidden>
+                    <td colspan="7" class="subtle">재무관리는 운영이 중단된 서비스입니다. 구독한 기간은 종료일까지 사용할 수 있고, 이어 붙이기는 할 수 없습니다.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- 오픈예정 — 목록에 보이지만 구독할 수 없다(ADS-46). 운영중 서비스 아래에, 표시 순서대로(ADS-12). 설명은 목업 표본이다. -->
+          <section class="panel">
+            <div class="panel__head">
+              <h2 class="t-h2">오픈예정</h2>
+              <span class="badge badge--quiet">9건</span>
+              <span class="subtle" style="font-size: 13px">곧 열 서비스입니다. 아직 구독할 수 없습니다.</span>
+            </div>
+            <div class="tblwrap">
+              <table class="tbl">
+                <thead><tr><th scope="col">서비스</th><th scope="col">유형</th><th scope="col">표시상태</th></tr></thead>
+                <tbody>
+                  <tr><td class="k">POS<div class="subtle">매장 POS 결제를 웨일ERP와 연결합니다.</div></td><td>기능형</td><td><span class="badge badge--info">오픈예정</span></td></tr>
+                  <tr><td class="k">KIOSK<div class="subtle">매장 키오스크 주문을 웨일ERP와 연결합니다.</div></td><td>기능형</td><td><span class="badge badge--info">오픈예정</span></td></tr>
+                  <tr><td class="k">Table Order<div class="subtle">테이블에서 주문을 받습니다.</div></td><td>기능형</td><td><span class="badge badge--info">오픈예정</span></td></tr>
+                  <tr><td class="k">QR Order<div class="subtle">QR 코드로 주문을 받습니다.</div></td><td>기능형</td><td><span class="badge badge--info">오픈예정</span></td></tr>
+                  <tr><td class="k">레시피관리<div class="subtle">상품별 레시피와 원가를 관리합니다.</div></td><td>기능형</td><td><span class="badge badge--info">오픈예정</span></td></tr>
+                  <tr><td class="k">발주관리<div class="subtle">본사 발주와 입고 내역을 관리합니다.</div></td><td>기능형</td><td><span class="badge badge--info">오픈예정</span></td></tr>
+                  <tr><td class="k">점포재고관리<div class="subtle">점포별 재고 현황을 관리합니다.</div></td><td>기능형</td><td><span class="badge badge--info">오픈예정</span></td></tr>
+                  <tr><td class="k">대기순번관리<div class="subtle">매장 대기 순번을 발급합니다.</div></td><td>기능형</td><td><span class="badge badge--info">오픈예정</span></td></tr>
+                  <tr><td class="k">예약관리<div class="subtle">매장 예약을 받습니다.</div></td><td>기능형</td><td><span class="badge badge--info">오픈예정</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <p class="note">
+            <span data-icon="info" data-icon-size="14"></span>
+            <span>지금은 결제 없이 무료로 구독합니다. 구독한 날부터 사용하고 종료일 당일까지 사용할 수 있습니다. 자동 갱신이 없어 계속 사용하려면 종료일 전에 이어 붙입니다. 기간 중간에 끝내는 해지는 없고, 결제한 날부터 7일 안에 한 번 취소할 수 있습니다.</span>
+          </p>
+        </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>

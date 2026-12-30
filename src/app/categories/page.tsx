@@ -8,5 +8,5 @@ export default async function CategoriesPage() {
   const loaded = await Promise.all([getStandardCategories(), getCategoryLists()]).catch(categoryDenied);
   if ("notice" in loaded) return <DeniedPage notice={loaded.notice} />;
   const [tree, lists] = loaded;
-  return <StandardCategoriesView tree={tree} listCount={lists.total} />;
+  return <StandardCategoriesView tree={tree} listCount={lists.total} listNames={lists.items.map((l) => l.name)} />;
 }

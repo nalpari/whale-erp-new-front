@@ -5,10 +5,10 @@ import { StoreTypeTag } from "@/components/site/store-type-tag";
 import { HistoryScroll } from "@/components/site/wide-dialog";
 import { StoreStatusBadge } from "@/app/stores/store-parts";
 import type { InUseStore } from "@/lib/action-failure";
-import { inUseTitle, type InUseBlock } from "@/lib/in-use-stores";
+import { inUseStoresLabel, inUseTitle, type InUseBlock } from "@/lib/in-use-stores";
 import type { StoreStatus } from "@/lib/store-types";
 
-// 점포가 쓰는 기초정보 리스트(상품 · 카테고리 · 가격)의 끄기 · 삭제를 막는 「쓰는 점포」 팝업(2026-12-22 사용자 지정). 판정 · 문구는 lib/in-use-stores.ts
+// 점포가 쓰는 기초정보 리스트(상품 · 카테고리 · 가격)의 끄기 · 삭제와 상품 리스트 적용 점포 빼기를 막는 「쓰는 점포」 팝업(2026-12-22 사용자 지정, 적용 점포 빼기는 제목 「적용 점포 빼기 불가」 · 표 「판매 중인 점포」). 판정 · 문구는 lib/in-use-stores.ts
 
 export { inUseBlockOf, inUseConflictOf, inUseOffBlockOf, type InUseBlock } from "@/lib/in-use-stores";
 
@@ -27,9 +27,10 @@ export function InUseStoresDialog({ block, onClose }: { block: InUseBlock | null
       {block && (
         <div className="flex flex-col gap-[12px] break-keep">
           <p>{block.message}</p>
+          {block.note && <p className="text-[14px] text-erp-label">{block.note}</p>}
           {block.stores.length > 0 && (
             <>
-              <p className="text-[14px] font-medium text-erp-label">쓰는 점포 {block.stores.length.toLocaleString("ko-KR")}곳</p>
+              <p className="text-[14px] font-medium text-erp-label">{inUseStoresLabel(block.action, block.stores.length)}</p>
               <HistoryScroll height="280">
                 <DataTable columns={COLUMNS} rows={block.stores} rowKey={(s) => s.storeId} />
               </HistoryScroll>

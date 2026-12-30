@@ -6,7 +6,10 @@
 // render 의 sample: base(여름 메뉴 — 카테고리 리스트 있음) · nocat(가을 메뉴(준비) — 카테고리 리스트 · 가격 리스트 · 점포 없음, product-lists-detail-nocat.mjs)
 //   · none(여름 메뉴를 미배정만 보기로 연 것 — 카테고리 화면 「모두 보기」가 여기로 온다, product-lists-detail-none.mjs)
 //   · many(통합 메뉴 — 담은 상품 64개로 쪽 이동을 보는 견본, product-lists-detail-many.mjs).
-// open: inuse-del(여름 메뉴의 [삭제]를 눌러 「쓰는 점포」 팝업이 열린 상태, product-lists-detail-inuse.mjs).
+// open: inuse-del(여름 메뉴의 [삭제]를 눌러 「쓰는 점포」 팝업이 열린 상태, product-lists-detail-inuse.mjs)
+//   · inuse-remove(여름 메뉴에서 을지로점을 빼고 적용 점포 [저장]을 눌러 「적용 점포 빼기 불가」 팝업이 열린 상태, product-lists-detail-remove.mjs).
+// 2026-12-24: 적용 점포에서 이 리스트로 판매 중인 점포(selling - 기본 상품 리스트이거나 적용 기간이 끝나지 않은 점포)를 빼고 [저장]하면 api 409 처럼 저장하지 않고
+//   「적용 점포 빼기 불가」 팝업을 띄우며 막힌 점포를 다시 체크한다(앱 product-list-detail-view.tsx StoreBox 와 같다).
 // 근거: PL-16 ~ 18(담은 상품 넣기 · 빼기) · PL-19(점포에 매핑된 리스트는 삭제 불가, 쟁점 8) · PL-25(카테고리 리스트는 상품 리스트와 1:1) · PL-3 · PL-17(폐점 점포는 조회만).
 // 2026-12-22 사용자 지정: 쓰는 점포(적용 점포 중 폐점이 아닌 점포)가 있으면 활성 → 비활성 · [삭제]를 확인창 대신 「쓰는 점포」 팝업으로 막는다(master-parts inUseDialog).
 //   [삭제]는 늘 누를 수 있고(막힌 버튼 없음), 폐점 점포만 적용된 리스트는 삭제할 수 있다. 켜기는 막지 않는다.
@@ -31,7 +34,7 @@ const CATALOG = [...PRODUCTS, ...EXTRA];
 const PAGE = 10;
 
 // 담은 상품: [상품 코드, 이 리스트의 카테고리 리스트에서 배정된 카테고리(비면 미배정)]
-// 가격 리스트: [가격 리스트 id, 고른 점포]
+// 가격 리스트: [가격 리스트 id, 선택한 점포]
 // inUse: 쓰는 점포(적용 점포 중 폐점이 아닌 점포) - 있으면 비활성 전환 · 삭제를 막는다(2026-12-22 사용자 지정)
 const SAMPLES = {
   base: {
@@ -40,11 +43,12 @@ const SAMPLES = {
     prices: [["yeok", "을지로점 · 연남점 · 해운대점"], ["sangkwon", ""], ["yearend", ""], ["aug", ""]],
     picked: [["모리커피 을지로점", "ST000005", "가맹점포"], ["모리커피 연남점", "ST000006", "가맹점포"], ["모리커피 청담점", "ST000007", "가맹점포"]],
     closed: "모리커피 해운대점", stores: 4, inUse: ["모리커피 을지로점", "모리커피 연남점", "모리커피 청담점"],
+    selling: [["모리커피 을지로점", "ST000005"]],
   },
   nocat: {
     key: "fall", name: "가을 메뉴(준비)", on: false, updated: "2026-11-17 16:20 · 정하윤", catList: "",
     items: [["PD000001", ""], ["PD000002", ""], ["PD000010", ""]],
-    prices: [], picked: [], closed: "", stores: 0, inUse: [],
+    prices: [], picked: [], closed: "", stores: 0, inUse: [], selling: [],
   },
   // 통합 메뉴 — 담은 상품 64개(7개마다 하나는 카테고리 미배정)
   many: {
@@ -52,7 +56,7 @@ const SAMPLES = {
     items: EXTRA.slice(0, 64).map((p, i) => [p[0], i % 7 === 6 ? "" : p[5] || "세트 메뉴"]),
     prices: [["gibon", ""], ["win", ""]],
     picked: [["모리커피 서초점", "ST000001", "직영점포"], ["모리커피 성수점", "ST000002", "직영점포"]],
-    closed: "", stores: 2, inUse: ["모리커피 서초점", "모리커피 성수점"],
+    closed: "", stores: 2, inUse: ["모리커피 서초점", "모리커피 성수점"], selling: [],
   },
 };
 // 적용 점포 후보 — 모든 점포가 상품 리스트를 고를 수 있다(2026-12-11 사용자 결정 - 상품 방식을 없애 「단위 상품 방식」 흐림을 풀었다). 폐점 점포는 후보에 없다(이미 적용된 것만 조회)
@@ -160,16 +164,16 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
     .dataTable(bulkCols, [], "")
     .replace("border-x border-erp-thead-line ", "")
     .replace(/<tbody class="text-erp-ink">[\s\S]*<\/tbody>/, `<tbody class="text-erp-ink" data-bulk-rows>${bulkRows}<tr data-bulk-empty hidden class="h-[92px] border-b border-erp-thead-line"><td colspan="5" class="text-center text-erp-muted">조건에 맞는 상품이 없습니다.</td></tr></tbody>`)}</div>`;
-  const bulkTools = `<div class="flex items-center gap-[6px]"><label class="block w-[300px]">${ui.searchField(A, { placeholder: "상품명 또는 상품 코드로 찾기", label: "추가할 상품 찾기" }).replace('type="search"', 'type="search" data-bulk-q')}</label><label class="block w-[140px]">${ui.select(["전체 유형", "단일", "세트"], { "aria-label": "상품 유형", "data-bulk-type": "" })}</label><span class="ml-[6px]">${ui.checkbox(A, "추가하지 않은 상품만", false, { "data-bulk-new": "" })}</span><span class="ml-auto text-[14px] text-erp-label" data-bulk-total></span><div class="w-[80px] shrink-0">${ui.select(["50", "100"], { "aria-label": "페이지당 건수", "data-bulk-size": "" })}</div></div>`;
+  const bulkTools = `<div class="flex items-center gap-[6px]"><label class="block w-[300px]">${ui.searchField(A, { placeholder: "상품명 또는 상품 코드로 찾기", label: "추가할 상품 찾기" }).replace('type="search"', 'type="search" data-bulk-q')}</label><label class="block w-[140px]">${ui.select(["전체 유형", "단일", "세트"], { "aria-label": "상품 유형", "data-bulk-type": "" })}</label><span class="ml-[6px]">${ui.checkbox(A, "추가하지 않은 상품만", true, { "data-bulk-new": "" })}</span><span class="ml-auto text-[14px] text-erp-label" data-bulk-total></span><div class="w-[80px] shrink-0">${ui.select(["50", "100"], { "aria-label": "페이지당 건수", "data-bulk-size": "" })}</div></div>`;
   const bulkDialog = `<dialog id="pl-bulk" aria-labelledby="pl-bulk-t" class="m-auto w-[860px] max-w-[calc(100vw-32px)] rounded-[2px] border border-[#ebebeb] bg-white p-[23px] font-erp tracking-[-0.025em] text-erp-ink shadow-[0_2px_6px_rgba(40,47,55,0.08)] backdrop:bg-erp-nav/40"><h2 id="pl-bulk-t" class="text-[18px] font-semibold">상품 일괄 검색</h2><div class="mt-[12px] flex flex-col gap-[12px] text-[14px]">${bulkTools}${bulkTable}${pager("상품 일괄 검색 페이지")}</div><div class="mt-[24px] flex items-center gap-[6px]"><span class="text-[14px] text-erp-label">선택한 상품 <b class="font-semibold text-erp-ink" data-bulk-n>0</b>개</span><button type="button" data-bulk-clear class="ml-[4px] text-[13px] text-erp-link underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-40" disabled>선택 해제</button><span class="ml-auto"></span>${ui.button("취소", { variant: "off", "data-close": true })}${ui.button("추가", { "data-bulk-add": true, disabled: true }).replace('class="', 'class="disabled:pointer-events-none disabled:opacity-40 ')}</div></dialog>`;
 
   // ── 왼쪽: 적용 점포 — 폐점 점포는 이미 적용된 것만 조회로 남는다 ──
   const stores = m.box(
     `적용 점포${m.count(`${d.stores}개점`)}`,
-    ui.rowButton("저장", { variant: "primary" }),
+    ui.rowButton("저장", { variant: "primary", "data-store-save": true }),
     c.storePicker(A, { label: "적용할 점포 찾기", clearLabel: "전체 제거", bulk: STORE_POOL, picked: d.picked }) +
-      // 기본은 점포마다 꼭 하나 - 빼면 표준 상품 리스트로 돌아간다(2026-12-14 사용자 결정, 목업과 같은 문구)
-      hint("점포를 빼면 그 점포의 이 리스트 기간 줄은 빠지고, 이 리스트가 기본이던 점포는 기본 상품 리스트가 표준 상품 리스트로 돌아갑니다.") +
+      // 판매 중인 점포 빼기 막기(2026-12-24, api 409 LIST_IN_USE_BY_STORES - 목업과 같은 문구)
+      hint("이 리스트로 판매 중인 점포(기본 상품 리스트이거나 적용 기간이 끝나지 않은 점포)는 뺄 수 없습니다. 점포의 상품 리스트 선택을 먼저 바꿔 주세요.") +
       (d.closed ? m.roundRows([["폐점 · 조회만", `<span class="text-erp-label">${d.closed}</span>${ui.badge("closed", "폐점")}`]]) : ""),
     { id: "l-stores" },
   );
@@ -183,7 +187,7 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
   const priceLine = ([id, picked]) => {
     const [, kind, name, , period, state] = PRICE_LISTS.find((p) => p[0] === id);
     const ended = state === "종료";
-    const meta = [period, picked && `고른 점포 ${picked}`].filter(Boolean).join(" · ");
+    const meta = [period, picked && `선택한 점포 ${picked}`].filter(Boolean).join(" · ");
     return `<li class="flex flex-col gap-[4px] border-t border-erp-divider py-[12px] first:border-t-0 first:pt-0 last:pb-0${ended ? " opacity-60" : ""}"><div class="flex items-center gap-[8px] text-[14px]">${tag(kind === "general" ? "일반" : "프로모션")}<span class="min-w-0 flex-1 truncate">${ui.link(name, priceHref(R, id))}</span>${kind === "general" ? ui.badge("on", "사용") : promoBadge(state)}</div>${meta ? `<p class="text-[13px] text-erp-label">${meta}</p>` : ""}</li>`;
   };
   const prices = roundBox(
@@ -207,8 +211,15 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
         c.warnBand("삭제하면 복구할 수 없습니다. 담은 상품은 지워지지 않습니다."),
         ui.button("취소", { variant: "off", "data-close": true }) + ui.button("삭제", { href: href(R, "product-lists.html") }),
       );
-  // 견본 상태 - 처음부터 「쓰는 점포」 팝업을 연다
-  const openScript = open === "inuse-del" && inUse ? `<script>document.getElementById("pl-inuse-del").showModal();</script>` : "";
+  // 적용 점포 빼기 막기 - 판매 중인 점포가 있을 때만 팝업을 둔다
+  const removeBlock = d.selling.length ? inUseDialog("pl-inuse-remove", "product", "remove", d.selling.map(([n]) => n)) : "";
+  // 견본 상태 - 처음부터 「쓰는 점포」 · 「적용 점포 빼기 불가」 팝업을 연다
+  const openScript =
+    open === "inuse-del" && inUse
+      ? `<script>document.getElementById("pl-inuse-del").showModal();</script>`
+      : open === "inuse-remove" && removeBlock
+        ? `<script>document.getElementById("pl-inuse-remove").showModal();</script>`
+        : "";
   const status = m.statusDialogs("상품 리스트를 활성으로 바꾸시겠습니까?", "상품 리스트를 비활성으로 바꾸시겠습니까?", "비활성 상품 리스트의 상품은 부가서비스에 보이지 않습니다.");
 
   const body = ui.detailBody(
@@ -216,17 +227,18 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
       removeDialog +
       bulkDialog +
       deleteDialog +
+      removeBlock +
       status +
       openScript,
   );
   const ALL = CATALOG.map(([code, name, , price]) => [code, name, price]);
   const TITLES = { base: "상품 리스트 상세", nocat: "상품 리스트 상세 · 카테고리 리스트 없음", none: "상품 리스트 상세 · 미배정만", many: "상품 리스트 상세 · 상품 많음" };
   return {
-    title: TITLES[sample] + (open === "inuse-del" ? " · 삭제 불가(쓰는 점포)" : ""),
+    title: TITLES[sample] + (open === "inuse-del" ? " · 삭제 불가(쓰는 점포)" : open === "inuse-remove" ? " · 적용 점포 빼기 불가" : ""),
     html: ui.erpFrame({
       header: erpHeader(A, R),
       title: "상품 정보 관리",
-      body: body + m.STATUS_SCRIPT + `<script>window.PL_ALL = ${JSON.stringify(ALL)}; window.PL_PAGE = ${PAGE};</script>` + ITEMS_SCRIPT,
+      body: body + m.STATUS_SCRIPT + `<script>window.PL_ALL = ${JSON.stringify(ALL)}; window.PL_PAGE = ${PAGE}; window.PL_SELLING = ${JSON.stringify(d.selling.map(([, c]) => c))};</script>` + ITEMS_SCRIPT + STORES_SCRIPT,
     }),
   };
 };
@@ -389,7 +401,7 @@ const ITEMS_SCRIPT = `<script>
   draw();
 })();
 
-// 일괄 추가 팝업 - 찾기 · 유형 · 추가하지 않은 상품만 · 쪽 이동(10개씩) · 쪽 단위 모두 선택. 체크는 쪽 · 찾기와 상관없이 유지한다
+// 일괄 추가 팝업 - 찾기 · 유형 · 추가하지 않은 상품만(열 때 체크, 2026-12-30 사용자 지정) · 쪽 이동(10개씩) · 쪽 단위 모두 선택. 체크는 쪽 · 찾기와 상관없이 유지한다
 (() => {
   const dlg = document.getElementById("pl-bulk");
   const rows = [...dlg.querySelectorAll("[data-bulk-row]")];
@@ -419,6 +431,8 @@ const ITEMS_SCRIPT = `<script>
     scroller.scrollTop = 0;
     rows.forEach((tr) => (tr.hidden = !shownRows.includes(tr)));
     dlg.querySelector("[data-bulk-empty]").hidden = hits.length > 0;
+    // 「추가하지 않은 상품만」(기본)만 걸려 0건이면 조건 대신 이유를 말한다 - 앱과 같다
+    dlg.querySelector("[data-bulk-empty] td").textContent = !term && !t && onlyNew.checked ? "이 상품 리스트에 추가하지 않은 상품이 없습니다." : "조건에 맞는 상품이 없습니다.";
     dlg.querySelector("[data-bulk-total]").textContent = "총 " + hits.length.toLocaleString("ko-KR") + "개";
     window.plPager(nav, page, last, (p) => { page = p; draw(); });
     const can = shownRows.filter((tr) => !boxOf(tr).disabled);
@@ -434,7 +448,7 @@ const ITEMS_SCRIPT = `<script>
   // 열 때마다 처음 상태로 - 이미 담은 상품을 다시 읽는다
   document.addEventListener("click", (e) => {
     if (!e.target.closest('[data-dialog="pl-bulk"]')) return;
-    picked.clear(); q.value = ""; type.selectedIndex = 0; onlyNew.checked = false; page = 1; size.selectedIndex = 0; PAGE = +size.value;
+    picked.clear(); q.value = ""; type.selectedIndex = 0; onlyNew.checked = true; page = 1; size.selectedIndex = 0; PAGE = +size.value;
     sync(); draw();
   }, true);
   dlg.addEventListener("change", (e) => {
@@ -459,3 +473,31 @@ const ITEMS_SCRIPT = `<script>
 </script>`;
 
 export default (ctx) => render(ctx);
+
+// 적용 점포 [저장] - 판매 중인 점포(PL_SELLING)를 뺐으면 저장하지 않고 「적용 점포 빼기 불가」 팝업을 띄우고 그 칩을 다시 넣는다. 아니면 저장 토스트.
+// 칩은 처음 그린 것을 기억해 두었다가 다시 붙인다(점포 고르기 칩 모양 그대로 - config-parts storePicker)
+const STORES_SCRIPT = `<script>
+(() => {
+  const box = document.querySelector("#l-stores [data-spick]");
+  const list = box.querySelector("[data-spick-list]");
+  const saved = {};
+  // 저장 전 순서 - 다시 넣은 점포를 앱 restoreBlocked 와 같이 이 순서로 놓고, 저장 전에 없던 점포(새로 선택)는 그 앞에 유지한다
+  const order = [...list.querySelectorAll("[data-code]")].map((li) => li.dataset.code);
+  (window.PL_SELLING || []).forEach((c) => { const li = list.querySelector('[data-code="' + c + '"]'); if (li) saved[c] = li.outerHTML; });
+  document.querySelector("[data-store-save]").addEventListener("click", () => {
+    const has = (c) => !!list.querySelector('[data-code="' + c + '"]');
+    const back = Object.keys(saved).filter((c) => !has(c));
+    if (!back.length) { window.erpToast ? window.erpToast("저장되었습니다.") : null; return; }
+    back.forEach((c) => list.insertAdjacentHTML("beforeend", saved[c]));
+    const chips = [...list.querySelectorAll("[data-code]")];
+    const at = (c) => chips.find((li) => li.dataset.code === c);
+    [...chips.filter((li) => !order.includes(li.dataset.code)), ...order.map(at).filter(Boolean)].forEach((li) => list.appendChild(li));
+    const n = list.querySelectorAll("[data-code]").length;
+    const count = box.querySelector("[data-spick-count]");
+    count.textContent = n + count.textContent.replace(/^\\d+/, "");
+    const none = box.querySelector("[data-spick-none]");
+    if (none) none.hidden = n > 0;
+    document.getElementById("pl-inuse-remove").showModal();
+  });
+})();
+</script>`;

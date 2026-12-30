@@ -54,7 +54,7 @@ type Created = { priceListId: number; updatedAt: string; saved: ReadonlyMap<numb
 
 /**
  * 가격 리스트 등록. 데모 docs/demo/src/pages/master/prices-new.mjs. 정책서 PL-30 ~ 35.
- * 가격을 적은 상품이 1,000개를 넘으면 api 한도라 먼저 1,000개로 만들고 나머지를 나눠 저장한다(요청서 「공통」). 뒤 묶음이 실패하면 폼에 남아
+ * 가격을 입력한 상품이 1,000개를 넘으면 api 한도라 먼저 1,000개로 만들고 나머지를 나눠 저장한다(요청서 「공통」). 뒤 묶음이 실패하면 폼에 남아
  * 기본 정보를 잠그고 [남은 가격 저장]으로 저장하지 못한 상품과 그 뒤 고친 값(저장한 상품 · 기준가격)을 보낸다 - 상세로 옮기면 남은 입력이 사라졌다.
  * 적은 가격은 상품 리스트를 따르므로, 적은 뒤 상품 리스트를 바꾸면 지워진다고 묻는다. 유형만 바꾸면 그대로 둔다(일반에는 부가서비스별 가격을 보내지 않는다).
  * 단, 표준 상품 리스트를 고른 채 일반으로 바꾸면 상품 리스트 선택이 풀리므로 같은 확인창을 거친다.
@@ -182,7 +182,7 @@ export function PriceNewForm({
     const sent = new Map(rows.map((r) => [r.productId, cellsOf(r, edits)]));
     if (created) {
       setFailed("");
-      // 아직 저장하지 못한 상품 중 가격을 적은 것 + 저장한 뒤 다시 고친 상품(비웠으면 비운 값으로) + 바꾼 기준가격
+      // 아직 저장하지 못한 상품 중 가격을 입력한 것 + 저장한 뒤 다시 고친 상품(비웠으면 비운 값으로) + 바꾼 기준가격
       const rest = [
         ...createItemsOf(
           created.listed ? [] : rows.filter((r) => !created.saved.has(r.productId)),
@@ -375,9 +375,9 @@ export function PriceNewForm({
         onCancel={() => setPending(null)}
       >
         <p>
-          적은 가격 {edits.size.toLocaleString("ko-KR")}개 상품의 값이 지워집니다.
+          입력한 가격 {edits.size.toLocaleString("ko-KR")}개 상품의 값이 삭제됩니다.
           <br />
-          가격은 상품 리스트에 담긴 상품마다 적기 때문입니다.
+          가격은 상품 리스트에 포함된 상품마다 입력하기 때문입니다.
         </p>
       </ConfirmDialog>
     </PriceFrame>

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>부가서비스 이어 붙이기 · WHALE ERP</title>
+    <link rel="icon" href="../assets/img/favicon.svg" />
+    <link rel="stylesheet" href="../assets/whale.css" />
+  </head>
+  <body data-root="../" data-page="support" data-sub="addons/extend.html">
+    <!-- 부가서비스 이어 붙이기 · S-ADSEXT · 3팀 · 2차 (2026-12-29)
+         기준: 명세 F-ADSSUB › S-ADSEXT, 정책 PL-ADSPOL ADS-17 · 21 · 23 · 26 · 27 · 31 · 32 · 46 · 50 · 56.
+         구독 관리 목록의 [이어 붙이기]가 이 화면을 팝업으로 연다(?state= 로 어느 줄에서 열었는지 받는다). 자동 갱신이 없어 계속 쓰려면 이어 붙인다.
+         시작일은 마지막 종료일(이미 이어 붙인 기간 포함) 다음 날이다. 목업은 1개월을 선택한 날짜로 그렸다.
+         수량의 처음 값은 마지막 기간의 수량이다(ADDONS-8 추천 A). 이어 붙인 기간이 없으면 오늘 수량과 같다.
+           ADS-32 · S-ADSEXT 는 아직 「그날 쓰는 수량」이다(2026-12-29 기준). 목업의 오늘은 2026-12-28 이다.
+         목업 상태 — 줄마다 하나다.
+           강남점 직원: 점포 직원 수 추가 · 강남점. 마지막 종료일 2027-06-30, 10명.
+           신사점 직원: 점포 직원 수 추가 · 신사점. 마지막 종료일 2027-01-25, 5명. 재직 직원 4명이다.
+           한도를 넘음: 강남점 줄에서 수량을 5명으로 낮춘 모습. 재직 직원 12명이 이어 붙인 기간의 한도 10명보다 많아 「○월 ○일부터 한도를 넘습니다」를 보인다(ADS-32).
+           BP 점포 수: 점포 수 추가 · ㈜한강상회 BP. 오늘은 2개이고 이어 붙인 2027-04-01 ~ 09-30 은 3개다. 처음 값은 3개다.
+             점포는 숫자 입력으로 1개씩 최대 99개까지다(ADS-31 · 32). 2개로 낮추면 2027-10-01 부터 한도가 3개가 되고, 운영 점포가 3곳이라 경고는 뜨지 않는다.
+           BP 재무관리: 재무관리 · ㈜한강상회 BP. 기능형이라 수량이 없다.
+           강남점 재무관리 · 신사점 Pick Up Order: 점포 구독의 기능형 줄.
+         그 구독에 결제 내역 한 줄이 쌓이고, 결제하는 곳은 이어 붙인 사람 쪽이다(ADS-27 · 55). BP가 선택해 구독한 점포 구독도 그 점포가 이어 붙일 수 있다(ADS-26 · 27).
+         BP 줄(BP 점포 수 · BP 재무관리)은 BP 마스터만, 신사점 줄은 BP 화면에서만 연다.
+         목업 권한 버튼은 두지 않았다. 이 화면은 권한마다 내용이 같고, 어느 권한이 어느 줄을 여는지는 목록(subscriptions.html)이 정한다. -->
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <div class="shell">
+      <main class="main" id="main">
+        <div id="se" style="display: contents">
+          <div class="titlebar">
+            <a class="iconbtn" href="subscriptions.html" aria-label="구독 관리로" data-icon="arrowleft" data-icon-size="18"></a>
+            <h1 class="t-h1">이어 붙이기</h1>
+            <div class="titlebar__end">
+              <span class="filters__count mono">2차 · S-ADSEXT</span>
+            </div>
+          </div>
+
+          <div class="content">
+            <div class="stack">
+              <div class="demo" data-demo="se">
+                <b>목업 상태</b>
+                <div class="seg">
+                  <button type="button" data-state="staff" aria-pressed="true">강남점 직원</button>
+                  <button type="button" data-state="sinsa" aria-pressed="false">신사점 직원</button>
+                  <button type="button" data-state="over" aria-pressed="false">한도를 넘음</button>
+                  <button type="button" data-state="count" aria-pressed="false">BP 점포 수</button>
+                  <button type="button" data-state="func" aria-pressed="false">BP 재무관리</button>
+                  <button type="button" data-state="fin-store" aria-pressed="false">강남점 재무관리</button>
+                  <button type="button" data-state="pickup" aria-pressed="false">신사점 Pick Up Order</button>
+                </div>
+              </div>
+            </div>
+
+            <section class="panel">
+              <div class="panel__head"><h2 class="t-h2">지금 구독</h2></div>
+              <div class="panel__body">
+                <dl class="kv" data-show="staff over">
+                  <dt>서비스</dt><dd>점포 직원 수 추가 <span class="tag">수량형</span></dd>
+                  <dt>이용하는 곳</dt><dd>강남점 <span class="subtle">가맹</span></dd>
+                  <dt>마지막 종료일</dt><dd class="mono">2027-06-30</dd>
+                  <dt>수량</dt><dd>10명 <span class="subtle">· 한도 15명 · 재직 12명</span></dd>
+                </dl>
+                <dl class="kv" data-show="sinsa" hidden>
+                  <dt>서비스</dt><dd>점포 직원 수 추가 <span class="tag">수량형</span></dd>
+                  <dt>이용하는 곳</dt><dd>신사점 <span class="subtle">직영</span></dd>
+                  <dt>마지막 종료일</dt><dd class="mono">2027-01-25</dd>
+                  <dt>수량</dt><dd>5명 <span class="subtle">· 한도 10명 · 재직 4명</span></dd>
+                </dl>
+                <dl class="kv" data-show="count" hidden>
+                  <dt>서비스</dt><dd>점포 수 추가 <span class="tag">수량형</span></dd>
+                  <dt>이용하는 곳</dt><dd>㈜한강상회 <span class="subtle">BP</span></dd>
+                  <dt>마지막 종료일</dt><dd class="mono">2027-09-30</dd>
+                  <dt>수량</dt><dd>오늘 2개 <span class="subtle">· 한도 3개</span> · 2027-04-01 ~ 2027-09-30 3개 <span class="subtle">· 한도 4개 · 운영 점포 3곳</span></dd>
+                </dl>
+                <dl class="kv" data-show="func" hidden>
+                  <dt>서비스</dt><dd>재무관리 <span class="subtle">기능형</span></dd>
+                  <dt>이용하는 곳</dt><dd>㈜한강상회 <span class="subtle">BP</span></dd>
+                  <dt>마지막 종료일</dt><dd class="mono">2027-12-04</dd>
+                </dl>
+                <dl class="kv" data-show="fin-store" hidden>
+                  <dt>서비스</dt><dd>재무관리 <span class="subtle">기능형</span></dd>
+                  <dt>이용하는 곳</dt><dd>강남점 <span class="subtle">가맹</span></dd>
+                  <dt>마지막 종료일</dt><dd class="mono">2027-11-30</dd>
+                </dl>
+                <dl class="kv" data-show="pickup" hidden>
+                  <dt>서비스</dt><dd>Pick Up Order <span class="subtle">기능형</span></dd>
+                  <dt>이용하는 곳</dt><dd>신사점 <span class="subtle">직영</span></dd>
+                  <dt>마지막 종료일</dt><dd class="mono">2027-12-23</dd>
+                </dl>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel__head"><h2 class="t-h2">이어 붙일 내용</h2></div>
+              <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
+                <div class="field">
+                  <label>제공기간 <span class="req">*</span></label>
+                  <div class="seg" aria-label="제공기간">
+                    <button type="button" aria-pressed="true">1개월</button>
+                    <button type="button" aria-pressed="false">6개월</button>
+                    <button type="button" aria-pressed="false">12개월</button>
+                  </div>
+                  <span class="help">마지막 종료일 다음 날부터 시작합니다.</span>
+                </div>
+                <div class="field" data-show="staff over sinsa">
+                  <label for="se-qty">수량 <span class="req">*</span></label>
+                  <select class="select" id="se-qty" style="max-width: 200px" data-show="staff"><option>5명</option><option selected>10명</option><option>15명</option><option>…</option><option>995명</option></select>
+                  <select class="select" aria-label="수량" style="max-width: 200px" data-show="over sinsa" hidden><option selected>5명</option><option>10명</option><option>15명</option><option>…</option><option>995명</option></select>
+                  <span class="help">처음 값은 마지막 기간의 수량입니다. 줄이면 이어 붙인 기간부터 줄어듭니다.</span>
+                </div>
+                <div class="field" data-show="count" hidden>
+                  <label for="se-count">수량 <span class="req">*</span></label>
+                  <div class="inline" style="gap: 6px"><input class="input" id="se-count" type="number" min="1" max="99" value="3" style="max-width: 120px" /><span>개</span></div>
+                  <span class="help">1개씩 최대 99개까지 입력합니다. 처음 값은 마지막 기간(2027-04-01 ~ 09-30)의 수량입니다.</span>
+                </div>
+
+                <div class="band band--warn" data-show="over" hidden>
+                  <span class="band__ic" data-icon="info" data-icon-size="20"></span>
+                  <div class="band__body">
+                    <div class="band__title">2027년 7월 1일부터 한도를 넘습니다</div>
+                    <p class="band__desc">강남점 재직 직원은 12명이고, 이어 붙인 기간의 한도는 10명입니다. 그날부터 강남점은 조회만 할 수 있고 등록 · 수정 · 삭제를 할 수 없습니다. 출퇴근 · 근태 · 급여 처리와 퇴직 처리는 할 수 있고, 수량을 늘리거나 퇴직 처리해 한도 안에 들어오면 제한이 자동으로 풀립니다.</p>
+                  </div>
+                </div>
+
+                <dl class="kv">
+                  <dt>기간</dt>
+                  <dd class="mono"><span data-show="staff over">2027-07-01 ~ 2027-07-31</span><span data-show="sinsa" hidden>2027-01-26 ~ 2027-02-25</span><span data-show="count" hidden>2027-10-01 ~ 2027-10-31</span><span data-show="func" hidden>2027-12-05 ~ 2028-01-04</span><span data-show="fin-store" hidden>2027-12-01 ~ 2027-12-31</span><span data-show="pickup" hidden>2027-12-24 ~ 2028-01-23</span></dd>
+                  <dt>요금</dt><dd>무료</dd>
+                </dl>
+              </div>
+            </section>
+
+            <div class="inline" style="justify-content: center; gap: 6px">
+              <a class="btn btn--ghost" href="subscriptions.html">취소</a>
+              <button class="btn btn--primary" type="button" data-open="se-ok">이어 붙이기</button>
+            </div>
+
+            <!-- 확인 창 — 기간(마지막 종료일 다음 날 ~ 새 종료일), 수량, 금액을 보이고 확인을 받는다. 한도를 넘으면 그 안내를 함께 보인다. -->
+            <div class="modal" id="se-ok" hidden role="dialog" aria-modal="true" aria-labelledby="se-ok-t">
+              <div class="modal__box">
+                <div class="modal__head">
+                  <h2 class="t-h2" id="se-ok-t">이어 붙이시겠습니까?</h2>
+                  <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
+                </div>
+                <div class="modal__body">
+                  <dl class="kv">
+                    <dt>서비스</dt><dd><span data-show="staff over">점포 직원 수 추가 · 강남점</span><span data-show="sinsa" hidden>점포 직원 수 추가 · 신사점</span><span data-show="count" hidden>점포 수 추가 · ㈜한강상회 BP</span><span data-show="func" hidden>재무관리 · ㈜한강상회 BP</span><span data-show="fin-store" hidden>재무관리 · 강남점</span><span data-show="pickup" hidden>Pick Up Order · 신사점</span></dd>
+                    <dt>기간</dt><dd class="mono"><span data-show="staff over">2027-07-01 ~ 2027-07-31</span><span data-show="sinsa" hidden>2027-01-26 ~ 2027-02-25</span><span data-show="count" hidden>2027-10-01 ~ 2027-10-31</span><span data-show="func" hidden>2027-12-05 ~ 2028-01-04</span><span data-show="fin-store" hidden>2027-12-01 ~ 2027-12-31</span><span data-show="pickup" hidden>2027-12-24 ~ 2028-01-23</span></dd>
+                    <dt data-show="staff over sinsa count">수량</dt><dd data-show="staff over sinsa count"><span data-show="staff">10명</span><span data-show="sinsa" hidden>5명</span><span data-show="over" hidden>5명 <span class="err">· 2027-07-01부터 한도 10명 · 재직 12명</span></span><span data-show="count" hidden>3개</span></dd>
+                    <dt>금액</dt><dd>무료</dd>
+                  </dl>
+                </div>
+                <div class="modal__foot"><button class="btn btn--ghost" type="button" data-close>취소</button><a class="btn btn--primary" href="subscriptions.html">이어 붙이기</a></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <script src="../assets/app.js"></script>
+    <script src="../assets/auth.js"></script>
+  </body>
+</html>

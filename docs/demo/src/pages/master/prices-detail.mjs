@@ -3,8 +3,8 @@
 // render 의 id: yeok(이 화면) · gibon · sangkwon(일반) · win(대기) · nov(진행 중) · aug(종료) — prices-detail-<id>.mjs.
 // state: base · edited(앞 두 상품 적용 가격 +100, prices-detail-edited.mjs) · bulk(앞 세 상품 기준가(표준가) 10% 할인을 적용한 채 일괄 적용 줄을 열어 둠, prices-detail-bulk.mjs)
 //        · delete(삭제 확인창 - 쓰는 점포가 없는 상권 일반가, prices-detail-delete.mjs) · inuse(역세권가 [삭제]의 「쓰는 점포」 팝업, prices-detail-inuse.mjs).
-// 근거: PL-30 ~ 37. 저장하면 이 리스트를 고른 점포에 바로 적용되고 바뀐 가격은 가격 변경 이력에 남는다. 종료된 프로모션은 가격 · 기간을 고칠 수 없다(PL-35).
-// 삭제하면 고른 점포의 선택이 풀리고 다음 순위 가격(프로모션 → 일반 → 표준가격)이 적용된다(PL-37).
+// 근거: PL-30 ~ 37. 저장하면 이 리스트를 선택한 점포에 바로 적용되고 바뀐 가격은 가격 변경 이력에 남는다. 종료된 프로모션은 가격 · 기간을 고칠 수 없다(PL-35).
+// 삭제하면 선택한 점포의 선택이 풀리고 다음 순위 가격(프로모션 → 일반 → 표준가격)이 적용된다(PL-37).
 // 2026-12-22 사용자 지정: 쓰는 점포(DETAIL inUse - 기본 줄이거나 적용 기간이 끝나지 않은 기간 줄로 선택한, 폐점 아닌 점포)가 있으면 [삭제]는 확인창 대신 「쓰는 점포」 팝업으로 막는다.
 //   지울 수 있을 때 나머지 선택(지난 기간 · 폐점 점포)은 함께 해제된다.
 // 2026-12-10 회의: 프로모션은 등록 · 저장 때 고른 기준가격(DETAIL ref)을 저장하고, 상세는 [기준가격] 선택칸 · 요약 띠에 그 값을 보인다.
@@ -30,7 +30,7 @@ export const render = ({ A, R }, { id = "yeok", state = "base" } = {}) => {
   // 쓰는 점포가 있으면 [삭제]가 「쓰는 점포」 팝업을 연다
   const deleteId = inUse.length ? "price-inuse-del" : ui.uid("dialog");
 
-  // 이름 줄 — 유형 꼬리표 · (프로모션) 상태 · 기간 · 상품 리스트 · 고른 점포. 버튼은 [삭제] [목록]
+  // 이름 줄 — 유형 꼬리표 · (프로모션) 상태 · 기간 · 상품 리스트 · 선택한 점포. 버튼은 [삭제] [목록]
   const storeText = d.stores.length
     ? d.stores.map((s) => `<span class="flex items-center gap-[6px]">${s}${s === d.closed ? ui.badge("closed", "폐점") : ""}</span>`).join('<span class="text-erp-label">·</span>')
     : `<span class="text-erp-muted">없음</span>`;
@@ -39,7 +39,7 @@ export const render = ({ A, R }, { id = "yeok", state = "base" } = {}) => {
     ...(promo ? [`<span data-status class="inline-flex">${promoBadge(status)}</span><span data-period-text>${period}</span>`] : []),
     // 표준 상품 리스트는 상품 리스트 상세가 없어 링크를 달지 않는다 — 가격 목록과 같다(리뷰 반영)
     `<span class="text-erp-label">상품 리스트</span>${listKey === "std" ? listName(listKey) : ui.link(listName(listKey), productListHref(R, listKey))}`,
-    `<span class="text-erp-label">고른 점포</span>${storeText}`,
+    `<span class="text-erp-label">선택한 점포</span>${storeText}`,
   ];
   const head = `<div class="flex items-center gap-[18px] py-[6px]">
     <div class="flex min-w-0 flex-1 flex-col gap-[8px]">
@@ -49,11 +49,11 @@ export const render = ({ A, R }, { id = "yeok", state = "base" } = {}) => {
     <div class="flex shrink-0 gap-[6px]">${x.dialogTrigger("삭제", deleteId, "soft")}${ui.button("목록", { href: back })}</div>
   </div>`;
 
-  // 요약 띠 — 상품 · 가격 적은 상품(표를 고치면 따라 바뀐다) · 고른 점포 · (기간) · 최종수정
+  // 요약 띠 — 상품 · 가격 입력한 상품(표를 고치면 따라 바뀐다) · 선택한 점포 · (기간) · 최종수정
   const strip = summaryStrip([
     ["상품", `${items.length}개`],
-    ["가격 적은 상품", `<span data-strip-filled>${filled} / ${items.length}</span>`],
-    ["고른 점포", `${d.stores.length}곳`],
+    ["가격 입력한 상품", `<span data-strip-filled>${filled} / ${items.length}</span>`],
+    ["선택한 점포", `${d.stores.length}곳`],
     ...(promo ? [["기간", `<span data-strip-period>${from.slice(5)} ~ ${to.slice(5)}</span>`]] : []),
     // 저장한 기준가격(2026-12-10 회의) — 저장하면 따라 바뀐다
     ...(promo ? [["기준가격", `<span data-strip-ref>${refName(id) ? `일반 가격 · ${refName(id)}` : "표준가격"}</span>`]] : []),
@@ -114,7 +114,7 @@ document.addEventListener("DOMContentLoaded", () => {
     onSave: (n, ref) => {
       // 기준가격만 바꿨으면 그 말을, 가격도 바꿨으면 둘 다 말한다(2026-12-10 회의)
       $("[data-save-msg]").innerHTML = (ref != null ? "기준가격을 <b class=\\"font-semibold\\">" + refText(ref) + "</b>" + ro(refText(ref)) + " 바꿉니다. " : "") + (n ? "가격 <b class=\\"font-semibold\\">" + n + "칸</b>을 바꿉니다. " : "") +
-        (cfg.storeCount ? "이 리스트를 고른 점포 " + cfg.storeCount + "곳에 바로 적용됩니다." : "이 리스트를 고른 점포가 없어 점포에는 아직 적용되지 않습니다.");
+        (cfg.storeCount ? "이 리스트를 선택한 점포 " + cfg.storeCount + "곳에 바로 적용됩니다." : "이 리스트를 선택한 점포가 없어 점포에는 아직 적용되지 않습니다.");
     },
   });
   strip();
