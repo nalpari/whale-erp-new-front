@@ -22,6 +22,7 @@ python3 docs/erd/_build.py
 - Manyfast 기능·명세의 dataSpec 슬롯 (2026-09-15 11:16 읽음, 요구사항 6 · 기능 16 · 명세 26)
 - front `docs/mockup` 확정 쟁점: STAFF-1~16, HOME-2·4·5, SUPPORT-1~4, NOTIFY-1·2
 - staff `docs/mockup` 확정 쟁점: ATT-1~7, LOGIN-2·3, TAX-4·5, 알림 수신 설정
+- 매장 프로그램 · 토스 POS: api 마이그레이션 `20261223161555_team3_pos_sessions` · `20261229160100_team3_pos_toss_merchants`, api `docs/plans/2026-12-23-pos-api-design.md` (2026-12-30 반영 — api 에 먼저 만든 표를 카탈로그에 옮겼다)
 
 ## api 저장소와의 대응
 
@@ -1064,3 +1065,92 @@ BP 마스터 · 가맹마스터가 업무 범위 직원의 근로계약서 · �
 - 직원 자료 일괄 저장 요청 `1` — `N` 직원 자료 일괄 저장 내려받기 이력
 - 관리자 계정 `1` — `N` 직원 자료 일괄 저장 요청 · 요청
 - 관리자 계정 `1` — `N` 직원 자료 일괄 저장 내려받기 이력 · 받은 사람
+
+## 매장 프로그램과 토스 POS
+
+점포 PC 의 매장 프로그램과 토스 POS 플러그인(「웨일ERP 메뉴」 탭)이 로그인하는 데이터다. 매장 프로그램은 점포번호 계정이나 웨일ERP 계정으로, 토스 POS 플러그인은 웨일ERP 계정으로 로그인한다. 토스 가맹점은 처음 로그인할 때 점포 하나에 연결되고, 플러그인은 그 점포에 오늘 적용된 상품 리스트를 POS 판매 채널의 가격 · 판매 여부 · 품절로 받는다.
+
+### 매장 PC `pos_devices` · 엔티티
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 점포 | id | `store_id` | stores FK. 기본키 (store_id, device_uid) |
+| PK | PC 식별값 | uuid | `device_uid` | 매장 프로그램을 처음 실행할 때 만든 값 |
+|  | PC 이름 | text | `device_name` | 64자 이하. 로그인할 때마다 수정 |
+|  | 마지막 실행 ID | uuid | `last_run_uid` | 첫 연결 신호가 정한다. 켜짐 · 재시작을 가린다 |
+|  | 종료한 실행 ID | uuid[] | `ended_run_uids` | 최근 20개까지 |
+|  | 마지막 연결 신호 | datetime | `last_heartbeat_at` |  |
+|  | 종료 알림 시각 | datetime | `closed_at` |  |
+|  | 처음 로그인 시각 | datetime | `created_at` | 그 점포에 이 PC 가 처음 로그인한 시각 |
+
+### PC 로그인 잠금 `pos_login_attempts` · 엔티티
+
+점포번호 로그인만 PC 단위로 센다. 계정 행이 없어 이 행을 잠그고 센다. 웨일ERP 계정 로그인은 관리자 계정에서 관리자 웹과 같은 횟수로 센다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK·FK | 점포 | id | `store_id` | stores FK. 기본키 (store_id, device_uid) |
+| PK | PC 식별값 | uuid | `device_uid` |  |
+|  | 실패 횟수 | int | `failed_count` | 0~5. 5번째 실패에 잠근다 |
+|  | 잠금 해제 시각 | datetime | `lock_expires_at` | 5분 뒤 |
+
+### 점포 `stores` · 1팀 참조
+
+1팀 영역. 3팀은 참조만 한다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 점포 ID | id | `store_id` | 1팀 점포 정보 관리 |
+| FK | BP | id | `bp_code_id` | 1팀 BP |
+|  | 점포 유형 | enum | `store_type` | 직영·가맹 |
+
+### 관리자 계정 `admin_accounts` · 1팀 참조
+
+1팀 영역(환경설정·권한). 1팀 ERD 의 admin_accounts 테이블.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 관리자 ID | id | `admin_account_id` | admin_accounts PK |
+| FK | BP | id | `bp_code_id` |  |
+|  | 역할 | enum | `role` | BP 마스터·BP 관리자·가맹마스터·가맹관리자·플랫폼 |
+
+### 매장 프로그램 접속 `pos_sessions` · 중심
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 접속 ID | id | `pos_session_id` |  |
+| FK | 점포 | id | `store_id` | stores FK |
+|  | PC 식별값 | uuid | `device_uid` | 매장 PC 와 (store_id, device_uid)로 맞는다. 외래키는 없다 |
+|  | 계정 종류 | enum | `account_kind` | 점포번호 계정 · 웨일ERP 계정 |
+| FK | 웨일ERP 계정 | id | `admin_account_id` | 웨일ERP 계정일 때만. 점포번호 계정이면 NULL (CHECK) |
+| FK | 토스 가맹점 | text | `toss_merchant_id` | 토스 POS 플러그인 접속일 때. 연결을 해제하면 NULL (ON DELETE SET NULL) |
+|  | 재발급 토큰 해시 | hash | `refresh_token_hash` | sha256, 원문은 저장하지 않는다, 고유 |
+|  | 발급 시각 | datetime | `issued_at` |  |
+|  | 마지막 사용 시각 | datetime | `last_used_at` |  |
+|  | 만료 시각 | datetime | `expires_at` | 마지막 사용 + 점포번호 계정 30일 · 웨일ERP 계정 1시간 · 토스 POS 플러그인 30일. 접근 토큰은 15분 |
+|  | 종료 시각 | datetime | `revoked_at` | 행을 삭제하지 않는다 |
+|  | 종료 사유 | enum | `revoke_reason` | 로그아웃 · 비밀번호 변경 · 구독 종료 · 점포 폐점 · 계정 사용 불가 · 관리 점포 제외 · 토스 가맹점 점포 변경 · 토스 가맹점 연결 해제 |
+
+### 토스 가맹점 연결 `pos_toss_merchants` · 엔티티
+
+플랫폼 관리자가 연결을 해제하면 그 가맹점 접속을 먼저 종료하고 이 행을 삭제한다.
+
+| 키 | 속성 | 논리 타입 | 제안 컬럼 | 비고 |
+|---|---|---|---|---|
+| PK | 토스 가맹점 ID | text | `toss_merchant_id` | 플러그인 SDK merchant.getMerchant() 의 id(숫자 1~20자리)를 글자로 |
+| FK | 점포 | id | `store_id` | stores FK. 가맹점 하나는 점포 하나에만, 점포 하나에는 가맹점이 여럿(POS 교체 · 여러 대) |
+|  | 사업자등록번호 | text | `business_number` | 연결할 때 토스가 준 숫자 10자리. 점포의 사업자등록번호와 같아야 연결된다 |
+|  | 상호명 | text | `merchant_name` | 토스가 준 값, 100자 이하. 점포 변경 때 보내지 않으면 그대로 |
+| FK | 연결한 관리자 | id | `linked_by` | admin_accounts FK. 그 로그인의 웨일ERP 계정 |
+|  | 연결 시각 | datetime | `linked_at` | 점포를 변경하면 그 시각으로 바뀐다 |
+|  | 첫 매출 시각 | datetime | `first_sale_at` | 웨일ERP 상품이 포함된 첫 결제를 플러그인이 알린 때. 기록되면 다른 점포로 옮길 수 없다 |
+
+**관계**
+
+- 점포 `1` — `N` 매장 PC · PC
+- 점포 `1` — `N` PC 로그인 잠금 · PC 잠금
+- 점포 `1` — `N` 매장 프로그램 접속 · 접속
+- 토스 가맹점 연결 `1` — `N` 매장 프로그램 접속 · 플러그인 접속
+- 점포 `1` — `N` 토스 가맹점 연결 · 토스 가맹점
+- 관리자 계정 `1` — `N` 매장 프로그램 접속 · 웨일ERP 로그인
+- 관리자 계정 `1` — `N` 토스 가맹점 연결 · 연결

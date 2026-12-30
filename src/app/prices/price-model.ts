@@ -153,7 +153,7 @@ export function saveItemOf(productId: number, cells: PriceCells, isPromotion: bo
   };
 }
 
-/** 등록할 줄 - 가격을 적은 상품만 */
+/** 등록할 줄 - 가격을 입력한 상품만 */
 export function createItemsOf(rows: { productId: number }[], edited: Map<number, PriceCells>, isPromotion: boolean): SaveItem[] {
   return rows.flatMap((r) => {
     const cells = edited.get(r.productId);

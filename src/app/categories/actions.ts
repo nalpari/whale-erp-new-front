@@ -46,9 +46,13 @@ export async function createCategoryListAction(input: { name: string; productLis
   return save("등록", input, () => createCategoryList({ name: input.name, productListId: input.productListId }));
 }
 
-export async function copyCategoryListAction(id: number, input: { name: string; productListId: number }): Promise<ActionResult<{ categoryListId: number }>> {
-  if (!isValidId(id)) return notFound("카테고리 리스트");
-  return save("복사", { categoryListId: id }, () => copyCategoryList(id, { name: input.name, productListId: input.productListId }));
+/** 카테고리 리스트 · 표준 카테고리 복사. categoryIds 는 복사 창에서 체크한 분류(원본에 분류가 없으면 보내지 않는다) */
+export async function copyCategoryListAction(
+  id: number | "standard",
+  input: { name: string; productListId: number; categoryIds?: number[] },
+): Promise<ActionResult<{ categoryListId: number }>> {
+  if (id !== "standard" && !isValidId(id)) return notFound("카테고리 리스트");
+  return save("복사", { categoryListId: id }, () => copyCategoryList(id, { name: input.name, productListId: input.productListId, categoryIds: input.categoryIds }));
 }
 
 export async function updateCategoryListAction(id: number, input: { name: string; isActive: boolean; updatedAt: string }): Promise<ActionResult<{ updatedAt: string }>> {
