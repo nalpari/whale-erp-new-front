@@ -69,7 +69,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const promo = () => document.querySelector('input[name="price-type"]:checked').value === "promotion";
   const key = () => cfg.keys[list.selectedIndex - 1];
   const err = (k, msg) => { const e = $('[data-err="' + k + '"]'); e.textContent = msg || ""; e.hidden = !msg; };
-  const info = () => { if (grid) $("[data-pn-filled]").innerHTML = '가격 적은 상품 <b class="font-semibold">' + grid.filled() + " / " + grid.size() + "</b>개"; };
+  const info = () => { if (grid) $("[data-pn-filled]").innerHTML = '가격 입력한 상품 <b class="font-semibold">' + grid.filled() + " / " + grid.size() + "</b>개"; };
   // 상품 리스트 · 유형이 바뀌면 표를 새로 그린다(빈 칸 글자가 유형마다 다르다). prices 는 견본 값
   const paint = (prices) => {
     const k = key();

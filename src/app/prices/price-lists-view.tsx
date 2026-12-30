@@ -60,7 +60,7 @@ export function PriceListsView({
     ...(isPromotion
       ? [{ header: "기간", width: "w-[220px]", cell: (item: PriceListItem) => (item.startDate ? `${item.startDate} ~ ${item.endDate}` : <Nil />) } as const]
       : [{ header: "상품 수", width: "w-[100px]", cell: (item: PriceListItem) => item.productCount.toLocaleString("ko-KR") } as const]),
-    { header: "고른 점포 수", width: "w-[110px]", cell: (item) => item.storeCount.toLocaleString("ko-KR") },
+    { header: "선택한 점포 수", width: "w-[110px]", cell: (item) => item.storeCount.toLocaleString("ko-KR") },
     { header: "최종수정", width: "w-[200px]", cell: (item) => updatedText(item.updatedAt, item.updatedByName) ?? <Nil /> },
   ];
 

@@ -115,6 +115,8 @@ export function PriceTable({
   const first = checkedRows[0];
   const preview = first && typeof bulkValue === "number" ? `예) ${first.name} ${basisLabel} ${amountText(basis(first))}원 → ${amountText(bulkAmountOf(method, bulkValue, basis(first)))}원` : null;
   const handleBulk = () => {
+    // 선택한 상품 없이 누르면 값 입력 안내와 같은 토스트로 알린다(2026-12-30 사용자 지정)
+    if (!checkedRows.length) return toast("일괄 적용할 상품을 선택해 주세요.");
     if (typeof bulkValue !== "number") return toast(method === "RATE" ? "할인율을 입력해 주세요." : "금액을 입력해 주세요.");
     const block = bulkBlockOf(method, bulkValue, checkedRows.map(basis));
     if (block) return toast(block);
@@ -276,7 +278,7 @@ export function PriceTable({
       <div className="flex items-center gap-[10px]">
         <h3 className="flex-1 text-[18px] font-semibold text-erp-ink">{title}</h3>
         <span className="text-[14px] text-erp-label">
-          가격 적은 상품 <b className="font-semibold text-erp-ink">{filled.toLocaleString("ko-KR")}</b> / {rows.length.toLocaleString("ko-KR")}개
+          가격 입력한 상품 <b className="font-semibold text-erp-ink">{filled.toLocaleString("ko-KR")}</b> / {rows.length.toLocaleString("ko-KR")}개
         </span>
         {headActions}
       </div>
@@ -331,9 +333,9 @@ export function PriceTable({
         </GuideNote>
       )}
 
-      {editable && checkedRows.length > 0 && (
+      {editable && rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-[6px] rounded-[2px] border border-erp-panel-line bg-erp-thead-bg px-[12px] py-[8px] text-[14px]">
-          <span className="font-medium">{checkedRows.length.toLocaleString("ko-KR")}개 상품 선택</span>
+          <span className={checkedRows.length ? "font-medium" : "text-erp-label"}>{checkedRows.length ? `${checkedRows.length.toLocaleString("ko-KR")}개 상품 선택` : "선택한 상품 없음"}</span>
           <div className="w-[150px]">
             <Select aria-label="일괄 적용 대상" value={target} onChange={(e) => setTarget(e.target.value as BulkTarget)}>
               <option value="BASE">적용 가격</option>
@@ -373,9 +375,11 @@ export function PriceTable({
           </div>
           <Button onClick={handleBulk}>적용</Button>
           {preview && <span className="text-[13px] text-erp-label">{preview}</span>}
-          <button type="button" className="ml-auto text-[13px] text-erp-link hover:underline" onClick={() => setChecked(new Set())}>
-            선택 해제
-          </button>
+          {checkedRows.length > 0 && (
+            <button type="button" className="ml-auto text-[13px] text-erp-link hover:underline" onClick={() => setChecked(new Set())}>
+              선택 해제
+            </button>
+          )}
         </div>
       )}
 

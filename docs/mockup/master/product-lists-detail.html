@@ -157,7 +157,7 @@
           <div style="display: flex; align-items: center; gap: 6px">
             <div class="addr__q" style="width: 300px"><span data-icon="search" data-icon-size="15"></span><input class="input" type="search" aria-label="추가할 상품 찾기" placeholder="상품명 또는 상품 코드로 찾기" autocomplete="off" data-bulk-q /></div>
             <select class="select" aria-label="상품 유형" style="width: 140px" data-bulk-type><option value="">전체 유형</option><option value="SINGLE">단일</option><option value="SET">세트</option></select>
-            <label class="inline" style="gap: 6px; margin-left: 6px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-label="추가하지 않은 상품만" data-bulk-new><svg width="11" height="11" aria-hidden="true"><use href="#i-check" /></svg></span>추가하지 않은 상품만</label>
+            <label class="inline" style="gap: 6px; margin-left: 6px"><span class="check" role="checkbox" aria-checked="true" tabindex="0" aria-label="추가하지 않은 상품만" data-bulk-new><svg width="11" height="11" aria-hidden="true"><use href="#i-check" /></svg></span>추가하지 않은 상품만</label>
             <span class="subtle" style="margin-left: auto" data-bulk-total></span>
           </div>
           <!-- 한 쪽 건수는 다른 목록처럼 50 · 100(처음 50). 보는 영역은 10줄 높이 그대로 두고 그 안에서 스크롤한다(열 이름 줄 고정, 2026-12-22 사용자 지정) -->
@@ -370,7 +370,7 @@
         $("[data-price-new]").href = "prices-new.html?list=" + LS.listKey;
         $("[data-price-n]").textContent = LS.prices.length;
         $("[data-price]").innerHTML = LS.prices.length
-          ? '<div class="tblwrap"><table class="tbl"><thead><tr><th scope="col">가격 리스트</th><th scope="col">기간 · 상태</th><th scope="col">고른 점포</th></tr></thead><tbody>' +
+          ? '<div class="tblwrap"><table class="tbl"><thead><tr><th scope="col">가격 리스트</th><th scope="col">기간 · 상태</th><th scope="col">선택한 점포</th></tr></thead><tbody>' +
             LS.prices.map(function (p) {
               return "<tr" + (p[3] === "종료" ? ' style="opacity: 0.5"' : "") + '><td><span class="tag">' + p[0] + '</span> <a class="tlink" href="' + "prices-detail.html?id=" + ({ "역세권가": "yeok", "상권 일반가": "sangkwon", "연말 감사 할인": "yearend", "8월 할인": "aug" }[p[1]] || "yeok") + '">' + p[1] + "</a></td>" +
                 "<td>" + (p[2] ? '<span class="mono">' + p[2] + "</span> " : "") + (p[3] === "사용" ? '<span class="badge badge--ok">사용</span>' : '<span class="tag">' + p[3] + "</span>") + "</td><td>" + (p[5] ? esc(p[5]) : '<span class="subtle">없음</span>') + "</td></tr>";
@@ -432,7 +432,7 @@
         });
         $("[data-items-q]").addEventListener("input", function () { page = 1; drawItems(); });
 
-        /* 상품 일괄 검색 - 찾기 · 유형 · 추가하지 않은 상품만 · 쪽 이동(10개씩) · 쪽 단위 모두 선택. 체크는 쪽 · 찾기와 상관없이 유지한다 */
+        /* 상품 일괄 검색 - 찾기 · 유형 · 추가하지 않은 상품만(열 때 체크, 2026-12-30 사용자 지정) · 쪽 이동(10개씩) · 쪽 단위 모두 선택. 체크는 쪽 · 찾기와 상관없이 유지한다 */
         var pop = $("#pop-bulk"), picked = {}, bPage = 1, bShown = [], bSize = 50;
         var have = function (code) { return LS.items.some(function (i) { return i[0] === code; }); };
         var nPicked = function () { return Object.keys(picked).length; };
@@ -450,6 +450,8 @@
               "<td>" + (p[3] === "on" ? '<span class="badge badge--ok">활성</span>' : '<span class="badge badge--quiet">비활성</span>') + "</td></tr>";
           }).join("");
           $("[data-bulk-empty]").hidden = hits.length > 0;
+          /* 「추가하지 않은 상품만」(기본)만 걸려 0건이면 조건 대신 이유를 말한다 - 앱과 같다 */
+          $("[data-bulk-empty]").textContent = !q && !t && onlyNew ? "이 상품 리스트에 추가하지 않은 상품이 없습니다." : "조건에 맞는 상품이 없습니다.";
           $("[data-bulk-rows]").closest("table").querySelector("tbody").hidden = hits.length === 0;
           $("[data-bulk-total]").textContent = "총 " + hits.length + "개";
           fixH($("[data-bulk-rows]").closest("[data-fixed]"));
@@ -484,7 +486,7 @@
         }
         /* 열 때마다 처음 상태로 */
         $("[data-bulk-open]").addEventListener("click", function () {
-          picked = {}; bPage = 1; $("[data-bulk-q]").value = ""; $("[data-bulk-type]").value = ""; $("[data-bulk-new]").setAttribute("aria-checked", "false"); $("[data-bulk-size]").value = "50"; bSize = 50;
+          picked = {}; bPage = 1; $("[data-bulk-q]").value = ""; $("[data-bulk-type]").value = ""; $("[data-bulk-new]").setAttribute("aria-checked", "true"); $("[data-bulk-size]").value = "50"; bSize = 50;
           pop.hidden = false; drawBulk(); $("[data-bulk-q]").focus();
         });
 

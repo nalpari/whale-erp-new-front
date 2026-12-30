@@ -46,7 +46,8 @@ export function ProductBulkDialog({
 }) {
   const [keyword, setKeyword] = useState("");
   const [type, setType] = useState<ProductType | "">("");
-  const [onlyNew, setOnlyNew] = useState(false);
+  // 열 때 「추가하지 않은 상품만」을 체크한 채 시작한다(2026-12-30 사용자 지정) - 열 때마다 key 로 새로 그린다
+  const [onlyNew, setOnlyNew] = useState(true);
   const [pageSize, setPageSize] = useState<PageSize>(50);
   const [page, setPage] = useState(1);
   const [picked, setPicked] = useState<Map<number, ProductItem>>(new Map());
@@ -239,8 +240,11 @@ export function ProductBulkDialog({
               "찾는 중입니다."
             ) : loadFailed ? (
               <LoadFailed text="상품을 불러오지 못했습니다." onRetry={() => setRetry((n) => n + 1)} />
-            ) : word || type || onlyNew ? (
+            ) : word || type ? (
               "조건에 맞는 상품이 없습니다."
+            ) : onlyNew ? (
+              // 「추가하지 않은 상품만」으로 열어(기본) 0건이면 - 단위 상품이 모두 이 리스트에 있거나 등록된 상품이 없다
+              "이 상품 리스트에 추가하지 않은 상품이 없습니다."
             ) : (
               "등록된 상품이 없습니다."
             )

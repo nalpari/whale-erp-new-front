@@ -34,7 +34,7 @@ const CATALOG = [...PRODUCTS, ...EXTRA];
 const PAGE = 10;
 
 // 담은 상품: [상품 코드, 이 리스트의 카테고리 리스트에서 배정된 카테고리(비면 미배정)]
-// 가격 리스트: [가격 리스트 id, 고른 점포]
+// 가격 리스트: [가격 리스트 id, 선택한 점포]
 // inUse: 쓰는 점포(적용 점포 중 폐점이 아닌 점포) - 있으면 비활성 전환 · 삭제를 막는다(2026-12-22 사용자 지정)
 const SAMPLES = {
   base: {
@@ -164,7 +164,7 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
     .dataTable(bulkCols, [], "")
     .replace("border-x border-erp-thead-line ", "")
     .replace(/<tbody class="text-erp-ink">[\s\S]*<\/tbody>/, `<tbody class="text-erp-ink" data-bulk-rows>${bulkRows}<tr data-bulk-empty hidden class="h-[92px] border-b border-erp-thead-line"><td colspan="5" class="text-center text-erp-muted">조건에 맞는 상품이 없습니다.</td></tr></tbody>`)}</div>`;
-  const bulkTools = `<div class="flex items-center gap-[6px]"><label class="block w-[300px]">${ui.searchField(A, { placeholder: "상품명 또는 상품 코드로 찾기", label: "추가할 상품 찾기" }).replace('type="search"', 'type="search" data-bulk-q')}</label><label class="block w-[140px]">${ui.select(["전체 유형", "단일", "세트"], { "aria-label": "상품 유형", "data-bulk-type": "" })}</label><span class="ml-[6px]">${ui.checkbox(A, "추가하지 않은 상품만", false, { "data-bulk-new": "" })}</span><span class="ml-auto text-[14px] text-erp-label" data-bulk-total></span><div class="w-[80px] shrink-0">${ui.select(["50", "100"], { "aria-label": "페이지당 건수", "data-bulk-size": "" })}</div></div>`;
+  const bulkTools = `<div class="flex items-center gap-[6px]"><label class="block w-[300px]">${ui.searchField(A, { placeholder: "상품명 또는 상품 코드로 찾기", label: "추가할 상품 찾기" }).replace('type="search"', 'type="search" data-bulk-q')}</label><label class="block w-[140px]">${ui.select(["전체 유형", "단일", "세트"], { "aria-label": "상품 유형", "data-bulk-type": "" })}</label><span class="ml-[6px]">${ui.checkbox(A, "추가하지 않은 상품만", true, { "data-bulk-new": "" })}</span><span class="ml-auto text-[14px] text-erp-label" data-bulk-total></span><div class="w-[80px] shrink-0">${ui.select(["50", "100"], { "aria-label": "페이지당 건수", "data-bulk-size": "" })}</div></div>`;
   const bulkDialog = `<dialog id="pl-bulk" aria-labelledby="pl-bulk-t" class="m-auto w-[860px] max-w-[calc(100vw-32px)] rounded-[2px] border border-[#ebebeb] bg-white p-[23px] font-erp tracking-[-0.025em] text-erp-ink shadow-[0_2px_6px_rgba(40,47,55,0.08)] backdrop:bg-erp-nav/40"><h2 id="pl-bulk-t" class="text-[18px] font-semibold">상품 일괄 검색</h2><div class="mt-[12px] flex flex-col gap-[12px] text-[14px]">${bulkTools}${bulkTable}${pager("상품 일괄 검색 페이지")}</div><div class="mt-[24px] flex items-center gap-[6px]"><span class="text-[14px] text-erp-label">선택한 상품 <b class="font-semibold text-erp-ink" data-bulk-n>0</b>개</span><button type="button" data-bulk-clear class="ml-[4px] text-[13px] text-erp-link underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-40" disabled>선택 해제</button><span class="ml-auto"></span>${ui.button("취소", { variant: "off", "data-close": true })}${ui.button("추가", { "data-bulk-add": true, disabled: true }).replace('class="', 'class="disabled:pointer-events-none disabled:opacity-40 ')}</div></dialog>`;
 
   // ── 왼쪽: 적용 점포 — 폐점 점포는 이미 적용된 것만 조회로 남는다 ──
@@ -187,7 +187,7 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
   const priceLine = ([id, picked]) => {
     const [, kind, name, , period, state] = PRICE_LISTS.find((p) => p[0] === id);
     const ended = state === "종료";
-    const meta = [period, picked && `고른 점포 ${picked}`].filter(Boolean).join(" · ");
+    const meta = [period, picked && `선택한 점포 ${picked}`].filter(Boolean).join(" · ");
     return `<li class="flex flex-col gap-[4px] border-t border-erp-divider py-[12px] first:border-t-0 first:pt-0 last:pb-0${ended ? " opacity-60" : ""}"><div class="flex items-center gap-[8px] text-[14px]">${tag(kind === "general" ? "일반" : "프로모션")}<span class="min-w-0 flex-1 truncate">${ui.link(name, priceHref(R, id))}</span>${kind === "general" ? ui.badge("on", "사용") : promoBadge(state)}</div>${meta ? `<p class="text-[13px] text-erp-label">${meta}</p>` : ""}</li>`;
   };
   const prices = roundBox(
@@ -401,7 +401,7 @@ const ITEMS_SCRIPT = `<script>
   draw();
 })();
 
-// 일괄 추가 팝업 - 찾기 · 유형 · 추가하지 않은 상품만 · 쪽 이동(10개씩) · 쪽 단위 모두 선택. 체크는 쪽 · 찾기와 상관없이 유지한다
+// 일괄 추가 팝업 - 찾기 · 유형 · 추가하지 않은 상품만(열 때 체크, 2026-12-30 사용자 지정) · 쪽 이동(10개씩) · 쪽 단위 모두 선택. 체크는 쪽 · 찾기와 상관없이 유지한다
 (() => {
   const dlg = document.getElementById("pl-bulk");
   const rows = [...dlg.querySelectorAll("[data-bulk-row]")];
@@ -431,6 +431,8 @@ const ITEMS_SCRIPT = `<script>
     scroller.scrollTop = 0;
     rows.forEach((tr) => (tr.hidden = !shownRows.includes(tr)));
     dlg.querySelector("[data-bulk-empty]").hidden = hits.length > 0;
+    // 「추가하지 않은 상품만」(기본)만 걸려 0건이면 조건 대신 이유를 말한다 - 앱과 같다
+    dlg.querySelector("[data-bulk-empty] td").textContent = !term && !t && onlyNew.checked ? "이 상품 리스트에 추가하지 않은 상품이 없습니다." : "조건에 맞는 상품이 없습니다.";
     dlg.querySelector("[data-bulk-total]").textContent = "총 " + hits.length.toLocaleString("ko-KR") + "개";
     window.plPager(nav, page, last, (p) => { page = p; draw(); });
     const can = shownRows.filter((tr) => !boxOf(tr).disabled);
@@ -446,7 +448,7 @@ const ITEMS_SCRIPT = `<script>
   // 열 때마다 처음 상태로 - 이미 담은 상품을 다시 읽는다
   document.addEventListener("click", (e) => {
     if (!e.target.closest('[data-dialog="pl-bulk"]')) return;
-    picked.clear(); q.value = ""; type.selectedIndex = 0; onlyNew.checked = false; page = 1; size.selectedIndex = 0; PAGE = +size.value;
+    picked.clear(); q.value = ""; type.selectedIndex = 0; onlyNew.checked = true; page = 1; size.selectedIndex = 0; PAGE = +size.value;
     sync(); draw();
   }, true);
   dlg.addEventListener("change", (e) => {

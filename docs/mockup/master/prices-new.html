@@ -30,7 +30,7 @@
          기능은 가격 리스트 등록(prices-new.html)과 같다 — 이름 · 유형(일반 · 프로모션) · 상품 리스트(등록 뒤 바꿀 수 없음) · 프로모션 기간 · 상품 가격을 한 화면에서 넣는다(PL-31 ~ 35).
          바꾼 것: ① 번호 붙은 두 단계(기본 정보 → 상품 가격). 유형은 큰 카드, 상품 리스트를 고르면 그 상품이 가격 표에 펼쳐진다.
          ② 가격 표는 상세와 같은 공용 표(assets/prices-table.js) — 부가서비스 칸 접기 · 적용 가격 열 · 일괄 적용 줄(미리보기).
-         ③ 맨 아래 따라오는 줄에 가격 적은 상품 수와 [취소] [등록]. [등록]하면 빠진 칸 아래 빨간 문구를 보이고 첫 칸으로 옮긴다.
+         ③ 맨 아래 따라오는 줄에 가격 입력한 상품 수와 [취소] [등록]. [등록]하면 빠진 칸 아래 빨간 문구를 보이고 첫 칸으로 옮긴다.
          ?type=promotion 이면 프로모션으로, ?list=basic|summer|fall 이면 그 상품 리스트를 고른 채 빈 칸으로 연다(상품 리스트 상세의 [가격 리스트 등록]).
          2026-12-09 기초정보 회의 반영: 가격 표 문구(적용 가격 · 판매 가격 · 입력 항목) · 0원(무료) 허용 · 프로모션 [기준가격] 선택칸(assets/prices-table.js).
          상품 리스트에 「표준 상품 리스트 · 상품 10개 (단위 상품 · 프로모션만)」을 더했다 — 유형이 프로모션일 때만 보이고 일반으로 바꾸면 숨기며 골라 둔 것은 풀린다.
@@ -127,7 +127,7 @@
         function err(k, msg) { var e = $('[data-err="' + k + '"]'); if (msg) { e.innerHTML = '<svg width="13" height="13" aria-hidden="true"><use href="#i-alert"/></svg>' + msg; e.hidden = false; } else e.hidden = true; }
         function info() {
           var key = $("#pn-list").value;
-          $("[data-bar-info]").textContent = !key ? "상품 리스트를 고르세요." : "가격 적은 상품 " + grid.filled() + " / " + grid.size() + "개 · 비운 상품은 " + (promo && key !== "std" ? "일반 가격" : "표준가격") + "이 적용됩니다.";
+          $("[data-bar-info]").textContent = !key ? "상품 리스트를 선택하세요." : "가격 입력한 상품 " + grid.filled() + " / " + grid.size() + "개 · 비운 상품은 " + (promo && key !== "std" ? "일반 가격" : "표준가격") + "이 적용됩니다.";
           $('[data-step="1"]').classList.toggle("ez-step--done", !!$("#pn-name").value.trim() && !!key && (!promo || ($("#pn-from").value && $("#pn-to").value)));
           $('[data-step="2"]').classList.toggle("ez-step--done", !!key && grid && grid.filled() > 0);
         }
