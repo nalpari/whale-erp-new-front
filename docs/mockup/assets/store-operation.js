@@ -16,7 +16,7 @@
     ["NO_KIDS_ZONE", "노키즈존"], ["WHEELCHAIR_ACCESSIBLE", "휠체어 이용"], ["DELIVERY", "배달"],
     ["DRIVE_THROUGH", "드라이브스루"], ["RESERVATION", "예약"], ["CORKAGE", "콜키지"], ["PRIVATE_ROOM_RENTAL", "대관"],
   ];
-  // 수정 견본 — 정의서 12장 예시(월~목 07:30~21:00 · 휴무 일). 24시간 영업은 00:00 ~ 00:00, 끝이 시작보다 이르면 익일 마감이다
+  // 수정 견본 — 정의서 12장 예시(월~목 07:30~21:00 · 휴무 일). 24시간 영업은 00:00 ~ 00:00, 끝이 시작보다 이르면 익일마감이다
   // (따로 고르지 않는다, 2026-12-10 사용자 결정). 금 18:00 ~ 익일 02:00 · 토 24시간이 그 예시다
   var SAMPLE = {
     closed: ["일"],
@@ -41,19 +41,19 @@
   AMENITIES.forEach(function (a) { nameOf[a[0]] = a[1]; });
   var esc = function (s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); };
 
-  // 24시간 · 익일 마감 — 시각으로 가른다(2026-12-10): 00:00 ~ 00:00 은 24시간, 끝 < 시작은 다음 날 마감
+  // 24시간 · 익일마감 — 시각으로 가른다(2026-12-10): 00:00 ~ 00:00 은 24시간, 끝 < 시작은 다음 날 마감
   var allDay = function (h) { return h.s === "00:00" && h.e === "00:00"; };
   var nextDay = function (h) { return Boolean(h.s && h.e) && !allDay(h) && h.e < h.s; };
-  var hint = function (h) { return allDay(h) ? "24시간" : nextDay(h) ? "익일" : ""; };
+  var hint = function (h) { return allDay(h) ? "24시간 영업" : nextDay(h) ? "익일마감" : ""; };
   var rowValue = function (r) {
     var t = r.querySelectorAll("input[data-time]");
     return { d: r.dataset.hoursRow, s: t[0].value, e: t[1].value };
   };
   // 표 검사 — 줄 끝 회색 안내를 고치고 막는 문구를 띄운다(문구는 front · api 와 같다).
-  // 00:00 이 아닌 같은 시각은 오타일 수 있어 막고, 전날 익일 마감이 오늘 시작보다 늦으면 막는다(일 → 월도, 오늘이 24시간이면 보지 않는다)
+  // 00:00 이 아닌 같은 시각은 오타일 수 있어 막고, 전날 익일마감이 오늘 시작보다 늦으면 막는다(일 → 월도, 오늘이 24시간이면 보지 않는다)
   var checkHours = function (box) {
     var rows = box.querySelectorAll("[data-hours-row]"), v = Array.prototype.map.call(rows, rowValue), m = box.querySelector("[data-hours-msg]"), msg = "";
-    Array.prototype.forEach.call(rows, function (r, i) { r.querySelector("[data-hours-hint]").textContent = r.hasAttribute("data-closed") ? "휴무" : hint(v[i]); });
+    Array.prototype.forEach.call(rows, function (r, i) { r.querySelector("[data-hours-hint]").textContent = r.hasAttribute("data-closed") ? "정기휴무" : hint(v[i]); });
     for (var i = 0; i < v.length && !msg; i++) {
       var h = v[i];
       if (h.s && h.e && h.s === h.e && !allDay(h)) msg = h.d + "요일 — 시작과 끝이 같습니다. 24시간 영업이면 00:00 ~ 00:00 으로 입력해 주세요.";
@@ -113,11 +113,11 @@
       return '<span data-time-range role="group" aria-label="' + label + '" style="display: inline-flex; align-items: center; flex: none; width: 178px; height: 34px; padding-left: 6px; border: 1px solid var(--hairline); border-radius: 2px; background: #fff">' + input(h[0], "시작") + '<span class="subtle" style="padding: 0 4px">~</span>' + input(h[1], "종료") +
         '<button type="button" data-time-open aria-label="' + label + ' 시간 선택" style="margin-left: auto; width: 30px; height: 100%; border: 0; background: none; color: #888; cursor: pointer; display: grid; place-items: center"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.75V8l2.25 1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>';
     };
-    // 요일 줄은 「월 [07:30 ~ 21:00]」 — 24시간 · 익일 마감은 시각으로 가르고 줄 끝에 「24시간 영업」 · 「익일 마감」을 회색으로 붙인다(2026-12-10)
+    // 요일 줄은 「월 [07:30 ~ 21:00]」 — 24시간 · 익일마감은 시각으로 가르고 줄 끝에 「24시간 영업」 · 「익일마감」을 회색으로 붙인다(2026-12-10)
     var rows = DAYS.map(function (d) {
       var h = v.hours[d] || ["", ""];
       return '<div data-hours-row="' + d + '" style="display: flex; align-items: center; min-height: 46px; border-bottom: 1px solid var(--hairline); white-space: nowrap">' +
-        '<b style="align-self: stretch; display: flex; align-items: center; justify-content: center; width: 40px; flex: none; border-right: 1px solid var(--hairline); font-weight: 500">' + d + '</b><span style="flex: 1; display: flex; justify-content: center"><span style="position: relative; display: flex">' +
+        '<b style="align-self: stretch; display: flex; align-items: center; justify-content: center; width: 40px; flex: none; border-right: 1px solid var(--hairline); font-weight: 500">' + d + '</b><span style="flex: 1; display: flex; padding-left: 12px"><span style="position: relative; display: flex">' +
         range(h, d + " 영업") +
         '<span class="subtle" data-hours-hint style="position: absolute; left: calc(100% + 6px); top: 0; bottom: 0; display: flex; align-items: center; font-size: 13px">' + hint({ s: h[0], e: h[1] }) + "</span></span></span></div>";
     });
@@ -135,7 +135,7 @@
     box.innerHTML =
       '<div class="field">' + head("정기휴무", { help: ["정기휴무로 선택한 요일은 영업시간을 입력할 수 없습니다."] }) + '<div class="inline" style="gap: 6px; flex-wrap: wrap" role="group" aria-label="정기휴무 요일">' + closed + "</div></div>" +
       '<div class="field" data-hours>' + head("영업시간 · 브레이크 타임", { action: '<span data-copy-hours hidden><button class="btn btn--secondary btn--sm" type="button"></button></span>' }) +
-      '<div style="border: 1px solid var(--hairline); border-bottom: 0; border-radius: 2px"><div style="display: flex; align-items: center; height: 42px; border-bottom: 1px solid var(--hairline)"><b style="align-self: stretch; display: flex; align-items: center; justify-content: center; width: 40px; flex: none; border-right: 1px solid var(--hairline); font-weight: 600">요일</b><div style="flex: 1; display: flex; justify-content: center">' + head("영업시간", { help: ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)","영업시간을 등록해야 앱에 정기휴무와 브레이크 타임도 표시됩니다."] }) + '</div><div style="' + CELL + 'display: flex; justify-content: center">' + head("브레이크 타임", { help: ["입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.","자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)","자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.", "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다."] }) + "</div></div>" +
+      '<div style="border: 1px solid var(--hairline); border-bottom: 0; border-radius: 2px"><div style="display: flex; align-items: center; height: 42px; border-bottom: 1px solid var(--hairline)"><b style="align-self: stretch; display: flex; align-items: center; justify-content: center; width: 40px; flex: none; border-right: 1px solid var(--hairline); font-weight: 600">요일</b><div style="flex: 1; display: flex; justify-content: center">' + head("영업시간", { help: ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)","영업시간을 등록해야 앱에 정기휴무와 브레이크 타임도 표시됩니다."] }) + '</div><div style="' + CELL + 'display: flex; justify-content: center">' + head("브레이크 타임", { help: ["입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.","자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)","자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.", "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다."] }) + "</div></div>" +
       group(rows.slice(0, 5), "weekday", "평일") + group(rows.slice(5), "weekend", "주말") + "</div>" +
       '<span class="err" data-copy-msg hidden></span>' +
       '<span class="err" data-hours-msg hidden></span></div>' +
@@ -180,7 +180,7 @@
       if (e.target.closest("[data-amenity-apply]")) {
         draw(Array.prototype.map.call(pop.querySelectorAll("[data-amenity-option] input:checked"), function (i) { return i.value; }));
       }
-      // [모든 요일에 적용] — 맨 위 요일의 시작 · 끝을 아래 모든 요일에 복사한다(24시간 · 익일 마감도 시각이라 함께 간다). 맨 위 요일 영업 시작 · 끝이 비면 안내만
+      // [모든 요일에 적용] — 맨 위 요일의 시작 · 끝을 아래 모든 요일에 복사한다(24시간 · 익일마감도 시각이라 함께 간다). 맨 위 요일 영업 시작 · 끝이 비면 안내만
       if (e.target.closest("[data-copy-hours]")) {
         var r = box.querySelectorAll("[data-hours-row]:not([data-closed])"), m = box.querySelector("[data-copy-msg]");
         if (!r.length) { m.textContent = "모든 요일이 정기휴무로 선택되어 있습니다."; m.hidden = false; return; }
@@ -295,7 +295,7 @@
       i.disabled = closed;
     });
     row.querySelector("[data-time-open]").disabled = closed;
-    row.querySelector(attr).textContent = closed ? "휴무" : "";
+    row.querySelector(attr).textContent = closed ? "정기휴무" : "";
     row.dispatchEvent(new Event("change", { bubbles: true }));
   };
   window.storeHolidaySync = function () {

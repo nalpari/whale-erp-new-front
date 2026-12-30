@@ -300,7 +300,7 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code ==
     `<div class="flex flex-col gap-[12px]">${bpBlocked ? f.noticeBand(bpBlocked) : ""}${head}${
       state === "폐점" ? noticeBand("info", "폐점 점포는 조회만 할 수 있습니다. 영업을 다시 시작하려면 신규 점포로 등록해 주세요.") : ""
     // 두 단 배치는 2026-12-30 사용자 지정(앱 stores/[storeId]/page.tsx 와 같다)
-    }<div class="grid grid-cols-2 items-start gap-[24px]">${column(basic, pickupDetail(pickup, op, notice, bpBlocked ? "" : link(R, "stores/detail.html")))}${column(bizInfo, floors, historyBox, settlement)}</div></div>` +
+    }<div class="grid grid-cols-2 items-start gap-[24px]">${column(basic, pickupDetail(A, pickup, op, notice, bpBlocked ? "" : link(R, "stores/detail.html")))}${column(bizInfo, floors, historyBox, settlement)}</div></div>` +
       notice.dialogs +
       statusDialog +
       deleteDialog +

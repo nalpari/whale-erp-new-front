@@ -16,7 +16,7 @@ import {
   type OperationForm,
 } from "./store-operation.ts";
 
-/** 한 요일 영업시간 — 00:00 ~ 00:00 은 24시간, 끝 < 시작은 익일 마감(2026-12-10) */
+/** 한 요일 영업시간 — 00:00 ~ 00:00 은 24시간, 끝 < 시작은 익일마감(2026-12-10) */
 const h = (start: string, end: string) => ({ start, end });
 const ALL_DAY = h("00:00", "00:00");
 const withHours = (start: string, end: string): OperationForm => ({
@@ -81,7 +81,7 @@ test("24시간 — 00:00 ~ 00:00 으로 받고, 요청은 isOpen24Hours 를 싣�
   assert.deepEqual(toOperationInput(withDays({ SAT: h("00:00", "23:50") })).businessHours[5], { dayOfWeek: "SAT", isRegularHoliday: false, openTime: "00:00", closeTime: "23:50" });
 });
 
-test("익일 마감 — 끝이 시작보다 이르면 다음 날 마감으로 보고 closesNextDay 를 싣는다", () => {
+test("익일마감 — 끝이 시작보다 이르면 다음 날 마감으로 보고 closesNextDay 를 싣는다", () => {
   const f = withDays({ FRI: h("18:00", "02:00") });
   assert.deepEqual(validateOperation(f), {});
   assert.deepEqual(toOperationInput(f).businessHours[4], { dayOfWeek: "FRI", isRegularHoliday: false, openTime: "18:00", closeTime: "02:00", closesNextDay: true });
@@ -92,7 +92,7 @@ test("익일 마감 — 끝이 시작보다 이르면 다음 날 마감으로 �
   assert.equal("closesNextDay" in toOperationInput(withDays({ FRI: h("09:00", "18:00") })).businessHours[4], false);
 });
 
-test("전날 익일 마감이 오늘 시작보다 늦으면 막는다 — 일 → 월도 보고, 오늘이 24시간이면 보지 않는다", () => {
+test("전날 익일마감이 오늘 시작보다 늦으면 막는다 — 일 → 월도 보고, 오늘이 24시간이면 보지 않는다", () => {
   const late = withDays({ FRI: h("18:00", "10:00"), SAT: h("09:00", "18:00") });
   assert.equal(validateOperation(late).hours, "금요일 마감(익일 10:00)이 토요일 영업 시작보다 늦습니다.");
   // 마감 = 다음 날 시작은 겹치지 않는다
@@ -104,7 +104,7 @@ test("전날 익일 마감이 오늘 시작보다 늦으면 막는다 — 일 �
   assert.deepEqual(validateOperation(withDays({ FRI: h("18:00", "10:00") })), {});
 });
 
-test("브레이크 — 익일 마감이면 자정 뒤 구간에도 둘 수 있고, 24시간 요일은 아무 시각이나 된다", () => {
+test("브레이크 — 익일마감이면 자정 뒤 구간에도 둘 수 있고, 24시간 요일은 아무 시각이나 된다", () => {
   const night = (start: string, end: string) => validateOperation(withDays({ MON: h("18:00", "03:00") }, { weekday: { start, end } })).breakWeekday;
   assert.equal(night("01:00", "01:30"), undefined);
   assert.equal(night("20:00", "20:30"), undefined);
@@ -123,7 +123,7 @@ test("브레이크 — 익일 마감이면 자정 뒤 구간에도 둘 수 있�
   assert.equal(validateOperation(withDays({ SAT: ALL_DAY }, { weekend: { start: "15:00", end: "16:00" } })).breakWeekend, undefined);
 });
 
-test("브레이크 — 한 묶음에 익일 마감 요일과 같은 날 마감 요일이 섞이면 둘 다의 영업시간 안이어야 한다", () => {
+test("브레이크 — 한 묶음에 익일마감 요일과 같은 날 마감 요일이 섞이면 둘 다의 영업시간 안이어야 한다", () => {
   const mixed = (start: string, end: string) =>
     validateOperation(withDays({ MON: h("18:00", "03:00"), TUE: h("09:00", "18:00") }, { weekday: { start, end } })).breakWeekday;
   // 월 자정 뒤 구간이지만 화 09:00 ~ 18:00 밖이다
@@ -134,7 +134,7 @@ test("브레이크 — 한 묶음에 익일 마감 요일과 같은 날 마감 �
   assert.match(mixed("17:50", "18:00") ?? "", /월요일/);
 });
 
-test("자정 마감(끝 00:00)은 익일 마감이고 자정 뒤 구간이 없다 — 00:00 부터의 브레이크는 막고, 다음 날 00:00 시작과는 겹치지 않는다", () => {
+test("자정 마감(끝 00:00)은 익일마감이고 자정 뒤 구간이 없다 — 00:00 부터의 브레이크는 막고, 다음 날 00:00 시작과는 겹치지 않는다", () => {
   const midnight = (start: string, end: string) =>
     validateOperation(withDays({ MON: h("18:00", "00:00") }, { weekday: { start, end } })).breakWeekday;
   assert.equal(midnight("00:00", "00:10"), "평일 브레이크 타임은 그 요일 영업시간 안이어야 합니다(월요일 18:00 ~ 익일 00:00).");
@@ -142,7 +142,7 @@ test("자정 마감(끝 00:00)은 익일 마감이고 자정 뒤 구간이 없�
   assert.deepEqual(validateOperation(withDays({ FRI: h("18:00", "00:00"), SAT: h("00:00", "09:00") })), {});
 });
 
-test("전날 겹침 — 오늘도 익일 마감이어도 보고, 정기휴무 요일의 시각은 보지 않는다", () => {
+test("전날 겹침 — 오늘도 익일마감이어도 보고, 정기휴무 요일의 시각은 보지 않는다", () => {
   assert.equal(
     validateOperation(withDays({ FRI: h("22:00", "05:00"), SAT: h("04:00", "02:00") })).hours,
     "금요일 마감(익일 05:00)이 토요일 영업 시작보다 늦습니다.",
@@ -178,12 +178,12 @@ test("응답 읽기 — 24시간 표시가 시각보다 앞서고, 표시가 없
   );
 });
 
-test("자정을 넘는 브레이크 — 묶음 영업 요일이 모두 익일 마감 · 24시간일 때만, 24시간 요일은 다음 날이 이어서 열어야 한다", () => {
+test("자정을 넘는 브레이크 — 묶음 영업 요일이 모두 익일마감 · 24시간일 때만, 24시간 요일은 다음 날이 이어서 열어야 한다", () => {
   const wk = (days: Partial<OperationForm["hours"]>, start: string, end: string) => validateOperation(withDays(days, { weekday: { start, end } })).breakWeekday;
   // 같은 날 마감 요일이 하나라도 있으면 막는다(문구는 api 와 같다)
   assert.equal(
     wk({ MON: h("18:00", "03:00"), TUE: h("09:00", "23:50") }, "23:30", "00:30"),
-    "평일 브레이크 타임의 끝은 시작보다 뒤여야 합니다. 자정을 넘는 브레이크 타임은 익일 마감 · 24시간 영업 요일에만 넣습니다.",
+    "평일 브레이크 타임의 끝은 시작보다 뒤여야 합니다. 자정을 넘는 브레이크 타임은 익일마감 · 24시간 영업 요일에만 넣습니다.",
   );
   // 24시간 요일 — 다음 날이 24시간이면 된다(묶음 안 24시간 요일마다 본다 — 금의 다음 날은 주말 묶음의 토요일이다)
   assert.equal(wk({ THU: ALL_DAY, FRI: ALL_DAY, SAT: ALL_DAY }, "23:30", "00:30"), undefined);
@@ -208,13 +208,13 @@ test("자정을 넘는 브레이크 경계 — 자정 마감 요일, 영업시�
   // 자정 마감(18:00 ~ 00:00)은 자정 뒤 구간이 0 이다 — 자정에 끝나는 브레이크만 된다
   assert.equal(wk({ MON: h("18:00", "00:00") }, "23:00", "00:00"), undefined);
   assert.equal(wk({ MON: h("18:00", "00:00") }, "23:30", "00:10"), "평일 브레이크 타임은 그 요일 영업시간 안이어야 합니다(월요일 18:00 ~ 익일 00:00).");
-  // 익일 마감 영업시간 전체를 브레이크로 채워도 된다
+  // 익일마감 영업시간 전체를 브레이크로 채워도 된다
   assert.equal(wk({ MON: h("18:00", "03:00") }, "18:00", "03:00"), undefined);
   // 다음 날이 00:00 에 열어 브레이크 끝과 같은 시각에 닫아도 된다
   assert.equal(wk({ FRI: ALL_DAY, SAT: h("00:00", "00:30") }, "23:30", "00:30"), undefined);
 });
 
-test("자정을 넘는 브레이크 — 익일 마감과 24시간이 섞인 묶음은 두 검사를 차례로 보고, 영업시간 안 검사가 먼저다", () => {
+test("자정을 넘는 브레이크 — 익일마감과 24시간이 섞인 묶음은 두 검사를 차례로 보고, 영업시간 안 검사가 먼저다", () => {
   const wk = (days: Partial<OperationForm["hours"]>) => validateOperation(withDays(days, { weekday: { start: "23:30", end: "00:30" } })).breakWeekday;
   assert.equal(wk({ MON: h("18:00", "02:00"), FRI: ALL_DAY, SAT: ALL_DAY }), undefined);
   // 화요일 24시간의 다음 날(수)이 비어 있다
@@ -235,9 +235,9 @@ test("상세 브레이크 표기 — 자정을 넘으면 끝 앞에 「익일」
   assert.equal(rangeText(h("", "")), null);
 });
 
-test("줄 끝 표시 — 검사를 통과한 줄만 「24시간 영업」 · 「익일 마감」", () => {
-  assert.equal(hoursHint(ALL_DAY), "24시간");
-  assert.equal(hoursHint(h("18:00", "02:00")), "익일");
+test("줄 끝 표시 — 검사를 통과한 줄만 「24시간 영업」 · 「익일마감」", () => {
+  assert.equal(hoursHint(ALL_DAY), "24시간 영업");
+  assert.equal(hoursHint(h("18:00", "02:00")), "익일마감");
   assert.equal(hoursHint(h("09:00", "21:00")), null);
   assert.equal(hoursHint(h("", "")), null);
   // 형식이 틀리면 오류 문구만 보이고 표시는 붙지 않는다
@@ -256,7 +256,7 @@ test("브레이크 타임은 그 묶음에서 영업시간이 있는 요일의 �
   assert.deepEqual(validateOperation(someDays), {});
   const noHours = { ...EMPTY_OPERATION_FORM, breaks: f.breaks };
   assert.equal(validateOperation(noHours).breakWeekday, "평일 브레이크 타임을 넣으려면 그 요일들의 영업시간이 필요합니다.");
-  assert.equal(validateOperation({ ...f, breaks: { ...f.breaks, weekday: { start: "16:00", end: "15:00" } } }).breakWeekday, "평일 브레이크 타임의 끝은 시작보다 뒤여야 합니다. 자정을 넘는 브레이크 타임은 익일 마감 · 24시간 영업 요일에만 넣습니다.");
+  assert.equal(validateOperation({ ...f, breaks: { ...f.breaks, weekday: { start: "16:00", end: "15:00" } } }).breakWeekday, "평일 브레이크 타임의 끝은 시작보다 뒤여야 합니다. 자정을 넘는 브레이크 타임은 익일마감 · 24시간 영업 요일에만 넣습니다.");
 });
 
 test("휴무 요일은 영업시간을 비워 보낸다", () => {
@@ -287,7 +287,7 @@ test("상세 값으로 칸을 채운다 — 묶음 브레이크가 null 이면 �
   assert.deepEqual(f.breaks, { weekday: { start: "15:00", end: "16:00" }, weekend: { start: "12:00", end: "13:00" } });
 });
 
-test("상세 값으로 칸을 채운다 — 24시간은 00:00 ~ 00:00, 익일 마감은 받은 시각 그대로", () => {
+test("상세 값으로 칸을 채운다 — 24시간은 00:00 ~ 00:00, 익일마감은 받은 시각 그대로", () => {
   const f = operationFormOf({
     snsUrl: null,
     introduction: null,
@@ -306,7 +306,7 @@ test("상세 값으로 칸을 채운다 — 24시간은 00:00 ~ 00:00, 익일 �
   assert.deepEqual(input.businessHours[5], { dayOfWeek: "SAT", isRegularHoliday: false, openTime: null, closeTime: null, isOpen24Hours: true });
 });
 
-test("[모든 요일에 적용] — 월요일이 비었으면 하지 않고, 24시간 · 익일 마감도 시각이라 함께 복사한다", () => {
+test("[모든 요일에 적용] — 월요일이 비었으면 하지 않고, 24시간 · 익일마감도 시각이라 함께 복사한다", () => {
   assert.equal(copyFirstDayHours(EMPTY_OPERATION_FORM), null);
   assert.deepEqual(copyFirstDayHours(withDays({ MON: h("07:30", "21:00") }))?.hours.SUN, h("07:30", "21:00"));
   assert.deepEqual(copyFirstDayHours(withDays({ MON: h("18:00", "02:00") }))?.hours.TUE, h("18:00", "02:00"));

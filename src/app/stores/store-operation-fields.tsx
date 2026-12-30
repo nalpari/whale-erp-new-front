@@ -24,7 +24,8 @@ import {
 } from "@/lib/store-operation";
 import type { StoreAmenity, StoreImageFileType, StoreSubImage, Weekday } from "@/lib/store-types";
 import { FieldMessage } from "./store-parts";
-import { AmenityIcon, PICKUP_INFO_TITLE, PickupInfoNote } from "./store-operation-view";
+import { PickupInfoBanner } from "./pickup-info-banner";
+import { AmenityIcon, PICKUP_INFO_TITLE } from "./store-operation-view";
 
 type FieldProps = {
   /** 칸 오류 — 저장할 때 검사 · api 거절 문구 */
@@ -77,25 +78,25 @@ const Row = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * 영업시간 한 요일 줄 — 「월 [07:30 ~ 21:00]」. 24시간 · 익일 마감은 따로 고르지 않고 시각으로 가른다(2026-12-10 사용자 결정, 데모 operationGroup 과 같다):
- * 검사를 통과한 줄만 칸 오른쪽에 「24시간」(00:00 ~ 00:00) · 「익일」(끝 < 시작)을 회색으로 붙여 어떻게 읽히는지 보인다(`hoursHint`)
+ * 영업시간 한 요일 줄 — 「월 [07:30 ~ 21:00]」. 24시간 · 익일마감은 따로 고르지 않고 시각으로 가른다(2026-12-10 사용자 결정, 데모 operationGroup 과 같다):
+ * 검사를 통과한 줄만 칸 오른쪽에 「24시간 영업」(00:00 ~ 00:00) · 「익일마감」(끝 < 시작)을 회색으로 붙여 어떻게 읽히는지 보인다(`hoursHint`)
  */
 function HoursRow({ day, value, closed, invalid, describedBy, disabled, onChange }: {
   day: Weekday;
   value: TimeRange;
-  /** 정기휴무 요일 — 칸을 비워 막고 칸 오른쪽에 「휴무」를 보인다. 넣어 둔 시각은 폼에 있어 휴무를 풀면 되살아난다(2026-12-30 사용자 지정) */
+  /** 정기휴무 요일 — 칸을 비워 막고 칸 오른쪽에 「정기휴무」를 보인다. 넣어 둔 시각은 폼에 있어 휴무를 풀면 되살아난다(2026-12-30 사용자 지정) */
   closed: boolean;
   invalid: boolean;
   describedBy?: string;
   disabled?: boolean;
   onChange: (next: TimeRange) => void;
 }) {
-  const hint = closed ? "휴무" : hoursHint(value);
+  const hint = closed ? "정기휴무" : hoursHint(value);
   return (
     <Row>
       <span className={`${DAY_CELL} text-[14px] font-medium text-erp-ink`}>{DAY_LABEL[day]}</span>
-      {/* 시간 칸을 열 가운데에 세우고, 안내는 자리를 차지하지 않게 칸 오른쪽에 띄운다 — 안내가 있는 줄만 칸이 밀리지 않는다 */}
-      <div className="flex min-w-0 flex-1 justify-center">
+      {/* 시간 칸은 요일 바로 옆 왼쪽 — 가운데에 두면 오른쪽으로 쏠려 보였다(2026-12-30 사용자 지정). 안내는 칸 오른쪽 */}
+      <div className="flex min-w-0 flex-1 pl-[12px]">
         <div className="relative">
           <TimeRangeField value={closed ? NO_TIME : value} onChange={onChange} minuteStep={MINUTE_STEP} aria-label={`${DAY_LABEL[day]} 영업`} aria-invalid={(invalid && !closed) || undefined} aria-describedby={describedBy} disabled={disabled || closed} />
           {hint && <span className="absolute inset-y-0 left-[calc(100%+6px)] flex items-center text-[13px] whitespace-nowrap text-erp-label">{hint}</span>}
@@ -138,8 +139,7 @@ export function StorePickupInfoGroup({
   };
 
   return (
-    <FormGroup title={PICKUP_INFO_TITLE} roomy>
-      <PickupInfoNote />
+    <FormGroup title={PICKUP_INFO_TITLE} banner={<PickupInfoBanner />} roomy>
       {/* 두 단의 칸 끝 · 시작이 위 두 카드(점포 기본정보 | 사업자정보)의 입력칸과 같은 선에 서고, 세로선은 두 카드 사이 가운데다(2026-12-30 사용자 지정) */}
       <div className="grid grid-cols-2">
       <div className={`${ITEMS} pr-[29px]`}>
@@ -192,7 +192,7 @@ export function StorePickupInfoGroup({
                 help={[
                   "입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.",
                   "자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)",
-                  "자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.",
+                  "자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.",
                   "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다.",
                 ]}
               >
@@ -225,7 +225,7 @@ export function StorePickupInfoGroup({
                 <div className={`${BREAK_CELL} flex flex-col items-center justify-center gap-[6px] border-b border-l border-erp-thead-line px-[12px] py-[6px]`}>
                   <span className="flex items-center gap-[8px] text-[14px] font-medium text-erp-ink">
                     {BREAK_GROUP_LABEL[group].name}
-                    {closed && <span className="text-[13px] font-normal text-erp-label">휴무</span>}
+                    {closed && <span className="text-[13px] font-normal text-erp-label">정기휴무</span>}
                   </span>
                   <TimeRangeField
                     value={closed ? NO_TIME : value.breaks[group]}

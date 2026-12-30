@@ -1056,7 +1056,17 @@ export function StoreFormView(props: Props) {
         </FormGroup>
       </div>
 
-      <FormGroup title="점포 층별정보">
+      {/* [층 추가]는 제목 바로 옆 — 표가 상자 위에서 바로 시작한다(2026-12-30 사용자 지정) */}
+      <FormGroup
+        title={
+          <span className="flex items-center gap-[10px]">
+            점포 층별정보
+            <span className="-my-[2px] inline-flex">
+              <RowButton onClick={() => set("floors", [...form.floors, newFloorRow()], "floors")}>층 추가</RowButton>
+            </span>
+          </span>
+        }
+      >
         {/* 표와 그 표의 오류 문구는 한 묶음 — 카드 줄 간격(18px)으로 떨어져 보였다(2026-11-04 사용자 지적) */}
         <Stack>
           <FloorTable
@@ -1233,7 +1243,7 @@ function FloorTable({
     </div>
   );
   // 데모(docs/demo/src/biz-form.mjs 의 floorTable)와 같은 표 모양으로 되돌렸다 — 고정 그리드로 좁혔던
-  // 버전은 데모와 어긋나 데모 쪽을 기준으로 삼기로 했다(2026-10-19). [층 추가]는 표 위 오른쪽 끝에 둔다(2026-12-30).
+  // 버전은 데모와 어긋나 데모 쪽을 기준으로 삼기로 했다(2026-10-19). [층 추가]는 묶음 제목 옆에 둔다(2026-12-30).
   // 다섯 칸 너비를 모두 같게 맞춘다 — 층구분 칸만 너비 지정이 없어 남는 폭을 혼자 다 먹고 있었다(2026-10-19).
   const COLUMN_WIDTH = "w-[190px]";
   const columns: Column<FloorRow>[] = [
@@ -1292,17 +1302,11 @@ function FloorTable({
     },
   ];
   return (
-    <div className="flex flex-col gap-[10px]">
-      {/* 아래 [이미지 올리기] · [편의시설 추가]와 같은 모양 · 자리(2026-12-30 사용자 지정 — 전엔 왼쪽 34px soft) */}
-      <div className="flex justify-end">
-        <RowButton onClick={() => onChange([...rows, newFloorRow()])}>층 추가</RowButton>
-      </div>
-      <DataTable
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.key}
-        empty="등록된 층별 정보가 없습니다. ‘층 추가’를 눌러 면적과 좌석 수를 입력해 주세요."
-      />
-    </div>
+    <DataTable
+      columns={columns}
+      rows={rows}
+      rowKey={(r) => r.key}
+      empty="등록된 층별 정보가 없습니다. ‘층 추가’를 눌러 면적과 좌석 수를 입력해 주세요."
+    />
   );
 }

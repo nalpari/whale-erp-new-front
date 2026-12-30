@@ -108,7 +108,7 @@ export const render = ({ A, R }, { bpStatus, pickup = "on" } = {}) => {
   );
 
   const floors = ui.formGroup(
-    "점포 층별정보",
+    f.floorTitle,
     f.floorTable([
       ["지상", "1", "18", "59.5", "32"],
       ["지상", "2", "12", "39.7", "20"],

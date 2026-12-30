@@ -4,6 +4,7 @@ import { roundButton, roundLink } from "./staff-parts.mjs";
 import * as ui from "./ui.mjs";
 import * as x from "./extra.mjs";
 import { ICON } from "./extra.mjs";
+import { pickupBanner } from "./pickup-preview.mjs";
 import { req } from "./biz-form.mjs";
 import { helpTip, floatingHelpTip } from "./role-side.mjs";
 
@@ -163,7 +164,7 @@ const amenityIcon = (name) =>
   `<svg viewBox="0 0 24 24" width="18" height="18" class="shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AMENITY_ICON[name]}</svg>`;
 
 // 견본 값 — 정의서 12장 예시(「월화수목 07:30~21:00 · 토 12:00~18:30」 · 휴무 「금, 일」). 정기휴무는 표시용이라 금 · 일에도 영업시간이 있다(2026-12-01 사용자 지정)
-// 24시간 영업은 00:00 ~ 00:00, 끝이 시작보다 이르면 익일 마감이다(따로 고르지 않는다, 2026-12-10 사용자 결정). 금 · 토가 그 예시다
+// 24시간 영업은 00:00 ~ 00:00, 끝이 시작보다 이르면 익일마감이다(따로 고르지 않는다, 2026-12-10 사용자 결정). 금 · 토가 그 예시다
 // 아직 입력하지 않은 점포
 export const EMPTY_OPERATION = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", sns: "", amenities: [], subImages: 0 };
 export const SAMPLE_OPERATION = {
@@ -197,18 +198,18 @@ const HOLIDAY_CLICK =
   "const b=[...this.parentElement.children],on=(x)=>x.getAttribute('aria-pressed')==='true',set=(x,v)=>x.setAttribute('aria-pressed',v);if(this===b[0])b.slice(1).forEach((x)=>set(x,false));else set(this,!on(this));set(b[0],!b.slice(1).some(on));storeHolidaySync();";
 const dayCard = (label, on, wide) => `<button type="button" aria-pressed="${on}" onclick="${HOLIDAY_CLICK}" class="${DAY_CARD} ${wide ? "px-[12px]" : "w-[34px]"}">${label}${DAY_CHECK}</button>`;
 
-// 24시간 · 익일 마감 — 시각으로 가른다(2026-12-10): 00:00 ~ 00:00 은 24시간, 끝 < 시작은 다음 날 마감
+// 24시간 · 익일마감 — 시각으로 가른다(2026-12-10): 00:00 ~ 00:00 은 24시간, 끝 < 시작은 다음 날 마감
 const allDay = (s, e) => s === "00:00" && e === "00:00";
 const nextDay = (s, e) => Boolean(s && e) && !allDay(s, e) && e < s;
 // 영업시간 한 줄 표기 — 상세 · 요일 묶음 요약이 같이 쓴다: 「07:30 ~ 21:00」 · 「18:00 ~ 익일 02:00」 · 「24시간 영업」, 없으면 null
 export const hoursText = ([s = "", e = ""] = []) => (allDay(s, e) ? "24시간 영업" : s && e ? `${s} ~ ${nextDay(s, e) ? "익일 " : ""}${e}` : null);
-const hoursHint = (s, e) => (allDay(s, e) ? "24시간" : nextDay(s, e) ? "익일" : "");
+const hoursHint = (s, e) => (allDay(s, e) ? "24시간 영업" : nextDay(s, e) ? "익일마감" : "");
 
-// 영업시간 표 검사 — 칸 오른쪽 회색 안내(「24시간」 · 「익일」)를 고치고, 막는 문구를 띄운다(문구는 front · api 와 같다).
-// 00:00 이 아닌 같은 시각은 오타일 수 있어 막고, 전날 익일 마감이 오늘 시작보다 늦으면 막는다(일 → 월도, 오늘이 24시간이면 보지 않는다)
+// 영업시간 표 검사 — 칸 오른쪽 회색 안내(「24시간 영업」 · 「익일마감」)를 고치고, 막는 문구를 띄운다(문구는 front · api 와 같다).
+// 00:00 이 아닌 같은 시각은 오타일 수 있어 막고, 전날 익일마감이 오늘 시작보다 늦으면 막는다(일 → 월도, 오늘이 24시간이면 보지 않는다)
 const HOURS_SCRIPT =
   "<script>window.storeHoursCheck=window.storeHoursCheck||((g)=>{const all=(h)=>h.s==='00:00'&&h.e==='00:00',next=(h)=>h.s&&h.e&&!all(h)&&h.e<h.s;" +
-  "const v=[...g.querySelectorAll('[data-hours-row]')].map((r)=>{const t=r.querySelectorAll('input[data-time]'),h={d:r.dataset.hoursRow,s:t[0].value,e:t[1].value};r.querySelector('[data-hours-hint]').textContent=r.hasAttribute('data-closed')?'휴무':all(h)?'24시간':next(h)?'익일':'';return h;}),m=g.querySelector('[data-hours-msg]');let msg='';" +
+  "const v=[...g.querySelectorAll('[data-hours-row]')].map((r)=>{const t=r.querySelectorAll('input[data-time]'),h={d:r.dataset.hoursRow,s:t[0].value,e:t[1].value};r.querySelector('[data-hours-hint]').textContent=r.hasAttribute('data-closed')?'정기휴무':all(h)?'24시간 영업':next(h)?'익일마감':'';return h;}),m=g.querySelector('[data-hours-msg]');let msg='';" +
   "for(const h of v){if(h.s&&h.e&&h.s===h.e&&!all(h)){msg=h.d+'요일 — 시작과 끝이 같습니다. 24시간 영업이면 00:00 ~ 00:00 으로 입력해 주세요.';break;}}" +
   "if(!msg)v.forEach((p,i)=>{const c=v[(i+1)%7];if(msg||!next(p)||!c.s||!c.e||all(c))return;if(p.e>c.s)msg=p.d+'요일 마감(익일 '+p.e+')이 '+c.d+'요일 영업 시작보다 늦습니다.';});" +
   "m.textContent=msg;m.hidden=!msg;});</script>";
@@ -278,19 +279,19 @@ export const noticeControl = (A, v, editable, live = true) => (editable ? notice
 // 등록 · 수정 폼 묶음. v 를 주지 않으면 빈 칸(등록 화면)이다.
 export const operationFields = (A, v = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", amenities: [] }) => {
   const closed = `<div class="flex flex-col gap-[10px]">${itemHead("정기휴무", { help: ["정기휴무로 선택한 요일은 영업시간을 입력할 수 없습니다."] })}` + `<div role="group" aria-label="정기휴무 요일" class="flex flex-wrap gap-[6px]">${dayCard("연중무휴", !v.closed.length, true)}${DAYS.map((d) => dayCard(d, v.closed.includes(d))).join("")}</div>` + "</div>";
-  // [모든 요일에 적용] — 휴무가 아닌 맨 위 요일 줄 끝에 둔다(assets/erp.js 가 휴무를 바꾸면 옮긴다). 그 요일의 영업 시작 · 끝을 아래 모든 요일에 복사한다(2026-11-30 사용자 지정). 24시간 · 익일 마감도 시각이라 함께 간다.
+  // [모든 요일에 적용] — 휴무가 아닌 맨 위 요일 줄 끝에 둔다(assets/erp.js 가 휴무를 바꾸면 옮긴다). 그 요일의 영업 시작 · 끝을 아래 모든 요일에 복사한다(2026-11-30 사용자 지정). 24시간 · 익일마감도 시각이라 함께 간다.
   // 맨 위 요일의 영업 시작 · 끝이 비어 있으면 복사하지 않고 안내한다.
   const COPY_HOURS =
     "const g=this.closest('[aria-label=영업시간]'),r=[...g.querySelectorAll('[data-hours-row]:not([data-closed])')],m=g.querySelector('[data-copy-msg]');if(!r.length){m.textContent='모든 요일이 정기휴무로 선택되어 있습니다.';m.hidden=false;return;}" +
     "const f=[...r[0].querySelectorAll('input[data-time]')].map((i)=>i.value);if(!f[0]||!f[1]){m.textContent=r[0].dataset.hoursRow+'요일 영업 시작 · 종료 시간을 먼저 입력해 주세요.';m.hidden=false;return;}" +
     "m.hidden=true;r.slice(1).forEach((x)=>x.querySelectorAll('input[data-time]').forEach((i,k)=>{i.value=f[k];}));storeHoursCheck(g);";
   // 일곱 요일을 모두 두고, 정기휴무로 고른 요일은 칸을 비워 막는다(assets/erp.js storeHolidaySync, 2026-12-30 사용자 지정).
-  // 요일 줄은 「월 [07:30 ~ 21:00]」 — 24시간 · 익일 마감은 따로 고르지 않고 시각으로 가른다. 줄 끝에 「24시간 영업」 · 「익일 마감」을 회색으로 붙인다(2026-12-10)
+  // 요일 줄은 「월 [07:30 ~ 21:00]」 — 24시간 · 익일마감은 따로 고르지 않고 시각으로 가른다. 줄 끝에 「24시간 영업」 · 「익일마감」을 회색으로 붙인다(2026-12-10)
   const rows = DAYS.map((d) => {
     const [s = "", e = ""] = v.hours[d] ?? [];
     return (
       `<div data-hours-row="${d}" class="flex min-h-[46px] items-center border-b border-erp-thead-line" onchange="storeHoursCheck(this.closest('[aria-label=영업시간]'))"><span class="flex w-[40px] shrink-0 items-center justify-center self-stretch border-r border-erp-thead-line text-[14px] font-medium text-erp-ink">${d}</span>` +
-      `<div class="flex min-w-0 flex-1 justify-center"><div class="relative">${timeRange([s, e], `${d} 영업`)}<span data-hours-hint class="absolute inset-y-0 left-[calc(100%+6px)] flex items-center text-[13px] whitespace-nowrap text-erp-label">${hoursHint(s, e)}</span></div></div></div>`
+      `<div class="flex min-w-0 flex-1 pl-[12px]"><div class="relative">${timeRange([s, e], `${d} 영업`)}<span data-hours-hint class="absolute inset-y-0 left-[calc(100%+6px)] flex items-center text-[13px] whitespace-nowrap text-erp-label">${hoursHint(s, e)}</span></div></div></div>`
     );
   });
   // 브레이크 타임 — 요일마다가 아니라 평일(월~금) · 주말(토 · 일) 두 줄로 받는다(2026-12-01 사용자 결정 — 실제 매장은 대부분 평일 · 주말로 갈린다).
@@ -305,7 +306,7 @@ export const operationFields = (A, v = { closed: [], hours: {}, breaks: { weekda
   const hours =
     `<div role="group" aria-label="영업시간" class="flex flex-col gap-[10px]">${itemHead("영업시간 · 브레이크 타임", { action: `<span data-copy-hours${first ? "" : " hidden"}>${ui.rowButton(`<span data-copy-day>${first ?? ""}</span>요일 시간을 모든 요일에 적용`, { onclick: COPY_HOURS })}</span>` })}` +
     `<div class="rounded-[2px] border border-b-0 border-erp-thead-line">` +
-    `<div class="flex h-[42px] items-center border-b border-erp-thead-line bg-erp-thead-bg"><span class="flex w-[40px] shrink-0 items-center justify-center self-stretch border-r border-erp-thead-line text-[14px] font-semibold text-erp-ink">요일</span><span class="flex min-w-0 flex-1 justify-center">${headCell("영업시간", ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)","영업시간을 등록해야 앱에 정기휴무와 브레이크 타임도 표시됩니다."])}</span><span class="flex w-[38%] min-w-[202px] shrink-0 justify-center">${headCell("브레이크 타임", ["입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.","자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)","자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.", "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다."])}</span></div>` +
+    `<div class="flex h-[42px] items-center border-b border-erp-thead-line bg-erp-thead-bg"><span class="flex w-[40px] shrink-0 items-center justify-center self-stretch border-r border-erp-thead-line text-[14px] font-semibold text-erp-ink">요일</span><span class="flex min-w-0 flex-1 justify-center">${headCell("영업시간", ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)","영업시간을 등록해야 앱에 정기휴무와 브레이크 타임도 표시됩니다."])}</span><span class="flex w-[38%] min-w-[202px] shrink-0 justify-center">${headCell("브레이크 타임", ["입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.","자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)","자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.", "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다."])}</span></div>` +
     `${group(rows.slice(0, 5), "weekday", "평일")}${group(rows.slice(5), "weekend", "주말")}</div>` +
     `<p data-copy-msg hidden class="text-[13px] text-erp-off"></p>` +
     `<p data-hours-msg hidden class="text-[13px] text-erp-off"></p>` +
@@ -406,12 +407,11 @@ export const operationRows = (v = SAMPLE_OPERATION) => {
 // 구독 상태 · [구독하기] · [구독 관리]는 api 에 구독 정보가 생기면 개발 화면에 넣는다 — 지금은 데모에만 있다
 // 구독은 점포마다 한다. on 구독중 · ended 구독 종료(저장된 값 있음) · off 미구독(운영 점포) · none 아직 구독할 수 없는 점포(등록 화면 · 미운영)
 const PICKUP_TITLE = "픽업오더 앱 매장정보";
-const pickupIcon = `<svg viewBox="0 0 14 14" width="14" height="14" class="mt-[3px] shrink-0" aria-hidden="true"><circle cx="7" cy="7" r="7" class="fill-erp-brand"/><path d="M7 3.4v4.2" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><circle cx="7" cy="10.2" r=".9" fill="#fff"/></svg>`;
 // 안내 문구는 구독 상태와 상관없이 하나다(2026-12-30 사용자 지정) — 구독 상태는 제목 옆 배지가 알린다
 export const pickupBadge = (state) =>
   state === "on" ? ui.badge("on", "구독중 · 2027-12-23까지") : state === "ended" ? ui.badge("closed", "구독 종료") : ui.badge("closed", "미구독");
 const pickupTitle = (state) => `${PICKUP_TITLE}<span class="ml-[10px] inline-flex align-middle">${pickupBadge(state)}</span>`;
-const pickupNote = `<div class="flex gap-[8px] text-[14px] leading-[1.5] break-keep">${pickupIcon}<div class="min-w-0"><p class="font-medium text-erp-ink">픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다.</p><p class="text-erp-label">구독 전에도 정보를 미리 등록할 수 있습니다.</p></div></div>`;
+const pickupNote = `<p class="font-medium text-erp-ink">픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다.</p><p class="text-erp-label">구독 전에도 정보를 미리 등록할 수 있습니다.</p>`;
 // 구독 버튼은 상세 제목 줄에만 둔다(입력 중에 화면을 떠나지 않게)
 // 구독중은 [구독 관리] — 기간 중간 해지가 없는 정책이라(목업 addons) 「해지」라고 하지 않는다
 const PICKUP_ACTION = { on: "구독 관리", off: "구독하기", ended: "다시 구독하기" };
@@ -420,14 +420,15 @@ const pickupSubscribe = (state, href) => (href && PICKUP_ACTION[state] ? roundLi
 export const pickupGroup = (A, state, v = EMPTY_OPERATION) => {
   const { closed, hours } = operationFields(A, v);
   const col = (line, ...c) => `<div class="flex min-w-0 flex-col gap-[32px] ${line}">${c.join("")}</div>`;
-  return ui.formGroup(
+  // 안내 배너는 제목과 입력 상자 사이에 따로 둔다(2026-12-30 사용자 지정)
+  return ui.formGroupBanner(
     pickupTitle(state),
-    pickupNote,
+    pickupBanner(A, pickupNote, SAMPLE_OPERATION),
     `<div class="grid grid-cols-2">${col("pr-[29px]", introField(v.intro), subImagesField(v.subImages), amenityPicker(A, v.amenities), snsField(v.sns))}${col("border-l border-erp-divider pl-[28px]", closed, hours)}</div>`,
   );
 };
 // 상세 — 구독 상태와 상관없이 입력한 값을 모두 보인다
-export const pickupDetail = (state, v, notice, href) => {
+export const pickupDetail = (A, state, v, notice, href) => {
   const head = (right = "") =>
     `<div class="flex h-[42px] items-center border border-erp-thead-line bg-erp-thead-bg px-[10px]"><h3 class="flex-1 text-[15px] font-semibold text-erp-ink">${PICKUP_TITLE}</h3><span class="flex shrink-0 items-center gap-[10px]">${state === "off" && right ? "" : pickupBadge(state)}${right}</span></div>`;
   const rows = operationRows(v);
@@ -439,7 +440,7 @@ export const pickupDetail = (state, v, notice, href) => {
   // 첫 줄 게시 상태 · 버튼, 얇은 선 아래 공지 내용 — 변경이력 상자의 제목 줄과 같은 구성(2026-12-30 사용자 지정)
   const text = v.notice?.text ?? "";
   const noticeRow = ["점포 공지", `<span class="flex w-full flex-col"><span class="flex min-h-[36px] items-center gap-[12px]"><span class="min-w-0 flex-1">${notice.status}<span data-notice-empty class="text-erp-label"${text ? " hidden" : ""}>-</span></span>${notice.button ? `<span class="shrink-0">${notice.button}</span>` : ""}</span><span data-notice-text class="mt-[4px] block border-t border-erp-divider pt-[10px] pb-[6px] break-keep whitespace-pre-line [&[hidden]]:hidden"${text ? "" : " hidden"}>${text}</span></span>`, true];
-  const guide = `<div class="border-x border-b border-erp-thead-line bg-white px-[12px] py-[12px]">${pickupNote}</div>`;
+  const guide = `<div class="border-x border-b border-erp-thead-line bg-white">${pickupBanner(A, pickupNote, SAMPLE_OPERATION, { bare: true })}</div>`;
   // 점포 기본정보와 같은 폭의 한 단 표 — 가로줄이 끝까지 한 선으로 이어진다
   return `<section>${head(pickupSubscribe(state, href))}${guide}${ui.detailTable(null, [noticeRow, introRow(v.intro), ["추가 이미지", subs, true], rows[3], snsRow(v.sns), closedRow, hoursRow, breakRow]).replaceAll("w-[110px]", "w-[140px]")}</section>`;
 };

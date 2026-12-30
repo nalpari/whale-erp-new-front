@@ -2035,7 +2035,8 @@
   function initFloors(root) {
     const body = $("tbody", root);
     const clone = (name) => $(`[data-floor-${name}]`, root).content.cloneNode(true);
-    root.addEventListener("click", (e) => {
+    // [층 추가]는 묶음 제목 옆에 있어 묶음 전체에서 받는다
+    (root.closest("section") ?? root).addEventListener("click", (e) => {
       if (e.target.closest("[data-floor-add]")) {
         $("td[colspan]", body)?.closest("tr").remove(); // 빈 상태 줄이 있으면 치운다
         body.append(clone("row"));
@@ -2141,7 +2142,7 @@
       i.disabled = closed;
     });
     row.querySelector("[data-time-open]").disabled = closed;
-    row.querySelector(attr).textContent = closed ? "휴무" : "";
+    row.querySelector(attr).textContent = closed ? "정기휴무" : "";
     row.dispatchEvent(new Event("change", { bubbles: true }));
   };
   window.storeHolidaySync = function () {

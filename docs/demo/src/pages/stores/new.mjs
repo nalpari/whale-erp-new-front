@@ -45,7 +45,7 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
   );
 
   // 층별 표는 처음엔 줄 없이 안내 한 줄 — [층 추가]로 줄을 더한다(앱 FloorTable)
-  const floors = ui.formGroup("점포 층별정보", f.floorTable([]));
+  const floors = ui.formGroup(f.floorTitle, f.floorTable([]));
 
   // 순서는 사업자등록번호 인증 상자 → 상호명 · 대표자 연락처 → 업태 · 종목 → 사업자주소(2026-10-16 점검). 둘 다 반씩이다.
   // 인증 상자는 앱 공통 상자와 같다(S-VRNTHD) — 세 칸 한 줄, 인증 상태는 묶음 제목 배지(인증일은 저장 시점 값이라 등록 화면은 미인증)

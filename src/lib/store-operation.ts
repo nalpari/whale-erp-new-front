@@ -1,7 +1,7 @@
 // 픽업오더 앱 매장정보(픽업오더 앱이 읽는 값) — 정기휴무 · 영업시간 · 브레이크 타임 · SNS 링크 · 점포 소개 · 편의시설의 칸 값 · 검사 · 요청 만들기.
 // 정책은 okf stores.md 「픽업오더 앱 매장정보」(2026-11-27 류제영 검토 · 2026-12-01 브레이크 평일 · 주말, spec-store S-STRINF · 1팀 확인 필요).
 // api 계약(2026-12-02): POST · PUT /stores 의 introduction · businessHours · breakTimes · amenities. 서브 이미지는 따로 경로다(stores.ts).
-// 영업시간의 24시간 · 익일 마감(api isOpen24Hours · closesNextDay, 2026-12-10 api #358)은 화면에 따로 칸을 두지 않고 시각으로 가른다 —
+// 영업시간의 24시간 · 익일마감(api isOpen24Hours · closesNextDay, 2026-12-10 api #358)은 화면에 따로 칸을 두지 않고 시각으로 가른다 —
 // 00:00 ~ 00:00 은 24시간, 끝이 시작보다 이르면 다음 날 마감이다(2026-12-10 사용자 결정). 보낼 때 시각에서 두 칸을 채운다.
 // node --test 가 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
 import type { StoreAmenity, StoreDetail, StoreOperationInput, Weekday } from "./store-types.ts";
@@ -32,7 +32,7 @@ export type TimeRange = { start: string; end: string };
 export type OperationForm = {
   /** 정기휴무 요일 — 그 요일은 영업시간 칸을 막고 시각 없이 저장한다(2026-12-30 사용자 지정, 전엔 표시일 뿐이라 막지 않았다). 비면 「연중무휴」 */
   holidays: Weekday[];
-  /** 요일마다 영업 시작 · 끝(HH:MM, "" 는 없음). 휴무로 고른 요일의 값은 칸에만 있다 — 휴무를 풀면 되살아나고, 검사 · 저장은 `withoutHolidayHours` 로 비운다. 00:00 ~ 00:00 은 24시간, 끝 < 시작은 익일 마감 */
+  /** 요일마다 영업 시작 · 끝(HH:MM, "" 는 없음). 휴무로 고른 요일의 값은 칸에만 있다 — 휴무를 풀면 되살아나고, 검사 · 저장은 `withoutHolidayHours` 로 비운다. 00:00 ~ 00:00 은 24시간, 끝 < 시작은 익일마감 */
   hours: Record<Weekday, TimeRange>;
   breaks: Record<BreakGroup, TimeRange>;
   snsUrl: string;
@@ -99,7 +99,7 @@ export const withoutHolidayHours = (f: OperationForm): OperationForm => ({
 
 /** 휴무가 아닌 맨 위 요일 — [모든 요일에 적용]의 기준. 일곱 요일이 모두 휴무면 undefined */
 export const firstOpenDay = (holidays: readonly Weekday[]) => DAYS.find((d) => !holidays.includes(d));
-/** [모든 요일에 적용] — 휴무가 아닌 맨 위 요일의 영업 시작 · 끝을 휴무가 아닌 나머지 요일에 채운다(24시간 · 익일 마감도 시각이라 함께 간다). 그 요일이 비었으면 null(화면이 안내한다) */
+/** [모든 요일에 적용] — 휴무가 아닌 맨 위 요일의 영업 시작 · 끝을 휴무가 아닌 나머지 요일에 채운다(24시간 · 익일마감도 시각이라 함께 간다). 그 요일이 비었으면 null(화면이 안내한다) */
 export function copyFirstDayHours(form: OperationForm): OperationForm | null {
   const day = firstOpenDay(form.holidays);
   const first = day && form.hours[day];
@@ -124,7 +124,7 @@ function timeProblem(t: string): string | null {
 /** 24시간 영업 — 00:00 ~ 00:00(2026-12-10 사용자 결정). 다른 같은 시각(09:00 ~ 09:00)은 오타일 수 있어 막는다 */
 const ALL_DAY: TimeRange = { start: "00:00", end: "00:00" };
 export const isAllDay = (r: TimeRange) => r.start === ALL_DAY.start && r.end === ALL_DAY.end;
-/** 익일 마감 — 끝이 시작보다 이르다(18:00 ~ 02:00) */
+/** 익일마감 — 끝이 시작보다 이르다(18:00 ~ 02:00) */
 export const isNextDay = (r: TimeRange) => Boolean(r.start && r.end) && !isAllDay(r) && minutesOf(r.end) < minutesOf(r.start);
 /** 영업시간 한 줄 — 함께 적거나 함께 비운다. 끝이 시작보다 이르면 다음 날 마감이고, 같으면 00:00 ~ 00:00(24시간)만 받는다 */
 function hoursProblem(r: TimeRange): string | null {
@@ -136,10 +136,10 @@ function hoursProblem(r: TimeRange): string | null {
 }
 /** 시각을 다 적은 요일인지 — 줄 검사를 통과한 것만 */
 const hasHours = (h: TimeRange) => !hoursProblem(h) && Boolean(h.start && h.end);
-/** 줄 끝 회색 표시 — 검사를 통과한 줄만 「24시간 영업」 · 「익일 마감」(형식이 틀린 18:00 ~ 02:05 에 오류와 함께 붙지 않게) */
-export const hoursHint = (h: TimeRange) => (!hasHours(h) ? null : isAllDay(h) ? "24시간" : isNextDay(h) ? "익일" : null);
+/** 줄 끝 회색 표시 — 검사를 통과한 줄만 「24시간 영업」 · 「익일마감」(형식이 틀린 18:00 ~ 02:05 에 오류와 함께 붙지 않게) */
+export const hoursHint = (h: TimeRange) => (!hasHours(h) ? null : isAllDay(h) ? "24시간 영업" : isNextDay(h) ? "익일마감" : null);
 /**
- * 전날 익일 마감이 오늘 영업 시작보다 늦은 첫 요일의 오류 문구, 없으면 null — 일요일 다음은 월요일이다(한 주가 되풀이된다).
+ * 전날 익일마감이 오늘 영업 시작보다 늦은 첫 요일의 오류 문구, 없으면 null — 일요일 다음은 월요일이다(한 주가 되풀이된다).
  * 오늘이 24시간이면 전날 영업에 이어 여는 것이라 보지 않는다. 마감 = 시작은 겹치지 않는다
  */
 function overnightOverlap(hours: Record<Weekday, TimeRange>): string | null {
@@ -155,7 +155,7 @@ function overnightOverlap(hours: Record<Weekday, TimeRange>): string | null {
 /** 자정을 넘는 브레이크 — 끝이 시작보다 이르다(23:30 ~ 00:30). 23:00 ~ 00:00 처럼 자정에 끝나는 것도 여기 든다 */
 const crossesMidnight = (b: TimeRange) => minutesOf(b.end) < minutesOf(b.start);
 /**
- * 브레이크가 그 요일 영업시간 안인지(api breakFits 와 같다). 24시간이면 그 요일 안에서는 아무 시각이나 된다(자정을 넘는 브레이크의 다음 날 쪽은 nextDayCovers 가 본다). 익일 마감은 저녁 구간(시작 ~ 자정)과
+ * 브레이크가 그 요일 영업시간 안인지(api breakFits 와 같다). 24시간이면 그 요일 안에서는 아무 시각이나 된다(자정을 넘는 브레이크의 다음 날 쪽은 nextDayCovers 가 본다). 익일마감은 저녁 구간(시작 ~ 자정)과
  * 자정 뒤 구간(자정 ~ 끝) 두 토막이다 — 같은 날 브레이크는 둘 중 한 토막 안에, 자정을 넘는 브레이크는 시작이 저녁 구간 · 끝이
  * 자정 뒤 구간에 들면 된다. 같은 날 마감 요일의 자정을 넘는 브레이크는 부르기 전에 막는다(2026-12-11 사용자 결정 — api 와 맞춰 받는다)
  */
@@ -175,7 +175,7 @@ function breakProblem(r: TimeRange, name: string): string | null {
 }
 /**
  * 24시간 요일의 자정을 넘는 브레이크는 끝부분이 다음 날 새벽이다 — 다음 날이 24시간이거나 00:00 에 열어 그 끝까지 영업해야 한다
- * (익일 마감 요일은 자기 자정 뒤 구간이라 breakInside 가 봤다). 일요일 다음은 월요일. 끝이 00:00 이면 다음 날에 걸치지 않는다(api 와 같다)
+ * (익일마감 요일은 자기 자정 뒤 구간이라 breakInside 가 봤다). 일요일 다음은 월요일. 끝이 00:00 이면 다음 날에 걸치지 않는다(api 와 같다)
  */
 function nextDayCovers(b: TimeRange, day: Weekday, hours: Record<Weekday, TimeRange>): boolean {
   if (!isAllDay(hours[day]) || b.end === "00:00") return true;
@@ -214,9 +214,9 @@ export function validateOperation(form: OperationForm): OperationErrors {
       errors[key] = `${name} 브레이크 타임을 넣으려면 그 요일들의 영업시간이 필요합니다.`;
       continue;
     }
-    // 자정을 넘는 브레이크는 묶음의 영업 요일이 모두 익일 마감 · 24시간일 때만 받는다(문구는 api 와 같다)
+    // 자정을 넘는 브레이크는 묶음의 영업 요일이 모두 익일마감 · 24시간일 때만 받는다(문구는 api 와 같다)
     if (crossesMidnight(b) && open.some((day) => !isAllDay(f.hours[day]) && !isNextDay(f.hours[day]))) {
-      errors[key] = `${name} 브레이크 타임의 끝은 시작보다 뒤여야 합니다. 자정을 넘는 브레이크 타임은 익일 마감 · 24시간 영업 요일에만 넣습니다.`;
+      errors[key] = `${name} 브레이크 타임의 끝은 시작보다 뒤여야 합니다. 자정을 넘는 브레이크 타임은 익일마감 · 24시간 영업 요일에만 넣습니다.`;
       continue;
     }
     const outside = open.find((day) => !breakInside(b, f.hours[day]));
@@ -237,7 +237,7 @@ export function validateOperation(form: OperationForm): OperationErrors {
  * 요청에 더할 칸. 영업시간은 빈 목록이거나 일곱 요일을 함께 보낸다(api 「영업시간은 월~일 일곱 요일을 함께 보냅니다.」).
  * 정기휴무 · 영업시간 · 브레이크가 모두 비면 빈 목록이다 — 일곱 빈 줄을 보내면 api 가 고치지 않은 「영업시간」을 변경이력에 남긴다(코드 리뷰).
  * 브레이크는 평일 · 주말 두 값으로 보내고 api 가 그 묶음 요일 행에 같은 값을 넣는다. 정기휴무 요일은 시각 없이 보낸다(`withoutHolidayHours`).
- * 24시간(00:00 ~ 00:00) · 익일 마감(끝 < 시작)은 시각에서 가려 isOpen24Hours · closesNextDay 로 싣는다 — 켜진 것만(생략하면 false, api 계약). 24시간이면 시각은 null 이다.
+ * 24시간(00:00 ~ 00:00) · 익일마감(끝 < 시작)은 시각에서 가려 isOpen24Hours · closesNextDay 로 싣는다 — 켜진 것만(생략하면 false, api 계약). 24시간이면 시각은 null 이다.
  * 편의시설은 겹치지 않게만 보낸다 — 순서는 api 가 enum 순서로 맞춘다
  */
 export function toOperationInput(form: OperationForm): StoreOperationInput {

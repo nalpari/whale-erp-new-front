@@ -165,6 +165,8 @@ export const floorRow = ([pos, floor, py, m2, seats] = ["지상", "", "", "", ""
     `<button type="button" aria-label="이 층 삭제" data-floor-del class="inline-grid size-[26px] place-items-center rounded-[2px] text-[18px] leading-none text-erp-label transition-colors duration-150 hover:bg-erp-subtle hover:text-erp-ink">×</button>`,
   ];
 };
+// [층 추가]는 묶음 제목 바로 옆(2026-12-30 사용자 지정)
+export const floorTitle = `점포 층별정보<span class="-my-[2px] ml-[10px] inline-flex align-middle">${ui.rowButton("층 추가", { "data-floor-add": true })}</span>`;
 // 층별 정보 표 + [층 추가]. 추가·삭제는 erp.js 의 initFloors 가 아래 두 template 을 복제해 처리한다.
 // 표와 단추를 한 묶음으로 내는 것은 둘을 잇는 단서(data-floors)가 둘을 함께 감싸야 해서다.
 // 다섯 칸을 모두 같은 너비로 둔다 — 층구분만 너비 지정이 없으면 남는 폭을 혼자 다 먹는다(2026-10-19 점검).
@@ -180,8 +182,6 @@ const FLOOR_COLUMNS = [
 const FLOOR_EMPTY = "등록된 층별 정보가 없습니다. ‘층 추가’를 눌러 면적과 좌석 수를 입력해 주세요.";
 export const floorTable = (rows) =>
   `<div data-floors class="flex flex-col gap-[10px]">` +
-  // [층 추가]는 아래 [이미지 올리기] · [편의시설 추가]와 같은 모양 · 자리(2026-12-30 사용자 지정)
-  `<div class="flex justify-end">${ui.rowButton("층 추가", { "data-floor-add": true })}</div>` +
   ui.dataTable(FLOOR_COLUMNS, rows.map(floorRow), FLOOR_EMPTY) +
   `<template data-floor-row>${ui.tableRow(FLOOR_COLUMNS, floorRow())}</template>` +
   `<template data-floor-empty>${ui.tableEmptyRow(FLOOR_COLUMNS, FLOOR_EMPTY)}</template>` +

@@ -170,6 +170,8 @@ export const field = (label, control, width) =>
 export const readonlyField = (label, value, bold) =>
   `<div class="flex min-w-px flex-1 flex-col gap-[4px]"><span class="truncate text-[14px] font-medium text-erp-label">${label}</span><span class="truncate text-[14px] text-erp-ink ${bold ? "font-semibold" : ""}">${value}</span></div>`;
 export const formRow = (...children) => `<div class="flex w-full gap-[6px]">${children.join("")}</div>`;
+// 제목과 상자 사이에 안내 배너가 있는 묶음 — 앱 FormGroup 의 banner
+export const formGroupBanner = (title, banner, ...children) => formGroup(title, ...children).replace("</h3>", () => `</h3>${banner}`);
 export const formGroup = (title, ...children) =>
   `<section class="flex w-full flex-col gap-[10px]"><h3 class="text-[15px] font-semibold text-erp-ink">${title}</h3><div class="flex flex-col gap-[18px] rounded-[2px] border border-erp-panel-line bg-white px-[16px] py-[20px]">${children.join("")}</div></section>`;
 
