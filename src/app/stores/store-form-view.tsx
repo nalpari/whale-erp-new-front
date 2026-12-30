@@ -224,6 +224,11 @@ export function StoreFormView(props: Props) {
 
   // 픽업오더 매장정보 탭에서 들어왔으면 그 묶음부터 보인다
   const fromPickupTab = props.mode === "edit" && props.tab === "pickup";
+  // 맨 아래 [저장]으로 실패하면 띠가 화면 위쪽 밖에 있어 보이지 않는다 — 띠가 보일 만큼만 옮긴다
+  const failureRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (failure) failureRef.current?.scrollIntoView({ block: "nearest" });
+  }, [failure]);
   useEffect(() => {
     if (fromPickupTab) document.getElementById(`${ids}-pickup`)?.scrollIntoView();
   }, [fromPickupTab, ids]);
@@ -753,7 +758,11 @@ export function StoreFormView(props: Props) {
         </h2>
         {actions}
       </div>
-      {failure && <NoticeBand title={failure.title} detail={failure.detail} />}
+      {failure && (
+        <div ref={failureRef} className="scroll-mt-[24px]">
+          <NoticeBand title={failure.title} detail={failure.detail} />
+        </div>
+      )}
       {store && store.storeStatusCode === "CLOSED" && <NoticeBand tone="info" title="폐점 점포는 조회만 할 수 있습니다. 영업을 다시 시작하려면 신규 점포로 등록해 주세요." />}
 
       {/* 두 단 — 왼쪽 점포 기본정보, 오른쪽 사업자정보. 각 단은 내용만큼의 높이다(데모와 같다, 2026-11-30) */}

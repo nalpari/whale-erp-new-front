@@ -16,7 +16,8 @@ export function StoreDetailTabs({ actions, store, pickup }: { actions: ReactNode
   const search = useSearchParams();
   const tab = storeTabOf(search.get(STORE_TAB_PARAM));
   const select = (next: StoreTab) => {
-    const params = new URLSearchParams(search);
+    // 지금 주소를 읽는다 — 이미지 실패 띠가 주소에서 지운 값이 useSearchParams 에는 남아 있어 다시 붙었다
+    const params = new URLSearchParams(window.location.search);
     if (next === "pickup") params.set(STORE_TAB_PARAM, next);
     else params.delete(STORE_TAB_PARAM);
     // 서버를 다시 부르지 않고 주소만 바꾼다(Next 가 useSearchParams 에 반영한다)
@@ -24,6 +25,7 @@ export function StoreDetailTabs({ actions, store, pickup }: { actions: ReactNode
   };
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // Alt+← 는 브라우저 뒤로 가기다
     e.preventDefault();
     const next = tab === "store" ? "pickup" : "store";
     select(next);
