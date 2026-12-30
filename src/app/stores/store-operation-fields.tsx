@@ -151,7 +151,7 @@ export function StorePickupInfoGroup({
       </div>
       <div className={`${ITEMS} border-l border-erp-divider pl-[28px]`}>
       <div role="group" aria-label="정기휴무" className={ITEM}>
-        <Title help={["정기휴무로 선택한 요일은 영업시간을 입력할 수 없습니다."]}>정기휴무</Title>
+        <Title help={["정기휴무로 선택한 요일은 영업시간을 입력할 수 없습니다.", "저장하면 정기휴무 요일에 등록된 영업시간은 삭제됩니다."]}>정기휴무</Title>
         {/* 고른 요일이 없는 상태가 연중무휴다 — 안내 글로만 알리던 것을 카드로 보인다. 누르면 고른 요일을 모두 푼다(2026-12-30 사용자 지정) */}
         <div className="flex flex-wrap gap-[6px]">
           <DayToggle wide label="연중무휴" selected={value.holidays.length === 0} onToggle={() => setHolidays([])} disabled={disabled} />

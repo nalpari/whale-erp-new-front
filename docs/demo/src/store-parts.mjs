@@ -278,7 +278,7 @@ export const noticeControl = (A, v, editable, live = true) => (editable ? notice
 
 // 등록 · 수정 폼 묶음. v 를 주지 않으면 빈 칸(등록 화면)이다.
 export const operationFields = (A, v = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", amenities: [] }) => {
-  const closed = `<div class="flex flex-col gap-[10px]">${itemHead("정기휴무", { help: ["정기휴무로 선택한 요일은 영업시간을 입력할 수 없습니다."] })}` + `<div role="group" aria-label="정기휴무 요일" class="flex flex-wrap gap-[6px]">${dayCard("연중무휴", !v.closed.length, true)}${DAYS.map((d) => dayCard(d, v.closed.includes(d))).join("")}</div>` + "</div>";
+  const closed = `<div class="flex flex-col gap-[10px]">${itemHead("정기휴무", { help: ["정기휴무로 선택한 요일은 영업시간을 입력할 수 없습니다.", "저장하면 정기휴무 요일에 등록된 영업시간은 삭제됩니다."] })}` + `<div role="group" aria-label="정기휴무 요일" class="flex flex-wrap gap-[6px]">${dayCard("연중무휴", !v.closed.length, true)}${DAYS.map((d) => dayCard(d, v.closed.includes(d))).join("")}</div>` + "</div>";
   // [모든 요일에 적용] — 휴무가 아닌 맨 위 요일 줄 끝에 둔다(assets/erp.js 가 휴무를 바꾸면 옮긴다). 그 요일의 영업 시작 · 끝을 아래 모든 요일에 복사한다(2026-11-30 사용자 지정). 24시간 · 익일마감도 시각이라 함께 간다.
   // 맨 위 요일의 영업 시작 · 끝이 비어 있으면 복사하지 않고 안내한다.
   const COPY_HOURS =
