@@ -87,8 +87,8 @@ export function ApplyCalendar({
   onSelect: (key: number | null) => void;
   onMove: (key: number, span: Span) => void;
   onBaseClick: () => void;
-  /** 막대 아래쪽에 놓을 [상품 보기] */
-  productsButton: (key: number) => ReactNode;
+  /** 기본 · 기간 막대 아래쪽에 놓을 [상품 보기] */
+  productsButton: (key: Selected) => ReactNode;
   /** 달력 아래 정보 줄 */
   children: ReactNode;
 }) {
@@ -259,11 +259,8 @@ export function ApplyCalendar({
       <div className={s.ga__wrap}>
         <div className={s.ga__labels}>
           <div style={{ height: 53 }}>날짜</div>
-          <div style={{ height: 131 }}>
-            기본
-            {!readonly && <small>놓으면 기본이 바뀜</small>}
-          </div>
-          <div style={{ height: laneHeight + 1 }}>
+          <div className={s.ga__labels__base} style={{ height: 169 }}>기본</div>
+          <div className={s.ga__labels__per} style={{ height: laneHeight + 1 }}>
             기간
             {!readonly && <small>날짜 위에 놓기</small>}
           </div>
@@ -323,9 +320,9 @@ export function ApplyCalendar({
                     </div>
                   );
                 return seg.isBase ? (
+                  <Fragment key={seg.from}>
                   <div
-                    key={seg.from}
-                    className={`${s.ga__seg} ${s["ga__seg--on"]} ${draft.base.productListId === null ? s["ga__seg--none"] : ""}`}
+                    className={`${s.ga__seg} ${s["ga__seg--on"]} ${s["ga__seg--current"]} ${draft.base.productListId === null ? s["ga__seg--none"] : ""}`}
                     style={{ left: left(seg.from), width: w - 2 }}
                     title={`기본 ${spanText(seg)} - 누르면 위 기본 칸으로`}
                     onClick={onBaseClick}
@@ -343,6 +340,13 @@ export function ApplyCalendar({
                     </span>
                     {promoBand(draft.base, seg)}
                   </div>
+                  {/* 기간 막대처럼 위에 겹친다. 긴 막대는 달력을 넘겨도 이름처럼 왼쪽에 붙어 보인다 */}
+                  {draft.base.productListId !== null && w >= PRODUCTS_BUTTON_MIN && (
+                    <div className={s.ga__seg__products} inert={dropping} style={{ left: left(seg.from), width: w - 2 }}>
+                      <span>{productsButton("base")}</span>
+                    </div>
+                  )}
+                  </Fragment>
                 ) : (
                   <div key={seg.from} className={`${s.ga__seg} ${s["ga__seg--off"]}`} style={{ left: left(seg.from), width: w - 2 }} title="이 기간에는 기간 상품 리스트로 판매합니다">
                     <span>{w > 110 && "기간 리스트로 판매"}</span>

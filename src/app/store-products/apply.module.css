@@ -88,6 +88,9 @@
 
 /* 기본 설정 줄 - 달력 위에 늘 보인다. 기간 상품 리스트가 없는 날에 판매하는 조합 */
 .spd-base { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 18px; align-items: start; padding: 12px 14px; border: 1px solid var(--e-strong); border-radius: 4px; background: #fff; transition: border-color 0.15s var(--e-ease), box-shadow 0.15s var(--e-ease); }
+/* 위 기본 칸과 달력의 기본 줄이 같은 설정임을 같은 왼쪽 선 · 바탕으로 보인다. 한쪽에 올리면 둘 다 강조한다 */
+.spd-base { border-left: 3px solid var(--e-brand); background: var(--e-subtle); }
+.spd-work:has(.spd-base:hover, .spd-base:focus-within, .ga__seg--current:hover, .ga__seg__products:hover) :is(.spd-base, .ga__seg--current) { border-color: var(--e-brand); box-shadow: 0 0 0 1px var(--e-brand); }
 .spd-base__head { display: flex; flex-direction: column; gap: 2px; padding-top: 4px; }
 .spd-base__head h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .spd-base__head p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--e-label); white-space: nowrap; }
@@ -100,6 +103,8 @@
 .ga__wrap { display: grid; grid-template-columns: 92px minmax(0, 1fr); }
 .ga__labels { border-right: 1px solid var(--e-line); background: #fff; }
 .ga__labels > div { display: flex; flex-direction: column; justify-content: center; padding: 0 10px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--e-line); }
+.ga__labels > :is(.ga__labels__base, .ga__labels__per) { padding-left: 7px; border-left: 3px solid var(--e-brand); }
+.ga__labels > .ga__labels__per { border-left-color: var(--e-strong); }
 .ga__labels > div small { font-size: 11px; font-weight: 400; color: var(--e-label); line-height: 1.4; }
 .ga__labels > div:first-child { background: var(--e-thead); font-weight: 400; color: var(--color-erp-thead-text); font-size: 12px; }
 /* 전체 흐름 띠(미니맵) - 1년을 한 줄에. 막대 색은 아래 카드와 같은 상태 바탕 · 테두리(진행 중 연한 파랑 · 예정 연한 노랑 · 종료 회색 · 겹침 빨강, 2026-12-15 사용자 지정), 회청 상자는 아래 달력이 보이는 구간 */
@@ -135,13 +140,17 @@
 .ga__grid { position: absolute; top: 52px; bottom: 0; width: 1px; background: var(--e-line); pointer-events: none; }
 .ga__grid--m { background: var(--e-strong); }
 .ga__lane { position: relative; border-bottom: 1px solid var(--e-line); }
-.ga__lane--base { height: 130px; }
-.ga__seg { position: absolute; z-index: 1; top: 10px; height: 110px; border-radius: 2px; display: flex; align-items: center; padding: 0 10px; font-size: 12.5px; overflow: clip; white-space: nowrap; }
+.ga__lane--base { height: 168px; }
+.ga__seg { position: absolute; z-index: 1; top: 10px; height: 148px; border-radius: 2px; display: flex; align-items: center; padding: 0 10px; font-size: 12.5px; overflow: clip; white-space: nowrap; }
 /* 기본 막대 안 - 위 리스트 이름, 아래 가격 · 프로모션 칸(기간 막대와 같은 모양) */
 .ga__seg__in { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ga__seg__in .gb__name { font-size: 15px; }
 .ga__seg--on { background: var(--e-subtle); border: 1px solid #dfe3ea; transition: border-color 0.15s var(--e-ease); color: var(--e-ink); font-weight: 500; cursor: pointer; }
 .ga__seg--on:hover { border-color: var(--e-brand); }
+/* 아래쪽 [상품 보기] 자리만큼 이름 · 가격을 올린다 */
+.ga__seg--on, .ga__seg--past { padding-bottom: 38px; }
+.ga__seg__products { position: absolute; z-index: 1; top: 10px; height: 148px; padding: 104px 11px 0; pointer-events: none; }
+.ga__seg__products > span { position: sticky; left: 14px; display: inline-block; pointer-events: auto; }
 .ga__seg--off { background: repeating-linear-gradient(135deg, #fff 0 5px, var(--e-thead) 5px 10px); border: 1px dashed #d9dee6; color: #b5bcc6; }
 .ga__seg > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; position: sticky; left: 14px; }
 /* 프로모션 날 띠 - 막대 바닥에서 4px 띄운 둥근 파란 막대(프로모션 칸과 같은 파랑) */
@@ -170,7 +179,7 @@
 .gb.is-bad { border-color: var(--e-off); background: var(--e-off-bg); }
 /* 고른 막대는 연회청 바탕 · 흰 글자로 표시한다 - 바깥 테두리는 조절 선과 겹쳐 보였고, 옅은 회청 바탕은 진행 중(연한 파랑)과 갈리지 않았다(2026-12-23 사용자 지정). 상태는 꼬리표 글자로 보이고, 겹친 막대는 빨간 바탕을 유지한다 */
 .gb.is-sel:not(.is-bad) { background: var(--e-soft); border-color: var(--e-brand); }
-.gb.is-sel:not(.is-bad) .gb__name, .gb.is-sel:not(.is-bad) .gb__date { color: #fff; }
+.gb.is-sel:not(.is-bad) :is(.gb__name, .gb__date, .gb__none) { color: #fff; }
 .gb.is-moving { cursor: grabbing; z-index: 4; box-shadow: 0 6px 16px rgba(40, 47, 55, 0.16); transition: none; }
 /* 막대 머리 줄 - 왼쪽 리스트 이름, 오른쪽 위 상태(예정 · 진행 중 · 종료) */
 .gb__top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; position: relative; z-index: 1; }
@@ -203,7 +212,7 @@
 .ga__info__row--ed { flex-wrap: nowrap; align-items: flex-start; }
 .ga__info__row--ed .spd-ed { flex: 1 1 0; }
 .ga__info__row + .ga__info__row { padding-top: 10px; border-top: 1px solid var(--e-line); }
-.ga__info { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--e-panel); background: var(--e-thead); font-size: 13.5px; min-height: 52px; }
+.ga__info { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 14px 10px 11px; border-top: 1px solid var(--e-panel); border-left: 3px solid var(--e-strong); background: var(--e-thead); font-size: 13.5px; min-height: 52px; }
 .ga__info b { font-weight: 600; }
 .ga__info .lbl { color: var(--e-label); font-size: 12.5px; }
 .ga__info__hint { color: var(--e-label); font-size: 13px; }
