@@ -140,14 +140,13 @@ export function StoreDetailActions({
   /**
    * 새 탭에서 보정하고 돌아왔을 때 — 조건을 다시 받는다. 처리 중이면 그 결과를 따르고, 옛 막힘 문구(409)는 내린다.
    * 상태 변경 창은 닫혀도 마운트돼 있어, 열려 있을 때만 받는다 — 실패 문구를 삭제 창과 같이 쓴다.
-   * 나란히 놓은 창에서 [취소]를 바로 눌러 돌아올 수 있어 busy 를 켜지 않는다(버튼이 잠겨 첫 클릭이 사라진다). 실패하면 막힌 채로 두고 토스트로 알린다
+   * 나란히 놓은 창에서 [취소]를 바로 눌러 돌아올 수 있어 busy 를 켜지 않는다(버튼이 잠겨 첫 클릭이 사라진다). 실패하면 막힌 채로 두고 창 안에 알린다
    */
   const handleReturn = async () => {
     if (busy || dialog !== "status") return;
-    setFailure(null);
     const result = await getStoreTransitions(store.storeId).catch(UNKNOWN("상태 확인"));
     if (result.ok) setTransitions(result);
-    else toast(result.message);
+    setFailure(result.ok ? null : result.message);
   };
 
   const allowed =
