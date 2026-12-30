@@ -2141,7 +2141,7 @@
       i.disabled = closed;
     });
     row.querySelector("[data-time-open]").disabled = closed;
-    row.querySelector(attr).textContent = closed ? "정기휴무" : "";
+    row.querySelector(attr).textContent = closed ? "휴무" : "";
     row.dispatchEvent(new Event("change", { bubbles: true }));
   };
   window.storeHolidaySync = function () {

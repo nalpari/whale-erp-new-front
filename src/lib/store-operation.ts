@@ -137,7 +137,7 @@ function hoursProblem(r: TimeRange): string | null {
 /** 시각을 다 적은 요일인지 — 줄 검사를 통과한 것만 */
 const hasHours = (h: TimeRange) => !hoursProblem(h) && Boolean(h.start && h.end);
 /** 줄 끝 회색 표시 — 검사를 통과한 줄만 「24시간 영업」 · 「익일 마감」(형식이 틀린 18:00 ~ 02:05 에 오류와 함께 붙지 않게) */
-export const hoursHint = (h: TimeRange) => (!hasHours(h) ? null : isAllDay(h) ? "24시간 영업" : isNextDay(h) ? "익일 마감" : null);
+export const hoursHint = (h: TimeRange) => (!hasHours(h) ? null : isAllDay(h) ? "24시간" : isNextDay(h) ? "익일" : null);
 /**
  * 전날 익일 마감이 오늘 영업 시작보다 늦은 첫 요일의 오류 문구, 없으면 null — 일요일 다음은 월요일이다(한 주가 되풀이된다).
  * 오늘이 24시간이면 전날 영업에 이어 여는 것이라 보지 않는다. 마감 = 시작은 겹치지 않는다

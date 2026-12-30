@@ -618,6 +618,9 @@
   .left-\[64px\] {
     left: 64px;
   }
+  .left-\[calc\(100\%\+6px\)\] {
+    left: calc(100% + 6px);
+  }
   .left-\[max\(calc\(50\%\+250px\)\,960px\)\] {
     left: max(calc(50% + 250px), 960px);
   }
@@ -1420,11 +1423,11 @@
   .w-\[36px\] {
     width: 36px;
   }
+  .w-\[38\%\] {
+    width: 38%;
+  }
   .w-\[38px\] {
     width: 38px;
-  }
-  .w-\[40\%\] {
-    width: 40%;
   }
   .w-\[40px\] {
     width: 40px;

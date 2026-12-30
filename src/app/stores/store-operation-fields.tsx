@@ -67,33 +67,40 @@ const MINUTE_STEP = 10;
 /** 정기휴무로 막힌 칸에 보이는 빈 값 */
 const NO_TIME: TimeRange = { start: "", end: "" };
 /** 브레이크 타임 칸 폭 — 넓은 창에서 영업시간과 멀어지지 않게 비율로 늘린다 */
-const BREAK_CELL = "w-[40%] min-w-[202px] shrink-0";
+const BREAK_CELL = "w-[38%] min-w-[202px] shrink-0";
+/** 요일 칸 — 머리와 줄이 같이 쓴다. 세로선이 없으면 옆 빈 자리까지 요일 칸처럼 넓어 보였다(2026-12-30 사용자 지정) */
+const DAY_CELL = "flex w-[40px] shrink-0 items-center justify-center self-stretch border-r border-erp-thead-line";
 
 /** 표 한 줄 — 46px, 아래 표 선(마지막 줄 선이 표의 밑선이다) */
 const Row = ({ children }: { children: ReactNode }) => (
-  <div className="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px]">{children}</div>
+  <div className="flex min-h-[46px] items-center border-b border-erp-thead-line">{children}</div>
 );
 
 /**
  * 영업시간 한 요일 줄 — 「월 [07:30 ~ 21:00]」. 24시간 · 익일 마감은 따로 고르지 않고 시각으로 가른다(2026-12-10 사용자 결정, 데모 operationGroup 과 같다):
- * 검사를 통과한 줄만 줄 끝에 「24시간 영업」(00:00 ~ 00:00) · 「익일 마감」(끝 < 시작)을 회색으로 붙여 어떻게 읽히는지 보인다(`hoursHint`)
+ * 검사를 통과한 줄만 칸 오른쪽에 「24시간」(00:00 ~ 00:00) · 「익일」(끝 < 시작)을 회색으로 붙여 어떻게 읽히는지 보인다(`hoursHint`)
  */
 function HoursRow({ day, value, closed, invalid, describedBy, disabled, onChange }: {
   day: Weekday;
   value: TimeRange;
-  /** 정기휴무 요일 — 칸을 비워 막고 줄 끝에 「정기휴무」를 보인다. 넣어 둔 시각은 폼에 있어 휴무를 풀면 되살아난다(2026-12-30 사용자 지정) */
+  /** 정기휴무 요일 — 칸을 비워 막고 칸 오른쪽에 「휴무」를 보인다. 넣어 둔 시각은 폼에 있어 휴무를 풀면 되살아난다(2026-12-30 사용자 지정) */
   closed: boolean;
   invalid: boolean;
   describedBy?: string;
   disabled?: boolean;
   onChange: (next: TimeRange) => void;
 }) {
-  const hint = closed ? "정기휴무" : hoursHint(value);
+  const hint = closed ? "휴무" : hoursHint(value);
   return (
     <Row>
-      <span className="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">{DAY_LABEL[day]}</span>
-      <TimeRangeField value={closed ? NO_TIME : value} onChange={onChange} minuteStep={MINUTE_STEP} aria-label={`${DAY_LABEL[day]} 영업`} aria-invalid={(invalid && !closed) || undefined} aria-describedby={describedBy} disabled={disabled || closed} />
-      {hint && <span className="shrink-0 text-[13px] text-erp-label">{hint}</span>}
+      <span className={`${DAY_CELL} text-[14px] font-medium text-erp-ink`}>{DAY_LABEL[day]}</span>
+      {/* 시간 칸을 열 가운데에 세우고, 안내는 자리를 차지하지 않게 칸 오른쪽에 띄운다 — 안내가 있는 줄만 칸이 밀리지 않는다 */}
+      <div className="flex min-w-0 flex-1 justify-center">
+        <div className="relative">
+          <TimeRangeField value={closed ? NO_TIME : value} onChange={onChange} minuteStep={MINUTE_STEP} aria-label={`${DAY_LABEL[day]} 영업`} aria-invalid={(invalid && !closed) || undefined} aria-describedby={describedBy} disabled={disabled || closed} />
+          {hint && <span className="absolute inset-y-0 left-[calc(100%+6px)] flex items-center text-[13px] whitespace-nowrap text-erp-label">{hint}</span>}
+        </div>
+      </div>
     </Row>
   );
 }
@@ -167,7 +174,8 @@ export function StorePickupInfoGroup({
         </Title>
         <div className="rounded-[2px] border border-b-0 border-erp-thead-line">
           <div className="flex h-[42px] items-center border-b border-erp-thead-line bg-erp-thead-bg">
-            <div className="min-w-0 flex-1 pl-[48px]">
+            <span className={`${DAY_CELL} text-[14px] font-semibold text-erp-ink`}>요일</span>
+            <div className="flex min-w-0 flex-1 justify-center">
               <Title
                 help={[
                   "영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)",
@@ -179,7 +187,7 @@ export function StorePickupInfoGroup({
                 영업시간
               </Title>
             </div>
-            <div className={`${BREAK_CELL} pl-[13px]`}>
+            <div className={`${BREAK_CELL} flex justify-center`}>
               <Title
                 help={[
                   "입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.",
@@ -214,10 +222,10 @@ export function StorePickupInfoGroup({
                     />
                   ))}
                 </div>
-                <div className={`${BREAK_CELL} flex flex-col justify-center gap-[6px] border-b border-l border-erp-thead-line px-[12px] py-[6px]`}>
+                <div className={`${BREAK_CELL} flex flex-col items-center justify-center gap-[6px] border-b border-l border-erp-thead-line px-[12px] py-[6px]`}>
                   <span className="flex items-center gap-[8px] text-[14px] font-medium text-erp-ink">
                     {BREAK_GROUP_LABEL[group].name}
-                    {closed && <span className="text-[13px] font-normal text-erp-label">정기휴무</span>}
+                    {closed && <span className="text-[13px] font-normal text-erp-label">휴무</span>}
                   </span>
                   <TimeRangeField
                     value={closed ? NO_TIME : value.breaks[group]}

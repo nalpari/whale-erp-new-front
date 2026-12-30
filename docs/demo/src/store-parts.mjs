@@ -202,13 +202,13 @@ const allDay = (s, e) => s === "00:00" && e === "00:00";
 const nextDay = (s, e) => Boolean(s && e) && !allDay(s, e) && e < s;
 // 영업시간 한 줄 표기 — 상세 · 요일 묶음 요약이 같이 쓴다: 「07:30 ~ 21:00」 · 「18:00 ~ 익일 02:00」 · 「24시간 영업」, 없으면 null
 export const hoursText = ([s = "", e = ""] = []) => (allDay(s, e) ? "24시간 영업" : s && e ? `${s} ~ ${nextDay(s, e) ? "익일 " : ""}${e}` : null);
-const hoursHint = (s, e) => (allDay(s, e) ? "24시간 영업" : nextDay(s, e) ? "익일 마감" : "");
+const hoursHint = (s, e) => (allDay(s, e) ? "24시간" : nextDay(s, e) ? "익일" : "");
 
-// 영업시간 표 검사 — 줄 끝 회색 안내(「24시간 영업」 · 「익일 마감」)를 고치고, 막는 문구를 띄운다(문구는 front · api 와 같다).
+// 영업시간 표 검사 — 칸 오른쪽 회색 안내(「24시간」 · 「익일」)를 고치고, 막는 문구를 띄운다(문구는 front · api 와 같다).
 // 00:00 이 아닌 같은 시각은 오타일 수 있어 막고, 전날 익일 마감이 오늘 시작보다 늦으면 막는다(일 → 월도, 오늘이 24시간이면 보지 않는다)
 const HOURS_SCRIPT =
   "<script>window.storeHoursCheck=window.storeHoursCheck||((g)=>{const all=(h)=>h.s==='00:00'&&h.e==='00:00',next=(h)=>h.s&&h.e&&!all(h)&&h.e<h.s;" +
-  "const v=[...g.querySelectorAll('[data-hours-row]')].map((r)=>{const t=r.querySelectorAll('input[data-time]'),h={d:r.dataset.hoursRow,s:t[0].value,e:t[1].value};r.querySelector('[data-hours-hint]').textContent=r.hasAttribute('data-closed')?'정기휴무':all(h)?'24시간 영업':next(h)?'익일 마감':'';return h;}),m=g.querySelector('[data-hours-msg]');let msg='';" +
+  "const v=[...g.querySelectorAll('[data-hours-row]')].map((r)=>{const t=r.querySelectorAll('input[data-time]'),h={d:r.dataset.hoursRow,s:t[0].value,e:t[1].value};r.querySelector('[data-hours-hint]').textContent=r.hasAttribute('data-closed')?'휴무':all(h)?'24시간':next(h)?'익일':'';return h;}),m=g.querySelector('[data-hours-msg]');let msg='';" +
   "for(const h of v){if(h.s&&h.e&&h.s===h.e&&!all(h)){msg=h.d+'요일 — 시작과 끝이 같습니다. 24시간 영업이면 00:00 ~ 00:00 으로 입력해 주세요.';break;}}" +
   "if(!msg)v.forEach((p,i)=>{const c=v[(i+1)%7];if(msg||!next(p)||!c.s||!c.e||all(c))return;if(p.e>c.s)msg=p.d+'요일 마감(익일 '+p.e+')이 '+c.d+'요일 영업 시작보다 늦습니다.';});" +
   "m.textContent=msg;m.hidden=!msg;});</script>";
@@ -289,8 +289,8 @@ export const operationFields = (A, v = { closed: [], hours: {}, breaks: { weekda
   const rows = DAYS.map((d) => {
     const [s = "", e = ""] = v.hours[d] ?? [];
     return (
-      `<div data-hours-row="${d}" class="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px]" onchange="storeHoursCheck(this.closest('[aria-label=영업시간]'))"><span class="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">${d}</span>` +
-      `${timeRange([s, e], `${d} 영업`)}<span data-hours-hint class="shrink-0 text-[13px] text-erp-label">${hoursHint(s, e)}</span></div>`
+      `<div data-hours-row="${d}" class="flex min-h-[46px] items-center border-b border-erp-thead-line" onchange="storeHoursCheck(this.closest('[aria-label=영업시간]'))"><span class="flex w-[40px] shrink-0 items-center justify-center self-stretch border-r border-erp-thead-line text-[14px] font-medium text-erp-ink">${d}</span>` +
+      `<div class="flex min-w-0 flex-1 justify-center"><div class="relative">${timeRange([s, e], `${d} 영업`)}<span data-hours-hint class="absolute inset-y-0 left-[calc(100%+6px)] flex items-center text-[13px] whitespace-nowrap text-erp-label">${hoursHint(s, e)}</span></div></div></div>`
     );
   });
   // 브레이크 타임 — 요일마다가 아니라 평일(월~금) · 주말(토 · 일) 두 줄로 받는다(2026-12-01 사용자 결정 — 실제 매장은 대부분 평일 · 주말로 갈린다).
@@ -298,14 +298,14 @@ export const operationFields = (A, v = { closed: [], hours: {}, breaks: { weekda
   const b = v.breaks ?? { weekday: ["", ""], weekend: ["", ""] };
   // 영업시간 · 브레이크 타임을 한 표로(2026-12-30 사용자 지정) — 브레이크 칸은 월~금 · 토일 줄 옆에 이어져 어느 요일에 적용되는지 보인다
   const breakCell = (key, label) =>
-    `<div data-break-row="${key}" class="flex w-[40%] min-w-[202px] shrink-0 flex-col justify-center gap-[6px] border-b border-l border-erp-thead-line px-[12px] py-[6px]"><span class="flex items-center gap-[8px] text-[14px] font-medium text-erp-ink">${label}<span data-break-hint class="text-[13px] font-normal text-erp-label"></span></span>${timeRange(b[key], `${label} 브레이크`)}</div>`;
+    `<div data-break-row="${key}" class="flex w-[38%] min-w-[202px] shrink-0 flex-col items-center justify-center gap-[6px] border-b border-l border-erp-thead-line px-[12px] py-[6px]"><span class="flex items-center gap-[8px] text-[14px] font-medium text-erp-ink">${label}<span data-break-hint class="text-[13px] font-normal text-erp-label"></span></span>${timeRange(b[key], `${label} 브레이크`)}</div>`;
   const group = (lines, key, label) => `<div class="flex"><div class="min-w-0 flex-1">${lines.join("")}</div>${breakCell(key, label)}</div>`;
   const first = DAYS.find((d) => !v.closed.includes(d));
   const headCell = (title, help) => itemHead(title, { help, tip: floatingHelpTip });
   const hours =
     `<div role="group" aria-label="영업시간" class="flex flex-col gap-[10px]">${itemHead("영업시간 · 브레이크 타임", { action: `<span data-copy-hours${first ? "" : " hidden"}>${ui.rowButton(`<span data-copy-day>${first ?? ""}</span>요일 시간을 모든 요일에 적용`, { onclick: COPY_HOURS })}</span>` })}` +
     `<div class="rounded-[2px] border border-b-0 border-erp-thead-line">` +
-    `<div class="flex h-[42px] items-center border-b border-erp-thead-line bg-erp-thead-bg"><span class="flex-1 pl-[48px]">${headCell("영업시간", ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)","영업시간을 등록해야 앱에 정기휴무와 브레이크 타임도 표시됩니다."])}</span><span class="w-[40%] min-w-[202px] shrink-0 pl-[13px]">${headCell("브레이크 타임", ["입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.","자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)","자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.", "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다."])}</span></div>` +
+    `<div class="flex h-[42px] items-center border-b border-erp-thead-line bg-erp-thead-bg"><span class="flex w-[40px] shrink-0 items-center justify-center self-stretch border-r border-erp-thead-line text-[14px] font-semibold text-erp-ink">요일</span><span class="flex min-w-0 flex-1 justify-center">${headCell("영업시간", ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)","영업시간을 등록해야 앱에 정기휴무와 브레이크 타임도 표시됩니다."])}</span><span class="flex w-[38%] min-w-[202px] shrink-0 justify-center">${headCell("브레이크 타임", ["입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.","자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)","자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.", "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다."])}</span></div>` +
     `${group(rows.slice(0, 5), "weekday", "평일")}${group(rows.slice(5), "weekend", "주말")}</div>` +
     `<p data-copy-msg hidden class="text-[13px] text-erp-off"></p>` +
     `<p data-hours-msg hidden class="text-[13px] text-erp-off"></p>` +

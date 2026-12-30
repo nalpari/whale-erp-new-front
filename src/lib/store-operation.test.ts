@@ -236,8 +236,8 @@ test("상세 브레이크 표기 — 자정을 넘으면 끝 앞에 「익일」
 });
 
 test("줄 끝 표시 — 검사를 통과한 줄만 「24시간 영업」 · 「익일 마감」", () => {
-  assert.equal(hoursHint(ALL_DAY), "24시간 영업");
-  assert.equal(hoursHint(h("18:00", "02:00")), "익일 마감");
+  assert.equal(hoursHint(ALL_DAY), "24시간");
+  assert.equal(hoursHint(h("18:00", "02:00")), "익일");
   assert.equal(hoursHint(h("09:00", "21:00")), null);
   assert.equal(hoursHint(h("", "")), null);
   // 형식이 틀리면 오류 문구만 보이고 표시는 붙지 않는다
