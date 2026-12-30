@@ -71,7 +71,7 @@ export type StoreForm = {
   bizCategory: string;
   bizItem: string;
   floors: FloorRow[];
-  /** 점포 운영정보(픽업오더 앱이 읽는 값) — 점포 소개 · 정기 휴무 · 영업시간 · 브레이크 · 편의시설 */
+  /** 픽업오더 앱 매장정보 — 점포 소개 · 정기 휴무 · 영업시간 · 브레이크 · 편의시설 */
   operation: OperationForm;
 };
 
@@ -442,7 +442,8 @@ export function storeServerErrorField(status: number | undefined, message: strin
   if (status !== 400 && status !== 409) return null;
   if (message.includes("주소는 지울 수 없")) return "address";
   if (message.includes("연락처는 지울 수 없")) return "phone";
-  if (message.includes("SNS URL")) return "snsUrl";
+  // api 문구가 「SNS 링크」로 바뀌기 전 · 뒤를 모두 받는다(화면 이름은 2026-12-30 에 바꿨다)
+  if (message.includes("SNS URL") || message.includes("SNS 링크")) return "snsUrl";
   if (message.includes("점포 소개")) return "introduction";
   if (message.includes("브레이크")) return message.includes("주말") ? "breakWeekend" : "breakWeekday";
   // 「영업 시작 · 끝 시각은 …」 · 「영업 끝 시각은 …」처럼 「영업시간」이란 말이 없는 문구도 영업시간 칸이다. 「시각은 10분 단위 …」는 어느 칸인지 몰라 영업시간에 붙인다

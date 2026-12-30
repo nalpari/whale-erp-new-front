@@ -11,6 +11,11 @@ export function nextStatuses(current: StoreStatus): StoreStatus[] {
   return ["CLOSED"];
 }
 
+/** 상세 변경이력 상자의 한 줄 — 「항목 · 전 → 후」. 전 값이 없으면(처음 입력 · 등록) 후 값만, 후 값이 없으면(지움) 「-」다 */
+export function historyText({ field, beforeValue, afterValue }: { field: string; beforeValue: string | null; afterValue: string | null }): string {
+  return `${field} · ${beforeValue ? `${beforeValue} → ` : ""}${afterValue || "-"}`;
+}
+
 /** 하이픈 없는 10자리 → 123-45-67890. 10자리가 아니면 그대로 */
 export function formatBizNumber(value: string | null | undefined): string {
   const digits = (value ?? "").replace(/[^0-9]/g, "");

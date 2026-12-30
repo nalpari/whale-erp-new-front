@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   EMPTY_OPERATION_FORM,
+  hasOperationTime,
   copyFirstDayHours,
   holidayText,
   hoursHint,
@@ -347,13 +348,21 @@ test("서브 이미지 계획 — 지우기와 순서 바꾸기가 섞여도 순
   assert.equal(onlyRemove.orderAfter(new Map()), null);
 });
 
-test("SNS URL — 선택이고 http(s) 주소만 받는다. 앞뒤 공백은 빼고, 비우면 null 을 보낸다", () => {
+test("SNS 링크 — 선택이고 http(s) 주소만 받는다. 앞뒤 공백은 빼고, 비우면 null 을 보낸다", () => {
   const of = (snsUrl: string) => ({ ...EMPTY_OPERATION_FORM, snsUrl });
-  const message = "http:// 또는 https://로 시작하는 주소를 입력해 주세요.";
+  const message = "http:// 또는 https://로 시작하는 링크를 입력해 주세요.";
   for (const ok of ["", "  ", "https://www.instagram.com/whale", " HTTP://blog.example.com/한글 "]) assert.deepEqual(validateOperation(of(ok)), {});
   for (const bad of ["www.instagram.com/whale", "javascript:alert(1)", "https://", "https://a b"]) assert.equal(validateOperation(of(bad)).snsUrl, message);
   assert.equal(validateOperation(of(`https://a.kr/${"a".repeat(2048 - 13)}`)).snsUrl, undefined);
-  assert.equal(validateOperation(of(`https://a.kr/${"a".repeat(2048 - 12)}`)).snsUrl, "SNS URL은 2048자까지입니다.");
+  assert.equal(validateOperation(of(`https://a.kr/${"a".repeat(2048 - 12)}`)).snsUrl, "SNS 링크는 2048자까지입니다.");
   assert.equal(toOperationInput(of(" https://a.kr ")).snsUrl, "https://a.kr");
   assert.equal(toOperationInput(of(" ")).snsUrl, null);
+});
+
+test("시간 정보를 하나라도 입력했는지 — 정기 휴무 · 영업시간 · 브레이크만 본다", () => {
+  const empty = EMPTY_OPERATION_FORM;
+  assert.equal(hasOperationTime(empty), false);
+  assert.equal(hasOperationTime({ ...empty, holidays: ["MON"] }), true);
+  assert.equal(hasOperationTime({ ...empty, hours: { ...empty.hours, [Object.keys(empty.hours)[0]]: { start: "09:00", end: "18:00" } } }), true);
+  assert.equal(hasOperationTime({ ...empty, breaks: { ...empty.breaks, weekend: { start: "15:00", end: "16:00" } } }), true);
 });

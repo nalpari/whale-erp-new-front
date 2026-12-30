@@ -6,9 +6,9 @@ import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import * as f from "../../biz-form.mjs";
 import { STORES, erpHeader, link } from "../../site.mjs";
-import { IMAGE_NOTE, LOCATION_NOTE, SAMPLE_OPERATION, address, introField, note, operationGroup, snsField, storeImage, subImagesField, locationApplyField } from "../../store-parts.mjs";
+import { EMPTY_OPERATION, IMAGE_NOTE, LOCATION_NOTE, SAMPLE_OPERATION, address, note, pickupGroup, storeImage, locationApplyField } from "../../store-parts.mjs";
 
-export const render = ({ A, R }, { bpStatus } = {}) => {
+export const render = ({ A, R }, { bpStatus, pickup = "on" } = {}) => {
   const [code, name, type, , , , , , , photo] = STORES.find((s) => s[0] === "ST000006");
   const blockedId = x.dialogId();
   const closeSaveId = x.dialogId();
@@ -68,10 +68,7 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
       ) +
       LOCATION_NOTE +
       `</div>`,
-    snsField(SAMPLE_OPERATION.sns),
-    introField(SAMPLE_OPERATION.intro),
     image,
-    subImagesField(SAMPLE_OPERATION.subImages),
   );
 
   // 순서는 사업자등록번호 인증 상자 → 상호명 · 대표자 연락처 → 업태 · 종목 → 사업자주소(2026-10-16 점검). 둘 다 반씩이다.
@@ -151,9 +148,10 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
         ui.button("취소", { variant: "off", href: link(R, "stores/detail.html") }) + (off ? ui.button("저장", { disabled: true }) : ui.button("저장", { href: link(R, "stores/detail.html") })),
       ) +
       // 두 묶음은 각자 내용만큼의 높이로 둔다. 높이를 맞추려 늘리면 짧은 쪽 상자에 빈 자리가 남는다.
-      // 점포 운영정보(픽업오더 앱이 읽는 값, 2026-11-27 spec-store S-STRINF · 1팀 확인 필요)는 사업자정보 아래(2026-11-30 사용자 지정)
-      `<div class="grid grid-cols-2 items-start gap-[24px]">${basic}<div class="flex flex-col gap-[24px]">${biz}${operationGroup(A, SAMPLE_OPERATION)}</div></div>` +
+      // 픽업오더 앱 매장정보(spec-store S-STRINF)는 점포 공간정보 아래(2026-12-30 사용자 지정)
+      `<div class="grid grid-cols-2 items-start gap-[24px]">${basic}${biz}</div>` +
       floors +
+      pickupGroup(A, pickup, pickup === "off" ? EMPTY_OPERATION : SAMPLE_OPERATION) +
       closeBlocked +
       closeSave +
       f.SWAP_SCRIPT,

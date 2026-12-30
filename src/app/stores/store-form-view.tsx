@@ -70,7 +70,7 @@ import {
   type ActionFailure,
 } from "./actions";
 import { FieldMessage, StoreImage, StoreStatusBadge, StoreTypeCards } from "./store-parts";
-import { StoreIntroductionField, StoreOperationGroup, StoreSnsUrlField, StoreSubImagesField, savedSubImageSlots, type SubImageSlot } from "./store-operation-fields";
+import { StorePickupInfoGroup, StoreSubImagesField, savedSubImageSlots, type SubImageSlot } from "./store-operation-fields";
 import { planSubImages, type OperationField } from "@/lib/store-operation";
 import { ClosingCheckList, ClosingCondition, ClosingResultDialog, hasClosingResult } from "./store-closing-parts";
 import { withBack } from "./stores-query";
@@ -111,7 +111,7 @@ type Props =
 
 /**
  * 점포 등록(S-ALHLHW) · 수정(S-JEPOMK) 공용 폼. 데모 docs/demo/stores/new · edit 의 배치 — 등록 화면에서만 점포유형
- * 큰 카드, 두 단(왼쪽 기본정보 — 점포 소개 · 대표 · 서브 이미지 포함, 오른쪽 사업자정보 · 점포 운영정보), 점포 공간정보. [취소] [저장]은 제목 줄 오른쪽(근로계약서 작성 화면과 같은
+ * 큰 카드, 두 단(왼쪽 기본정보, 오른쪽 사업자정보), 점포 공간정보, 픽업오더 앱 매장정보. [취소] [저장]은 제목 줄 오른쪽(근로계약서 작성 화면과 같은
  * 자리, 2026-10-19 점검). 저장하면 상세로 간다.
  * 필수는 점포유형 · 점포명뿐이다. 점포유형은 등록 뒤 바꿀 수 없어 수정 화면에는 그 카드를 두지 않고 위 제목 줄에
  * 점포유형 · 점포코드로만 알린다. 점포상태는 지금 상태에서 갈 수 있는 곳만 고른다.
@@ -740,7 +740,7 @@ export function StoreFormView(props: Props) {
       {failure && <NoticeBand title={failure.title} detail={failure.detail} />}
       {store && store.storeStatusCode === "CLOSED" && <NoticeBand tone="info" title="폐점 점포는 조회만 할 수 있습니다. 영업을 다시 시작하려면 신규 점포로 등록해 주세요." />}
 
-      {/* 두 단 — 왼쪽 점포 기본정보, 오른쪽 사업자정보 · 점포 운영정보. 각 단은 내용만큼의 높이다(데모와 같다, 2026-11-30) */}
+      {/* 두 단 — 왼쪽 점포 기본정보, 오른쪽 사업자정보. 각 단은 내용만큼의 높이다(데모와 같다, 2026-11-30) */}
       <div className="grid grid-cols-2 items-start gap-[24px]">
         <FormGroup title="점포 기본정보">
           {/* 화면에서 고칠 수 없는 점포상태를 맨 위에 두고, 그다음 점포유형을 둔다(2026-10-16 점검). 점포유형은 등록
@@ -896,20 +896,6 @@ export function StoreFormView(props: Props) {
               위도 · 경도가 없으면 <b className="font-semibold">출퇴근 위치적용</b>을 사용으로 바꿀 수 없습니다.
             </Note>
           </Stack>
-          <StoreSnsUrlField
-            value={form.operation.snsUrl}
-            onChange={(snsUrl) => set("operation", { ...form.operation, snsUrl }, "snsUrl")}
-            errors={operationErrors}
-            messageId={messageId}
-            disabled={closedOrBlocked}
-          />
-          <StoreIntroductionField
-            value={form.operation.introduction}
-            onChange={(introduction) => set("operation", { ...form.operation, introduction }, "introduction")}
-            errors={operationErrors}
-            messageId={messageId}
-            disabled={closedOrBlocked}
-          />
           <Labeled label="대표 이미지">
             <div className="flex items-end gap-[18px]">
               <StoreImage size={184} url={shownImageUrl} name={form.name.trim() || "점포"} />
@@ -949,10 +935,8 @@ export function StoreFormView(props: Props) {
               </div>
             </div>
           </Labeled>
-          <StoreSubImagesField slots={subSlots} onChange={setSubSlots} imageTypes={imageTypes} disabled={imageLocked} idPrefix={ids} />
         </FormGroup>
 
-        <div className="flex flex-col gap-[24px]">
         <FormGroup
           title={
             // 인증 상태는 상자 머리가 아니라 이 묶음 제목 옆에 둔다(2026-10-22 사용자 지정)
@@ -1069,16 +1053,6 @@ export function StoreFormView(props: Props) {
             />
           </Stack>
         </FormGroup>
-        {/* 점포 운영정보(픽업오더 앱이 읽는 값)는 사업자정보 아래 — 모두 선택이라 운영 전환 조건이 아니다(2026-11-30 사용자 지정, okf stores.md) */}
-        <StoreOperationGroup
-          value={form.operation}
-          onChange={(operation, field) => set("operation", operation, field)}
-          amenityLabels={amenityLabels}
-          errors={operationErrors}
-          messageId={messageId}
-          disabled={closedOrBlocked}
-        />
-        </div>
       </div>
 
       <FormGroup title="점포 공간정보">
@@ -1093,6 +1067,17 @@ export function StoreFormView(props: Props) {
           {message("floors")}
         </Stack>
       </FormGroup>
+
+      {/* 픽업오더 앱이 읽는 값 — 모두 선택이라 운영 전환 조건이 아니다(okf stores.md 「픽업오더 앱 매장정보」, 배치는 2026-12-30 사용자 지정) */}
+      <StorePickupInfoGroup
+        value={form.operation}
+        onChange={(operation, field) => set("operation", operation, field)}
+        amenityLabels={amenityLabels}
+        errors={operationErrors}
+        messageId={messageId}
+        disabled={closedOrBlocked}
+        subImages={<StoreSubImagesField slots={subSlots} onChange={setSubSlots} imageTypes={imageTypes} disabled={imageLocked} idPrefix={ids} />}
+      />
 
       <ConfirmDialog open={leaving} title="작성을 취소하시겠습니까?" onCancel={() => setLeaving(false)} onConfirm={() => router.push(at(backHref))}>
         <p>취소하면 입력한 내용은 저장되지 않습니다.</p>

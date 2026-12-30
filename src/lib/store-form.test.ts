@@ -151,6 +151,7 @@ test("api 의 주소 · 연락처 · 운영정보 거절 문구는 그 칸에 �
   assert.equal(storeServerErrorField(400, "평일 브레이크 타임은 그 요일 영업시간 안이어야 합니다."), "breakWeekday");
   assert.equal(storeServerErrorField(400, "점포 소개는 500자까지입니다."), "introduction");
   assert.equal(storeServerErrorField(400, "SNS URL은 http:// 또는 https://로 시작하는 주소로 입력해 주세요."), "snsUrl");
+  assert.equal(storeServerErrorField(400, "SNS 링크는 2048자까지입니다."), "snsUrl");
   assert.equal(storeServerErrorField(400, "영업 시작 · 끝 시각은 함께 넣거나 함께 비웁니다."), "hours");
   // 24시간 · 익일 문구(api store-operation-info.ts, 2026-12-10)도 영업시간 칸이다
   assert.equal(storeServerErrorField(400, "영업 끝 시각은 시작보다 뒤여야 합니다. 다음 날 새벽에 마감하면 익일 마감으로 보냅니다."), "hours");

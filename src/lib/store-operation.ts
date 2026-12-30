@@ -1,5 +1,5 @@
-// 점포 운영정보(픽업오더 앱이 읽는 값) — 정기 휴무 · 영업시간 · 브레이크 타임 · SNS URL · 점포 소개 · 편의시설의 칸 값 · 검사 · 요청 만들기.
-// 정책은 okf stores.md 「점포 운영정보」(2026-11-27 류제영 검토 · 2026-12-01 브레이크 평일 · 주말, spec-store S-STRINF · 1팀 확인 필요).
+// 픽업오더 앱 매장정보(픽업오더 앱이 읽는 값) — 정기 휴무 · 영업시간 · 브레이크 타임 · SNS 링크 · 점포 소개 · 편의시설의 칸 값 · 검사 · 요청 만들기.
+// 정책은 okf stores.md 「픽업오더 앱 매장정보」(2026-11-27 류제영 검토 · 2026-12-01 브레이크 평일 · 주말, spec-store S-STRINF · 1팀 확인 필요).
 // api 계약(2026-12-02): POST · PUT /stores 의 introduction · businessHours · breakTimes · amenities. 서브 이미지는 따로 경로다(stores.ts).
 // 영업시간의 24시간 · 익일 마감(api isOpen24Hours · closesNextDay, 2026-12-10 api #358)은 화면에 따로 칸을 두지 않고 시각으로 가른다 —
 // 00:00 ~ 00:00 은 24시간, 끝이 시작보다 이르면 다음 날 마감이다(2026-12-10 사용자 결정). 보낼 때 시각에서 두 칸을 채운다.
@@ -21,7 +21,7 @@ export const BREAK_GROUP_LABEL: Record<BreakGroup, { name: string; days: string 
 
 /** 점포 소개 상한 — 500자, 줄바꿈 보존(api 와 같다) */
 export const INTRODUCTION_MAX = 500;
-/** SNS URL — http(s) 주소 하나(2026-12-16 류제영). 상세에서 링크로 열리므로 javascript: 같은 주소를 막는다. api 는 제어 문자도 막는다 */
+/** SNS 링크 — http(s) 주소 하나(2026-12-16 류제영). 상세에서 링크로 열리므로 javascript: 같은 주소를 막는다. api 는 제어 문자도 막는다 */
 const SNS_URL_PATTERN = /^https?:\/\/\S+$/i;
 export const isSnsUrl = (url: string) => SNS_URL_PATTERN.test(url);
 export const SNS_URL_MAX = 2048;
@@ -40,6 +40,10 @@ export type OperationForm = {
   /** 고른 편의시설 — 보낼 때 enum 순서로 맞춘다 */
   amenities: StoreAmenity[];
 };
+
+/** 정기 휴무 · 영업시간 · 브레이크 타임 중 하나라도 입력했는가 — 모두 비었으면 상세는 「연중무휴」 대신 「-」로 보인다 */
+export const hasOperationTime = ({ holidays, hours, breaks }: Pick<OperationForm, "holidays" | "hours" | "breaks">): boolean =>
+  holidays.length > 0 || [...Object.values(hours), ...Object.values(breaks)].some((r) => r.start || r.end);
 
 const emptyRange = (): TimeRange => ({ start: "", end: "" });
 const emptyHours = () => Object.fromEntries(DAYS.map((d) => [d, emptyRange()])) as Record<Weekday, TimeRange>;
@@ -206,9 +210,9 @@ export function validateOperation(f: OperationForm): OperationErrors {
     }
     if (crossesMidnight(b) && open.some((day) => !nextDayCovers(b, day, f.hours))) errors[key] = `${name} 브레이크 타임의 끝(익일 ${b.end})이 다음 날 영업시간 밖입니다.`;
   }
-  if (f.snsUrl.trim() && !isSnsUrl(f.snsUrl.trim())) errors.snsUrl = "http:// 또는 https://로 시작하는 주소를 입력해 주세요.";
+  if (f.snsUrl.trim() && !isSnsUrl(f.snsUrl.trim())) errors.snsUrl = "http:// 또는 https://로 시작하는 링크를 입력해 주세요.";
   // 입력칸 maxLength 로 막으면 붙여 넣은 긴 주소가 말없이 잘려 깨진 링크로 저장된다 — 검사에서 알린다
-  else if (f.snsUrl.trim().length > SNS_URL_MAX) errors.snsUrl = `SNS URL은 ${SNS_URL_MAX}자까지입니다.`;
+  else if (f.snsUrl.trim().length > SNS_URL_MAX) errors.snsUrl = `SNS 링크는 ${SNS_URL_MAX}자까지입니다.`;
   if (f.introduction.trim().length > INTRODUCTION_MAX) errors.introduction = `점포 소개는 ${INTRODUCTION_MAX}자까지입니다.`;
   return errors;
 }

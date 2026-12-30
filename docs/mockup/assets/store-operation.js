@@ -1,9 +1,10 @@
-/* 점포 운영정보 — 점포 등록 · 수정 목업이 같이 쓴다(2026-11-27 · 11-30 사용자 지정, spec-store S-STRINF · 1팀 확인 필요).
-   빌드 데모 docs/demo/src/store-parts.mjs 와 같은 동작이다. 자리 표시에 그린다:
-     <div data-store-intro [data-filled]>          점포 소개(500자) — 대표 이미지 위
-     <div data-store-sns [data-filled]>            SNS URL — 점포 소개 위(2026-12-16 사용자 지정)
-     <div data-store-subimages data-count="3">     서브 이미지(최대 9장) — 대표 이미지 아래
-     <div data-store-operation [data-filled]>      점포 운영정보 묶음(정기 휴무 · 영업시간 · 편의시설) — 사업자정보 아래
+/* 픽업오더 앱 매장정보 — 점포 등록 · 수정 목업이 같이 쓴다(2026-11-27 · 11-30 · 12-30 사용자 지정, spec-store S-STRINF).
+   빌드 데모 docs/demo/src/store-parts.mjs 와 같은 동작이다. 자리 표시에 그린다(공간정보 아래 「픽업오더 앱 매장정보」 묶음 안):
+     <div data-store-intro [data-filled]>          점포 소개(500자)
+     <div data-store-subimages data-count="3">     서브 이미지(최대 9장)
+     <div data-store-sns [data-filled]>            SNS 링크(2026-12-30, 전엔 SNS URL)
+     <div data-store-amenities [data-filled]>      편의시설
+     <div data-store-operation [data-filled]>      정기 휴무 · 영업시간 · 브레이크 타임
    app.js 보다 먼저 불러야 data-icon 이 그려진다. */
 (function () {
   var DAYS = ["월", "화", "수", "목", "금", "토", "일"];
@@ -57,12 +58,12 @@
     m.hidden = !msg;
   };
 
-  // SNS URL — 선택, 1개. http(s) 로 시작하지 않으면 칸을 떠날 때 아래에 알린다
+  // SNS 링크 — 선택, 1개. http(s) 로 시작하지 않으면 칸을 떠날 때 아래에 알린다
   document.querySelectorAll("[data-store-sns]").forEach(function (box) {
     box.className = "field";
     box.innerHTML =
-      '<label>SNS URL</label><input class="input" type="url" aria-label="SNS URL" placeholder="예: https://www.instagram.com/계정이름" value="' + (box.hasAttribute("data-filled") ? esc(SAMPLE.sns) : "") + '" />' +
-      '<span class="err" hidden><span data-icon="alert" data-icon-size="13"></span>http:// 또는 https://로 시작하는 주소를 입력해 주세요.</span>';
+      '<label>SNS 링크</label><input class="input" type="url" aria-label="SNS 링크" placeholder="예: https://www.instagram.com/계정이름" value="' + (box.hasAttribute("data-filled") ? esc(SAMPLE.sns) : "") + '" />' +
+      '<span class="err" hidden><span data-icon="alert" data-icon-size="13"></span>http:// 또는 https://로 시작하는 링크를 입력해 주세요.</span>';
     box.querySelector("input").addEventListener("change", function () {
       var u = this.value.trim();
       box.querySelector(".err").hidden = !u || /^https?:\/\/\S+$/i.test(u);
@@ -89,10 +90,10 @@
     box.innerHTML =
       '<label>서브 이미지 <span class="subtle" style="font-weight: 400">' + n + " / 9</span></label>" +
       '<div class="inline" style="gap: 6px; flex-wrap: wrap; align-items: center">' + thumbs + (n < 9 ? '<button class="btn btn--secondary btn--sm" type="button"><span data-icon="upload" data-icon-size="14"></span>이미지 올리기</button>' : "") + "</div>" +
-      '<span class="help">대표 이미지 다음에 이 순서로 픽업오더 앱에 보입니다. 끌어서 순서를 바꿀 수 있습니다. (JPG · PNG, 5MB까지, 최대 9장)</span>';
+      '<span class="help">점포 사진을 최대 9장까지 등록할 수 있습니다. (JPG · PNG, 5MB까지)<br />앱에서 대표 이미지 다음에 표시되며, 이미지를 끌어서 순서를 변경할 수 있습니다.</span>';
   });
 
-  // 점포 운영정보 묶음
+  // 정기 휴무 · 영업시간 · 브레이크 타임
   var seq = 0;
   document.querySelectorAll("[data-store-operation]").forEach(function (box) {
     var v = box.hasAttribute("data-filled") ? SAMPLE : EMPTY, id = "pop-amenity-" + ++seq;
@@ -121,19 +122,18 @@
     box.className = "stack--lg";
     box.style.cssText = "display: flex; flex-direction: column";
     box.innerHTML =
-      '<h3 class="t-h3" style="margin: 0">점포 운영정보</h3>' +
       '<div class="field"><label>정기 휴무</label><div class="inline" style="gap: 18px; flex-wrap: wrap" role="group" aria-label="정기 휴무 요일">' + closed + "</div></div>" +
       '<div class="field" data-hours><label class="inline" style="justify-content: space-between">영업시간<button class="btn btn--secondary btn--sm" type="button" data-copy-hours title="맨 위 요일의 영업시간을 아래 모든 요일에 똑같이 채웁니다.">모든 요일에 같게</button></label>' +
       '<div style="border: 1px solid var(--hairline); border-radius: 2px">' + rows + "</div>" +
       '<span class="err" data-copy-msg hidden></span>' +
       '<span class="err" data-hours-msg hidden></span>' +
-      '<span class="help">영업 시작 · 끝은 10분 단위로 입력합니다(선택). 24시간 영업은 00:00 ~ 00:00, 다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다(예: 18:00 ~ 02:00).<br />정기 휴무는 픽업오더 앱에 보여 주는 표시라 영업시간과 따로 둡니다. 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.</span></div>' +
+      '<span class="help">· 영업 시작과 끝은 10분 단위로 입력합니다. (선택)<br />· 24시간 영업은 00:00 ~ 00:00으로 입력합니다.<br />· 다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다. (예: 18:00 ~ 02:00)<br />· 정기 휴무는 영업시간과 별도로 표시됩니다. 선택한 요일이 없으면 「연중무휴」로 표시됩니다.</span></div>' +
       '<div class="field"><label>브레이크 타임</label>' +
       '<div style="border: 1px solid var(--hairline); border-radius: 2px">' + breakRow("weekday", "평일", "월~금") + breakRow("weekend", "주말", "토 · 일") + "</div>" +
-      '<span class="help">선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다. 자정을 넘으면 끝을 시작보다 이른 시각으로 입력합니다(예: 23:30 ~ 00:30). 그 묶음에서 영업시간을 넣은 요일(정기 휴무 요일 포함)이 모두 익일 마감이거나 24시간일 때만 넣을 수 있고, 24시간 요일은 다음 날도 00:00 부터 이어서 영업해야 합니다.</span></div>' +
-      '<div class="field"><label class="inline" style="justify-content: space-between">편의시설<button class="btn btn--secondary btn--sm" type="button" data-open="' + id + '" data-amenity-open>편의시설 추가</button></label>' +
+      '<span class="help">입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다. 자정을 넘으면 끝을 시작보다 이른 시각으로 입력합니다(예: 23:30 ~ 00:30). 그 묶음에서 영업시간을 입력한 요일(정기 휴무 요일 포함)이 모두 익일 마감이거나 24시간일 때만 입력할 수 있고, 24시간 요일은 다음 날도 00:00 부터 이어서 영업해야 합니다.</span></div>' +
+      '<div class="field" data-amenity-field><label class="inline" style="justify-content: space-between">편의시설<button class="btn btn--secondary btn--sm" type="button" data-open="' + id + '" data-amenity-open>편의시설 추가</button></label>' +
       '<div class="inline" style="gap: 6px; flex-wrap: wrap" data-amenity-chips></div>' +
-      '<span class="help" data-amenity-none>고른 편의시설이 없습니다. [편의시설 추가]로 고르세요.</span></div>' +
+      '<span class="help" data-amenity-none>선택한 편의시설이 없습니다. [편의시설 추가]에서 선택하세요.</span></div>' +
       // 편의시설 추가 팝업 — 검색칸 + 전체 목록(두 줄), 지금 고른 것을 체크한 채 연다. [추가]로 칩을 다시 그린다(2026-11-30 사용자 지정)
       '<div class="modal" id="' + id + '" hidden role="dialog" aria-modal="true" aria-labelledby="' + id + '-t"><div class="modal__box">' +
       '<div class="modal__head"><h2 class="t-h2" id="' + id + '-t">편의시설 추가</h2><button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button></div>' +
@@ -155,7 +155,10 @@
     var picked = function () { return Array.prototype.map.call(chips.querySelectorAll("[data-code]"), function (c) { return c.dataset.code; }); };
     draw(v.amenities.slice());
 
-    box.addEventListener("click", function (e) {
+    // 편의시설 칸은 왼쪽 단의 자리 표시로 옮긴다. 누르기는 두 단을 함께 감싼 상자에서 듣는다
+    var root = box.closest(".panel__body") || box, slot = root.querySelector("[data-store-amenities]");
+    if (slot) slot.appendChild(box.querySelector("[data-amenity-field]"));
+    root.addEventListener("click", function (e) {
       var x = e.target.closest(".chip__x");
       if (x) { x.parentElement.remove(); none.hidden = chips.children.length > 0; return; }
       // 열 때 지금 고른 것을 체크하고 검색을 비운다

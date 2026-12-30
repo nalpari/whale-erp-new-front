@@ -1,7 +1,7 @@
 // node --test src/lib/store-view.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deleteBlockText, finalEuro, finalJosa, floorLabel, formatBizNumber, hasStoreCoordinates, nextStatuses } from "./store-view.ts";
+import { deleteBlockText, finalEuro, finalJosa, floorLabel, formatBizNumber, hasStoreCoordinates, nextStatuses, historyText } from "./store-view.ts";
 
 test("상태는 한 방향 — 미운영→운영 · 폐점, 운영→폐점, 폐점은 그대로", () => {
   assert.deepEqual(nextStatuses("NOT_OPERATING"), ["NOT_OPERATING", "OPERATING", "CLOSED"]);
@@ -50,4 +50,10 @@ test("으로 · 로 — 받침 없거나 ㄹ받침이면 로, 그 밖의 받침�
 test("폐점 조건 문구", () => {
   assert.equal(deleteBlockText({ inProgressContractCount: 0 }), null);
   assert.equal(deleteBlockText({ inProgressContractCount: 1200 }), "진행 중인 근로계약이 1,200건 있습니다.");
+});
+
+test("변경이력 한 줄 — 전 값이 없으면 후 값만, 지운 값은 「-」", () => {
+  assert.equal(historyText({ field: "점포 연락처", beforeValue: "02-1", afterValue: "02-2" }), "점포 연락처 · 02-1 → 02-2");
+  assert.equal(historyText({ field: "점포", beforeValue: null, afterValue: "등록" }), "점포 · 등록");
+  assert.equal(historyText({ field: "점포 공지", beforeValue: "휴무 안내", afterValue: null }), "점포 공지 · 휴무 안내 → -");
 });

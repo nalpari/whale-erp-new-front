@@ -264,6 +264,7 @@ export const historyLines = (items) =>
 const DASHED_PILL =
   "inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-[2px] rounded-full border border-dashed border-erp-brand px-[10px] text-[13px] font-medium whitespace-nowrap text-erp-brand transition-colors duration-150 hover:bg-erp-thead-bg active:border-solid active:bg-erp-brand active:text-white";
 const PILL_CHEVRON = '<svg aria-hidden="true" viewBox="0 0 12 12" class="size-[12px]"><path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+export const roundButton = (text, dialogId) => `<button type="button" data-dialog="${dialogId}" class="${DASHED_PILL}">${text}</button>`;
 export const roundLink = (text, href) => `<a href="${href}" class="${DASHED_PILL}">${text}${PILL_CHEVRON}</a>`;
 // 누르면 확인창이 뜨는 점선 알약(ask 와 같다 — body 는 설명, ok 는 확인 버튼 글자)
 export const roundAsk = (label, title, body = "", ok = label) => {

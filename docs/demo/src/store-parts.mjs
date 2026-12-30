@@ -1,5 +1,6 @@
 // 점포 화면(stores/*)만 쓰는 조각. 앱 src/app/stores/store-parts.tsx · src/components/address-field.tsx 등을 옮겼다(2026-10-30 「front대로」 재영).
 // 다른 화면이 쓰는 biz-form.mjs 의 address · disabledButton 은 그대로 두고, 점포 화면은 여기 것을 쓴다.
+import { roundButton, roundLink } from "./staff-parts.mjs";
 import * as ui from "./ui.mjs";
 import * as x from "./extra.mjs";
 import { ICON } from "./extra.mjs";
@@ -130,7 +131,7 @@ export const typeCards = () =>
     )
     .join("")}</div>`;
 
-// ── 점포 운영정보(픽업오더 앱이 읽는 값, 2026-11-27 류제영 검토 · spec-store S-STRINF, 1팀 확인 필요) ──
+// ── 픽업오더 앱 매장정보의 값(2026-11-27 류제영 검토 · spec-store S-STRINF) ──
 // 영업시간 · 정기 휴무 · 점포 소개 · 편의시설과 서브 이미지. 모두 선택 입력이고 운영 전환 조건이 아니다.
 const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 // 편의시설은 api 고정 목록(enum StoreAmenity) — 아이콘은 앱이 값마다 갖는다(공통코드 아님).
@@ -162,6 +163,8 @@ const amenityIcon = (name) =>
 
 // 견본 값 — 정의서 12장 예시(「월화수목 07:30~21:00 · 토 12:00~18:30」 · 휴무 「금, 일」). 정기 휴무는 표시용이라 금 · 일에도 영업시간이 있다(2026-12-01 사용자 지정)
 // 24시간 영업은 00:00 ~ 00:00, 끝이 시작보다 이르면 익일 마감이다(따로 고르지 않는다, 2026-12-10 사용자 결정). 금 · 토가 그 예시다
+// 아직 입력하지 않은 점포
+export const EMPTY_OPERATION = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", sns: "", amenities: [], subImages: 0 };
 export const SAMPLE_OPERATION = {
   notice: { from: "2026-12-16", to: "2026-12-31", text: "12월 25일(금)은 오후 3시부터 문을 엽니다.\n연말에는 주문이 몰려 준비 시간이 평소보다 길어질 수 있습니다." },
   sns: "https://www.instagram.com/moricoffee.example",
@@ -194,10 +197,10 @@ const HOURS_SCRIPT =
   "if(!msg)v.forEach((p,i)=>{const c=v[(i+1)%7];if(msg||!next(p)||!c.s||!c.e||all(c))return;if(p.e>c.s)msg=p.d+'요일 마감(익일 '+p.e+')이 '+c.d+'요일 영업 시작보다 늦습니다.';});" +
   "m.textContent=msg;m.hidden=!msg;});</script>";
 
-// 점포 공지 — 늘 있는 정보가 아니라 표에 줄을 두지 않고, 상세 맨 위 버튼 줄의 버튼으로 등록 · 수정 · 삭제한다(2026-12-16 사용자 지정).
-// 버튼에는 할 일([공지 등록] · [공지 수정] · [공지 보기])만 적고, 상태는 점포코드 줄에 「공지 게시 중 2026-12-31까지」 전체를 한 색 상자로 둔다 — 버튼 안 「게시 중」은 뜻이 안 통했다.
+// 점포 공지 — 상세 「픽업오더 앱 매장정보」 첫 줄에서 상태 · 내용을 바로 보고 등록 · 수정 · 삭제한다(2026-12-30 사용자 지정).
+// 버튼에는 할 일([공지 등록] · [공지 수정])만 적고, 상태는 버튼과 같은 줄에 「공지 게시 중 2026-12-31까지」 전체를 한 색 상자로 둔다 — 버튼 안 「게시 중」은 뜻이 안 통했다.
 // 팝업의 [저장]이 바로 저장이다.
-// 폐점 · BP 탈퇴 · 미사용이면(editable false) 공지가 있을 때만 버튼을 두고 보기만 한다. 상태는 견본의 오늘(2026-12-16)로 가른다
+// 폐점 · BP 탈퇴 · 미사용이면(editable false) 버튼 없이 내용만 보인다. 상태는 견본의 오늘(2026-12-16)로 가른다
 const NOTICE_TODAY = "2026-12-16";
 const NOTICE_MAX = 200;
 // 게시 예정은 이용약관 「시행 예정」과 같은 연한 노랑이다(2026-12-16 사용자 지정 — 상태를 바탕색으로 가른다)
@@ -206,8 +209,9 @@ const noticeBadges = (before = "", after = "") => ({
   wait: ui.badge("closed", `${before}게시 예정${after}`).replace("bg-erp-thead-bg text-erp-sub", "bg-[#fff6e5] text-[#956013]"),
   end: ui.badge("closed", `${before}게시 종료${after}`),
 });
-const NOTICE_BADGE = noticeBadges();
 const NOTICE_LINE = noticeBadges("공지 ", ' <span data-notice-date class="ml-[2px] empty:hidden"></span>');
+// 구독 전 · 종료는 앱에 표시되지 않으므로 「게시 중」 대신 기간만 보인다
+const NOTICE_PLAIN = Object.fromEntries(["on", "wait", "end"].map((k) => [k, "<span data-notice-date></span>"]));
 const noticeState = ({ from, to }) => (from > NOTICE_TODAY ? "wait" : to < NOTICE_TODAY ? "end" : "on");
 const noticePeriod = ({ from, to }) => `${from} ~ ${to}`;
 const fieldError = (key, text) => `<p data-error="${key}" role="alert" hidden class="text-[13px] text-erp-off">${text}</p>`;
@@ -215,18 +219,12 @@ const dateCell = (A, attr, label) =>
   `<div ${attr} class="flex min-w-px flex-1 flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">${req(label)}</span>${ui.dateField(A, { label })}</div>`;
 // 점포코드 줄의 공지 날짜 문구 — 팝업 스크립트도 이 함수를 그대로 쓴다
 const noticeDate = ({ from, to }, state) => (state === "wait" ? `${from}부터` : `${to}까지`);
-const noticeButton = (id, label) => ui.button(label, { variant: "soft", "data-dialog": id, "data-notice": id });
-const noticeStatus = (v) =>
-  `<span data-notice-status class="flex items-center gap-[10px]"${v.text ? "" : " hidden"}><span class="h-[11px] w-px bg-[#d9d9d9]"></span><span data-notice-badge>${NOTICE_LINE[noticeState(v)].replace("></span>", `>${noticeDate(v, noticeState(v))}</span>`)}</span></span>`;
-const noticeView = (n) => {
-  const id = x.dialogId();
-  return {
-    button: noticeButton(id, "공지 보기"),
-    status: noticeStatus(n),
-    dialogs: x.dialog(id, "점포 공지", `<p class="flex items-center gap-[10px]">${NOTICE_BADGE[noticeState(n)]}<span class="text-erp-label">${noticePeriod(n)}</span></p><p class="mt-[12px] whitespace-pre-line">${n.text}</p>`, ui.button("닫기", { variant: "off", "data-close": true }), "w-[520px]"),
-  };
-};
-const noticeEditor = (A, v = { from: "", to: "", text: "" }) => {
+// 표 안의 작은 동작이라 변경이력 [전체 보기]와 같은 점선 알약 — 34px 색 버튼은 공지 내용보다 먼저 보였다(2026-12-30 사용자 지적)
+const noticeButton = (id, label) => roundButton(label, id).replace("<button ", `<button data-notice="${id}" `);
+const noticeStatus = (v, live = true) =>
+  `<span data-notice-status class="flex items-center gap-[10px]"${v.text ? "" : " hidden"}><span data-notice-badge>${(live ? NOTICE_LINE : NOTICE_PLAIN)[noticeState(v)].replace("></span>", `>${live ? noticeDate(v, noticeState(v)) : noticePeriod(v)}</span>`)}</span></span>`;
+const noticeView = (n) => ({ button: "", status: noticeStatus(n), dialogs: "" });
+const noticeEditor = (A, v = { from: "", to: "", text: "" }, live = true) => {
   const id = x.dialogId();
   const delId = x.dialogId();
   const form =
@@ -237,15 +235,15 @@ const noticeEditor = (A, v = { from: "", to: "", text: "" }) => {
     `<div class="flex items-center gap-[12px]">${fieldError("text", "공지 내용을 입력해 주세요.")}<span class="ml-auto shrink-0 text-[13px] text-erp-label"><span data-count>0</span> / ${NOTICE_MAX}</span></div></div></div>`;
   // [저장]은 검사를 통과해야 닫히고 알린다 — erp.js 의 「저장」 공통 알림은 data-toast 로 끈다
   const script =
-    `<script>(()=>{const d=document.getElementById("${id}"),g=document.querySelector('[data-notice="${id}"]'),q=(s)=>d.querySelector(s),S=document.querySelector("[data-notice-status]"),B=${JSON.stringify(NOTICE_LINE)},date=${noticeDate},T="${NOTICE_TODAY}";` +
+    `<script>(()=>{const d=document.getElementById("${id}"),g=document.querySelector('[data-notice="${id}"]'),q=(s)=>d.querySelector(s),S=document.querySelector("[data-notice-status]"),B=${JSON.stringify(live ? NOTICE_LINE : NOTICE_PLAIN)},date=${live ? noticeDate : noticePeriod},T="${NOTICE_TODAY}";` +
     `let v=${JSON.stringify(v)};const from=q("[data-from] input"),to=q("[data-to] input"),t=q("textarea"),count=()=>{q("[data-count]").textContent=t.value.length;},err=(k,on)=>{q("[data-error="+k+"]").hidden=!on;return on;};` +
-    `const draw=()=>{g.textContent=v.text?"공지 수정":"공지 등록";S.hidden=!v.text;const k=v.from>T?"wait":v.to<T?"end":"on";S.querySelector("[data-notice-badge]").innerHTML=B[k];S.querySelector("[data-notice-date]").textContent=date(v,k);};` +
+    `const draw=()=>{g.textContent=v.text?"공지 수정":"공지 등록";S.hidden=!v.text;const k=v.from>T?"wait":v.to<T?"end":"on";S.querySelector("[data-notice-badge]").innerHTML=B[k];S.querySelector("[data-notice-date]").textContent=date(v,k);const X=document.querySelector("[data-notice-text]");X.textContent=v.text;X.hidden=!v.text;document.querySelector("[data-notice-empty]").hidden=!!v.text;};` +
     `g.addEventListener("click",()=>{from.value=v.from;to.value=v.to;t.value=v.text;count();err("dates",false);err("period",false);err("text",false);q("[data-notice-del]").hidden=!v.text;});t.addEventListener("input",count);` +
     `q("[data-notice-save]").addEventListener("click",()=>{const n={from:from.value.trim(),to:to.value.trim(),text:t.value.trim()};const bad=[err("dates",!n.from||!n.to),err("period",n.from&&n.to&&n.to<n.from),err("text",!n.text)];if(bad[0])return (n.from?to:from).focus();if(bad[1])return to.focus();if(bad[2])return t.focus();v=n;draw();d.close();erpToast("저장되었습니다.");});` +
     `const c=document.getElementById("${delId}");c.querySelector("[data-notice-remove]").addEventListener("click",()=>{v={from:"",to:"",text:""};draw();c.close();erpToast("삭제되었습니다.");});})();</script>`;
   return {
     button: noticeButton(id, v.text ? "공지 수정" : "공지 등록"),
-    status: noticeStatus(v),
+    status: noticeStatus(v, live),
     dialogs:
       x.dialog(
         id,
@@ -259,10 +257,10 @@ const noticeEditor = (A, v = { from: "", to: "", text: "" }) => {
   };
 };
 
-export const noticeControl = (A, v, editable) => (editable ? noticeEditor(A, v) : v ? noticeView(v) : { button: "", status: "", dialogs: "" });
+export const noticeControl = (A, v, editable, live = true) => (editable ? noticeEditor(A, v, live) : v ? noticeView(v) : { button: "", status: "", dialogs: "" });
 
 // 등록 · 수정 폼 묶음. v 를 주지 않으면 빈 칸(등록 화면)이다.
-export const operationGroup = (A, v = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", amenities: [] }) => {
+export const operationFields = (A, v = { closed: [], hours: {}, breaks: { weekday: ["", ""], weekend: ["", ""] }, intro: "", amenities: [] }) => {
   const closed = ui.field(
     "정기 휴무",
     `<div role="group" aria-label="정기 휴무 요일" class="flex flex-wrap gap-[18px]">${DAYS.map((d) => ui.checkbox(A, d, v.closed.includes(d))).join("")}</div>`,
@@ -284,7 +282,7 @@ export const operationGroup = (A, v = { closed: [], hours: {}, breaks: { weekday
   const breaks =
     `<div role="group" aria-label="브레이크 타임" class="flex flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">브레이크 타임</span>` +
     `<div class="rounded-[2px] border border-erp-thead-line">${breakRow("weekday", "평일", "월~금")}${breakRow("weekend", "주말", "토 · 일")}</div>` +
-    note("선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다. 자정을 넘으면 끝을 시작보다 이른 시각으로 입력합니다(예: 23:30 ~ 00:30). 그 묶음에서 영업시간을 넣은 요일(정기 휴무 요일 포함)이 모두 익일 마감이거나 24시간일 때만 넣을 수 있고, 24시간 요일은 다음 날도 00:00 부터 이어서 영업해야 합니다.") +
+    note("입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다. 자정을 넘으면 끝을 시작보다 이른 시각으로 입력합니다(예: 23:30 ~ 00:30). 그 묶음에서 영업시간을 입력한 요일(정기 휴무 요일 포함)이 모두 익일 마감이거나 24시간일 때만 입력할 수 있고, 24시간 요일은 다음 날도 00:00 부터 이어서 영업해야 합니다.") +
     `</div>`;
   // [모든 요일에 같게] — 맨 위 요일(월)의 영업 시작 · 끝을 아래 모든 요일에 복사한다(2026-11-30 사용자 지정). 24시간 · 익일 마감도 시각이라 함께 간다.
   // 맨 위 요일의 영업 시작 · 끝이 비어 있으면 복사하지 않고 안내한다.
@@ -297,10 +295,10 @@ export const operationGroup = (A, v = { closed: [], hours: {}, breaks: { weekday
     `<div class="rounded-[2px] border border-erp-thead-line">${rows}</div>` +
     `<p data-copy-msg hidden class="text-[13px] text-erp-off"></p>` +
     `<p data-hours-msg hidden class="text-[13px] text-erp-off"></p>` +
-    note("영업 시작 · 끝은 10분 단위로 입력합니다(선택). 24시간 영업은 00:00 ~ 00:00, 다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다(예: 18:00 ~ 02:00).<br>정기 휴무는 픽업오더 앱에 보여 주는 표시라 영업시간과 따로 둡니다. 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.") +
+    note(`<span class="flex gap-[6px]"><span aria-hidden="true">·</span><span>영업 시작과 끝은 10분 단위로 입력합니다. (선택)</span></span><span class="flex gap-[6px]"><span aria-hidden="true">·</span><span>24시간 영업은 00:00 ~ 00:00으로 입력합니다.</span></span><span class="flex gap-[6px]"><span aria-hidden="true">·</span><span>다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다. (예: 18:00 ~ 02:00)</span></span><span class="flex gap-[6px]"><span aria-hidden="true">·</span><span>정기 휴무는 영업시간과 별도로 표시됩니다. 선택한 요일이 없으면 「연중무휴」로 표시됩니다.</span></span>`) +
     HOURS_SCRIPT +
     `</div>`;
-  return ui.formGroup("점포 운영정보", closed, hours, breaks, amenityPicker(A, v.amenities));
+  return { closed, hours, breaks };
 };
 
 // 편의시설 — 폼에는 고른 것만 칩(× 로 빼기)으로 두고, [편의시설 추가] 팝업에서 전체 목록을 보며 검색 · 골라 더한다(2026-11-30 사용자 지정).
@@ -332,7 +330,7 @@ export const amenityPicker = (A, selected = []) => {
   return (
     `<div role="group" aria-label="편의시설" class="flex flex-col gap-[8px]"><span class="flex items-center justify-between text-[14px] font-medium text-erp-label">편의시설${x.dialogTrigger("편의시설 추가", id, "soft")}</span>` +
     `<div data-amenity-chips class="flex flex-wrap gap-[6px]">${chips}</div>` +
-    `<p data-amenity-none class="text-[14px] text-erp-muted"${selected.length ? " hidden" : ""}>고른 편의시설이 없습니다. [편의시설 추가]로 고르세요.</p></div>` +
+    `<p data-amenity-none class="text-[14px] text-erp-muted"${selected.length ? " hidden" : ""}>선택한 편의시설이 없습니다. [편의시설 추가]에서 선택하세요.</p></div>` +
     dialog +
     script
   );
@@ -343,11 +341,11 @@ export const introField = (intro = "") =>
   `<label class="flex flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">점포 소개</span>${ui.textarea({ rows: 4, value: intro, maxlength: 500, placeholder: "500자 이내로 입력해 주세요." })}` +
   `<span class="self-end text-[13px] text-erp-label">${intro.length} / 500</span></label>`;
 
-// SNS URL — 점포 소개 위(2026-12-16 사용자 지정). http(s) 로 시작하지 않으면 칸을 떠날 때 아래에 빨간 문구를 띄운다
+// SNS 링크 — 점포 소개 위(2026-12-16 사용자 지정). http(s) 로 시작하지 않으면 칸을 떠날 때 아래에 빨간 문구를 띄운다
 export const snsField = (sns = "") =>
   `<div class="flex flex-col gap-[8px]">${ui.formRow(
-    ui.field("SNS URL", ui.textField({ type: "url", value: sns, placeholder: "예: https://www.instagram.com/계정이름", onchange: "const v=this.value.trim();this.closest('label').parentElement.nextElementSibling.hidden=!v||/^https?:\\/\\/\\S+$/i.test(v)" })),
-  )}${fieldError("sns", "http:// 또는 https://로 시작하는 주소를 입력해 주세요.")}</div>`;
+    ui.field("SNS 링크", ui.textField({ type: "url", value: sns, placeholder: "예: https://www.instagram.com/계정이름", onchange: "const v=this.value.trim();this.closest('label').parentElement.nextElementSibling.hidden=!v||/^https?:\\/\\/\\S+$/i.test(v)" })),
+  )}${fieldError("sns", "http:// 또는 https://로 시작하는 링크를 입력해 주세요.")}</div>`;
 
 // 서브 이미지 칸 — 대표 이미지 아래(최대 9장 · 끌어서 순서). 견본은 점포 아이콘 상자로 장수만 보인다.
 const thumb = (i, editable = true) =>
@@ -358,20 +356,20 @@ const thumb = (i, editable = true) =>
 export const subImagesField = (count = 0) =>
   `<div role="group" aria-label="서브 이미지" class="flex flex-col gap-[8px]"><span class="text-[14px] font-medium text-erp-label">서브 이미지 <span class="font-normal">${count} / 9</span></span>` +
   `<div class="flex flex-wrap items-center gap-[6px]">${Array.from({ length: count }, (_, i) => thumb(i + 1)).join("")}${count < 9 ? ui.button("이미지 올리기", { variant: "soft" }) : ""}</div>` +
-  note("대표 이미지 다음에 이 순서로 픽업오더 앱에 보입니다. 끌어서 순서를 바꿀 수 있습니다. (JPG · PNG, 5MB까지, 최대 9장)") +
+  note("점포 사진을 최대 9장까지 등록할 수 있습니다. (JPG · PNG, 5MB까지)<br>앱에서 대표 이미지 다음에 표시되며, 이미지를 끌어서 순서를 변경할 수 있습니다.") +
   `</div>`;
 
 // 상세의 점포 소개 줄 — 점포 기본정보 표 제목 아래 · 대표 이미지 위(2026-11-30 사용자 지정)
 export const introRow = (intro = "") => ["점포 소개", intro ? `<span class="whitespace-pre-line py-[4px]">${intro}</span>` : '<span class="text-erp-label">-</span>', true];
 
-// 상세의 SNS URL 줄 — 점포 소개 위, 새 창으로 연다(2026-12-16 사용자 지정)
+// 상세의 SNS 링크 줄 — 점포 소개 위, 새 창으로 연다(2026-12-16 사용자 지정)
 export const snsRow = (sns = "") => [
-  "SNS URL",
+  "SNS 링크",
   sns ? `<a href="${sns}" target="_blank" rel="noopener noreferrer" class="min-w-0 truncate text-erp-link hover:underline">${sns}</a>` : '<span class="text-erp-label">-</span>',
 ];
 
 // 상세 표 — 값이 없으면 「-」, 정기 휴무가 없으면 「연중무휴」
-export const operationTable = (v = SAMPLE_OPERATION) => {
+export const operationRows = (v = SAMPLE_OPERATION) => {
   const dash = '<span class="text-erp-label">-</span>';
   // 정기 휴무와 따로 일곱 요일을 모두 보인다(2026-12-01 사용자 지정)
   // 「금 18:00 ~ 익일 02:00」 · 「토 24시간 영업」(2026-12-10)
@@ -386,11 +384,53 @@ export const operationTable = (v = SAMPLE_OPERATION) => {
   const chips = v.amenities.length
     ? `<span class="flex flex-wrap gap-[12px]">${v.amenities.map((n) => `<span class="flex items-center gap-[4px]">${amenityIcon(n)}${n}</span>`).join("")}</span>`
     : dash;
-  return ui.detailTable("점포 운영정보", [
+  return [
     ["정기 휴무", v.closed.length ? v.closed.join(", ") : "연중무휴"],
     ["영업시간", `<span class="flex flex-col gap-[4px] py-[4px]">${hourLine}</span>`, true],
     ["브레이크 타임", breakLine],
     ["편의시설", chips, true],
     // 서브 이미지는 상세에서 대표 이미지 칸의 슬라이드로 본다(2026-11-30 사용자 지정) — 이 표에는 두지 않는다
-  ]);
+  ];
+};
+
+// ── 픽업오더 앱 매장정보(2026-12-30 사용자 지정) ──
+// 구독 상태 · [구독하기] · [구독 관리]는 api 에 구독 정보가 생기면 개발 화면에 넣는다 — 지금은 데모에만 있다
+// 구독은 점포마다 한다. on 구독중 · ended 구독 종료(저장된 값 있음) · off 미구독(운영 점포) · none 아직 구독할 수 없는 점포(등록 화면 · 미운영)
+const PICKUP_TITLE = "픽업오더 앱 매장정보";
+const pickupIcon = `<svg viewBox="0 0 14 14" width="14" height="14" class="mt-[3px] shrink-0" aria-hidden="true"><circle cx="7" cy="7" r="7" class="fill-erp-brand"/><path d="M7 3.4v4.2" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><circle cx="7" cy="10.2" r=".9" fill="#fff"/></svg>`;
+// 안내 문구는 구독 상태와 상관없이 하나다(2026-12-30 사용자 지정) — 구독 상태는 제목 옆 배지가 알린다
+export const pickupBadge = (state) =>
+  state === "on" ? ui.badge("on", "구독중 · 2027-12-23까지") : state === "ended" ? ui.badge("closed", "구독 종료") : ui.badge("closed", "미구독");
+const pickupTitle = (state) => `${PICKUP_TITLE}<span class="ml-[10px] inline-flex align-middle">${pickupBadge(state)}</span>`;
+const pickupNote = `<div class="flex gap-[8px] text-[14px] leading-[1.5] break-keep">${pickupIcon}<div class="min-w-0"><p class="font-medium text-erp-ink">픽업오더 앱에서 고객이 점포를 선택하면 표시되는 정보입니다.</p><p class="text-erp-label">구독 전에도 정보를 미리 등록할 수 있으며, 구독 후 앱에 표시됩니다.</p></div></div>`;
+// 구독 버튼은 상세 제목 줄에만 둔다(입력 중에 화면을 떠나지 않게)
+// 구독중은 [구독 관리] — 기간 중간 해지가 없는 정책이라(목업 addons) 「해지」라고 하지 않는다
+const PICKUP_ACTION = { on: "구독 관리", off: "구독하기", ended: "다시 구독하기" };
+const pickupSubscribe = (state, href) => (href && PICKUP_ACTION[state] ? roundLink(PICKUP_ACTION[state], href) : "");
+// 등록 · 수정 — 구독 상태와 상관없이 입력칸을 늘 연다(왼쪽 소개 · 사진 · 편의시설, 오른쪽 시간)
+export const pickupGroup = (A, state, v = EMPTY_OPERATION) => {
+  const { closed, hours, breaks } = operationFields(A, v);
+  const col = (...c) => `<div class="flex min-w-0 flex-col gap-[24px]">${c.join("")}</div>`;
+  return ui.formGroup(
+    pickupTitle(state),
+    pickupNote,
+    `<div class="grid grid-cols-2 items-start gap-[32px]">${col(introField(v.intro), subImagesField(v.subImages), snsField(v.sns), amenityPicker(A, v.amenities))}${col(closed, hours, breaks)}</div>`,
+  );
+};
+// 상세 — 구독 상태와 상관없이 입력한 값을 모두 보인다
+export const pickupDetail = (state, v, notice, href) => {
+  const head = (right = "") =>
+    `<div class="flex h-[42px] items-center border border-erp-thead-line bg-erp-thead-bg px-[10px]"><h3 class="flex-1 text-[15px] font-semibold text-erp-ink">${PICKUP_TITLE}</h3><span class="flex shrink-0 items-center gap-[10px]">${state === "off" && right ? "" : pickupBadge(state)}${right}</span></div>`;
+  const rows = operationRows(v);
+  // 아직 입력하지 않았으면 요일 일곱 줄 · 「연중무휴」 대신 「-」 하나로 보인다
+  const blank = !Object.keys(v.hours).length;
+  const dash = '<span class="text-erp-label">-</span>';
+  const [closedRow, hoursRow, breakRow] = blank ? rows.slice(0, 3).map(([label]) => [label, dash]) : rows;
+  const subs = v.subImages ? `<span class="flex flex-wrap gap-[6px] py-[12px]">${Array.from({ length: v.subImages }, (_, i) => thumb(i + 1, false)).join("")}</span>` : '<span class="text-erp-label">-</span>';
+  // 첫 줄 게시 상태 · 버튼, 얇은 선 아래 공지 내용 — 변경이력 상자의 제목 줄과 같은 구성(2026-12-30 사용자 지정)
+  const text = v.notice?.text ?? "";
+  const noticeRow = ["점포 공지", `<span class="flex w-full flex-col"><span class="flex min-h-[36px] items-center gap-[12px]"><span class="min-w-0 flex-1">${notice.status}<span data-notice-empty class="text-erp-label"${text ? " hidden" : ""}>-</span></span>${notice.button ? `<span class="shrink-0">${notice.button}</span>` : ""}</span><span data-notice-text class="mt-[4px] block border-t border-erp-divider pt-[10px] pb-[6px] break-keep whitespace-pre-line [&[hidden]]:hidden"${text ? "" : " hidden"}>${text}</span></span>`, true];
+  const guide = `<div class="border-x border-b border-erp-thead-line bg-white px-[12px] py-[12px]">${pickupNote}</div>`;
+  // 점포 기본정보와 같은 폭의 한 단 표 — 가로줄이 끝까지 한 선으로 이어진다
+  return `<section>${head(pickupSubscribe(state, href))}${guide}${ui.detailTable(null, [noticeRow, introRow(v.intro), ["서브 이미지", subs, true], snsRow(v.sns), rows[3], closedRow, hoursRow, breakRow])}</section>`;
 };

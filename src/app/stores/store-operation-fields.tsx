@@ -1,7 +1,7 @@
 "use client";
 
-// 점포 등록 · 수정의 점포 운영정보 칸 — 「점포 운영정보」 묶음(정기 휴무 · 영업시간 · 브레이크 타임 · 편의시설), SNS URL, 점포 소개, 서브 이미지.
-// 모두 선택 입력이고 운영 전환 조건이 아니다(okf stores.md 「점포 운영정보」). 데모 docs/demo/src/store-parts.mjs 의 operationGroup · introField · subImagesField.
+// 점포 등록 · 수정의 「픽업오더 앱 매장정보」 묶음 — 왼쪽 점포 소개 · 서브 이미지 · SNS 링크 · 편의시설, 오른쪽 정기 휴무 · 영업시간 · 브레이크 타임.
+// 모두 선택 입력이고 운영 전환 조건이 아니다(okf stores.md 「픽업오더 앱 매장정보」). 데모 docs/demo/src/store-parts.mjs 의 pickupGroup.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Checkbox, ConfirmDialog, FormGroup, SearchField, Textarea, TextField, TimeField } from "@/components/common";
 import type { EnumValue } from "@/lib/enums";
@@ -21,7 +21,7 @@ import {
 } from "@/lib/store-operation";
 import type { StoreAmenity, StoreImageFileType, StoreSubImage, Weekday } from "@/lib/store-types";
 import { FieldMessage } from "./store-parts";
-import { AmenityIcon } from "./store-operation-view";
+import { AmenityIcon, PICKUP_INFO_TITLE, PickupInfoNote } from "./store-operation-view";
 
 type FieldProps = {
   /** 칸 오류 — 저장할 때 검사 · api 거절 문구 */
@@ -32,8 +32,20 @@ type FieldProps = {
 };
 
 const Note = ({ children }: { children: ReactNode }) => <p className="text-[13px] leading-[1.6] text-erp-label">{children}</p>;
+/** 안내가 여러 줄이면 가운뎃점 줄로 나눈다 — 한 문단에 섞으면 읽기 어려웠다(2026-12-30 사용자 지정) */
+const NoteList = ({ items }: { items: string[] }) => (
+  <ul className="text-[13px] leading-[1.6] text-erp-label">
+    {items.map((item) => (
+      <li key={item} className="flex gap-[6px]">
+        <span aria-hidden>·</span>
+        <span>{item}</span>
+      </li>
+    ))}
+  </ul>
+);
+/** 오른쪽에 버튼(34px)이 있을 때만 그 높이를 갖는다 — 없으면 왼쪽 단 「점포 소개」와 첫 줄 높이가 어긋났다 */
 const Label = ({ children, action }: { children: ReactNode; action?: ReactNode }) => (
-  <span className="flex min-h-[34px] items-center justify-between gap-[10px] text-[14px] font-medium text-erp-label">
+  <span className={`flex ${action ? "min-h-[34px]" : ""} items-center justify-between gap-[10px] text-[14px] font-medium text-erp-label`}>
     <span>{children}</span>
     {action}
   </span>
@@ -93,17 +105,18 @@ function HoursRow({ day, value, invalid, describedBy, disabled, onChange }: {
 }
 
 /**
- * 「점포 운영정보」 묶음. 정기 휴무는 앱에 보여 주는 표시라 영업시간 입력을 막지 않는다 — 휴무 요일도 영업시간 줄을 둔다(2026-12-01 사용자 지정).
+ * 「픽업오더 앱 매장정보」 묶음 — 공간정보 아래 카드 폭을 다 쓰는 두 단(2026-12-30 사용자 지정). 정기 휴무는 앱에 보여 주는 표시라 영업시간 입력을 막지 않는다 — 휴무 요일도 영업시간 줄을 둔다(2026-12-01 사용자 지정).
  * [모든 요일에 같게]는 맨 위 요일(월)의 영업시간을 나머지 요일에 채운다. 편의시설은 고른 것만 칩으로 두고 [편의시설 추가] 팝업에서 고른다
  */
-export function StoreOperationGroup({
+export function StorePickupInfoGroup({
   value,
   onChange,
   amenityLabels,
   errors,
   messageId,
   disabled,
-}: FieldProps & { value: OperationForm; onChange: (next: OperationForm, field?: OperationField) => void; amenityLabels: EnumValue[] }) {
+  subImages,
+}: FieldProps & { value: OperationForm; onChange: (next: OperationForm, field?: OperationField) => void; amenityLabels: EnumValue[]; subImages: ReactNode }) {
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
   const describe = (key: OperationField) => (errors[key] ? messageId(key) : undefined);
 
@@ -117,7 +130,16 @@ export function StoreOperationGroup({
   };
 
   return (
-    <FormGroup title="점포 운영정보">
+    <FormGroup title={PICKUP_INFO_TITLE} roomy>
+      <PickupInfoNote />
+      <div className="grid grid-cols-2 items-start gap-[32px]">
+      <div className="flex min-w-0 flex-col gap-[24px]">
+        <StoreIntroductionField value={value.introduction} onChange={(introduction) => onChange({ ...value, introduction }, "introduction")} errors={errors} messageId={messageId} disabled={disabled} />
+        {subImages}
+        <StoreSnsUrlField value={value.snsUrl} onChange={(snsUrl) => onChange({ ...value, snsUrl }, "snsUrl")} errors={errors} messageId={messageId} disabled={disabled} />
+        <AmenityPicker value={value.amenities} labels={amenityLabels} disabled={disabled} onChange={(amenities) => onChange({ ...value, amenities })} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-[24px]">
       <div role="group" aria-label="정기 휴무" className="flex flex-col gap-[8px]">
         <Label>정기 휴무</Label>
         <div className="flex flex-wrap gap-[18px]">
@@ -125,7 +147,6 @@ export function StoreOperationGroup({
             <Checkbox key={day} label={DAY_LABEL[day]} checked={value.holidays.includes(day)} onChange={(e) => toggleHoliday(day, e.target.checked)} disabled={disabled} />
           ))}
         </div>
-        <Note>매주 쉬는 요일을 고릅니다. 하나도 고르지 않으면 픽업오더 앱에 「연중무휴」로 보입니다.</Note>
       </div>
 
       <div role="group" aria-label="영업시간" className="flex flex-col gap-[8px]">
@@ -156,11 +177,14 @@ export function StoreOperationGroup({
         </div>
         {copyMessage && <p className="text-[13px] leading-[1.5] text-erp-off">{copyMessage}</p>}
         <FieldMessage id={messageId("hours")} message={errors.hours} />
-        <Note>
-          영업 시작 · 끝은 10분 단위로 입력합니다(선택). 24시간 영업은 00:00 ~ 00:00 으로 입력합니다.
-          <br />
-          다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다(예: 18:00 ~ 02:00). 정기 휴무는 앱에 보여 주는 표시라 영업시간과 따로 둡니다.
-        </Note>
+        <NoteList
+          items={[
+            "영업 시작과 끝은 10분 단위로 입력합니다. (선택)",
+            "24시간 영업은 00:00 ~ 00:00으로 입력합니다.",
+            "다음 날 새벽에 마감하면 끝을 시작보다 이른 시각으로 입력합니다. (예: 18:00 ~ 02:00)",
+            "정기 휴무는 영업시간과 별도로 표시됩니다. 선택한 요일이 없으면 「연중무휴」로 표시됩니다.",
+          ]}
+        />
       </div>
 
       <div role="group" aria-label="브레이크 타임" className="flex flex-col gap-[8px]">
@@ -187,10 +211,10 @@ export function StoreOperationGroup({
         </div>
         <FieldMessage id={messageId("breakWeekday")} message={errors.breakWeekday} />
         <FieldMessage id={messageId("breakWeekend")} message={errors.breakWeekend} />
-        <Note>선택입니다. 비워 두면 그 묶음에는 브레이크 타임이 없습니다. 자정을 넘으면 끝을 시작보다 이른 시각으로 입력합니다(예: 23:30 ~ 00:30). 그 묶음에서 영업시간을 넣은 요일(정기 휴무 요일 포함)이 모두 익일 마감이거나 24시간일 때만 넣을 수 있고, 24시간 요일은 다음 날도 00:00 부터 이어서 영업해야 합니다.</Note>
+        <Note>입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다. 자정을 넘으면 끝을 시작보다 이른 시각으로 입력합니다(예: 23:30 ~ 00:30). 그 묶음에서 영업시간을 입력한 요일(정기 휴무 요일 포함)이 모두 익일 마감이거나 24시간일 때만 입력할 수 있고, 24시간 요일은 다음 날도 00:00 부터 이어서 영업해야 합니다.</Note>
       </div>
-
-      <AmenityPicker value={value.amenities} labels={amenityLabels} disabled={disabled} onChange={(amenities) => onChange({ ...value, amenities })} />
+      </div>
+      </div>
     </FormGroup>
   );
 }
@@ -242,9 +266,9 @@ function AmenityPicker({ value, labels, disabled, onChange }: { value: StoreAmen
           ))}
         </div>
       ) : (
-        <p className="text-[14px] text-erp-muted">고른 편의시설이 없습니다. [편의시설 추가]로 고르세요.</p>
+        <p className="text-[14px] text-erp-muted">선택한 편의시설이 없습니다. [편의시설 추가]에서 선택하세요.</p>
       )}
-      {!labels.length && <Note>편의시설 목록을 불러오지 못해 지금은 고를 수 없습니다. 새로고침해 주세요.</Note>}
+      {!labels.length && <Note>편의시설 목록을 불러오지 못해 지금은 선택할 수 없습니다. 새로고침해 주세요.</Note>}
       <ConfirmDialog
         open={open}
         title="편의시설 추가"
@@ -286,11 +310,11 @@ function AmenityPicker({ value, labels, disabled, onChange }: { value: StoreAmen
   );
 }
 
-/** SNS URL — 점포마다 1개, 선택. 점포 소개 바로 위(2026-12-16 사용자 지정) */
-export function StoreSnsUrlField({ value, onChange, errors, messageId, disabled }: FieldProps & { value: string; onChange: (next: string) => void }) {
+/** SNS 링크 — 점포마다 1개, 선택(2026-12-30 사용자 지정, 전엔 「SNS URL」) */
+function StoreSnsUrlField({ value, onChange, errors, messageId, disabled }: FieldProps & { value: string; onChange: (next: string) => void }) {
   return (
     <label className="flex flex-col gap-[8px]">
-      <span className="text-[14px] font-medium text-erp-label">SNS URL</span>
+      <span className="text-[14px] font-medium text-erp-label">SNS 링크</span>
       <TextField
         type="url"
         value={value}
@@ -306,8 +330,8 @@ export function StoreSnsUrlField({ value, onChange, errors, messageId, disabled 
   );
 }
 
-/** 점포 소개 — 500자, 줄바꿈 보존. 점포 기본정보 묶음의 대표 이미지 위(2026-11-30 사용자 지정) */
-export function StoreIntroductionField({ value, onChange, errors, messageId, disabled }: FieldProps & { value: string; onChange: (next: string) => void }) {
+/** 점포 소개 — 500자, 줄바꿈 보존 */
+function StoreIntroductionField({ value, onChange, errors, messageId, disabled }: FieldProps & { value: string; onChange: (next: string) => void }) {
   return (
     <label className="flex flex-col gap-[8px]">
       <span className="text-[14px] font-medium text-erp-label">점포 소개</span>
@@ -343,7 +367,7 @@ export const savedSubImageSlots = (images: readonly StoreSubImage[] | undefined)
 let slotSeq = 0;
 
 /**
- * 서브 이미지 — 대표 이미지 아래, 최대 9장, 끌어서 순서를 바꾼다(앱 사진은 대표 → 서브 순서). 형식 · 용량은 대표 이미지와 같다.
+ * 서브 이미지 — 최대 9장, 끌어서 순서를 바꾼다(앱 사진은 대표 → 서브 순서). 형식 · 용량은 대표 이미지와 같다.
  * 고른 파일 · 지운 것 · 순서는 점포를 저장한 뒤 이어서 보낸다(대표 이미지와 같은 방식)
  */
 export function StoreSubImagesField({
@@ -475,11 +499,15 @@ export function StoreSubImagesField({
         </p>
       )}
       <Note>
-        {imageTypes.length
-          ? `대표 이미지 다음에 이 순서로 픽업오더 앱에 보입니다. 끌어서 순서를 바꿀 수 있습니다. (${storeImageTypesText(imageTypes)}, 5MB까지, 최대 ${SUB_IMAGE_MAX}장)`
-          : "올릴 수 있는 형식을 불러오지 못해 지금은 이미지를 바꿀 수 없습니다."}
-        <br />
-        이미지를 고른 뒤 화면 상단 ‘저장’ 버튼을 눌러야 적용됩니다.
+        {imageTypes.length ? (
+          <>
+            점포 사진을 최대 {SUB_IMAGE_MAX}장까지 등록할 수 있습니다. ({storeImageTypesText(imageTypes)}, 5MB까지)
+            <br />
+            앱에서 대표 이미지 다음에 표시되며, 이미지를 끌어서 순서를 변경할 수 있습니다.
+          </>
+        ) : (
+          "올릴 수 있는 형식을 불러오지 못해 지금은 이미지를 변경할 수 없습니다."
+        )}
       </Note>
       <input ref={input} type="file" hidden multiple accept={storeImageAccept(imageTypes)} onChange={(e) => handlePick(e.target.files)} aria-label="서브 이미지 파일" />
     </div>

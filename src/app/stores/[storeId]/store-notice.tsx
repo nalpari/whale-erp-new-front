@@ -2,10 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
-import { Badge, Button, ConfirmDialog, DateField, FormRow, RequiredMark, Textarea, useAction, useToast } from "@/components/common";
+import { Badge, Button, ConfirmDialog, DateField, FormRow, RequiredMark, RoundButton, Textarea, useAction, useToast } from "@/components/common";
 import { usePagePermission } from "@/components/site/session-gate";
-import { NOTICE_MAX, NOTICE_STATE_LABEL, noticeStatusText, validateNotice, type NoticeErrors, type NoticeState } from "@/lib/store-notice";
-import type { StoreDetail, StoreNotice, StoreNoticeInput } from "@/lib/store-types";
+import { NOTICE_MAX, noticeStatusText, validateNotice, type NoticeErrors, type NoticeState } from "@/lib/store-notice";
+import type { StoreDetail, StoreNoticeInput } from "@/lib/store-types";
 import { deleteStoreNoticeAction, saveStoreNoticeAction, type ActionFailure } from "../actions";
 import { FieldMessage } from "../store-parts";
 
@@ -13,17 +13,6 @@ import { FieldMessage } from "../store-parts";
 function StateBox({ state, children }: { state: NoticeState; children: string }) {
   if (state === "scheduled") return <span className="inline-block rounded-[2px] bg-[#fff6e5] px-[4px] py-[2px] text-[14px] font-medium text-[#956013]">{children}</span>;
   return <Badge tone={state === "posting" ? "on" : "closed"}>{children}</Badge>;
-}
-
-/** 점포코드 줄의 공지 상태 — 「공지 게시 중 2026-12-31까지」 전체를 한 색 상자로 둔다(2026-12-16 사용자 지정) */
-export function StoreNoticeStatus({ notice, state }: { notice: StoreNotice; state: NoticeState }) {
-  return (
-    <>
-      {/* #d9d9d9 — DESIGN.md 의 값 구분선, Figma 전용 색이라 토큰이 없다 */}
-      <span className="h-[11px] w-px bg-[#d9d9d9]" />
-      <StateBox state={state}>{noticeStatusText(notice, state)}</StateBox>
-    </>
-  );
 }
 
 const UNKNOWN =
@@ -36,18 +25,19 @@ const UNKNOWN =
 const EMPTY: StoreNoticeInput = { content: "", startDate: "", endDate: "" };
 
 /**
- * 상세 맨 위 버튼 줄의 맨 앞 버튼 — [공지 등록] · [공지 수정], 고칠 수 없으면 공지가 있을 때만 [공지 보기](spec-store S-STRINF).
- * 고칠 수 없는 때는 폐점 · 소속 BP 미사용(탈퇴) · 수정 권한 없음이다. 화면은 이때 [공지 보기]로 바꿔 보이고, 최종 판단은 api(403 · 409)다.
+ * 상세 「픽업오더 앱 매장정보」의 점포 공지 칸 — 첫 줄은 게시 상태와 점선 알약 [공지 등록] · [공지 수정], 얇은 선 아래에 공지 내용을 바로 보인다
+ * (2026-12-30 사용자 지정 — 전엔 맨 위 버튼 줄에 있고, 고칠 수 없으면 [공지 보기]를 눌러야 내용이 보였다). 공지가 없으면 「-」다.
+ * 고칠 수 없는 때(폐점 · 소속 BP 미사용(탈퇴) · 수정 권한 없음)는 버튼만 없다. 최종 판단은 api(403 · 409)다(spec-store S-STRINF).
  * 점포 수정 화면을 거치지 않고 팝업의 [저장]이 바로 저장한다. 점포 등록 · 수정 화면에는 공지 칸이 없다.
  */
-export function StoreNoticeButton({ store, state }: { store: StoreDetail; state: NoticeState | null }) {
+export function StoreNoticeCell({ store, state }: { store: StoreDetail; state: NoticeState | null }) {
   const router = useRouter();
   const toast = useToast();
   const can = usePagePermission();
   const saveNotice = useAction(saveStoreNoticeAction, { overlay: false });
   const deleteNotice = useAction(deleteStoreNoticeAction, { overlay: false });
   const ids = useId();
-  const [dialog, setDialog] = useState<"edit" | "delete" | "view" | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
   const [form, setForm] = useState<StoreNoticeInput>(EMPTY);
   const [errors, setErrors] = useState<NoticeErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -56,25 +46,7 @@ export function StoreNoticeButton({ store, state }: { store: StoreDetail; state:
   const notice = store.notice;
   const close = () => setDialog(null);
 
-  if (!can.update || store.storeStatusCode === "CLOSED" || store.bpAccountStatusCode !== "ACTIVE") {
-    if (!notice || !state) return null;
-    return (
-      <>
-        <Button variant="soft" onClick={() => setDialog("view")}>
-          공지 보기
-        </Button>
-        <ConfirmDialog open={dialog === "view"} title="점포 공지" wide confirmLabel="닫기" confirmVariant="off" cancelLabel={null} onConfirm={close} onCancel={close}>
-          <p className="flex items-center gap-[10px]">
-            <StateBox state={state}>{NOTICE_STATE_LABEL[state]}</StateBox>
-            <span className="text-erp-label">
-              {notice.startDate} ~ {notice.endDate}
-            </span>
-          </p>
-          <p className="mt-[12px] break-words whitespace-pre-wrap">{notice.content}</p>
-        </ConfirmDialog>
-      </>
-    );
-  }
+  const editable = can.update && store.storeStatusCode !== "CLOSED" && store.bpAccountStatusCode === "ACTIVE";
 
   const handleOpen = () => {
     setForm(notice ?? EMPTY);
@@ -91,7 +63,7 @@ export function StoreNoticeButton({ store, state }: { store: StoreDetail; state:
 
   /** 결과를 모르거나 점포가 없어졌으면(404) 화면을 새로 받는다 — 팝업의 입력은 그대로 둔다 */
   const fail = ({ status, message }: ActionFailure) => {
-    // 409 는 그사이 폐점 · BP 미사용이 된 것이라 새로 받으면 이 팝업이 [공지 보기]로 바뀌어 사라진다 — 문구를 토스트로 남긴다
+    // 409 는 그사이 폐점 · BP 미사용이 된 것이라 새로 받으면 고칠 수 없는 점포가 된다 — 팝업을 닫고 문구를 토스트로 알린다
     if (status === 409) {
       close();
       toast(message);
@@ -142,10 +114,12 @@ export function StoreNoticeButton({ store, state }: { store: StoreDetail; state:
   };
 
   return (
-    <>
-      <Button variant="soft" onClick={handleOpen}>
-        {notice ? "공지 수정" : "공지 등록"}
-      </Button>
+    <div className="flex w-full min-w-0 flex-col">
+      <div className="flex min-h-[26px] items-center gap-[12px]">
+        <div className="min-w-0 flex-1">{notice && state ? <StateBox state={state}>{noticeStatusText(notice, state)}</StateBox> : <span className="text-erp-muted">-</span>}</div>
+        {editable && <RoundButton onClick={handleOpen}>{notice ? "공지 수정" : "공지 등록"}</RoundButton>}
+      </div>
+      {notice && <p className="mt-[10px] border-t border-erp-divider pt-[10px] pb-[2px] break-words whitespace-pre-wrap">{notice.content}</p>}
       <ConfirmDialog
         open={dialog === "edit"}
         title="점포 공지"
@@ -216,6 +190,6 @@ export function StoreNoticeButton({ store, state }: { store: StoreDetail; state:
           </p>
         )}
       </ConfirmDialog>
-    </>
+    </div>
   );
 }
