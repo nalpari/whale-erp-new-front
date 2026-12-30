@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Blocked, Button, ConfirmDialog, Radio, useAction, useToast } from "@/components/common";
 import { labelOf, type EnumValue } from "@/lib/enums";
-import { formOfStore, toUpdateStoreInput } from "@/lib/store-form";
+import { toStoreStatusInput } from "@/lib/store-form";
 import type { StoreDetail, StoreStatus, StoreTransitions } from "@/lib/store-types";
 import { CodeLabel, useCodeLabel } from "@/components/site/code-label";
 import { useCurrentBp, usePagePermission, useRefreshStores, useScope } from "@/components/site/session-gate";
@@ -143,7 +143,7 @@ export function StoreDetailActions({
   const handleStatusChange = () =>
     startBusy(async () => {
       if (!target) return;
-      const input = toUpdateStoreInput({ ...formOfStore(store), storeStatus: target }, store.updatedAt);
+      const input = toStoreStatusInput(store, target);
       const result = await updateStore(store.storeId, input).catch(UNKNOWN("상태 변경"));
       // 확인과 저장 사이에 퇴근하지 않은 출근이 생겼다 — 아무것도 저장되지 않았다. api 문구를 보이고 조건 팝업으로 돌아가 막힘을 다시 받는다.
       // 다시 받기가 실패해도 옛 「0건」 · 열린 버튼이 남지 않게, 받기 전에 막힘으로 두고 옛 확인 값을 지운다

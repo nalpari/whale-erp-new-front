@@ -241,10 +241,12 @@ export function validateOperation(form: OperationForm): OperationErrors {
  * 정기휴무 · 영업시간 · 브레이크가 모두 비면 빈 목록이다 — 일곱 빈 줄을 보내면 api 가 고치지 않은 「영업시간」을 변경이력에 남긴다(코드 리뷰).
  * 브레이크는 평일 · 주말 두 값으로 보내고 api 가 그 묶음 요일 행에 같은 값을 넣는다. 정기휴무 요일은 시각 없이 보낸다(`withoutHolidayHours`).
  * 24시간(00:00 ~ 00:00) · 익일마감(끝 < 시작)은 시각에서 가려 isOpen24Hours · closesNextDay 로 싣는다 — 켜진 것만(생략하면 false, api 계약). 24시간이면 시각은 null 이다.
- * 편의시설은 겹치지 않게만 보낸다 — 순서는 api 가 enum 순서로 맞춘다
+ * 편의시설은 겹치지 않게만 보낸다 — 순서는 api 가 enum 순서로 맞춘다.
+ * keepHolidayHours 는 운영정보를 고치지 않는 저장(상세의 상태 변경)용 — 전에 휴무 요일에 저장한 시각을 그대로 돌려보낸다.
+ * 비우면 상태만 바꿔도 시각이 지워지고, 그 시각에 기대던 브레이크가 api 400 에 걸려 상태를 바꾸지 못한다(코드 리뷰)
  */
-export function toOperationInput(form: OperationForm): StoreOperationInput {
-  const f = withoutHolidayHours(form);
+export function toOperationInput(form: OperationForm, { keepHolidayHours = false } = {}): StoreOperationInput {
+  const f = keepHolidayHours ? form : withoutHolidayHours(form);
   const range = (r: TimeRange) => (r.start && r.end ? { startTime: r.start, endTime: r.end } : null);
   const empty =
     !f.holidays.length &&

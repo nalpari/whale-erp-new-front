@@ -74,7 +74,7 @@ import { FieldMessage, StoreImage, StoreStatusBadge, StoreTypeCards } from "./st
 import { StorePickupInfoGroup, StoreSubImagesField, savedSubImageSlots, type SubImageSlot } from "./store-operation-fields";
 import { planSubImages, type OperationField } from "@/lib/store-operation";
 import { ClosingCheckList, ClosingCondition, ClosingResultDialog, hasClosingResult } from "./store-closing-parts";
-import { withBack, withTab, type StoreTab } from "./stores-query";
+import { STORE_TAB_PARAM, withBack, withTab, type StoreTab } from "./stores-query";
 import { kstToday } from "@/lib/staff-members";
 
 /** 동시 수정 409 문구(api). 이때만 최신 정보를 다시 불러온다 */
@@ -562,7 +562,11 @@ export function StoreFormView(props: Props) {
         // 전엔 「전체」라 헤더와 필터가 갈렸다). 새 점포가 헤더 범위 밖이면 목록에는 없다(withHeaderStoreSearch 주석)
         const params = new URLSearchParams({ back: withHeaderStoreSearch(backHref) });
         if (imageResult && !imageResult.ok) params.set("imageFailed", String(imageResult.status ?? "error"));
-        if (subResult && !subResult.ok) params.set("subImageFailed", String(subResult.status ?? "error"));
+        if (subResult && !subResult.ok) {
+          params.set("subImageFailed", String(subResult.status ?? "error"));
+          // 추가 이미지만 실패했으면 그 사진이 있는 탭을 연다
+          if (!params.has("imageFailed")) params.set(STORE_TAB_PARAM, "pickup");
+        }
         setSaved(true);
         return router.push(at(`/stores/${result.storeId}?${params}`));
       }

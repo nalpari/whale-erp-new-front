@@ -14,6 +14,7 @@ import {
   storeServerErrorField,
   storeServerErrors,
   toCreateStoreInput,
+  toStoreStatusInput,
   toUpdateStoreInput,
   validateStoreForm,
   verificationErrors,
@@ -515,6 +516,33 @@ test("운영정보가 있는 점포 — 상세 → 수정 칸 → 수정 요청 
   assert.deepEqual(input.breakTimes, { weekday: { startTime: "15:00", endTime: "16:00" }, weekend: null });
   assert.equal(input.businessHours?.length, 7);
   assert.deepEqual(input.businessHours?.[6], { dayOfWeek: "SUN", isRegularHoliday: true, openTime: null, closeTime: null });
+});
+
+test("상태만 바꾸면 휴무 요일에 저장된 시각과 브레이크를 그대로 보낸다 — 비우면 브레이크가 api 400 에 걸린다", () => {
+  const days = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const;
+  const old: StoreDetail = {
+    ...detail,
+    breakTimes: { weekday: null, weekend: { startTime: "12:00", endTime: "13:00" } },
+    // 토요일은 휴무인데 시각이 있고, 일요일은 휴무가 아니고 시각이 없다(휴무 요일 입력을 막기 전에 저장할 수 있던 값)
+    businessHours: days.map((dayOfWeek) => ({
+      dayOfWeek,
+      isRegularHoliday: dayOfWeek === "SAT",
+      openTime: dayOfWeek === "SUN" ? null : "09:00:00",
+      closeTime: dayOfWeek === "SUN" ? null : "18:00:00",
+      isOpen24Hours: false,
+      closesNextDay: false,
+      breakStartTime: null,
+      breakEndTime: null,
+    })),
+  };
+  const input = toStoreStatusInput(old, "CLOSED");
+  assert.equal(input.storeStatus, "CLOSED");
+  assert.equal(input.updatedAt, old.updatedAt);
+  assert.deepEqual(input.businessHours?.[5], { dayOfWeek: "SAT", isRegularHoliday: true, openTime: "09:00", closeTime: "18:00" });
+  assert.deepEqual(input.breakTimes?.weekend, { startTime: "12:00", endTime: "13:00" });
+  // 수정 화면은 휴무 요일을 비우고, 남는 브레이크는 저장 전에 칸 오류로 알린다
+  assert.equal(toUpdateStoreInput(formOfStore(old), old.updatedAt).businessHours?.[5].openTime, null);
+  assert.ok(validateStoreForm(formOfStore(old), "edit", REQUIREMENT_LABELS).breakWeekend);
 });
 
 test("24시간 · 익일 영업 — 상세 → 수정 칸(00:00 ~ 00:00 · 끝 < 시작) → 수정 요청 왕복에서 두 표시를 지키고, 자정 뒤 브레이크도 통과한다", () => {

@@ -379,7 +379,7 @@ function businessOf(f: StoreForm): StoreBusinessInput {
   };
 }
 
-function bodyOf(f: StoreForm) {
+function bodyOf(f: StoreForm, operationOptions?: Parameters<typeof toOperationInput>[1]) {
   return {
     name: f.name.trim(),
     phone: optional(joinPhone(f.phone)),
@@ -403,7 +403,7 @@ function bodyOf(f: StoreForm) {
         seatCount: optionalNumber(r.seatCount),
       })),
     business: businessOf(f),
-    ...toOperationInput(f.operation),
+    ...toOperationInput(f.operation, operationOptions),
     // 이번 화면에서 지금 칸 값으로 진위확인을 통과한 값만 보낸다 — 서버가 저장할 때 국세청에 다시 확인한다
     ...verificationBodyOf(f),
   };
@@ -427,6 +427,11 @@ export function toCreateStoreInput(f: StoreForm, bpCodeId?: number): CreateStore
 
 export function toUpdateStoreInput(f: StoreForm, updatedAt: string): UpdateStoreInput {
   return { ...bodyOf(f), storeStatus: f.storeStatus, updatedAt };
+}
+
+/** 상세의 [상태 변경] — 상태만 바꾸고 나머지는 저장된 값 그대로 보낸다(휴무 요일에 저장된 시각도 비우지 않는다) */
+export function toStoreStatusInput(store: StoreDetail, storeStatus: StoreForm["storeStatus"]): UpdateStoreInput {
+  return { ...bodyOf(formOfStore(store), { keepHolidayHours: true }), storeStatus, updatedAt: store.updatedAt };
 }
 
 /**
