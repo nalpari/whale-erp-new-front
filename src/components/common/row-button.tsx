@@ -6,7 +6,7 @@ import type { ComponentProps } from "react";
 const TONE = {
   primary: "border-erp-brand bg-erp-brand text-white hover:bg-white hover:text-erp-ink",
   outline: "border-erp-brand bg-white text-erp-ink hover:bg-erp-subtle",
-  point: "border-erp-point bg-erp-point text-white hover:bg-white hover:text-erp-point", // 점포 상품 관리 달력의 [상품 보기]만 쓴다(DESIGN.md 포인트 파랑 예외, 2026-12-30 사용자 지정)
+  point: "border-erp-point bg-erp-point text-white hover:bg-white hover:text-erp-point", // 점포 상품 관리 「상품 리스트 일정」의 [상품 보기]만 쓴다(DESIGN.md 포인트 파랑 예외, 2026-12-30 사용자 지정)
 };
 
 export function RowButton({ variant = "outline", ...props }: { variant?: keyof typeof TONE } & Omit<ComponentProps<"button">, "className" | "style" | "type">) {

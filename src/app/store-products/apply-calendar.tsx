@@ -12,7 +12,7 @@ import s from "./apply.module.css";
 /** 하루 칸 폭. 막대 한 줄 높이(막대 184 + 사이 10) */
 export const DAY_WIDTH = 16;
 const ROW_HEIGHT = 194;
-/** 막대 아래쪽 [상품 보기]가 들어가는 가장 짧은 막대(6일). 더 짧으면 막대를 눌러 여는 정보 줄의 버튼을 쓴다 */
+/** 막대 아래쪽 [상품 보기]가 들어가는 가장 짧은 막대(6일). 더 짧으면 기간은 막대를 눌러 여는 정보 줄, 기본은 위 기본 설정 칸의 버튼을 쓴다 */
 const PRODUCTS_BUTTON_MIN = 96;
 const TONE = { "진행 중": "now", 예정: "soon", 종료: "end", "-": "bad" } as const;
 
