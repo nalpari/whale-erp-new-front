@@ -1138,7 +1138,7 @@ export function StoreFormView(props: Props) {
       >
         <div className="flex flex-col gap-[12px]">
           {closeBlock?.message && <p>{closeBlock.message}</p>}
-          <ClosingCondition counts={closeBlock?.counts} />
+          {store && <ClosingCondition counts={closeBlock?.counts} storeId={store.storeId} />}
           <p className="text-erp-label">
             점포상태를 이전 값으로 되돌렸습니다.
             {closeBlock?.notSaved?.subImages && " 추가 이미지는 먼저 저장했습니다."}

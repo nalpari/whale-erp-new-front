@@ -648,6 +648,9 @@
   .z-50 {
     z-index: 50;
   }
+  .z-60 {
+    z-index: 60;
+  }
   .z-\[5\] {
     z-index: 5;
   }
@@ -1392,9 +1395,6 @@
   }
   .min-h-\[64px\] {
     min-height: 64px;
-  }
-  .min-h-\[72px\] {
-    min-height: 72px;
   }
   .min-h-\[92px\] {
     min-height: 92px;
@@ -2521,10 +2521,6 @@
     border-top-left-radius: 6px;
     border-top-right-radius: 6px;
   }
-  .rounded-t-\[10px\] {
-    border-top-left-radius: 10px;
-    border-top-right-radius: 10px;
-  }
   .rounded-t-\[36px\] {
     border-top-left-radius: 36px;
     border-top-right-radius: 36px;
@@ -2588,10 +2584,6 @@
     border-inline-style: var(--tw-border-style);
     border-inline-width: 1px;
   }
-  .border-x-\[3px\] {
-    border-inline-style: var(--tw-border-style);
-    border-inline-width: 3px;
-  }
   .border-y {
     border-block-style: var(--tw-border-style);
     border-block-width: 1px;
@@ -2603,10 +2595,6 @@
   .border-t-0 {
     border-top-style: var(--tw-border-style);
     border-top-width: 0px;
-  }
-  .border-t-\[3px\] {
-    border-top-style: var(--tw-border-style);
-    border-top-width: 3px;
   }
   .border-r {
     border-right-style: var(--tw-border-style);
@@ -5982,7 +5970,7 @@ body[data-guest-pinned] .guest-floating {
     transition: none;
   }
 }
-header:has(button[aria-label$="마이페이지"][aria-expanded="true"]) [data-account-tip] {
+button[aria-label$="마이페이지"][aria-expanded="true"] [data-account-tip] {
   display: none;
 }
 @property --tw-translate-x {

@@ -186,6 +186,16 @@ export function toAttendanceSearch(q: AttendanceQuery, today: string): string {
   return s ? `?${s}` : "";
 }
 
+/**
+ * 폐점을 막는 「퇴근 기록이 없는 출근」을 찾으러 여는 주소 — 그 점포 하나, 보정 목록 기간은 보정할 수 있는 3개월(api 폐점 확인이 세는 범위). 3개월이
+ * `MAX_PERIOD_DAYS` 보다 길면 앞을 자른다 — 넘기면 기본 한 달로 돌아간다. 상태로는 좁히지 않는다 — 오늘 출근해 아직 근무 중인 줄은 퇴근 미등록이 아니라 정상 · 지각이다.
+ */
+export function openCheckInSearch(storeId: number, today: string): string {
+  const oldest = addDays(today, 1 - MAX_PERIOD_DAYS);
+  const editableFrom = editableFromOf(today);
+  return toAttendanceSearch({ ...defaultQuery(today), storeIds: [storeId], fixFrom: editableFrom < oldest ? oldest : editableFrom, fixTo: today }, today);
+}
+
 /** api 점포 조건 — 고른 점포 · 점포 하나 범위면 storeIds, 직영 · 가맹 범위면 storeTypes, 전체 · 비운 「전체」면 싣지 않는다(TO-DO 목록과 같다) */
 export function storeParams(q: AttendanceQuery): URLSearchParams {
   const params = new URLSearchParams();

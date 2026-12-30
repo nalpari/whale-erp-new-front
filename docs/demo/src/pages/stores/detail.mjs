@@ -224,7 +224,9 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code ==
   // 부가서비스 구독 · 정산 대기 금액은 1차 범위 밖이라 뺐다(2026-10-19 점검).
   // 막혀도 건수만 — 직원 이름 · 출근 시각(api 가 건수만 준다, 2026-11-04) · 할 일 안내(2026-11-05 사용자 지정)는 보이지 않는다
   const closeItem =
-    `<li${d.openCheckIns ? ' class="text-erp-off"' : ""}>퇴근 기록이 없는 출근 <b class="font-semibold">${d.openCheckIns}건</b></li>`;
+    d.openCheckIns
+      ? `<li class="text-erp-off"><a class="underline underline-offset-[3px]" href="../staff/attendance.html" target="_blank" rel="noopener">퇴근 기록이 없는 출근 <b class="font-semibold">${d.openCheckIns}건</b></a></li>`
+      : `<li>퇴근 기록이 없는 출근 <b class="font-semibold">0건</b></li>`;
   // 폐점하면 함께 처리될 것 — 0건인 줄은 빼고, 줄마다 무슨 뜻인지 회색으로 덧붙인다(앱 closingCheckLines)
   const c = d.closing ?? {};
   const closingLines = [

@@ -243,7 +243,7 @@ body[data-guest-pinned] .guest-floating {
   }
 }
 
-/* 마이페이지 메뉴가 열려 있는 동안 알림 · 마이페이지 툴팁을 숨긴다 */
-header:has(button[aria-label$="마이페이지"][aria-expanded="true"]) [data-account-tip] {
+/* 마이페이지 메뉴가 열려 있는 동안 마이페이지 툴팁만 숨긴다 — 다른 아이콘의 툴팁은 메뉴 위에 뜬다 */
+button[aria-label$="마이페이지"][aria-expanded="true"] [data-account-tip] {
   display: none;
 }

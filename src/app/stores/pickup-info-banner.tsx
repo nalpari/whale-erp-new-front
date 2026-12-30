@@ -1,6 +1,6 @@
 "use client";
 
-// 「픽업오더 매장정보」 안내 배너 — 작은 앱 화면 · 안내 한 줄 · [미리보기](2026-12-30 사용자 지정). 상세는 세로선 오른쪽 절반에 구독 상태를 함께 보인다.
+// 「픽업오더 매장정보」 안내 배너 — 작은 앱 화면 · 안내 한 줄 · 그 아래 [미리보기], 그림과 글 묶음은 세로 가운데(2026-12-30 사용자 지정). 상세는 세로선 오른쪽 절반에 구독 상태를 함께 보인다.
 // 미리보기는 입력한 값이 아니라 견본 이미지다. 이미지는 데모(docs/demo/src/pickup-preview.mjs)의 [미리보기]를 캡처했다 — 앱 화면이 바뀌면 데모를 고치고 다시 캡처한다.
 import Image from "next/image";
 import { useState } from "react";
@@ -12,29 +12,34 @@ const SCREENS = [
   { title: "매장정보", src: "/icons/pickup/preview-info.webp", height: 1191, alt: "픽업오더 매장정보 화면 예시 — 영업시간, 브레이크 타임, 휴무일, 점포 소개, 점포 공지, 편의시설 및 서비스, SNS 링크에 파란색 표시" },
 ];
 
+/** 종료일이 없는 구독에 보이는 날짜 */
+const NO_END_DATE = "2999-12-31";
+
 /**
- * subscription — 상세에서만 준다. 1차는 모든 점포가 구독중이고 api 에 구독 정보가 없어 만료일은 보이지 않는다.
+ * subscription — 상세에서만 준다. 1차는 모든 점포가 구독중이다.
+ * endDate — 구독 종료일(YYYY-MM-DD). 없으면(null) 기한 없는 구독이라 2999-12-31 로 보인다(2026-12-30 사용자 지정). 점포 api 에 아직 이 값이 없어 부르는 쪽이 null 을 준다.
  * 구독중에도 [구독 관리]를 둔다 — 구독을 취소하러 가는 길이다. 구독 관리 화면이 아직 없어 토스트로 알린다(2026-12-30 사용자 지정)
  */
-export function PickupInfoBanner({ subscription }: { subscription?: { canManage: boolean } }) {
+export function PickupInfoBanner({ subscription }: { subscription?: { canManage: boolean; endDate: string | null } }) {
   const [open, setOpen] = useState(false);
   const toast = useToast();
   return (
-    <div className={`${subscription ? "grid grid-cols-2" : "flex"} min-h-[72px] items-center rounded-[8px] border border-erp-panel-line bg-erp-thead-bg px-[16px]`}>
-      <div className={`flex min-w-0 items-center gap-[16px] self-stretch ${subscription ? "pr-[24px]" : ""}`}>
-        <Image src="/icons/pickup/preview-thumb.webp" alt="" width={72} height={60} unoptimized className="mt-[12px] shrink-0 self-end" />
-        <p className="min-w-0 py-[12px] text-[14px] leading-[1.6] font-medium break-keep text-erp-ink">
-          {"픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다."}
-        </p>
-        <span className={`flex shrink-0 ${subscription ? "ml-auto" : ""}`}>
+    <div className={`${subscription ? "grid grid-cols-2" : "flex"} items-center rounded-[8px] border border-erp-panel-line bg-erp-thead-bg px-[16px] py-[12px]`}>
+      <div className={`flex min-w-0 items-center gap-[16px] ${subscription ? "pr-[24px]" : ""}`}>
+        <Image src="/icons/pickup/preview-thumb.webp" alt="" width={72} height={60} unoptimized className="shrink-0" />
+        <div className="flex min-w-0 flex-col items-start gap-[8px]">
+          <p className="text-[14px] leading-[1.6] font-medium break-keep text-erp-ink">
+            {"픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다."}
+          </p>
           <RowButton onClick={() => setOpen(true)}>미리보기</RowButton>
-        </span>
+        </div>
       </div>
       {subscription && (
-        <div className="flex self-stretch py-[12px]">
+        <div className="flex self-stretch">
           <div className="flex flex-1 items-center gap-[16px] border-l border-erp-bar-line pl-[24px]">
-            <span className="flex flex-1">
+            <span className="flex flex-1 flex-col items-start gap-[2px] text-[14px]">
               <Badge tone="on">구독중</Badge>
+              <span className="px-[4px] text-erp-label">{subscription.endDate ?? NO_END_DATE}까지</span>
             </span>
             {subscription.canManage && <RowButton onClick={() => toast("구독 관리 화면은 준비 중입니다.")}>구독 관리</RowButton>}
           </div>

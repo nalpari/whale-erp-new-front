@@ -409,7 +409,7 @@ export const operationRows = (v = SAMPLE_OPERATION) => {
 const PICKUP_TITLE = "픽업오더 매장정보";
 // 안내 문구는 구독 상태와 상관없이 하나다(2026-12-30 사용자 지정) — 구독 상태는 제목 옆 배지가 알린다
 export const pickupBadge = (state) =>
-  state === "on" ? ui.badge("on", "구독중 · 2027-12-23까지") : state === "ended" ? ui.badge("closed", "구독 종료") : ui.badge("closed", "미구독");
+  state === "on" ? ui.badge("on", "구독중 · 2999-12-31까지") : state === "ended" ? ui.badge("closed", "구독 종료") : ui.badge("closed", "미구독");
 // 상세 탭 이름 옆 뱃지 — 상태만 짧게, 기간은 표 제목 줄에 있다(2026-12-30 사용자 지정)
 // 1차는 모든 점포가 구독중이다. 구독중에도 [구독 관리]를 둔다 — 구독 취소하러 가는 길이다(2026-12-30 사용자 지정)
 export const pickupTabBadge = (state) => {
@@ -438,7 +438,7 @@ export const pickupGroup = (A, state, v = EMPTY_OPERATION) => {
 // 상세 — 구독 상태와 상관없이 입력한 값을 모두 보인다
 // 상세 탭 맨 위, 두 단 전체 폭의 안내 배너(2026-12-30 사용자 지정)
 // 배너를 세로선으로 나눈다 — 왼쪽 앱 안내 · [미리보기], 오른쪽 구독 상태 · 구독 버튼(2026-12-30 사용자 지정)
-const PICKUP_STATE = { on: ["on", "구독중", "2027-12-23까지"], ended: ["closed", "구독 종료", "이용 기간이 종료되었습니다."] };
+const PICKUP_STATE = { on: ["on", "구독중", "2999-12-31까지"], ended: ["closed", "구독 종료", "이용 기간이 종료되었습니다."] };
 export const pickupGuide = (A, state, editable) => {
   if (state === "none") return pickupBanner(A, pickupNote, SAMPLE_OPERATION);
   const [tone, name, detail] = PICKUP_STATE[state] ?? ["closed", "미구독", "이용 중인 구독이 없습니다."];

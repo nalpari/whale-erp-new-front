@@ -301,7 +301,7 @@ export function StoreDetailActions({
             {target === "CLOSED" && (
               // 폐점 조건은 퇴근하지 않은 출근 0건 하나다 — 근로계약은 막지 않는다(api 2026-11-04). 부가서비스 구독 · 정산 대기 금액은
               // 1차 범위 밖이라 뺐다 — 그 기능을 만들 때 다시 더한다. 폐점일 안내 문구도 같이 뺐다(2026-10-19 점검 — 실사용자 확인).
-              <ClosingCondition counts={transitions.closing?.total} />
+              <ClosingCondition counts={transitions.closing?.total} storeId={store.storeId} />
             )}
             {failure && <p role="alert" className="text-erp-off">{failure}</p>}
           </div>

@@ -15,7 +15,7 @@ const hoursLines = (v) => {
 };
 const breakLines = (v) => [["평일", v.breaks.weekday], ["주말", v.breaks.weekend]].filter(([, [s]]) => s).map(([n, [s, e]]) => `${n} ${s}~${e}`);
 
-const STORE = { name: "모리커피 연남점", ceo: "박서윤", biz: "105-22-81934", address: "서울 마포구 동교로 256 1층", phone: "02-322-1180" };
+const STORE = { name: "웨일커피 신촌점", ceo: "박서윤", biz: "105-22-81934", address: "서울 서대문구 신촌로 83 1층", phone: "02-322-1180", sns: "https://www.instagram.com/whalecoffee.example" };
 const icon = (A, name, size) => `<img src="${A}img/pickup/${name}.png" alt="" width="${size}" height="${size}" class="shrink-0">`;
 const SUB = "text-[14px] leading-[1.5] text-[#526077]";
 const ITEM = "text-[15px] leading-[1.5] text-[#172236]";
@@ -51,18 +51,18 @@ const infoScreen = (A, v) => {
     managed("영업시간 · 정기휴무", row("영업시간", ...hoursLines(v)) + row("브레이크 타임", ...breakLines(v)) + row("휴무일", v.closed.join(", ")), "mt-[18px]") +
     `${head("매장소개/공지", "mt-[24px]")}${managed("점포 소개", `<p class="whitespace-pre-line ${ITEM}">${v.intro}</p>`, "mt-[22px]")}${managed("점포 공지", `<p class="flex items-center gap-[5px] font-medium ${ITEM}">${icon(A, "bell", 22)}공지사항</p><p class="mt-[8px] text-[14px] leading-[1.5] whitespace-pre-line text-[#172236]">${v.notice.text}</p>`, "mt-[22px]")}` +
     `${head("편의시설 및 서비스", "mt-[30px]")}${managed("편의시설 및 서비스", `<p class="flex flex-wrap gap-x-[12px] font-medium ${ITEM}">${v.amenities.map((a) => `<span>${a}</span>`).join("")}</p>`, "mt-[22px]")}` +
-    `${head("SNS", "mt-[18px]")}${managed("SNS 링크", `<p class="flex items-center gap-[6px] break-all ${ITEM}">${icon(A, "instagram", 22)}${v.sns}</p>`, "mt-[22px]")}</div>`
+    `${head("SNS", "mt-[18px]")}${managed("SNS 링크", `<p class="flex items-center gap-[6px] break-all ${ITEM}">${icon(A, "instagram", 22)}${STORE.sns}</p>`, "mt-[22px]")}</div>`
   );
 };
 
-// 안내 배너 — 작은 앱 화면 · 안내 한 줄 · 바로 옆 [미리보기]. 미리보기 값은 늘 견본이다
+// 안내 배너 — 작은 앱 화면 · 안내 한 줄 · 그 아래 [미리보기], 그림과 글 묶음은 세로 가운데(2026-12-30 사용자 지정). 미리보기 값은 늘 견본이다
 // side — 세로선 오른쪽 칸(상세의 구독 상태 · 구독 버튼)
 export const pickupBanner = (A, lines, v, { side = "" } = {}) => {
   const id = x.dialogId();
   const thumb =
-    `<span aria-hidden="true" data-preview="thumb" class="relative h-[60px] w-[72px] mt-[12px] shrink-0 self-end overflow-hidden rounded-t-[10px] border-x-[3px] border-t-[3px] border-erp-nav bg-white"><img src="${A}img/pickup/store.jpg" alt="" class="block h-[34px] w-full object-cover"><span class="block px-[5px] pt-[4px] text-[7px] leading-[1.3] font-semibold whitespace-nowrap text-erp-ink">${STORE.name}</span><span class="mx-[5px] mt-[3px] block h-[3px] w-[38px] rounded-full bg-erp-bar-line"></span></span>`;
+    `<span aria-hidden="true" data-preview="thumb" class="relative h-[60px] w-[72px] shrink-0 overflow-hidden rounded-[10px] border-[3px] border-erp-nav bg-white"><img src="${A}img/pickup/store.jpg" alt="" class="block h-[34px] w-full object-cover"><span class="block px-[5px] pt-[4px] text-[7px] leading-[1.3] font-semibold whitespace-nowrap text-erp-ink">${STORE.name}</span><span class="mx-[5px] mt-[3px] block h-[3px] w-[38px] rounded-full bg-erp-bar-line"></span></span>`;
   return (
-    `<div class="${side ? "grid grid-cols-2" : "flex"} min-h-[72px] items-center rounded-[8px] border border-erp-panel-line bg-erp-thead-bg px-[16px]"><div class="flex min-w-0 items-center gap-[16px] self-stretch ${side ? "pr-[24px]" : ""}">${thumb}<div class="min-w-0 py-[12px] text-[14px] leading-[1.6] break-keep">${lines}</div><span class="flex shrink-0 ${side ? "ml-auto" : ""}">${ui.rowButton("미리보기", { "data-dialog": id })}</span></div>${side && `<div class="flex self-stretch py-[12px]">${side}</div>`}</div>` +
+    `<div class="${side ? "grid grid-cols-2" : "flex"} items-center rounded-[8px] border border-erp-panel-line bg-erp-thead-bg px-[16px] py-[12px]"><div class="flex min-w-0 items-center gap-[16px] ${side ? "pr-[24px]" : ""}">${thumb}<div class="flex min-w-0 flex-col items-start gap-[8px] text-[14px] leading-[1.6] break-keep">${lines}${ui.rowButton("미리보기", { "data-dialog": id })}</div></div>${side && `<div class="flex self-stretch">${side}</div>`}</div>` +
     x.dialog(id, "픽업오더 앱 미리보기", `<p class="text-erp-label">손님에게 보이는 앱 화면의 예시입니다.</p><p class="mt-[6px] font-medium text-erp-ink"><span class="mr-[2px] rounded-[4px] border border-erp-point bg-erp-point-bg px-[5px] py-[1px] text-erp-point">파란색 영역</span>은 점포 수정 · 점포 공지에서 입력하는 정보입니다.</p><div class="mt-[16px] flex gap-[24px]">${phone("점포 메인", mainScreen(A, v))}${phone("매장정보", infoScreen(A, v))}</div>`, ui.button("닫기", { variant: "off", "data-close": true }), "w-[580px]")
   );
 };

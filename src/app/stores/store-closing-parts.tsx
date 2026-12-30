@@ -1,7 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { ConfirmDialog } from "@/components/common";
+import { openCheckInSearch } from "@/app/attendance-records/attendance-query";
+import { useCanOpen, useCurrentBp } from "@/components/site/session-gate";
 import { WarnBand } from "@/components/site/side-parts";
+import { bpPath } from "@/lib/bp-path";
+import { kstToday } from "@/lib/staff-members";
 import {
   CLOSING_COUNTS_UNKNOWN,
   closingBlockOf,
@@ -36,17 +41,32 @@ function Lines({ lines, numbered = false }: { lines: ClosingLine[]; numbered?: b
 
 /**
  * 폐점 조건 — 「퇴근 기록이 없는 출근 N건」(가려진 직원 것 포함, 2026-11-05 「퇴근하지 않은 출근」에서 바꿈). 건수만 보인다 — api 는 직원 이름 · 시각을 주지 않고, 할 일 안내는 두지 않는다(2026-11-05 사용자 지정).
+ * 막혔으면 그 글자가 그 점포의 출퇴근 현황을 새 탭으로 여는 링크다(2026-12-30 사용자 지정). 메뉴 조회 권한이 없거나 모두 본사에게 가려진 출근이면
+ * 열어도 볼 수 없어 글자로만 둔다.
  * counts 가 없으면(이미 폐점 · 확인 실패 · 출근 말고 다른 이유로 막힘) 그리지 않는다.
  */
-export function ClosingCondition({ counts }: { counts: Pick<StoreClosingCounts, "openCheckIns"> | null | undefined }) {
+export function ClosingCondition({ counts, storeId }: { counts: Pick<StoreClosingCounts, "openCheckIns"> | null | undefined; storeId: number }) {
+  const { bpCodeId } = useCurrentBp();
+  const canOpen = useCanOpen("/attendance-records");
   if (!counts) return null;
   const block = closingBlockOf(counts);
+  const text = (
+    <>
+      퇴근 기록이 없는 출근 <b className="font-semibold">{(block?.count ?? 0).toLocaleString("ko-KR")}건</b>
+    </>
+  );
   return (
     <div className={BOX}>
       <p className="font-semibold">폐점 조건</p>
       <ul className="mt-[6px] list-disc pl-[18px]">
         <li className={block ? "text-erp-off" : undefined}>
-          퇴근 기록이 없는 출근 <b className="font-semibold">{(block?.count ?? 0).toLocaleString("ko-KR")}건</b>
+          {canOpen && counts.openCheckIns.count > 0 ? (
+            <Link href={bpPath(bpCodeId, `/attendance-records${openCheckInSearch(storeId, kstToday())}`)} target="_blank" rel="noopener" className="underline underline-offset-[3px]">
+              {text}
+            </Link>
+          ) : (
+            text
+          )}
         </li>
       </ul>
     </div>
