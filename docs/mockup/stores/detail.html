@@ -10,7 +10,7 @@
   <body data-root="../" data-page="stores" data-sub="stores/index.html">
     <!-- 점포 상세 조회·삭제 · /stores/:storeId(숫자, 2026-10-14) · S-AGGZZG · 상태 변경 S-MNRZOM · 1팀
          머리 카드(대표 이미지 · 점포명 · 점포코드 · 점포유형 · 폐점일 · 실행 버튼) 아래 두 단 — 왼쪽 점포 기본정보 · 픽업오더 앱 매장정보, 오른쪽 사업자정보 · 점포 공간정보 · 변경이력 · 픽업오더 정산정보(2026-12-30).
-         점포 소개 · 서브 이미지 · SNS 링크는 픽업오더 앱 매장정보에 있다(S-STRINF, 2026-12-30).
+         점포 소개 · 점포 추가 이미지 · SNS 링크는 픽업오더 앱 매장정보에 있다(S-STRINF, 2026-12-30).
          점포 공지는 이 화면에서만 등록 · 수정 · 삭제한다 — 픽업오더 앱 매장정보 첫 줄에 상태 · [공지 등록] · [공지 수정] · 내용을 함께 보인다(2026-12-30 사용자 지정).
          운영 상태 배지는 머리 카드에 두지 않고 점포 기본정보 맨 윗줄(점포상태)로만 보인다. 변경이력은 최근 3건을 상자에 바로 보이고 [전체 N건 보기]로 팝업을 연다(2026-12-30).
          등록 · 최종수정 줄은 없고 변경이력 최근 3건으로 확인한다(2026-12-30). 모든 항목은 읽기 전용이다.
@@ -91,7 +91,7 @@
               <div style="display: flex; flex-direction: column; gap: var(--s-5); min-width: 0">
               <section class="panel">
                 <div class="panel__head"><h2 class="t-h2">점포 기본정보</h2></div>
-                <!-- 대표 이미지 — 카드 안 왼쪽 위 194px · 8px 모서리 · 둘레 여백 18px. 옆은 재직직원까지. 서브 이미지는 픽업오더 앱 매장정보에 있다.
+                <!-- 대표 이미지 — 카드 안 왼쪽 위 194px · 8px 모서리 · 둘레 여백 18px. 옆은 재직직원까지. 점포 추가 이미지는 픽업오더 앱 매장정보에 있다.
                      사진은 칸에 맞게 가운데를 잘라 채우고, 오른쪽 아래 돋보기를 누르면 원본을 크게 본다. 없으면 회색 바탕 · 점포 아이콘(2026-11-03) -->
                 <div class="panel__body" style="display: flex; flex-direction: row; gap: 18px; align-items: flex-start">
                   <div class="imgup__box is-filled" style="position: relative; width: 194px; height: 194px; flex: none; border-radius: 8px; overflow: hidden; cursor: zoom-in" data-show="run bpoff closed"><img src="../assets/img/store-photo-1.jpg" alt="점포 대표 이미지" style="object-fit: cover" /><span style="position: absolute; right: 8px; bottom: 8px; width: 28px; height: 28px; border-radius: 50%; background: rgba(40, 47, 55, 0.5); color: #fff; display: grid; place-items: center" data-icon="search" data-icon-size="16"></span></div>
@@ -133,7 +133,7 @@
                     <dt>점포 소개</dt>
                     <dd style="white-space: pre-line">신촌역 3번 출구 앞, 아침 7시 반부터 문을 여는 동네 커피집입니다.
 원두는 매주 직접 볶아 씁니다.</dd>
-                    <dt>서브 이미지</dt><dd><span class="inline" style="gap: 6px"><span class="imgup__box" style="width: 72px; height: 72px; border-radius: 8px" aria-label="서브 이미지 1"><span data-icon="store" data-icon-size="22"></span></span><span class="imgup__box" style="width: 72px; height: 72px; border-radius: 8px" aria-label="서브 이미지 2"><span data-icon="store" data-icon-size="22"></span></span><span class="imgup__box" style="width: 72px; height: 72px; border-radius: 8px" aria-label="서브 이미지 3"><span data-icon="store" data-icon-size="22"></span></span></span></dd>
+                    <dt>점포 추가 이미지</dt><dd><span class="inline" style="gap: 6px"><span class="imgup__box" style="width: 72px; height: 72px; border-radius: 8px" aria-label="점포 추가 이미지 1"><span data-icon="store" data-icon-size="22"></span></span><span class="imgup__box" style="width: 72px; height: 72px; border-radius: 8px" aria-label="점포 추가 이미지 2"><span data-icon="store" data-icon-size="22"></span></span><span class="imgup__box" style="width: 72px; height: 72px; border-radius: 8px" aria-label="점포 추가 이미지 3"><span data-icon="store" data-icon-size="22"></span></span></span></dd>
                     <dt>SNS 링크</dt><dd><a href="https://www.instagram.com/moricoffee.example" target="_blank" rel="noopener noreferrer">https://www.instagram.com/moricoffee.example</a></dd>
                     <dt>편의시설</dt><dd>무선 인터넷 · 화장실 · 유아의자</dd>
                     <dt>정기 휴무</dt><dd>금, 일</dd>
@@ -152,7 +152,7 @@
                   </dl>
                   <dl class="kv" data-show="unop closed" hidden>
                     <dt>점포 소개</dt><dd class="nil">-</dd>
-                    <dt>서브 이미지</dt><dd class="nil">-</dd>
+                    <dt>점포 추가 이미지</dt><dd class="nil">-</dd>
                     <dt>SNS 링크</dt><dd class="nil">-</dd>
                     <dt>편의시설</dt><dd class="nil">-</dd>
                     <dt>정기 휴무</dt><dd class="nil">-</dd>

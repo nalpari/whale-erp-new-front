@@ -258,7 +258,7 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
                   subImages.length ? (
                     <span className="flex flex-wrap gap-[6px] py-[4px]">
                       {subImages.map((image, i) => {
-                        const label = `${store.name} 서브 이미지 ${i + 1}`;
+                        const label = `${store.name} 점포 추가 이미지 ${i + 1}`;
                         const fallback = (
                           <span key={image.fileId} role="img" aria-label={label} className={`grid shrink-0 place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${SUB_PHOTO_BOX}`}>
                             <LineIcon name="store" size={24} />

@@ -142,18 +142,18 @@ test("자정 마감(끝 00:00)은 익일 마감이고 자정 뒤 구간이 없�
   assert.deepEqual(validateOperation(withDays({ FRI: h("18:00", "00:00"), SAT: h("00:00", "09:00") })), {});
 });
 
-test("전날 겹침 — 오늘도 익일 마감이어도 보고, 정기 휴무 요일의 익일 마감도 본다(휴무는 표시일 뿐)", () => {
+test("전날 겹침 — 오늘도 익일 마감이어도 보고, 정기 휴무 요일의 시각은 보지 않는다", () => {
   assert.equal(
     validateOperation(withDays({ FRI: h("22:00", "05:00"), SAT: h("04:00", "02:00") })).hours,
     "금요일 마감(익일 05:00)이 토요일 영업 시작보다 늦습니다.",
   );
   assert.equal(
     validateOperation({ ...withDays({ SUN: h("20:00", "08:00"), MON: h("07:00", "18:00") }), holidays: ["SUN"] }).hours,
-    "일요일 마감(익일 08:00)이 월요일 영업 시작보다 늦습니다.",
+    undefined,
   );
 });
 
-test("응답 읽기 — 24시간 표시가 시각보다 앞서고, 표시가 없는 예전 응답은 시각 그대로, 24시간 휴무 요일도 왕복한다", () => {
+test("응답 읽기 — 24시간 표시가 시각보다 앞서고, 표시가 없는 예전 응답은 시각 그대로, 휴무 요일의 24시간은 저장할 때 비운다", () => {
   type Row = Parameters<typeof operationFormOf>[0]["businessHours"][number];
   const base = { snsUrl: null, introduction: null, amenities: [], breakTimes: { weekday: null, weekend: null } };
   const flagged = operationFormOf({
@@ -174,7 +174,7 @@ test("응답 읽기 — 24시간 표시가 시각보다 앞서고, 표시가 없
   assert.deepEqual(holiday.holidays, ["SAT"]);
   assert.deepEqual(
     toOperationInput(holiday).businessHours.find((r) => r.dayOfWeek === "SAT"),
-    { dayOfWeek: "SAT", isRegularHoliday: true, openTime: null, closeTime: null, isOpen24Hours: true },
+    { dayOfWeek: "SAT", isRegularHoliday: true, openTime: null, closeTime: null },
   );
 });
 
@@ -259,10 +259,11 @@ test("브레이크 타임은 그 묶음에서 영업시간이 있는 요일의 �
   assert.equal(validateOperation({ ...f, breaks: { ...f.breaks, weekday: { start: "16:00", end: "15:00" } } }).breakWeekday, "평일 브레이크 타임의 끝은 시작보다 뒤여야 합니다. 자정을 넘는 브레이크 타임은 익일 마감 · 24시간 영업 요일에만 넣습니다.");
 });
 
-test("휴무 요일도 영업시간을 보내고, 정기 휴무는 표시용 값으로 따로 싣는다", () => {
+test("휴무 요일은 영업시간을 비워 보낸다", () => {
   const f = { ...withHours("09:00", "18:00"), holidays: ["FRI", "SUN"] as OperationForm["holidays"], introduction: "  소개\n두 줄  ", amenities: ["WIFI", "WIFI", "PARKING"] as OperationForm["amenities"] };
   const input = toOperationInput(f);
-  assert.deepEqual(input.businessHours[4], { dayOfWeek: "FRI", isRegularHoliday: true, openTime: "09:00", closeTime: "18:00" });
+  assert.deepEqual(input.businessHours[4], { dayOfWeek: "FRI", isRegularHoliday: true, openTime: null, closeTime: null });
+  assert.deepEqual(input.businessHours[3], { dayOfWeek: "THU", isRegularHoliday: false, openTime: "09:00", closeTime: "18:00" });
   assert.equal(input.introduction, "소개\n두 줄");
   assert.deepEqual(input.amenities, ["WIFI", "PARKING"]);
   assert.equal(holidayText(f.holidays), "금, 일");
@@ -305,13 +306,27 @@ test("상세 값으로 칸을 채운다 — 24시간은 00:00 ~ 00:00, 익일 �
   assert.deepEqual(input.businessHours[5], { dayOfWeek: "SAT", isRegularHoliday: false, openTime: null, closeTime: null, isOpen24Hours: true });
 });
 
-test("[모든 요일에 같게] — 월요일이 비었으면 하지 않고, 24시간 · 익일 마감도 시각이라 함께 복사한다", () => {
+test("[모든 요일에 적용] — 월요일이 비었으면 하지 않고, 24시간 · 익일 마감도 시각이라 함께 복사한다", () => {
   assert.equal(copyFirstDayHours(EMPTY_OPERATION_FORM), null);
   assert.deepEqual(copyFirstDayHours(withDays({ MON: h("07:30", "21:00") }))?.hours.SUN, h("07:30", "21:00"));
   assert.deepEqual(copyFirstDayHours(withDays({ MON: h("18:00", "02:00") }))?.hours.TUE, h("18:00", "02:00"));
   const all = copyFirstDayHours(withDays({ MON: ALL_DAY, TUE: h("09:00", "18:00") }));
   assert.deepEqual(all?.hours.TUE, ALL_DAY);
   assert.deepEqual(all?.hours.SUN, ALL_DAY);
+  // 월요일이 휴무면 화요일이 기준이고, 휴무 요일의 값은 그대로 둔다
+  const skip = copyFirstDayHours({ ...withDays({ MON: h("01:00", "02:00"), TUE: h("09:00", "18:00") }), holidays: ["MON"] });
+  assert.deepEqual([skip?.hours.MON, skip?.hours.SUN], [h("01:00", "02:00"), h("09:00", "18:00")]);
+  assert.equal(copyFirstDayHours({ ...withDays({ MON: ALL_DAY }), holidays: ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] }), null);
+});
+
+test("정기 휴무 — 막힌 칸의 틀린 시각은 오류로 걸리지 않고, 묶음이 모두 휴무면 브레이크도 비운다", () => {
+  const f: OperationForm = { ...withDays({ SAT: h("09:05", ""), SUN: h("10:00", "10:00") }, { weekend: h("15:00", "16:00") }), holidays: ["SAT", "SUN"] };
+  assert.deepEqual(validateOperation(f), {});
+  assert.equal(toOperationInput(f).breakTimes?.weekend, null);
+  // 한 요일만 휴무면 브레이크는 나머지 요일의 영업시간으로 본다
+  const one: OperationForm = { ...withDays({ SAT: h("09:00", "18:00"), SUN: h("20:00", "22:00") }, { weekend: h("15:00", "16:00") }), holidays: ["SUN"] };
+  assert.deepEqual(validateOperation(one), {});
+  assert.deepEqual(toOperationInput(one).breakTimes?.weekend, { startTime: "15:00", endTime: "16:00" });
 });
 
 test("브레이크 — 그 묶음에서 영업시간이 있는 모든 요일을 본다(요일마다 다를 때)", () => {

@@ -514,7 +514,7 @@ test("운영정보가 있는 점포 — 상세 → 수정 칸 → 수정 요청 
   assert.deepEqual(input.amenities, ["WIFI", "HIGH_CHAIR"]);
   assert.deepEqual(input.breakTimes, { weekday: { startTime: "15:00", endTime: "16:00" }, weekend: null });
   assert.equal(input.businessHours?.length, 7);
-  assert.deepEqual(input.businessHours?.[6], { dayOfWeek: "SUN", isRegularHoliday: true, openTime: "09:00", closeTime: "18:00" });
+  assert.deepEqual(input.businessHours?.[6], { dayOfWeek: "SUN", isRegularHoliday: true, openTime: null, closeTime: null });
 });
 
 test("24시간 · 익일 영업 — 상세 → 수정 칸(00:00 ~ 00:00 · 끝 < 시작) → 수정 요청 왕복에서 두 표시를 지키고, 자정 뒤 브레이크도 통과한다", () => {

@@ -30,9 +30,9 @@ export const SUB_IMAGE_MAX = 9;
 
 export type TimeRange = { start: string; end: string };
 export type OperationForm = {
-  /** 정기 휴무 요일 — 앱에 보여 주는 표시일 뿐이라 영업시간 입력을 막지 않는다(2026-12-01 사용자 지정). 비면 「연중무휴」 */
+  /** 정기 휴무 요일 — 그 요일은 영업시간 칸을 막고 시각 없이 저장한다(2026-12-30 사용자 지정, 전엔 표시일 뿐이라 막지 않았다). 비면 「연중무휴」 */
   holidays: Weekday[];
-  /** 요일마다 영업 시작 · 끝(HH:MM, "" 는 없음) — 정기 휴무 요일도 받는다. 00:00 ~ 00:00 은 24시간, 끝 < 시작은 익일 마감 */
+  /** 요일마다 영업 시작 · 끝(HH:MM, "" 는 없음). 휴무로 고른 요일의 값은 칸에만 있다 — 휴무를 풀면 되살아나고, 검사 · 저장은 `withoutHolidayHours` 로 비운다. 00:00 ~ 00:00 은 24시간, 끝 < 시작은 익일 마감 */
   hours: Record<Weekday, TimeRange>;
   breaks: Record<BreakGroup, TimeRange>;
   snsUrl: string;
@@ -85,11 +85,26 @@ export function operationFormOf(d: OperationDetail): OperationForm {
   };
 }
 
-/** [모든 요일에 같게] — 맨 위 요일(월)의 영업 시작 · 끝을 나머지 요일에 채운다(24시간 · 익일 마감도 시각이라 함께 간다). 월이 비었으면 null(화면이 안내한다) */
+/** 그 묶음(평일 · 주말) 요일이 모두 정기 휴무인가 — 브레이크 칸도 막는다 */
+export const isGroupClosed = (group: BreakGroup, holidays: readonly Weekday[]) => BREAK_GROUPS[group].every((day) => holidays.includes(day));
+/** 정기 휴무 요일의 영업시간(모두 휴무인 묶음은 브레이크도)을 비운 값 — 검사 · 저장이 쓴다. 막힌 칸의 값이 말없이 저장되거나 오류로 걸리지 않게 */
+export const withoutHolidayHours = (f: OperationForm): OperationForm => ({
+  ...f,
+  hours: Object.fromEntries(DAYS.map((d) => [d, f.holidays.includes(d) ? emptyRange() : f.hours[d]])) as Record<Weekday, TimeRange>,
+  breaks: {
+    weekday: isGroupClosed("weekday", f.holidays) ? emptyRange() : f.breaks.weekday,
+    weekend: isGroupClosed("weekend", f.holidays) ? emptyRange() : f.breaks.weekend,
+  },
+});
+
+/** 휴무가 아닌 맨 위 요일 — [모든 요일에 적용]의 기준. 일곱 요일이 모두 휴무면 undefined */
+export const firstOpenDay = (holidays: readonly Weekday[]) => DAYS.find((d) => !holidays.includes(d));
+/** [모든 요일에 적용] — 휴무가 아닌 맨 위 요일의 영업 시작 · 끝을 휴무가 아닌 나머지 요일에 채운다(24시간 · 익일 마감도 시각이라 함께 간다). 그 요일이 비었으면 null(화면이 안내한다) */
 export function copyFirstDayHours(form: OperationForm): OperationForm | null {
-  const first = form.hours[DAYS[0]];
-  if (!first.start || !first.end) return null;
-  return { ...form, hours: Object.fromEntries(DAYS.map((d) => [d, { ...first }])) as Record<Weekday, TimeRange> };
+  const day = firstOpenDay(form.holidays);
+  const first = day && form.hours[day];
+  if (!first?.start || !first.end) return null;
+  return { ...form, hours: Object.fromEntries(DAYS.map((d) => [d, form.holidays.includes(d) ? form.hours[d] : { ...first }])) as Record<Weekday, TimeRange> };
 }
 
 export type OperationField = "hours" | "breakWeekday" | "breakWeekend" | "snsUrl" | "introduction";
@@ -169,7 +184,8 @@ function nextDayCovers(b: TimeRange, day: Weekday, hours: Record<Weekday, TimeRa
 }
 
 /** 칸별 오류. 모두 선택 칸이라 비어 있는 것은 오류가 아니다 — api 도 같은 규칙으로 다시 본다 */
-export function validateOperation(f: OperationForm): OperationErrors {
+export function validateOperation(form: OperationForm): OperationErrors {
+  const f = withoutHolidayHours(form);
   const errors: OperationErrors = {};
   for (const day of DAYS) {
     const problem = hoursProblem(f.hours[day]);
@@ -220,11 +236,12 @@ export function validateOperation(f: OperationForm): OperationErrors {
 /**
  * 요청에 더할 칸. 영업시간은 빈 목록이거나 일곱 요일을 함께 보낸다(api 「영업시간은 월~일 일곱 요일을 함께 보냅니다.」).
  * 정기 휴무 · 영업시간 · 브레이크가 모두 비면 빈 목록이다 — 일곱 빈 줄을 보내면 api 가 고치지 않은 「영업시간」을 변경이력에 남긴다(코드 리뷰).
- * 브레이크는 평일 · 주말 두 값으로 보내고 api 가 그 묶음 요일 행에 같은 값을 넣는다(정기 휴무 요일 포함).
+ * 브레이크는 평일 · 주말 두 값으로 보내고 api 가 그 묶음 요일 행에 같은 값을 넣는다. 정기 휴무 요일은 시각 없이 보낸다(`withoutHolidayHours`).
  * 24시간(00:00 ~ 00:00) · 익일 마감(끝 < 시작)은 시각에서 가려 isOpen24Hours · closesNextDay 로 싣는다 — 켜진 것만(생략하면 false, api 계약). 24시간이면 시각은 null 이다.
  * 편의시설은 겹치지 않게만 보낸다 — 순서는 api 가 enum 순서로 맞춘다
  */
-export function toOperationInput(f: OperationForm): StoreOperationInput {
+export function toOperationInput(form: OperationForm): StoreOperationInput {
+  const f = withoutHolidayHours(form);
   const range = (r: TimeRange) => (r.start && r.end ? { startTime: r.start, endTime: r.end } : null);
   const empty =
     !f.holidays.length &&

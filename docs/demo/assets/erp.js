@@ -2072,3 +2072,88 @@
   };
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", init) : init();
 })();
+
+/* 시작 ~ 종료를 한 칸에서 고르는 시간 칸(front TimeRangeField, 2026-12-30 사용자 지정) — [data-time-range] 안 input[data-time] 두 개와 [data-time-open] 버튼.
+   고르는 대로 값이 바뀌고 [확인] · 바깥 누르기 · Esc 로 닫는다. 분은 10분 단위다. 0930 · 9:30 처럼 쳐도 칸을 벗어날 때 09:30 으로 맞춘다 */
+(function () {
+  var two = function (n) { return String(n).padStart(2, "0"); };
+  var list = function (n, step) { return Array.from({ length: n }, function (_, i) { return two(i * step); }); };
+  var HOURS = list(24, 1), MINUTES = list(6, 10);
+  var changed = function (input, value) { input.value = value; input.dispatchEvent(new Event("change", { bubbles: true })); };
+  document.addEventListener("focusout", function (e) {
+    if (!e.target.matches || !e.target.matches("input[data-time]")) return;
+    var m = e.target.value.trim().match(/^(\d{1,2})[:.](\d{2})$|^(\d{2})(\d{2})$/);
+    if (!m) return;
+    var h = Number(m[1] || m[3]), min = Number(m[2] || m[4]);
+    if (h < 24 && min < 60 && two(h) + ":" + two(min) !== e.target.value) changed(e.target, two(h) + ":" + two(min));
+  });
+  document.addEventListener("click", function (e) {
+    var open = e.target.closest("[data-time-open]");
+    if (!open) return;
+    var box = open.closest("[data-time-range]"), inputs = box.querySelectorAll("input[data-time]");
+    var pop = document.createElement("div");
+    pop.setAttribute("popover", "auto");
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", open.getAttribute("aria-label"));
+    pop.style.cssText = "position:fixed;margin:0;width:307px;box-sizing:border-box;padding:16px;border:1px solid #ebebeb;border-radius:2px;background:#fff;color:#3c4046;font-size:14px;box-shadow:0 2px 6px rgba(40,47,55,.08)";
+    var draw = function (scroll) {
+      var tops = Array.prototype.map.call(pop.querySelectorAll("[role=listbox]"), function (l) { return l.scrollTop; });
+      pop.innerHTML = '<div style="display:flex">' + ["시작", "종료"].map(function (name, i) {
+        var v = /^\d\d:\d\d$/.test(inputs[i].value) ? inputs[i].value.split(":") : [null, null];
+        var col = function (kind, items, on) {
+          return '<div style="display:flex;flex-direction:column;gap:6px"><span style="text-align:center;font-size:12px;color:#888">' + kind + '</span><div role="listbox" aria-label="' + name + " " + kind + '" style="display:flex;flex-direction:column;gap:2px;width:56px;height:200px;overflow-y:auto;scrollbar-width:thin">' +
+            items.map(function (t) { return '<button type="button" role="option" aria-selected="' + (t === on) + '" data-i="' + i + '" data-k="' + kind + '" style="flex:none;height:30px;border:0;border-radius:2px;font:inherit;cursor:pointer;' + (t === on ? "background:#6b7988;color:#fff" : "background:none;color:inherit") + '">' + t + "</button>"; }).join("") + "</div></div>";
+        };
+        return '<div style="display:flex;flex-direction:column;gap:8px' + (i ? ";margin-left:16px;padding-left:16px;border-left:1px solid #eee" : "") + '"><span style="text-align:center;font-weight:500">' + name + ' <span style="color:#888">' + (v[0] ? v.join(":") : "--:--") + '</span></span><div style="display:flex;gap:8px">' + col("시", HOURS, v[0]) + col("분", MINUTES, v[1]) + "</div></div>";
+      }).join("") + '</div><div style="display:flex;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid #eee;font-size:13px"><button type="button" data-clear style="border:0;background:none;padding:0;font:inherit;color:#888;cursor:pointer">지우기</button><button type="button" data-ok style="border:0;background:none;padding:0;font:inherit;font-weight:500;color:#6b7988;cursor:pointer">확인</button></div>';
+      pop.querySelectorAll("[role=listbox]").forEach(function (l, i) {
+        var on = l.querySelector('[aria-selected="true"]');
+        l.scrollTop = scroll ? (on ? on.offsetTop - l.offsetTop - 85 : 0) : tops[i];
+      });
+    };
+    pop.addEventListener("click", function (ev) {
+      var b = ev.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-ok")) { pop.hidePopover(); open.focus(); return; }
+      if (b.hasAttribute("data-clear")) { inputs.forEach(function (i) { changed(i, ""); }); pop.hidePopover(); open.focus(); return; }
+      var input = inputs[b.dataset.i], v = /^\d\d:\d\d$/.test(input.value) ? input.value.split(":") : ["00", "00"];
+      v[b.dataset.k === "시" ? 0 : 1] = b.textContent;
+      changed(input, v.join(":"));
+      draw(false);
+    });
+    pop.addEventListener("toggle", function (ev) { if (ev.newState === "closed") pop.remove(); });
+    box.appendChild(pop);
+    pop.showPopover();
+    draw(true);
+    var r = box.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + "px";
+    pop.style.top = Math.max(8, innerHeight - r.bottom > pop.offsetHeight + 16 ? r.bottom + 6 : r.top - pop.offsetHeight - 6) + "px";
+  });
+})();
+
+/* 정기 휴무 요일의 영업시간 칸을 비워 막고 줄 끝에 「정기 휴무」를 보인다 — 넣어 둔 시각은 휴무를 풀면 되살린다. 평일 · 주말이 모두 휴무면 그 브레이크도 막는다(2026-12-30 사용자 지정) */
+(function () {
+  var lock = function (row, attr, closed) {
+    if (row.hasAttribute("data-closed") === closed) return;
+    row.toggleAttribute("data-closed", closed);
+    row.querySelectorAll("input[data-time]").forEach(function (i) {
+      if (closed) { i.dataset.kept = i.value; i.value = ""; } else i.value = i.dataset.kept || "";
+      i.disabled = closed;
+    });
+    row.querySelector("[data-time-open]").disabled = closed;
+    row.querySelector(attr).textContent = closed ? "정기 휴무" : "";
+    row.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  window.storeHolidaySync = function () {
+    var group = document.querySelector('[aria-label="정기 휴무 요일"]');
+    if (!group) return;
+    var off = Array.prototype.filter.call(group.children, function (b) { return b.getAttribute("aria-pressed") === "true"; }).map(function (b) { return b.textContent; });
+    var closed = function (d) { return off.indexOf(d) >= 0; };
+    document.querySelectorAll("[data-hours-row]").forEach(function (r) { lock(r, "[data-hours-hint]", closed(r.dataset.hoursRow)); });
+    // [모든 요일에 적용]은 휴무가 아닌 맨 위 요일 줄에만 둔다
+    var first = document.querySelector("[data-hours-row]:not([data-closed])");
+    document.querySelectorAll("[data-hours-row] [data-copy-hours]").forEach(function (b) { b.hidden = b.parentElement !== first; });
+    document.querySelectorAll("[data-break-row]").forEach(function (r) { lock(r, "[data-break-hint]", (r.dataset.breakRow === "weekday" ? ["월", "화", "수", "목", "금"] : ["토", "일"]).every(closed)); });
+  };
+  window.storeHolidaySync();
+})();

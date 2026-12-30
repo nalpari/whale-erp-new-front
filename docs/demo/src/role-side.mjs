@@ -65,7 +65,7 @@ export function menuScroll(table) {
 // 권한 그룹 상세의 고칠 수 없는 값 — 마이페이지 「계정 정보」 모양에서 제목 바 · 테두리를 뺐다(앱 components/common/readonly-card.tsx, 2026-10-26 사용자 지정).
 // manager: 가맹마스터 계정 — undefined 면 줄 없음(플랫폼), null 이면 「-」(BP 관리자 그룹), 값이면 가맹 마스터 아이디 · 이름. reg · mod: [일시, 사람]
 // 라벨 옆 도움말 정보 아이콘 — 마우스를 올리거나 키보드로 닿으면 안내가 뜬다(앱 components/common/help-tip.tsx 와 같다, 2026-10-26 사용자 지정)
-const helpTip = (text, label) =>
+export const helpTip = (text, label) =>
   `<span class="group/help relative inline-flex shrink-0"><button type="button" aria-label="${label} 도움말" class="grid size-[16px] place-items-center rounded-full text-erp-muted transition-colors duration-150 group-hover/help:text-erp-brand focus-visible:text-erp-brand"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="currentColor"/><rect x="7.3" y="7" width="1.4" height="5" rx="0.7" fill="#fff"/><circle cx="8" cy="4.8" r="0.9" fill="#fff"/></svg></button>` +
   `<span role="tooltip" class="pointer-events-none absolute top-[calc(100%+6px)] left-[-8px] z-10 w-max max-w-[260px] rounded-[6px] border border-erp-brand bg-white px-[12px] py-[8px] text-[14px] leading-[1.6] font-medium break-keep whitespace-normal text-erp-ink opacity-0 transition-opacity duration-150 group-focus-within/help:opacity-100 group-hover/help:opacity-100">${text}</span></span>`;
 // 넘치는 부분을 자르는 상자 안(고정 머리 표의 열 이름)에 두는 도움말 — 상자를 popover 로 최상위 레이어에 띄우고 창 오른쪽 안으로 당긴다(앱 HelpTip floating, 2026-10-27)

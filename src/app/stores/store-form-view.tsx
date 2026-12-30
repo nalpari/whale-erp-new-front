@@ -439,20 +439,20 @@ export function StoreFormView(props: Props) {
     if (!subPlan.changed) return null;
     const newIds = new Map<string, number>();
     for (const fileId of subPlan.removed) {
-      const result = await deleteStoreSubImage(storeId, fileId).catch(unknownResult("서브 이미지 삭제"));
+      const result = await deleteStoreSubImage(storeId, fileId).catch(unknownResult("점포 추가 이미지 삭제"));
       if (!result.ok) return result;
     }
     for (const slot of subSlots) {
       if (slot.kind !== "new") continue;
       const data = new FormData();
       data.append("file", slot.file, slot.file.name);
-      const result = await addStoreSubImage(storeId, data).catch(unknownResult("서브 이미지 저장"));
+      const result = await addStoreSubImage(storeId, data).catch(unknownResult("점포 추가 이미지 저장"));
       if (!result.ok) return result;
       newIds.set(slot.key, result.fileId);
     }
     // 올린 것은 맨 뒤에 붙었다 — 지금 순서(남긴 것 + 올린 순서)가 칸 순서와 다를 때만 순서를 보낸다
     const order = subPlan.orderAfter(newIds);
-    if (order) return reorderStoreSubImages(storeId, order).catch(unknownResult("서브 이미지 순서 저장"));
+    if (order) return reorderStoreSubImages(storeId, order).catch(unknownResult("점포 추가 이미지 순서 저장"));
     return { ok: true as const };
   };
 
@@ -469,8 +469,8 @@ export function StoreFormView(props: Props) {
   /** 이미지 실패 띠의 아랫줄 — 대표 이미지가 실패했으면 고른 이미지를 남겼다고, 서브 이미지를 시도했다 실패했으면 다시 불러왔다고 */
   const imageFailureDetail = (outcome: Awaited<ReturnType<typeof applyImages>>) =>
     outcome.failed === outcome.main
-      ? `선택한 대표 이미지는 그대로 두었습니다.${hasSubImageChange ? " 서브 이미지는 아직 보내지 않았습니다." : ""} 다시 저장해 주세요.`
-      : `${outcome.main?.ok ? "대표 이미지는 저장했습니다. " : ""}서브 이미지는 저장된 만큼 다시 불러왔습니다. 확인한 뒤 다시 저장해 주세요.`;
+      ? `선택한 대표 이미지는 그대로 두었습니다.${hasSubImageChange ? " 점포 추가 이미지는 아직 보내지 않았습니다." : ""} 다시 저장해 주세요.`
+      : `${outcome.main?.ok ? "대표 이미지는 저장했습니다. " : ""}점포 추가 이미지는 저장된 만큼 다시 불러왔습니다. 확인한 뒤 다시 저장해 주세요.`;
 
   /**
    * 폐점 조건(퇴근하지 않은 출근 0건)을 지금 기준으로 확인한다. 채웠으면 { counts }(폐점 확인 값 — 없으면 null, 확인 창은 「수를 확인하지
@@ -601,7 +601,7 @@ export function StoreFormView(props: Props) {
           if (images.main?.ok) setImage({ kind: "keep" });
           router.refresh();
           refreshStores({ quiet: true });
-          const which = images.failed === images.main ? "대표 이미지" : "서브 이미지";
+          const which = images.failed === images.main ? "대표 이미지" : "점포 추가 이미지";
           return setFailure({ title: `점포 정보는 저장했지만 ${which}는 저장하지 못했습니다 — ${images.failed.message}`, detail: imageFailureDetail(images) });
         }
         // 점포명 · 상태가 바뀌었으면 헤더 범위 선택기 · 점포 고르기에 바로 넣는다. 알림은 하나만 — 「수정되었습니다.」 토스트,
@@ -621,8 +621,8 @@ export function StoreFormView(props: Props) {
         return setFailure({
           title: "수정 결과를 확인하지 못했습니다.",
           detail: `최신 정보를 다시 불러왔습니다. 칸이 바뀌었으면 저장된 것입니다.${
-            [!mainSent && "대표 이미지", !subSent && "서브 이미지"].filter(Boolean).length
-              ? ` ${[!mainSent && "대표 이미지", !subSent && "서브 이미지"].filter(Boolean).join(" · ")}는 아직 보내지 않았습니다.`
+            [!mainSent && "대표 이미지", !subSent && "점포 추가 이미지"].filter(Boolean).length
+              ? ` ${[!mainSent && "대표 이미지", !subSent && "점포 추가 이미지"].filter(Boolean).join(" · ")}는 아직 보내지 않았습니다.`
               : ""
           }${
             // 폐점 결과를 모르면 퇴직 · 계약 종료도 이미 끝났을 수 있다
@@ -1096,7 +1096,7 @@ export function StoreFormView(props: Props) {
           <ClosingCondition counts={closeBlock?.counts} />
           <p className="text-erp-label">
             점포상태를 이전 값으로 되돌렸습니다.
-            {closeBlock?.notSaved?.subImages && " 서브 이미지는 먼저 저장했습니다."}
+            {closeBlock?.notSaved?.subImages && " 점포 추가 이미지는 먼저 저장했습니다."}
             {closeBlock?.notSaved &&
               (closeBlock.notSaved.image === "saved"
                 ? " 대표 이미지는 먼저 저장했고, 다른 수정 내용은 저장되지 않았습니다 — 입력한 값은 그대로 두었습니다."

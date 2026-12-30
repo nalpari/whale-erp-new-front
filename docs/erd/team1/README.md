@@ -423,7 +423,7 @@ BP 마스터·BP 관리자·가맹 마스터·가맹 관리자·플랫폼 마스
 |---|---|---|---|---|
 | PK·FK | 점포 | id | `store_id` | stores FK |
 | PK | 요일 | enum | `day_of_week` | MON · TUE · WED · THU · FRI · SAT · SUN |
-|  | 정기 휴무 여부 | bool | `is_regular_holiday` | 표시용. 영업 · 브레이크 시각과 따로다 |
+|  | 정기 휴무 여부 | bool | `is_regular_holiday` | 휴무로 선택한 요일은 화면이 영업 시각을 비워 저장한다(2026-12-30) |
 |  | 영업 시작 시각 | time | `open_time` | 10분 단위 HH:MM, 선택(끝과 함께), 휴무 여부와 상관없이 받는다 |
 |  | 영업 끝 시각 | time | `close_time` | 시작보다 뒤(자정 넘김은 미정) |
 |  | 브레이크 시작 시각 | time | `break_start_time` | 선택, 끝과 함께. 화면은 평일(월~금) · 주말(토 · 일) 두 값으로 받아 그 묶음 요일 행에 같은 값을 넣는다(2026-12-01) — 별도 테이블 없음 |
