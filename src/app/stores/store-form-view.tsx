@@ -74,7 +74,7 @@ import { FieldMessage, StoreImage, StoreStatusBadge, StoreTypeCards } from "./st
 import { StorePickupInfoGroup, StoreSubImagesField, savedSubImageSlots, type SubImageSlot } from "./store-operation-fields";
 import { planSubImages, type OperationField } from "@/lib/store-operation";
 import { ClosingCheckList, ClosingCondition, ClosingResultDialog, hasClosingResult } from "./store-closing-parts";
-import { withBack } from "./stores-query";
+import { withBack, withTab, type StoreTab } from "./stores-query";
 import { kstToday } from "@/lib/staff-members";
 
 /** 동시 수정 409 문구(api). 이때만 최신 정보를 다시 불러온다 */
@@ -108,12 +108,14 @@ type Props =
       amenityLabels: EnumValue[];
       /** 운영 조건 한글(GET /enums/StoreOperationRequirement). 새 점포는 미운영으로만 생겨 이 검증을 타지 않아 등록 화면엔 없다 */
       requirementLabels: EnumValue[];
+      /** 상세의 어느 탭에서 왔는지 — 픽업오더 매장정보면 그 묶음에서 열고, 저장 · 취소하면 그 탭으로 돌아간다 */
+      tab: StoreTab;
     };
 
 /**
  * 점포 등록(S-ALHLHW) · 수정(S-JEPOMK) 공용 폼. 데모 docs/demo/stores/new · edit 의 배치 — 등록 화면에서만 점포유형
- * 큰 카드, 두 단(왼쪽 기본정보, 오른쪽 사업자정보), 점포 층별정보, 픽업오더 앱 매장정보. [취소] [저장]은 제목 줄 오른쪽(근로계약서 작성 화면과 같은
- * 자리, 2026-10-19 점검). 저장하면 상세로 간다.
+ * 큰 카드, 두 단(왼쪽 기본정보, 오른쪽 사업자정보), 점포 층별정보, 픽업오더 매장정보. [취소] [저장]은 제목 줄 오른쪽과 화면 맨 아래(근로계약서 작성 화면과 같은
+ * 자리, 2026-12-30 사용자 지정). 저장하면 상세로 간다.
  * 필수는 점포유형 · 점포명뿐이다. 점포유형은 등록 뒤 바꿀 수 없어 수정 화면에는 그 카드를 두지 않고 위 제목 줄에
  * 점포유형 · 점포코드로만 알린다. 점포상태는 지금 상태에서 갈 수 있는 곳만 고른다.
  * 폐점을 고르는 순간 폐점 조건을 다시 확인하고, 못 채우면 팝업으로 알린 뒤 이전 상태로 되돌린다. 저장 때 확인 창을 한 번 더 거친다.
@@ -220,13 +222,19 @@ export function StoreFormView(props: Props) {
     setSubSlots(initialSubSlots());
   }
 
+  // 픽업오더 매장정보 탭에서 들어왔으면 그 묶음부터 보인다
+  const fromPickupTab = props.mode === "edit" && props.tab === "pickup";
+  useEffect(() => {
+    if (fromPickupTab) document.getElementById(`${ids}-pickup`)?.scrollIntoView();
+  }, [fromPickupTab, ids]);
+
   const store = props.mode === "edit" ? props.store : null;
   /** 저장된 서브 이미지 fileId(순서대로) · 칸이 그것과 다른가(뺌 · 새로 고름 · 순서) */
   const savedSubIds = store ? savedSubImageSlots(store.subImages).flatMap((s) => (s.kind === "saved" ? [s.fileId] : [])) : [];
   const subPlan = planSubImages(savedSubIds, subSlots);
   const hasSubImageChange = subPlan.changed;
   /** 수정 뒤 돌아갈 상세(목록 쿼리를 싣는다) */
-  const detailHref = store ? withBack(`/stores/${store.storeId}`, backHref) : "";
+  const detailHref = store ? withTab(withBack(`/stores/${store.storeId}`, backHref), props.mode === "edit" ? props.tab : "store") : "";
   const requirementLabels = props.mode === "edit" ? props.requirementLabels : [];
   const closedOrBlocked = store ? store.storeStatusCode === "CLOSED" || store.bpAccountStatusCode !== "ACTIVE" : false;
 
@@ -676,13 +684,13 @@ export function StoreFormView(props: Props) {
       : image.kind === "new"
         ? image.file.name
         : image.kind === "remove"
-          ? "저장하면 대표 이미지를 지웁니다."
+          ? "저장하면 대표 이미지가 삭제됩니다."
           : (
               <>
-                {/* 더 쉬운 말로 — 저장 버튼이 화면 위에 있어 자리를 함께 말한다(2026-11-03 사용자 지정) */}
+                {/* 저장 버튼이 화면 위 · 아래에 있어 자리는 말하지 않는다(2026-12-30) */}
                 점포 사진 1장을 등록할 수 있습니다. ({storeImageTypesText(imageTypes)}, 5MB까지)
                 <br />
-                이미지를 선택한 뒤 화면 상단 ‘저장’ 버튼을 눌러야 적용됩니다.
+                이미지를 선택한 뒤 ‘저장’ 버튼을 눌러야 적용됩니다.
               </>
             );
   // 인증 상자 상태(S-VRNTHD — 인증하면 잠그고 재인증으로 연다, 2026-10-22 사용자 확정). 이번 화면에서 지금 칸 값으로
@@ -704,6 +712,29 @@ export function StoreFormView(props: Props) {
   // 저장 전이면 한 글자라도 쳤거나 인증했을 때 지우기를 보인다 — 저장 뒤는 번호 · 개업일자가 잠겨 지울 게 없다
   const showBizClear = !form.savedBizNumber && Boolean(form.bizNumber || form.ceoName || form.openDate || pending);
 
+  // 제목 줄과 화면 맨 아래에 같은 [취소] [저장]을 둔다 — 화면이 길다(2026-12-30 사용자 지정, 근로계약서 작성과 같다)
+  const actions = (
+    <>
+      {mode === "create" ? (
+        // 저장 중 · 저장 뒤 이동 중엔 막는다 — 등록이 끝나면 상세로 이동하므로 「저장되지 않습니다」와 어긋난다
+        <Button
+          variant="off"
+          disabled={saving || saved}
+          onClick={() => (shouldConfirmStoreLeave({ form, imageChosen: image.kind !== "keep" || subSlots.length > 0, createUncertain }) ? setLeaving(true) : router.push(at(backHref)))}
+        >
+          취소
+        </Button>
+      ) : (
+        <Button variant="off" href={at(store ? detailHref : backHref)}>
+          취소
+        </Button>
+      )}
+      <Button onClick={handleSave} disabled={saving || saved || closedOrBlocked || bpBlocked || locating || checkingClose || createUncertain}>
+        저장
+      </Button>
+    </>
+  );
+
   return (
     <div id={`${ids}-form`} className="flex flex-col gap-[24px]">
       {/* 등록: 고른 BP 가 탈퇴 · 미사용이면 들어올 때 알린다. 수정: 소속 BP 상태 이름(미사용 · 탈퇴)을 상세와 같은 문구 · 같은 자리(점포명 제목 줄 위)에(2026-10-28 사용자 지정) */}
@@ -720,23 +751,7 @@ export function StoreFormView(props: Props) {
             </span>
           )}
         </h2>
-        {mode === "create" ? (
-          // 저장 중 · 저장 뒤 이동 중엔 막는다 — 등록이 끝나면 상세로 이동하므로 「저장되지 않습니다」와 어긋난다
-          <Button
-            variant="off"
-            disabled={saving || saved}
-            onClick={() => (shouldConfirmStoreLeave({ form, imageChosen: image.kind !== "keep" || subSlots.length > 0, createUncertain }) ? setLeaving(true) : router.push(at(backHref)))}
-          >
-            취소
-          </Button>
-        ) : (
-          <Button variant="off" href={at(store ? withBack(`/stores/${store.storeId}`, backHref) : backHref)}>
-            취소
-          </Button>
-        )}
-        <Button onClick={handleSave} disabled={saving || saved || closedOrBlocked || bpBlocked || locating || checkingClose || createUncertain}>
-          저장
-        </Button>
+        {actions}
       </div>
       {failure && <NoticeBand title={failure.title} detail={failure.detail} />}
       {store && store.storeStatusCode === "CLOSED" && <NoticeBand tone="info" title="폐점 점포는 조회만 할 수 있습니다. 영업을 다시 시작하려면 신규 점포로 등록해 주세요." />}
@@ -880,10 +895,10 @@ export function StoreFormView(props: Props) {
                   <option value="N">미사용</option>
                 </Select>
               </LocationApplyField>
-              <div className="self-end">
-                <Button variant="soft" onClick={handleRecalculateCoordinate} disabled={!form.address.trim() || locating || closedOrBlocked}>
+              <div className="flex h-[34px] items-center self-end">
+                <RowButton onClick={handleRecalculateCoordinate} disabled={!form.address.trim() || locating || closedOrBlocked}>
                   주소로 다시 계산
-                </Button>
+                </RowButton>
               </div>
             </FormRow>
             {message("latitude")}
@@ -902,12 +917,11 @@ export function StoreFormView(props: Props) {
               <StoreImage size={184} url={shownImageUrl} name={form.name.trim() || "점포"} />
               <div className="flex min-w-0 flex-col gap-[8px]">
                 <div className="flex gap-[6px]">
-                  <Button variant="soft" onClick={() => imageInput.current?.click()} disabled={imageLocked}>
+                  <RowButton onClick={() => imageInput.current?.click()} disabled={imageLocked}>
                     {hasImage ? "이미지 바꾸기" : "이미지 올리기"}
-                  </Button>
+                  </RowButton>
                   {hasImage && (
-                    <Button
-                      variant="off"
+                    <RowButton
                       onClick={() => {
                         setImageError(null);
                         setImage(store?.image ? { kind: "remove" } : { kind: "keep" });
@@ -915,12 +929,12 @@ export function StoreFormView(props: Props) {
                       disabled={imageLocked}
                     >
                       이미지 삭제
-                    </Button>
+                    </RowButton>
                   )}
                   {image.kind !== "keep" && store?.image && (
-                    <Button variant="off" onClick={() => setImage({ kind: "keep" })} disabled={imageLocked}>
+                    <RowButton onClick={() => setImage({ kind: "keep" })} disabled={imageLocked}>
                       되돌리기
-                    </Button>
+                    </RowButton>
                   )}
                 </div>
                 <Note>{imageNote}</Note>
@@ -1079,7 +1093,8 @@ export function StoreFormView(props: Props) {
         </Stack>
       </FormGroup>
 
-      {/* 픽업오더 앱이 읽는 값 — 모두 선택이라 운영 전환 조건이 아니다(okf stores.md 「픽업오더 앱 매장정보」, 배치는 2026-12-30 사용자 지정) */}
+      {/* 픽업오더 앱이 읽는 값 — 모두 선택이라 운영 전환 조건이 아니다(okf stores.md 「픽업오더 매장정보」, 배치는 2026-12-30 사용자 지정) */}
+      <div id={`${ids}-pickup`} className="scroll-mt-[24px]">
       <StorePickupInfoGroup
         value={form.operation}
         onChange={(operation, ...fields) => {
@@ -1092,6 +1107,9 @@ export function StoreFormView(props: Props) {
         disabled={closedOrBlocked}
         subImages={<StoreSubImagesField slots={subSlots} onChange={setSubSlots} imageTypes={imageTypes} disabled={imageLocked} idPrefix={ids} />}
       />
+      </div>
+
+      <div className="flex items-center justify-end gap-[6px]">{actions}</div>
 
       <ConfirmDialog open={leaving} title="작성을 취소하시겠습니까?" onCancel={() => setLeaving(false)} onConfirm={() => router.push(at(backHref))}>
         <p>취소하면 입력한 내용은 저장되지 않습니다.</p>

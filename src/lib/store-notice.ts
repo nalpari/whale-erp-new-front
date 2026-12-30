@@ -16,7 +16,7 @@ export function noticeStateOf(notice: Pick<StoreNotice, "startDate" | "endDate">
 
 const NOTICE_STATE_LABEL: Record<NoticeState, string> = { scheduled: "게시 예정", posting: "게시 중", ended: "게시 종료" };
 
-/** 「픽업오더 앱 매장정보」 점포 공지 칸의 상태 상자 — 「공지 게시 예정 2026-12-17부터」 · 「공지 게시 중 2026-12-31까지」 */
+/** 「픽업오더 매장정보」 점포 공지 칸의 상태 상자 — 「공지 게시 예정 2026-12-17부터」 · 「공지 게시 중 2026-12-31까지」 */
 export const noticeStatusText = (notice: StoreNotice, state: NoticeState) =>
   `공지 ${NOTICE_STATE_LABEL[state]} ${state === "scheduled" ? `${notice.startDate}부터` : `${notice.endDate}까지`}`;
 

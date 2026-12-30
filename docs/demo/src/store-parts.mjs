@@ -40,7 +40,7 @@ export const storeImage = (size, url, name) => {
 export const note = (t) => `<p class="text-[13px] leading-[1.6] text-erp-label">${t}</p>`;
 
 // 대표 이미지 안내 — 형식은 api 가 주는 목록(JPG · PNG)이다
-export const IMAGE_NOTE = "점포 사진 1장을 등록할 수 있습니다. (JPG · PNG, 5MB까지)<br>이미지를 선택한 뒤 화면 상단 ‘저장’ 버튼을 눌러야 적용됩니다.";
+export const IMAGE_NOTE = "점포 사진 1장을 등록할 수 있습니다. (JPG · PNG, 5MB까지)<br>이미지를 선택한 뒤 ‘저장’ 버튼을 눌러야 적용됩니다.";
 
 // 위치 도움말 세 줄(등록 · 수정 같다)
 export const LOCATION_NOTE = note(
@@ -133,7 +133,7 @@ export const typeCards = () =>
     )
     .join("")}</div>`;
 
-// ── 픽업오더 앱 매장정보의 값(2026-11-27 류제영 검토 · spec-store S-STRINF) ──
+// ── 픽업오더 매장정보의 값(2026-11-27 류제영 검토 · spec-store S-STRINF) ──
 // 영업시간 · 정기휴무 · 점포 소개 · 편의시설과 서브 이미지. 모두 선택 입력이고 운영 전환 조건이 아니다.
 const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 // 편의시설은 api 고정 목록(enum StoreAmenity) — 아이콘은 앱이 값마다 갖는다(공통코드 아님).
@@ -214,7 +214,7 @@ const HOURS_SCRIPT =
   "if(!msg)v.forEach((p,i)=>{const c=v[(i+1)%7];if(msg||!next(p)||!c.s||!c.e||all(c))return;if(p.e>c.s)msg=p.d+'요일 마감(익일 '+p.e+')이 '+c.d+'요일 영업 시작보다 늦습니다.';});" +
   "m.textContent=msg;m.hidden=!msg;});</script>";
 
-// 점포 공지 — 상세 「픽업오더 앱 매장정보」 첫 줄에서 상태 · 내용을 바로 보고 등록 · 수정 · 삭제한다(2026-12-30 사용자 지정).
+// 점포 공지 — 상세 「픽업오더 매장정보」 첫 줄에서 상태 · 내용을 바로 보고 등록 · 수정 · 삭제한다(2026-12-30 사용자 지정).
 // 버튼에는 할 일([공지 등록] · [공지 수정])만 적고, 상태는 버튼과 같은 줄에 「공지 게시 중 2026-12-31까지」 전체를 한 색 상자로 둔다 — 버튼 안 「게시 중」은 뜻이 안 통했다.
 // 팝업의 [저장]이 바로 저장이다.
 // 폐점 · BP 탈퇴 · 미사용이면(editable false) 버튼 없이 내용만 보인다. 상태는 견본의 오늘(2026-12-16)로 가른다
@@ -369,7 +369,7 @@ export const subImagesField = (count = 0) =>
   (count ? `<div class="flex flex-wrap items-center gap-[6px]">${Array.from({ length: count }, (_, i) => thumb(i + 1)).join("")}</div>` : '<p class="text-[14px] text-erp-muted">등록한 추가 이미지가 없습니다.</p>') +
   `</div>`;
 
-// 상세의 점포 소개 줄 — 「픽업오더 앱 매장정보」 점포 공지 아래(2026-12-30 사용자 지정)
+// 상세의 점포 소개 줄 — 「픽업오더 매장정보」 점포 공지 아래(2026-12-30 사용자 지정)
 export const introRow = (intro = "") => ["점포 소개", intro ? `<span class="whitespace-pre-line py-[4px]">${intro}</span>` : '<span class="text-erp-label">-</span>', true];
 
 // 상세의 SNS 링크 줄 — 서브 이미지 아래, 새 창으로 연다(2026-12-16 사용자 지정)
@@ -395,7 +395,7 @@ export const operationRows = (v = SAMPLE_OPERATION) => {
     ? `<span class="flex flex-wrap gap-[12px]">${v.amenities.map((n) => `<span class="flex items-center gap-[4px]">${amenityIcon(n)}${n}</span>`).join("")}</span>`
     : dash;
   return [
-    ["정기휴무", v.closed.length ? v.closed.join(", ") : "연중무휴"],
+    ["정기휴무", v.closed.length ? DAYS.filter((d) => v.closed.includes(d)).map((d) => `${d}요일`).join(", ") : "연중무휴"],
     ["영업시간", `<span class="flex flex-col gap-[4px] py-[4px]">${hourLine}</span>`, true],
     ["브레이크 타임", breakLine],
     ["편의시설 및 서비스", chips, true],
@@ -403,19 +403,27 @@ export const operationRows = (v = SAMPLE_OPERATION) => {
   ];
 };
 
-// ── 픽업오더 앱 매장정보(2026-12-30 사용자 지정) ──
+// ── 픽업오더 매장정보(2026-12-30 사용자 지정) ──
 // 구독 상태 · [구독하기] · [구독 관리]는 api 에 구독 정보가 생기면 개발 화면에 넣는다 — 지금은 데모에만 있다
 // 구독은 점포마다 한다. on 구독중 · ended 구독 종료(저장된 값 있음) · off 미구독(운영 점포) · none 아직 구독할 수 없는 점포(등록 화면 · 미운영)
-const PICKUP_TITLE = "픽업오더 앱 매장정보";
+const PICKUP_TITLE = "픽업오더 매장정보";
 // 안내 문구는 구독 상태와 상관없이 하나다(2026-12-30 사용자 지정) — 구독 상태는 제목 옆 배지가 알린다
 export const pickupBadge = (state) =>
   state === "on" ? ui.badge("on", "구독중 · 2027-12-23까지") : state === "ended" ? ui.badge("closed", "구독 종료") : ui.badge("closed", "미구독");
-const pickupTitle = (state) => `${PICKUP_TITLE}<span class="ml-[10px] inline-flex align-middle">${pickupBadge(state)}</span>`;
-const pickupNote = `<p class="font-medium text-erp-ink">픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다.</p><p class="text-erp-label">구독 전에도 정보를 미리 등록할 수 있습니다.</p>`;
+// 상세 탭 이름 옆 뱃지 — 상태만 짧게, 기간은 표 제목 줄에 있다(2026-12-30 사용자 지정)
+// 1차는 모든 점포가 구독중이다. 구독중에도 [구독 관리]를 둔다 — 구독 취소하러 가는 길이다(2026-12-30 사용자 지정)
+export const pickupTabBadge = (state) => {
+  if (state === "none") return "";
+  const [tone, text] = { on: ["bg-erp-on-bg text-erp-on", "구독중"], ended: ["bg-erp-thead-bg text-erp-sub", "구독 종료"] }[state] ?? ["bg-erp-thead-bg text-erp-sub", "미구독"];
+  return `<span class="ml-[6px] rounded-[2px] px-[4px] py-[2px] text-[12px] leading-[16px] font-medium ${tone}">${text}</span>`;
+};
+const pickupTitle = (state) => state === "none" ? PICKUP_TITLE : `${PICKUP_TITLE}<span class="ml-[10px] inline-flex align-middle">${pickupBadge(state)}</span>`;
+const pickupNote = `<p class="font-medium text-erp-ink">픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다.</p>`;
 // 구독 버튼은 상세 제목 줄에만 둔다(입력 중에 화면을 떠나지 않게)
 // 구독중은 [구독 관리] — 기간 중간 해지가 없는 정책이라(목업 addons) 「해지」라고 하지 않는다
-const PICKUP_ACTION = { on: "구독 관리", off: "구독하기", ended: "다시 구독하기" };
-const pickupSubscribe = (state, href) => (href && PICKUP_ACTION[state] ? roundLink(PICKUP_ACTION[state], href) : "");
+const PICKUP_ACTION = { on: "구독 관리", off: "구독하기", ended: "구독하기" };
+// 구독 관리 화면이 아직 없어 누르면 토스트로 알린다(2026-12-30 사용자 지정)
+const pickupSubscribe = (state, editable) => (editable && PICKUP_ACTION[state] ? ui.rowButton(PICKUP_ACTION[state], { variant: state === "on" ? "outline" : "primary", "data-toast": "구독 관리 화면은 준비 중입니다." }) : "");
 // 등록 · 수정 — 구독 상태와 상관없이 입력칸을 늘 연다(왼쪽 소개 · 사진 · 편의시설, 오른쪽 시간)
 export const pickupGroup = (A, state, v = EMPTY_OPERATION) => {
   const { closed, hours } = operationFields(A, v);
@@ -428,19 +436,38 @@ export const pickupGroup = (A, state, v = EMPTY_OPERATION) => {
   );
 };
 // 상세 — 구독 상태와 상관없이 입력한 값을 모두 보인다
-export const pickupDetail = (A, state, v, notice, href) => {
-  const head = (right = "") =>
-    `<div class="flex h-[42px] items-center border border-erp-thead-line bg-erp-thead-bg px-[10px]"><h3 class="flex-1 text-[15px] font-semibold text-erp-ink">${PICKUP_TITLE}</h3><span class="flex shrink-0 items-center gap-[10px]">${state === "off" && right ? "" : pickupBadge(state)}${right}</span></div>`;
+// 상세 탭 맨 위, 두 단 전체 폭의 안내 배너(2026-12-30 사용자 지정)
+// 배너를 세로선으로 나눈다 — 왼쪽 앱 안내 · [미리보기], 오른쪽 구독 상태 · 구독 버튼(2026-12-30 사용자 지정)
+const PICKUP_STATE = { on: ["on", "구독중", "2027-12-23까지"], ended: ["closed", "구독 종료", "이용 기간이 종료되었습니다."] };
+export const pickupGuide = (A, state, editable) => {
+  if (state === "none") return pickupBanner(A, pickupNote, SAMPLE_OPERATION);
+  const [tone, name, detail] = PICKUP_STATE[state] ?? ["closed", "미구독", "이용 중인 구독이 없습니다."];
+  return pickupBanner(A, pickupNote, SAMPLE_OPERATION, {
+    side: `<div class="flex flex-1 items-center gap-[16px] border-l border-erp-bar-line pl-[24px]"><div class="flex flex-1 flex-col items-start gap-[2px] text-[14px]">${ui.badge(tone, name)}<span class="px-[4px] text-erp-label">${detail}</span></div>${pickupSubscribe(state, editable)}</div>`,
+  });
+};
+// 제목 줄(42px) — 제목 뒤에 게시 상태 · 버튼이나 안내 글자를 붙인다
+const boxHead = (title, tail = "") => `<div class="flex h-[42px] items-center gap-[12px] rounded-t-[2px] border border-erp-thead-line bg-erp-thead-bg px-[10px]"><h3 class="shrink-0 text-[15px] font-semibold text-erp-ink">${title}</h3>${tail}</div>`;
+// 제목 줄 오른쪽 끝 [펼치기] · [접기] — 자주 고치지 않는 정산정보에만 쓴다(2026-12-30 사용자 지정)
+const FOLD_LABEL =
+  '<span class="flex shrink-0 items-center gap-[4px] text-[13px] font-medium text-erp-label"><span class="group-open/fold:hidden">펼치기</span><span class="hidden group-open/fold:inline">접기</span><svg aria-hidden="true" viewBox="0 0 12 12" class="size-[12px] transition-transform duration-150 group-open/fold:rotate-180" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4.5 6 7.5 9 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+// 한 상자 안 두 단 표. fold 를 주면 접힌 채로 시작한다. 바깥 선은 상자가 긋고 표의 바깥 선은 지운다 — 짧은 단 아래에 선이 겹치지 않게
+export const splitTable = (title, tail, left, right, { fold = false } = {}) => {
+  const half = (list, line = "") => `<div class="min-w-0 ${line} [&_dt]:border-l-0 [&_dd]:border-r-0 [&_dl>div:last-child>*]:border-b-0">${ui.detailTable(null, list).replaceAll("w-[110px]", "w-[140px]")}</div>`;
+  const [box, end, head] = fold
+    ? ['<details class="group/fold">', "</details>", `<summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden">${boxHead(title, tail + FOLD_LABEL)}</summary>`]
+    : ["<section>", "</section>", boxHead(title, tail)];
+  return `${box}${head}<div class="grid grid-cols-2 rounded-b-[2px] border-x border-b border-erp-thead-line bg-white">${half(left)}${half(right, "border-l border-erp-thead-line")}</div>${end}`;
+};
+export const pickupDetail = (A, v, notice) => {
   const rows = operationRows(v);
   // 아직 입력하지 않았으면 요일 일곱 줄 · 「연중무휴」 대신 「-」 하나로 보인다
   const blank = !Object.keys(v.hours).length;
   const dash = '<span class="text-erp-label">-</span>';
   const [closedRow, hoursRow, breakRow] = blank ? rows.slice(0, 3).map(([label]) => [label, dash]) : rows;
   const subs = v.subImages ? `<span class="flex flex-wrap gap-[6px] py-[12px]">${Array.from({ length: v.subImages }, (_, i) => thumb(i + 1, false)).join("")}</span>` : '<span class="text-erp-label">-</span>';
-  // 첫 줄 게시 상태 · 버튼, 얇은 선 아래 공지 내용 — 변경이력 상자의 제목 줄과 같은 구성(2026-12-30 사용자 지정)
+  // 점포 공지는 매장정보 왼쪽 단 맨 위 — 첫 줄 게시 상태 · 버튼, 그 아래 공지 내용. 이 화면에서 바로 등록 · 수정한다(2026-12-30 사용자 지정)
   const text = v.notice?.text ?? "";
-  const noticeRow = ["점포 공지", `<span class="flex w-full flex-col"><span class="flex min-h-[36px] items-center gap-[12px]"><span class="min-w-0 flex-1">${notice.status}<span data-notice-empty class="text-erp-label"${text ? " hidden" : ""}>-</span></span>${notice.button ? `<span class="shrink-0">${notice.button}</span>` : ""}</span><span data-notice-text class="mt-[4px] block border-t border-erp-divider pt-[10px] pb-[6px] break-keep whitespace-pre-line [&[hidden]]:hidden"${text ? "" : " hidden"}>${text}</span></span>`, true];
-  const guide = `<div class="border-x border-b border-erp-thead-line bg-white">${pickupBanner(A, pickupNote, SAMPLE_OPERATION, { bare: true })}</div>`;
-  // 점포 기본정보와 같은 폭의 한 단 표 — 가로줄이 끝까지 한 선으로 이어진다
-  return `<section>${head(pickupSubscribe(state, href))}${guide}${ui.detailTable(null, [noticeRow, introRow(v.intro), ["추가 이미지", subs, true], rows[3], snsRow(v.sns), closedRow, hoursRow, breakRow]).replaceAll("w-[110px]", "w-[140px]")}</section>`;
+  const noticeRow = ["점포 공지", `<span class="flex w-full flex-col gap-[6px]"><span class="flex min-h-[26px] items-center gap-[12px]"><span class="min-w-0 flex-1">${notice.status}<span data-notice-empty class="text-erp-muted"${text ? " hidden" : ""}>등록된 공지가 없습니다.</span></span>${notice.button ? `<span class="shrink-0">${notice.button}</span>` : ""}</span><span data-notice-text class="block break-keep whitespace-pre-line [&[hidden]]:hidden"${text ? "" : " hidden"}>${text}</span></span>`, true];
+  return splitTable(PICKUP_TITLE, "", [noticeRow, introRow(v.intro), ["추가 이미지", subs, true], rows[3], snsRow(v.sns)], [closedRow, hoursRow, breakRow]);
 };

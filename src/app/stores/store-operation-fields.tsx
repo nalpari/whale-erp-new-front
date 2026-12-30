@@ -1,7 +1,7 @@
 "use client";
 
-// 점포 등록 · 수정의 「픽업오더 앱 매장정보」 묶음 — 왼쪽 점포 소개 · 서브 이미지 · 편의시설 및 서비스 · SNS 링크(앱과 같은 순서), 오른쪽 정기휴무 · 영업시간 · 브레이크 타임.
-// 모두 선택 입력이고 운영 전환 조건이 아니다(okf stores.md 「픽업오더 앱 매장정보」). 데모 docs/demo/src/store-parts.mjs 의 pickupGroup.
+// 점포 등록 · 수정의 「픽업오더 매장정보」 묶음 — 왼쪽 점포 소개 · 서브 이미지 · 편의시설 및 서비스 · SNS 링크(앱과 같은 순서), 오른쪽 정기휴무 · 영업시간 · 브레이크 타임.
+// 모두 선택 입력이고 운영 전환 조건이 아니다(okf stores.md 「픽업오더 매장정보」). 데모 docs/demo/src/store-parts.mjs 의 pickupGroup.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog, DayToggle, FormGroup, HelpTip, RowButton, SearchField, Textarea, TextField, TimeRangeField } from "@/components/common";
 import type { EnumValue } from "@/lib/enums";
@@ -12,6 +12,7 @@ import {
   DAYS,
   DAY_LABEL,
   INTRODUCTION_MAX,
+  PICKUP_INFO_TITLE,
   SUB_IMAGE_MAX,
   breakFieldOf,
   copyFirstDayHours,
@@ -25,7 +26,7 @@ import {
 import type { StoreAmenity, StoreImageFileType, StoreSubImage, Weekday } from "@/lib/store-types";
 import { FieldMessage } from "./store-parts";
 import { PickupInfoBanner } from "./pickup-info-banner";
-import { AmenityIcon, PICKUP_INFO_TITLE } from "./store-operation-view";
+import { AmenityIcon } from "./store-operation-view";
 
 type FieldProps = {
   /** 칸 오류 — 저장할 때 검사 · api 거절 문구 */
@@ -107,7 +108,7 @@ function HoursRow({ day, value, closed, invalid, describedBy, disabled, onChange
 }
 
 /**
- * 「픽업오더 앱 매장정보」 묶음 — 층별정보 아래 카드 폭을 다 쓰는 두 단(2026-12-30 사용자 지정). 정기휴무로 고른 요일은 영업시간 칸을 막고 줄은 그대로 둔다(2026-12-30 사용자 지정).
+ * 「픽업오더 매장정보」 묶음 — 층별정보 아래 카드 폭을 다 쓰는 두 단(2026-12-30 사용자 지정). 정기휴무로 고른 요일은 영업시간 칸을 막고 줄은 그대로 둔다(2026-12-30 사용자 지정).
  * 영업시간과 브레이크 타임은 한 표다 — 브레이크 칸이 월~금 · 토일 줄 옆에 이어져 어느 요일에 적용되는지 보인다(2026-12-30 사용자 지정, 저장은 전처럼 평일 · 주말 두 값).
  * [월요일 시간을 모든 요일에 적용]은 휴무가 아닌 맨 위 요일의 영업시간을 나머지 요일에 채운다 — 기준 요일을 버튼 이름에 보인다. 편의시설은 고른 것만 칩으로 두고 [편의시설 추가] 팝업에서 고른다
  */

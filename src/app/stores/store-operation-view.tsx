@@ -1,11 +1,11 @@
-// 「픽업오더 앱 매장정보」(픽업오더 앱이 읽는 값)의 보기 조각 — 편의시설 아이콘 · 안내 · 상세 표. 서버 · 클라이언트 화면이 같이 쓴다(훅 없음).
-// 정책은 okf stores.md 「픽업오더 앱 매장정보」 · 데모 docs/demo/src/store-parts.mjs(pickupDetail).
+// 「픽업오더 매장정보」(픽업오더 앱이 읽는 값)의 보기 조각 — 편의시설 아이콘 · 안내 · 상세 표. 서버 · 클라이언트 화면이 같이 쓴다(훅 없음).
+// 정책은 okf stores.md 「픽업오더 매장정보」 · 데모 docs/demo/src/store-parts.mjs(pickupDetail).
 import type { ReactNode } from "react";
-import { DetailTable, DetailValues } from "@/components/common";
+import { DetailValues } from "@/components/common";
 import { labelOf, type EnumValue } from "@/lib/enums";
-import { BREAK_GROUP_LABEL, DAYS, DAY_LABEL, hasOperationTime, holidayText, hoursText, isSnsUrl, rangeText, type OperationForm } from "@/lib/store-operation";
+import { BREAK_GROUP_LABEL, DAYS, DAY_LABEL, hasOperationTime, holidayText, hoursText, isSnsUrl, PICKUP_INFO_TITLE, rangeText, type OperationForm } from "@/lib/store-operation";
 import type { StoreAmenity } from "@/lib/store-types";
-import { PickupInfoBanner } from "./pickup-info-banner";
+import { SplitTable } from "./split-table";
 
 // 편의시설 아이콘 — 한글은 GET /enums/StoreAmenity 에서 받고, 아이콘은 화면이 값마다 갖는다(공통코드가 아닌 까닭, okf stores.md).
 // 데모 견본 그림을 옮겼다. 값마다 적게 해 두어(satisfies Record) enum 에 값이 더해지면 컴파일이 깨진다
@@ -50,26 +50,17 @@ export function AmenityIcon({ value }: { value: string }) {
 
 const muted = (text: string) => <span className="text-erp-muted">{text}</span>;
 
-/** 묶음 이름 — 등록 · 수정 · 상세가 같다(2026-12-30 사용자 지정, 전엔 「점포 운영정보」) */
-export const PICKUP_INFO_TITLE = "픽업오더 앱 매장정보";
-
 /**
- * 상세 「픽업오더 앱 매장정보」 표 — 공지 · 소개 · 서브 이미지 · 편의시설 및 서비스 · SNS 링크 · 정기휴무 · 영업시간(일곱 요일) · 브레이크 타임(평일 · 주말 한 줄).
- * 점포 기본정보와 같은 폭의 한 단 표다. 정기휴무 · 영업시간 · 브레이크를 하나도 입력하지 않았으면 「연중무휴」 · 일곱 줄 대신 「-」 하나씩이다(데모와 같다)
+ * 상세 「픽업오더 매장정보」 표 — 한 상자 두 단. 왼쪽 공지 · 소개 · 추가 이미지 · 편의시설 및 서비스 · SNS 링크, 오른쪽 정기휴무 · 영업시간(일곱 요일) · 브레이크 타임(평일 · 주말 한 줄)(2026-12-30 사용자 지정).
+ * 정기휴무 · 영업시간 · 브레이크를 하나도 입력하지 않았으면 「연중무휴」 · 일곱 줄 대신 「-」 하나씩이다(데모와 같다)
  */
 export function StorePickupInfoTable({ operation, amenityLabels, notice, subImages }: { operation: OperationForm; amenityLabels: EnumValue[]; notice: ReactNode; subImages: ReactNode }) {
   const hasTime = hasOperationTime(operation);
   const breakValue = (text: string | null): ReactNode => text ?? <span className="text-erp-label">없음</span>;
   return (
-    <section>
-      <DetailTable title={PICKUP_INFO_TITLE} rows={[]} />
-      <div className="border-x border-b border-erp-thead-line bg-white">
-        <PickupInfoBanner bare />
-      </div>
-      <DetailTable
-        attached
-        labelWidth="w-[140px]"
-        rows={[
+    <SplitTable
+      title={PICKUP_INFO_TITLE}
+      left={[
         { label: "점포 공지", multiline: true, value: notice },
         // 줄바꿈 그대로
         {
@@ -108,6 +99,8 @@ export function StorePickupInfoTable({ operation, amenityLabels, notice, subImag
             operation.snsUrl
           ),
         },
+      ]}
+      right={[
         { label: "정기휴무", value: hasTime ? holidayText(operation.holidays) : muted("-") },
         {
           label: "영업시간",
@@ -136,8 +129,7 @@ export function StorePickupInfoTable({ operation, amenityLabels, notice, subImag
             />
           ),
         },
-        ]}
-      />
-    </section>
+      ]}
+    />
   );
 }

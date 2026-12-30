@@ -242,6 +242,18 @@ export const summaryStrip = (cells) =>
 // 확인 상자(RoundBox): 오른쪽 단의 「사장님이 확인할 것」. 제목 15px 600, 제목 줄 아래 선은 상자 테두리와 같은 #c9d1de, 줄 사이는 옅은 erp-divider.
 export const roundBox = (title, body, action = "") =>
   `<section class="flex min-w-0 flex-col rounded-[8px] border border-[#c9d1de] bg-white px-[20px] py-[16px]"><div class="flex min-h-[34px] items-center gap-[8px] border-b border-[#c9d1de] pb-[12px]"><h3 class="flex min-w-0 flex-1 items-center gap-[8px] text-[15px] font-semibold text-erp-ink">${title}</h3>${action}</div><div class="[&>dl>div:first-child]:border-t-0 [&>p:first-child]:border-t-0 [&>ul>li:first-child]:border-t-0">${body}</div></section>`;
+// 접고 펼 수 있는 확인 상자(앱 payslips/[payslipId]/foldable-round-box.tsx) — 처음엔 접힌 채다.
+const FOLD =
+  "const o=this.getAttribute('aria-expanded')!=='true',b=this.closest('section');this.setAttribute('aria-expanded',o);this.firstElementChild.textContent=o?'접기':'펼치기';this.lastElementChild.classList.toggle('rotate-180',o);b.lastElementChild.hidden=!o;const h=b.firstElementChild.classList;h.toggle('border-b',o);h.toggle('pb-[12px]',o);h.toggle('min-h-[34px]',o);h.toggle('min-h-[21px]',!o)";
+export const foldableRoundBox = (title, body) =>
+  roundBox(
+    title,
+    body,
+    `<button type="button" aria-expanded="false" onclick="${FOLD}" class="flex shrink-0 cursor-pointer items-center gap-[4px] text-[13px] font-medium text-erp-label transition-colors duration-150 hover:text-erp-ink"><span>펼치기</span><svg aria-hidden="true" viewBox="0 0 12 12" class="size-[12px] transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4.5 6 7.5 9 4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`,
+  )
+    // 접힌 줄은 아래 여백 · 선만큼 낮춰(34 - 13) 펼쳐도 제목 자리가 움직이지 않는다
+    .replace("min-h-[34px] items-center gap-[8px] border-b border-[#c9d1de] pb-[12px]", "min-h-[21px] items-center gap-[8px] border-[#c9d1de]")
+    .replace('</div><div class="[&>dl', '</div><div hidden class="[&>dl');
 // 확인 상자 안 「이름 | 값」 줄들(RoundRows) — 이름 90px 회색 500. rows: [label, value, top?][]
 export const roundRows = (rows) =>
   `<dl class="flex flex-col">${rows

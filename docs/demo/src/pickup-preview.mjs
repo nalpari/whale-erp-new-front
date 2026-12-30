@@ -20,19 +20,24 @@ const icon = (A, name, size) => `<img src="${A}img/pickup/${name}.png" alt="" wi
 const SUB = "text-[14px] leading-[1.5] text-[#526077]";
 const ITEM = "text-[15px] leading-[1.5] text-[#172236]";
 
+// 이 화면에서 관리하는 영역 — 파란 테두리 · 옅은 바탕 · 오른쪽 위 이름표(ERP 칸 이름)(2026-12-30 사용자 지정)
+const NAME = "rounded-[4px] bg-erp-point px-[7px] text-[13px] leading-[21px] font-semibold whitespace-nowrap text-white";
+const managed = (label, html, gap = "") => `<div class="relative -mx-[10px] rounded-[8px] border-[2px] border-erp-point bg-erp-point-bg px-[8px] py-[8px] ${gap}"><span class="absolute -top-[12px] right-[8px] ${NAME}">${label}</span>${html}</div>`;
+
+// 실제 앱 크기로 그린 뒤 75%로 줄인다
 const phone = (title, body) =>
   `<figure class="flex min-w-0 flex-1 flex-col items-center gap-[10px]"><figcaption class="text-[14px] font-semibold text-erp-ink">${title}</figcaption>` +
-  `<div class="w-[320px] overflow-hidden rounded-[28px] border-[6px] border-erp-nav bg-white"><div tabindex="0" data-preview="${title}" aria-label="${title} 화면" class="h-[540px] overflow-y-auto break-keep">${body}</div></div></figure>`;
+  `<div class="w-[320px] overflow-hidden rounded-[28px] [zoom:0.75] border-[6px] border-erp-nav bg-white"><div tabindex="0" data-preview="${title}" aria-label="${title} 화면" class="h-[540px] overflow-y-auto break-keep">${body}</div></div></figure>`;
 
 const mainScreen = (A, v) => {
   const btn = (name, label) => `<span class="flex h-[40px] flex-1 items-center justify-center gap-[4px] rounded-[12px] border border-[#d8dde8] text-[14px] font-medium text-[#172236]">${icon(A, name, 18)}${label}</span>`;
   const round = (name, size) => `<span class="grid size-[36px] place-items-center rounded-full bg-white/90">${icon(A, name, size)}</span>`;
   return (
-    `<div class="relative"><img src="${A}img/pickup/store.jpg" alt="점포 사진" class="block h-[265px] w-full object-cover"><span class="absolute inset-x-[16px] top-[14px] flex justify-between">${round("back", 19)}${round("cart", 24)}</span>` +
-    `<span class="absolute right-[16px] bottom-[12px] rounded-full bg-black/50 px-[8px] py-[1px] text-[12px] text-white">1 / <b class="font-semibold">${v.subImages + 1}</b></span></div>` +
-    `<div class="border-b border-[#f2f0f0] px-[20px] pt-[25px]"><p class="text-[18px] leading-[1.5] font-semibold text-[#172236]">${STORE.name}</p><p class="mt-[7px] whitespace-pre-line ${SUB}">${v.intro}</p>` +
+    `<div class="relative"><img src="${A}img/pickup/store.jpg" alt="점포 사진" class="block h-[190px] w-full object-cover"><span class="absolute inset-x-[16px] top-[14px] flex justify-between">${round("back", 19)}${round("cart", 24)}</span>` +
+    `<span class="absolute right-[14px] bottom-[12px] flex items-center gap-[6px]"><span class="${NAME}">추가 이미지</span><span class="rounded-full border-[2px] border-erp-point bg-black/50 px-[8px] py-[1px] text-[12px] text-white">1 / <b class="font-semibold">${v.subImages + 1}</b></span></span></div>` +
+    `<div class="border-b border-[#f2f0f0] px-[20px] pt-[25px]"><p class="text-[18px] leading-[1.5] font-semibold text-[#172236]">${STORE.name}</p>${managed("점포 소개", `<p class="whitespace-pre-line ${SUB}">${v.intro}</p>`, "mt-[14px] mb-[10px]")}` +
     `<p class="flex items-center gap-[8px] ${SUB}">주문수 : 128<span class="flex items-center gap-[4px]">${icon(A, "fav", 15)}42</span></p><div class="mt-[13px] flex gap-[8px]">${btn("map_large", "매장정보")}${btn("fav_large", "찜")}</div>` +
-    `<p class="flex items-center gap-[14px] py-[18px]"><span class="line-clamp-2 min-w-0 flex-1 ${SUB}">${v.notice.text}</span>${icon(A, "next", 14)}</p></div>`
+    `${managed("점포 공지", `<p class="flex items-center gap-[14px]"><span class="line-clamp-2 min-w-0 flex-1 ${SUB}">${v.notice.text}</span>${icon(A, "next", 14)}</p>`, "mt-[24px] mb-[16px]")}</div>`
   );
 };
 
@@ -43,21 +48,21 @@ const infoScreen = (A, v) => {
     `<div class="flex h-[52px] items-center px-[16px]">${icon(A, "back", 19)}<span class="flex-1 pr-[19px] text-center text-[17px] font-semibold text-[#172236]">매장정보</span></div><div class="px-[20px] pt-[15px] pb-[30px]">` +
     `<p class="mb-[13px] text-[18px] leading-[1.5] font-semibold text-[#172236]">${STORE.name}</p>` +
     row("대표자명", STORE.ceo) + row("사업자번호", STORE.biz) + row("매장위치", STORE.address) + row("매장전화", `<u>${STORE.phone}</u>`) +
-    row("영업시간", ...hoursLines(v)) + row("브레이크 타임", ...breakLines(v)) + row("휴무일", v.closed.join(", ")) +
-    `${head("매장소개/공지", "mt-[24px]")}<p class="mt-[18px] whitespace-pre-line ${ITEM}">${v.intro}</p><p class="mt-[25px] flex items-center gap-[5px] font-medium ${ITEM}">${icon(A, "bell", 22)}공지사항</p><p class="mt-[11px] text-[14px] leading-[1.5] whitespace-pre-line text-[#172236]">${v.notice.text}</p>` +
-    `${head("편의시설 및 서비스", "mt-[30px]")}<p class="mt-[18px] flex flex-wrap gap-x-[12px] font-medium ${ITEM}">${v.amenities.map((a) => `<span>${a}</span>`).join("")}</p>` +
-    `${head("SNS", "mt-[18px]")}<p class="mt-[12px] flex items-center gap-[6px] break-all ${ITEM}">${icon(A, "instagram", 22)}${v.sns}</p></div>`
+    managed("영업시간 · 정기휴무", row("영업시간", ...hoursLines(v)) + row("브레이크 타임", ...breakLines(v)) + row("휴무일", v.closed.join(", ")), "mt-[18px]") +
+    `${head("매장소개/공지", "mt-[24px]")}${managed("점포 소개", `<p class="whitespace-pre-line ${ITEM}">${v.intro}</p>`, "mt-[22px]")}${managed("점포 공지", `<p class="flex items-center gap-[5px] font-medium ${ITEM}">${icon(A, "bell", 22)}공지사항</p><p class="mt-[8px] text-[14px] leading-[1.5] whitespace-pre-line text-[#172236]">${v.notice.text}</p>`, "mt-[22px]")}` +
+    `${head("편의시설 및 서비스", "mt-[30px]")}${managed("편의시설 및 서비스", `<p class="flex flex-wrap gap-x-[12px] font-medium ${ITEM}">${v.amenities.map((a) => `<span>${a}</span>`).join("")}</p>`, "mt-[22px]")}` +
+    `${head("SNS", "mt-[18px]")}${managed("SNS 링크", `<p class="flex items-center gap-[6px] break-all ${ITEM}">${icon(A, "instagram", 22)}${v.sns}</p>`, "mt-[22px]")}</div>`
   );
 };
 
-// 안내 배너 — 작은 앱 화면 · 안내 두 줄 · [미리보기]. 미리보기 값은 늘 견본이다
-// bare — 상세 표의 첫 칸 안이라 상자 없이 내용만 둔다
-export const pickupBanner = (A, lines, v, { bare = false } = {}) => {
+// 안내 배너 — 작은 앱 화면 · 안내 한 줄 · 바로 옆 [미리보기]. 미리보기 값은 늘 견본이다
+// side — 세로선 오른쪽 칸(상세의 구독 상태 · 구독 버튼)
+export const pickupBanner = (A, lines, v, { side = "" } = {}) => {
   const id = x.dialogId();
   const thumb =
-    `<span aria-hidden="true" data-preview="thumb" class="relative h-[60px] w-[72px] shrink-0 self-end overflow-hidden rounded-t-[10px] border-x-[3px] border-t-[3px] border-erp-nav bg-white"><img src="${A}img/pickup/store.jpg" alt="" class="block h-[34px] w-full object-cover"><span class="block px-[5px] pt-[4px] text-[7px] leading-[1.3] font-semibold whitespace-nowrap text-erp-ink">${STORE.name}</span><span class="mx-[5px] mt-[3px] block h-[3px] w-[38px] rounded-full bg-erp-bar-line"></span></span>`;
+    `<span aria-hidden="true" data-preview="thumb" class="relative h-[60px] w-[72px] mt-[12px] shrink-0 self-end overflow-hidden rounded-t-[10px] border-x-[3px] border-t-[3px] border-erp-nav bg-white"><img src="${A}img/pickup/store.jpg" alt="" class="block h-[34px] w-full object-cover"><span class="block px-[5px] pt-[4px] text-[7px] leading-[1.3] font-semibold whitespace-nowrap text-erp-ink">${STORE.name}</span><span class="mx-[5px] mt-[3px] block h-[3px] w-[38px] rounded-full bg-erp-bar-line"></span></span>`;
   return (
-    `<div class="flex min-h-[72px] items-center gap-[16px] pt-[12px] ${bare ? "px-[12px]" : "rounded-[8px] border border-erp-panel-line bg-erp-thead-bg px-[16px]"}">${thumb}<div class="min-w-0 flex-1 pb-[12px] text-[14px] leading-[1.6] break-keep">${lines}</div><span class="shrink-0 pb-[12px]">${ui.button("미리보기", { variant: "outline", "data-dialog": id })}</span></div>` +
-    x.dialog(id, "픽업오더 앱 미리보기", `<p class="text-erp-label">손님에게 보이는 앱 화면의 예시입니다.</p><div class="mt-[16px] flex gap-[24px]">${phone("점포 메인", mainScreen(A, v))}${phone("매장정보", infoScreen(A, v))}</div>`, ui.button("닫기", { variant: "off", "data-close": true }), "w-[760px]")
+    `<div class="${side ? "grid grid-cols-2" : "flex"} min-h-[72px] items-center rounded-[8px] border border-erp-panel-line bg-erp-thead-bg px-[16px]"><div class="flex min-w-0 items-center gap-[16px] self-stretch ${side ? "pr-[24px]" : ""}">${thumb}<div class="min-w-0 py-[12px] text-[14px] leading-[1.6] break-keep">${lines}</div><span class="flex shrink-0 ${side ? "ml-auto" : ""}">${ui.rowButton("미리보기", { "data-dialog": id })}</span></div>${side && `<div class="flex self-stretch py-[12px]">${side}</div>`}</div>` +
+    x.dialog(id, "픽업오더 앱 미리보기", `<p class="text-erp-label">손님에게 보이는 앱 화면의 예시입니다.</p><p class="mt-[6px] font-medium text-erp-ink"><span class="mr-[2px] rounded-[4px] border border-erp-point bg-erp-point-bg px-[5px] py-[1px] text-erp-point">파란색 영역</span>은 점포 수정 · 점포 공지에서 입력하는 정보입니다.</p><div class="mt-[16px] flex gap-[24px]">${phone("점포 메인", mainScreen(A, v))}${phone("매장정보", infoScreen(A, v))}</div>`, ui.button("닫기", { variant: "off", "data-close": true }), "w-[580px]")
   );
 };

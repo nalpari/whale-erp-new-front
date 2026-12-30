@@ -1,10 +1,13 @@
-// 픽업오더 앱 매장정보(픽업오더 앱이 읽는 값) — 정기휴무 · 영업시간 · 브레이크 타임 · SNS 링크 · 점포 소개 · 편의시설의 칸 값 · 검사 · 요청 만들기.
-// 정책은 okf stores.md 「픽업오더 앱 매장정보」(2026-11-27 류제영 검토 · 2026-12-01 브레이크 평일 · 주말, spec-store S-STRINF · 1팀 확인 필요).
+// 픽업오더 매장정보(픽업오더 앱이 읽는 값) — 정기휴무 · 영업시간 · 브레이크 타임 · SNS 링크 · 점포 소개 · 편의시설의 칸 값 · 검사 · 요청 만들기.
+// 정책은 okf stores.md 「픽업오더 매장정보」(2026-11-27 류제영 검토 · 2026-12-01 브레이크 평일 · 주말, spec-store S-STRINF · 1팀 확인 필요).
 // api 계약(2026-12-02): POST · PUT /stores 의 introduction · businessHours · breakTimes · amenities. 서브 이미지는 따로 경로다(stores.ts).
 // 영업시간의 24시간 · 익일마감(api isOpen24Hours · closesNextDay, 2026-12-10 api #358)은 화면에 따로 칸을 두지 않고 시각으로 가른다 —
 // 00:00 ~ 00:00 은 24시간, 끝이 시작보다 이르면 다음 날 마감이다(2026-12-10 사용자 결정). 보낼 때 시각에서 두 칸을 채운다.
 // node --test 가 직접 읽으므로 import 는 상대 경로 + .ts 로 쓴다.
 import type { StoreAmenity, StoreDetail, StoreOperationInput, Weekday } from "./store-types.ts";
+
+/** 묶음 이름 — 등록 · 수정 · 상세 탭이 같다(2026-12-30 사용자 지정, 전엔 「점포 운영정보」) */
+export const PICKUP_INFO_TITLE = "픽업오더 매장정보";
 
 /** 요일 — api enum Weekday. 값마다 순서를 적게 해 두어 enum 이 바뀌면 컴파일이 깨진다 */
 const DAY_ORDER = { MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6, SUN: 7 } satisfies Record<Weekday, number>;
@@ -269,9 +272,9 @@ export function toOperationInput(form: OperationForm): StoreOperationInput {
   };
 }
 
-/** 상세 「정기휴무」 — 고른 요일을 월 → 일 순서로, 없으면 「연중무휴」 */
+/** 상세 「정기휴무」 — 고른 요일을 월 → 일 순서로 「토요일, 일요일」, 없으면 「연중무휴」(2026-12-30 사용자 지정) */
 export const holidayText = (holidays: readonly Weekday[]) =>
-  holidays.length ? DAYS.filter((d) => holidays.includes(d)).map((d) => DAY_LABEL[d]).join(", ") : "연중무휴";
+  holidays.length ? DAYS.filter((d) => holidays.includes(d)).map((d) => `${DAY_LABEL[d]}요일`).join(", ") : "연중무휴";
 /** 브레이크 「15:00 ~ 16:00」 · 자정을 넘으면 「23:30 ~ 익일 00:30」, 비었으면 null */
 export const rangeText = (r: TimeRange) => (r.start && r.end ? `${r.start} ~ ${crossesMidnight(r) ? "익일 " : ""}${r.end}` : null);
 /** 영업시간 한 요일 — 「07:30 ~ 21:00」 · 「18:00 ~ 익일 02:00」 · 「24시간 영업」, 비었으면 null(2026-12-10) */

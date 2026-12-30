@@ -264,7 +264,7 @@ export function userPop(A, name, items) {
         : `<li><a class="${cls}" href="${it.href}">${it.label}</a></li>`;
     })
     .join("");
-  return `<div class="relative"><button type="button" aria-label="${name} 마이페이지" aria-expanded="false" aria-controls="${id}" class="group relative flex h-[42px] items-center rounded-full border border-erp-field-line bg-white pr-[6px] pl-[16px] transition-colors duration-150 ${EASE_OUT} hover:border-erp-brand aria-expanded:border-erp-brand"><span class="flex items-center gap-[8px] text-[15px] font-medium text-erp-ink"><svg aria-hidden="true" viewBox="0 0 24 24" class="-mx-[3px] size-[28px] shrink-0 stroke-erp-brand" fill="none" stroke-width="1.3" stroke-linecap="round"><path d="M5 20c3.6-4 10.4-4 14 0M15.9 9.6c0 2.2-1.76 3.97-3.93 3.97S8.04 11.8 8.04 9.6s1.76-3.97 3.93-3.97 3.93 1.78 3.93 3.97z"/></svg>${name}</span>${img(A, "user-more.svg", 30, 30, `transition-transform duration-200 ${EASE_OUT} `)}${tip("마이페이지")}</button>${popup(
+  return `<div class="relative"><button type="button" aria-label="${name} 마이페이지" aria-expanded="false" aria-controls="${id}" class="group relative flex h-[42px] items-center rounded-full border border-erp-field-line bg-white pr-[6px] pl-[16px] transition-colors duration-150 ${EASE_OUT} hover:border-erp-brand aria-expanded:border-erp-brand"><span class="flex items-center gap-[8px] text-[15px] font-medium whitespace-nowrap text-erp-ink"><svg aria-hidden="true" viewBox="0 0 24 24" class="-mx-[3px] size-[28px] shrink-0 stroke-erp-brand" fill="none" stroke-width="1.3" stroke-linecap="round"><path d="M5 20c3.6-4 10.4-4 14 0M15.9 9.6c0 2.2-1.76 3.97-3.93 3.97S8.04 11.8 8.04 9.6s1.76-3.97 3.93-3.97 3.93 1.78 3.93 3.97z"/></svg>${name}</span>${img(A, "user-more.svg", 30, 30, `transition-transform duration-200 ${EASE_OUT} `)}${accountTip("마이페이지")}</button>${popup(
     id,
     "fade",
     "right-0 w-[154px]",
@@ -278,6 +278,8 @@ const ICON_HOVER =
   "group relative grid h-[32px] place-items-center rounded-full [&>img]:transition-opacity [&>img]:duration-150 hover:[&>img]:opacity-70 [&>span:first-child]:transition-opacity hover:[&>span:first-child]:opacity-70";
 const tip = (label) =>
   `<span aria-hidden="true" class="pointer-events-none absolute top-[calc(50%+26px)] left-1/2 z-20 -translate-x-1/2 translate-y-[4px] rounded-[6px] border border-erp-brand bg-white px-[12px] py-[10px] text-[14px] leading-[2] font-medium whitespace-nowrap text-erp-ink opacity-0 transition-[opacity,translate] duration-150 ease-out [text-box:trim-both_cap_alphabetic] group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:translate-y-0">${label}</span>`;
+// 마이페이지 메뉴가 열려 있으면 알림 · 마이페이지 툴팁을 띄우지 않는다 — 메뉴와 겹친다(앱 AccountControls 와 같다)
+const accountTip = (label) => tip(label).replace("<span ", '<span data-account-tip ');
 // scopeDialog 를 주면(플랫폼 콘솔) 웨일ERP 아이콘이 바로 이동하지 않고 그 id 의 BP 선택 확인창을 먼저 연다(F-TLJOCK).
 // hideAddon 이면 부가서비스구독관리 아이콘을 뺀다 — 플랫폼관리 사이트(global-header.tsx 와 같다, 2026-10-28 사용자 지정).
 export const serviceLinks = (A, hrefs = {}) => {
@@ -291,7 +293,7 @@ export const serviceLinks = (A, hrefs = {}) => {
   return `<div class="flex h-[42px] shrink-0 items-center gap-[18px] rounded-full border border-erp-field-line bg-white px-[24px] transition-colors duration-150 has-[a:hover,button:hover]:border-erp-brand"><span class="text-[15px] font-medium whitespace-nowrap text-erp-ink">서비스 바로가기</span><div class="flex items-center gap-[12px]">${erpLink}${hrefs.hideAddon ? "" : `<a aria-label="부가서비스구독관리" class="${ICON_HOVER} w-[32px] bg-white" href="${hrefs.addon ?? "#"}">${img(A, "service-subscription.svg", 24, 24)}${tip("부가서비스구독관리")}</a>`}${platformLink}</div></div>`;
 };
 export const alarmLink = (A, href) =>
-  `<a aria-label="알림" class="group relative shrink-0 rounded-full" href="${href}">${img(A, "alarm.svg", 42, 42)}<span aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-full border border-erp-brand opacity-0 transition-opacity duration-150 group-hover:opacity-100"></span>${tip("알림")}</a>`;
+  `<a aria-label="알림" class="group relative shrink-0 rounded-full" href="${href}">${img(A, "alarm.svg", 42, 42)}<span aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-full border border-erp-brand opacity-0 transition-opacity duration-150 group-hover:opacity-100"></span>${accountTip("알림")}</a>`;
 
 // menus: { label, items: [{ label, href }] }. 2depth 줄은 처음엔 첫 메뉴 항목을 그려 두고 erp.js 가 바꾼다.
 export function globalHeader(A, menus, right, home = "#", suffix = "") {

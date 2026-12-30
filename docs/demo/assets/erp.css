@@ -273,6 +273,9 @@
   .-top-\[6px\] {
     top: calc(6px * -1);
   }
+  .-top-\[12px\] {
+    top: calc(12px * -1);
+  }
   .top-0 {
     top: 0px;
   }
@@ -464,6 +467,9 @@
   }
   .right-\[10px\] {
     right: 10px;
+  }
+  .right-\[14px\] {
+    right: 14px;
   }
   .right-\[16px\] {
     right: 16px;
@@ -675,6 +681,9 @@
   .-mx-\[3px\] {
     margin-inline: calc(3px * -1);
   }
+  .-mx-\[10px\] {
+    margin-inline: calc(10px * -1);
+  }
   .-mx-\[16px\] {
     margin-inline: calc(16px * -1);
   }
@@ -744,9 +753,6 @@
   .mt-\[6px\] {
     margin-top: 6px;
   }
-  .mt-\[7px\] {
-    margin-top: 7px;
-  }
   .mt-\[8px\] {
     margin-top: 8px;
   }
@@ -755,9 +761,6 @@
   }
   .mt-\[10px\] {
     margin-top: 10px;
-  }
-  .mt-\[11px\] {
-    margin-top: 11px;
   }
   .mt-\[12px\] {
     margin-top: 12px;
@@ -777,11 +780,11 @@
   .mt-\[20px\] {
     margin-top: 20px;
   }
+  .mt-\[22px\] {
+    margin-top: 22px;
+  }
   .mt-\[24px\] {
     margin-top: 24px;
-  }
-  .mt-\[25px\] {
-    margin-top: 25px;
   }
   .mt-\[30px\] {
     margin-top: 30px;
@@ -794,6 +797,9 @@
   }
   .mt-px {
     margin-top: 1px;
+  }
+  .mr-\[2px\] {
+    margin-right: 2px;
   }
   .mr-\[6px\] {
     margin-right: 6px;
@@ -837,8 +843,14 @@
   .mb-\[13px\] {
     margin-bottom: 13px;
   }
+  .mb-\[16px\] {
+    margin-bottom: 16px;
+  }
   .mb-\[18px\] {
     margin-bottom: 18px;
+  }
+  .mb-\[24px\] {
+    margin-bottom: 24px;
   }
   .-ml-\[0\.03em\] {
     margin-left: calc(0.03em * -1);
@@ -1237,8 +1249,8 @@
   .h-\[130px\] {
     height: 130px;
   }
-  .h-\[265px\] {
-    height: 265px;
+  .h-\[190px\] {
+    height: 190px;
   }
   .h-\[272px\] {
     height: 272px;
@@ -1354,14 +1366,17 @@
   .min-h-0 {
     min-height: 0px;
   }
+  .min-h-\[21px\] {
+    min-height: 21px;
+  }
   .min-h-\[24px\] {
     min-height: 24px;
   }
+  .min-h-\[26px\] {
+    min-height: 26px;
+  }
   .min-h-\[34px\] {
     min-height: 34px;
-  }
-  .min-h-\[36px\] {
-    min-height: 36px;
   }
   .min-h-\[42px\] {
     min-height: 42px;
@@ -1693,6 +1708,9 @@
   .w-\[560px\] {
     width: 560px;
   }
+  .w-\[580px\] {
+    width: 580px;
+  }
   .w-\[600px\] {
     width: 600px;
   }
@@ -1960,6 +1978,9 @@
   }
   .transform {
     transform: var(--tw-rotate-x,) var(--tw-rotate-y,) var(--tw-rotate-z,) var(--tw-skew-x,) var(--tw-skew-y,);
+  }
+  .\[zoom\:0\.75\] {
+    zoom: 0.75;
   }
   .animate-\[guest-fade_220ms_ease\] {
     animation: guest-fade 220ms ease;
@@ -2545,6 +2566,10 @@
     border-style: var(--tw-border-style);
     border-width: 4px;
   }
+  .border-\[2px\] {
+    border-style: var(--tw-border-style);
+    border-width: 2px;
+  }
   .border-\[3px\] {
     border-style: var(--tw-border-style);
     border-width: 3px;
@@ -2951,6 +2976,9 @@
   .bg-erp-on-bg\! {
     background-color: var(--color-erp-on-bg) !important;
   }
+  .bg-erp-point {
+    background-color: var(--color-erp-point);
+  }
   .bg-erp-point-bg {
     background-color: var(--color-erp-point-bg);
   }
@@ -3312,6 +3340,9 @@
   .px-\[6px\] {
     padding-inline: 6px;
   }
+  .px-\[7px\] {
+    padding-inline: 7px;
+  }
   .px-\[8px\] {
     padding-inline: 8px;
   }
@@ -3554,6 +3585,9 @@
   }
   .pr-\[20px\] {
     padding-right: 20px;
+  }
+  .pr-\[24px\] {
+    padding-right: 24px;
   }
   .pr-\[29px\] {
     padding-right: 29px;
@@ -3871,6 +3905,10 @@
   .leading-\[20px\] {
     --tw-leading: 20px;
     line-height: 20px;
+  }
+  .leading-\[21px\] {
+    --tw-leading: 21px;
+    line-height: 21px;
   }
   .leading-\[22px\] {
     --tw-leading: 22px;
@@ -5393,6 +5431,14 @@
   .\[\&_button\]\:cursor-pointer button {
     cursor: pointer;
   }
+  .\[\&_dd\]\:border-r-0 dd {
+    border-right-style: var(--tw-border-style);
+    border-right-width: 0px;
+  }
+  .\[\&_dl\>div\:last-child\>\*\]\:border-b-0 dl > div:last-child > * {
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 0px;
+  }
   .\[\&_dt\]\:border-l-0 dt {
     border-left-style: var(--tw-border-style);
     border-left-width: 0px;
@@ -5917,6 +5963,9 @@ body[data-guest-pinned] .guest-floating {
   body[data-guest-pinned] .guest-floating {
     transition: none;
   }
+}
+header:has(button[aria-label$="마이페이지"][aria-expanded="true"]) [data-account-tip] {
+  display: none;
 }
 @property --tw-translate-x {
   syntax: "*";

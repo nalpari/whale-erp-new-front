@@ -6,9 +6,9 @@ import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import * as f from "../../biz-form.mjs";
 import { tag, warnBand } from "../../config-parts.mjs";
-import { historyLines, roundBox, roundButton } from "../../staff-parts.mjs";
+import { historyLines, foldableRoundBox, roundButton } from "../../staff-parts.mjs";
 import { STORES, erpHeader, link } from "../../site.mjs";
-import { CLOSED_STORE, EMPTY_OPERATION, SAMPLE_OPERATION, blocked, locationApplyHelp, noticeBand, noticeControl, pickupDetail, statusBadge } from "../../store-parts.mjs";
+import { CLOSED_STORE, EMPTY_OPERATION, SAMPLE_OPERATION, blocked, locationApplyHelp, noticeBand, noticeControl, pickupDetail, pickupGuide, pickupTabBadge, splitTable, statusBadge } from "../../store-parts.mjs";
 
 // DetailValues 로 값을 여럿 늘어놓는 줄들의 첫 칸 너비 — 사업자등록번호 · 대표자정보처럼 짝을 이루는 줄들이
 // 값이 비어 있을 때도 구분선(|)이 들쑥날쑥하지 않게 맞춘다(2026-10-19 점검 — 실사용자 확인).
@@ -133,7 +133,7 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code ==
         : x.dialogTrigger("상태 변경", statusId, "soft") +
           (state === "미운영" ? x.dialogTrigger("삭제", deleteId, "soft") : blocked("삭제", "미운영 점포만 삭제할 수 있습니다. 점포 운영을 종료하려면 '상태 변경'에서 '폐점'으로 변경해 주세요.")) +
           ui.button("수정", { variant: "soft", href: editHref });
-  // 점포명 · 점포코드 · 유형 · 폐점일 · 실행 버튼을 한 줄에 묶는다. 테두리 없이 점포명 20px — 대표 이미지는 점포 기본정보 카드로
+  // 점포명 · 점포코드 · 유형 · 폐점일을 묶는다. 테두리 없이 점포명 20px — 대표 이미지는 점포 기본정보 카드로
   // 옮겼다(앱과 같다, 2026-11-03). 점포명과 점포코드 줄 사이는 6px, 점포코드 줄 안 간격은 10px.
   const head = `<div class="flex items-center gap-[18px] py-[6px]">
     <div class="flex min-w-0 flex-1 flex-col gap-[6px]">
@@ -145,11 +145,9 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code ==
         ${tag(type)}${d.closedDate ? `<span>폐점일 ${d.closedDate}</span>` : ""}
       </div>
     </div>
-    <div class="flex shrink-0 gap-[6px]">
-      ${actions}
-      ${ui.button("목록", { href: link(R, "stores/index.html") })}
-    </div>
   </div>`;
+  // 실행 버튼은 탭 줄 오른쪽 끝 — 어느 탭에서나 같은 자리(2026-12-30 사용자 지정)
+  const headButtons = `<div class="flex shrink-0 gap-[6px] pb-[8px]">${actions}${ui.button("목록", { href: link(R, "stores/index.html") })}</div>`;
 
   // 점포 기본정보: 점포코드는 위 점포명 줄에 있어 다시 적지 않는다. 표 맨 위는 점포상태(2026-10-19 점검).
   const basicRows = [
@@ -173,20 +171,21 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code ==
     [`<span class="inline-flex items-center gap-[4px]">위치적용${locationApplyHelp}</span>`, d.location],
     ["재직직원", `${staff}명`],
   ];
-  // 대표 이미지 — 점포 기본정보 카드 안 왼쪽 위(194px · 8px 모서리), 사진 옆은 점포상태 ~ 재직직원 여섯 줄이다. 서브 이미지는 픽업오더 앱 매장정보에 있다(2026-12-30 사용자 지정).
+  // 대표 이미지 — 점포 기본정보 카드 안 왼쪽 위(194px · 8px 모서리), 사진 옆은 점포상태 ~ 재직직원 여섯 줄이다. 서브 이미지는 픽업오더 매장정보에 있다(2026-12-30 사용자 지정).
   // 사진은 칸에 맞게 가운데를 잘라 채우고, 오른쪽 아래 돋보기를 누르면 원본을 크게 본다. 없으면 회색 바탕 · 점포 아이콘(앱과 같다, 2026-11-03)
   const zoomId = x.dialogId();
   const photoCell = photo
     ? `<button type="button" data-dialog="${zoomId}" aria-label="${name} 대표 이미지 크게 보기" class="group/photo relative block shrink-0 cursor-zoom-in overflow-hidden rounded-[8px] ${PHOTO_BOX}"><img src="${A}img/${photo}" alt="${name} 대표 이미지" class="size-full rounded-[8px] object-cover"><span class="pointer-events-none absolute right-[8px] bottom-[8px] grid size-[28px] place-items-center rounded-full bg-erp-nav/50 text-white transition-colors duration-150 ease-out group-hover/photo:bg-erp-nav/80"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.75" stroke="currentColor" stroke-width="1.5"/><path d="M12.75 12.75 17 17M8.5 6v5M6 8.5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span></button>`
     : `<span role="img" aria-label="대표 이미지 없음" class="grid shrink-0 place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${PHOTO_BOX}"><svg viewBox="0 0 24 24" width="48" height="48" class="shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x.ICON.store}</svg></span>`;
   const basic = `<div class="w-full">${ui.detailTable("점포 기본정보", [])}<div class="flex"><div class="shrink-0 border-b border-l border-erp-thead-line bg-white p-[18px]">${photoCell}</div><div class="min-w-0 flex-1 [&_dt]:border-l-0">${ui.detailTable(null, basicRows)}</div></div></div>`;
-  // 변경이력 — 근로계약 상세 「상태 변경이력」과 같은 둥근 상자 · 한 줄 모양. 최근 3건만 보이고 전체는 팝업에서 본다
-  const historyBox = roundBox(
+  // 변경이력 — 근로계약 상세 「상태 변경이력」과 같은 둥근 상자 · 한 줄 모양. 처음엔 접혀 있고, 펼치면 최근 3건 · [전체 N건 보기](팝업)를 보인다(2026-12-30 사용자 지정)
+  const historyBox = foldableRoundBox(
     "변경이력",
     historyLines(
       d.history.slice(0, 3).map(([at, by, item, from, to]) => [`${item} · ${from && from !== "-" ? `${from} → ` : ""}${to}`, by ?? "시스템", at]),
-    ),
-    d.historyTotal > 0 ? roundButton(`전체 ${d.historyTotal}건 보기`, histId) : "",
+    ) +
+      // 전체 보기는 제목 줄이 아니라 목록 맨 아래 줄 오른쪽 끝(2026-12-30 사용자 지정)
+      (d.historyTotal > 0 ? `<div class="mt-[12px] flex justify-end border-t border-erp-divider pt-[12px]">${roundButton(`전체 ${d.historyTotal}건 보기`, histId)}</div>` : ""),
   );
   const zoomDialog = photo
     ? x
@@ -290,23 +289,42 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code ==
   // 변경이력 팝업 — 1팀 변경이력 팝업 공통(폭 1000, 2026-11-04 사용자 지정)
   const historyDialog = x.historyDialog(A, histId, history, { total: d.historyTotal });
 
-  // 정산 기능은 추후 개발 — 자리와 안내만 둔다(2026-12-30 사용자 지정)
-  const settlement = ui.detailTable("픽업오더 정산정보", [["정산정보", muted("정산정보 등록 기능은 준비 중입니다.")]]);
-  // 왼쪽 기본정보 · 픽업오더 앱 매장정보, 오른쪽 사업자정보 · 층별정보 · 변경이력(· 정산정보) — 단마다 24px 간격으로 쌓는다
+  // 정산정보 — 등록 · 수정 기능이 아직 없다. 점포 사업자정보가 등록되어 있으면 겹치는 네 값을 그대로 보인다(2026-12-30 사용자 지정)
+  const settlementRows = (rows) => rows.map(([label, value]) => [label, dash(value)]);
+  const settlement = splitTable(
+    "픽업오더 정산정보",
+    '<span class="ml-auto text-[14px] text-erp-label">등록 · 수정 기능은 준비 중입니다.</span>',
+    settlementRows([["사업자등록번호", d.biz && biz], ["사업자등록 상호", b.trade], ["대표자명", b.ceo], ["대표자 휴대전화번호", b.ceoPhone]]),
+    settlementRows([["이메일"], ["은행 / 계좌번호"], ["사업자등록증 사본"], ["대표자 통장 사본"]]),
+    { fold: true },
+  );
+  // 왼쪽 기본정보 · 픽업오더 매장정보, 오른쪽 사업자정보 · 변경이력. 정산정보는 매장정보 탭 맨 아래 — 단마다 24px 간격으로 쌓는다
   const column = (...c) => `<div class="flex min-w-0 flex-col gap-[24px]">${c.join("")}</div>`;
+  const pair = (left, right) => `<div class="grid grid-cols-2 items-start gap-[24px]">${left}${right}</div>`;
+  // 두 탭 — 등록 · 수정은 한 페이지다(2026-12-30 사용자 지정). 탭 아이콘은 두지 않는다
+  const tabs = x
+    .tabs([
+      { id: "store", label: "점포 정보", html: pair(column(basic, floors), column(bizInfo, historyBox)) },
+      { id: "pickup", label: `픽업오더 매장정보${pickupTabBadge(pickup)}`, html: `<div class="mb-[24px]">${pickupGuide(A, pickup, !bpBlocked)}</div>${column(pickupDetail(A, op, notice), settlement)}` },
+    ])
+    .replaceAll("flex min-h-0 flex-1 flex-col gap-[12px]", "pt-[12px]")
+    .replace(/<div role="tablist" class="flex shrink-0 border-b border-erp-bar-line">([\s\S]*?)<\/div>/, (_, list) => `<div class="flex shrink-0 items-end border-b border-erp-bar-line"><div role="tablist" class="flex flex-1">${list}</div>${headButtons}</div>`);
   const body = ui.detailBody(
     // BP 탈퇴 · 미사용 안내는 점포명 머리 카드 위 맨 위, 폐점 안내(한 줄)는 머리 카드 아래(앱 stores/[storeId]/page.tsx 와 같다)
     // 등록 직후 대표 이미지만 실패했을 때의 띠(「점포는 저장했습니다.」)는 데모에 두지 않는다
     `<div class="flex flex-col gap-[12px]">${bpBlocked ? f.noticeBand(bpBlocked) : ""}${head}${
       state === "폐점" ? noticeBand("info", "폐점 점포는 조회만 할 수 있습니다. 영업을 다시 시작하려면 신규 점포로 등록해 주세요.") : ""
     // 두 단 배치는 2026-12-30 사용자 지정(앱 stores/[storeId]/page.tsx 와 같다)
-    }<div class="grid grid-cols-2 items-start gap-[24px]">${column(basic, pickupDetail(A, pickup, op, notice, bpBlocked ? "" : link(R, "stores/detail.html")))}${column(bizInfo, floors, historyBox, settlement)}</div></div>` +
+    }${tabs}</div>` +
       notice.dialogs +
       statusDialog +
       deleteDialog +
       historyDialog +
-      zoomDialog,
-  );
+      zoomDialog +
+      // 픽업오더 매장정보 탭에서 [수정]을 누르면 수정 화면도 그 묶음에서 열고, 저장 · 취소하면 이 탭으로 돌아온다(2026-12-30 사용자 지정)
+      `<script>addEventListener("click",(e)=>{const a=e.target.closest('a[href*="stores/edit"]');if(a)a.hash=document.getElementById("tab-pickup").getAttribute("aria-selected")==="true"?"pickup":"";},true)</script>`,
+    // 변경이력을 펼쳐 스크롤 막대가 생겨도 화면이 옆으로 밀리지 않게 자리를 비워 둔다
+  ).replace("overflow-y-auto p-[24px]", "overflow-y-auto p-[24px] [scrollbar-gutter:stable]");
 
   const title = bpStatus ? `점포 상세 · BP ${bpStatus}` : code === "ST000006" ? "점포 상세" : `점포 상세 · ${state}`;
   return { title, html: ui.erpFrame({ header: erpHeader(A, R, { bpStatus }), title: "점포 정보 관리", body }) };

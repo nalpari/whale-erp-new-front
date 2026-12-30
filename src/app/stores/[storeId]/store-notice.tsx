@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
-import { Badge, Button, ConfirmDialog, DateField, FormRow, RequiredMark, RoundButton, Textarea, useAction, useToast } from "@/components/common";
+import { Badge, Button, ConfirmDialog, DateField, FormRow, RequiredMark, RowButton, Textarea, useAction, useToast } from "@/components/common";
 import { usePagePermission } from "@/components/site/session-gate";
 import { NOTICE_MAX, noticeStatusText, validateNotice, type NoticeErrors, type NoticeState } from "@/lib/store-notice";
 import type { StoreDetail, StoreNoticeInput } from "@/lib/store-types";
@@ -25,8 +25,8 @@ const UNKNOWN =
 const EMPTY: StoreNoticeInput = { content: "", startDate: "", endDate: "" };
 
 /**
- * 상세 「픽업오더 앱 매장정보」의 점포 공지 칸 — 첫 줄은 게시 상태와 점선 알약 [공지 등록] · [공지 수정], 얇은 선 아래에 공지 내용을 바로 보인다
- * (2026-12-30 사용자 지정 — 전엔 맨 위 버튼 줄에 있고, 고칠 수 없으면 [공지 보기]를 눌러야 내용이 보였다). 공지가 없으면 「-」다.
+ * 상세 「픽업오더 매장정보」의 점포 공지 칸 — 첫 줄은 게시 상태와 [공지 등록] · [공지 수정], 그 아래에 공지 내용을 바로 보인다
+ * (2026-12-30 사용자 지정 — 전엔 맨 위 버튼 줄에 있고, 고칠 수 없으면 [공지 보기]를 눌러야 내용이 보였다). 공지가 없으면 「등록된 공지가 없습니다.」다.
  * 고칠 수 없는 때(폐점 · 소속 BP 미사용(탈퇴) · 수정 권한 없음)는 버튼만 없다. 최종 판단은 api(403 · 409)다(spec-store S-STRINF).
  * 점포 수정 화면을 거치지 않고 팝업의 [저장]이 바로 저장한다. 점포 등록 · 수정 화면에는 공지 칸이 없다.
  */
@@ -116,10 +116,10 @@ export function StoreNoticeCell({ store, state }: { store: StoreDetail; state: N
   return (
     <div className="flex w-full min-w-0 flex-col">
       <div className="flex min-h-[26px] items-center gap-[12px]">
-        <div className="min-w-0 flex-1">{notice && state ? <StateBox state={state}>{noticeStatusText(notice, state)}</StateBox> : <span className="text-erp-muted">-</span>}</div>
-        {editable && <RoundButton onClick={handleOpen}>{notice ? "공지 수정" : "공지 등록"}</RoundButton>}
+        <div className="min-w-0 flex-1">{notice && state ? <StateBox state={state}>{noticeStatusText(notice, state)}</StateBox> : <span className="text-erp-muted">등록된 공지가 없습니다.</span>}</div>
+        {editable && <RowButton onClick={handleOpen}>{notice ? "공지 수정" : "공지 등록"}</RowButton>}
       </div>
-      {notice && <p className="mt-[10px] border-t border-erp-divider pt-[10px] pb-[2px] break-words whitespace-pre-wrap">{notice.content}</p>}
+      {notice && <p className="mt-[6px] break-words whitespace-pre-wrap">{notice.content}</p>}
       <ConfirmDialog
         open={dialog === "edit"}
         title="점포 공지"

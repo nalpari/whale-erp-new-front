@@ -146,7 +146,7 @@
                             <button class="btn btn--secondary btn--sm" type="button"><span data-icon="upload" data-icon-size="14"></span><span data-show="run reauth opmiss stale closed bpoff">이미지 바꾸기</span><span data-show="unop" hidden>이미지 올리기</span></button>
                             <button class="btn btn--ghost btn--sm" type="button" data-show="run reauth opmiss stale closed bpoff">이미지 삭제</button>
                           </div>
-                          <span class="help">점포 사진 1장을 등록할 수 있습니다. (JPG · PNG, 5MB까지)<br />이미지를 선택한 뒤 화면 상단 ‘저장’ 버튼을 눌러야 적용됩니다.</span>
+                          <span class="help">점포 사진 1장을 등록할 수 있습니다. (JPG · PNG, 5MB까지)<br />이미지를 선택한 뒤 ‘저장’ 버튼을 눌러야 적용됩니다.</span>
                         </div>
                       </div>
                     </div>
@@ -250,12 +250,12 @@
               </div>
             </section>
 
-            <!-- 픽업오더 앱 매장정보 — 층별정보 아래 카드 폭 전체, 두 단. 모두 선택이고 운영 전환 조건이 아니다(2026-12-30 사용자 지정, S-STRINF). 점포 공지는 여기서 받지 않고 상세에서 등록한다 -->
+            <!-- 픽업오더 매장정보 — 층별정보 아래 카드 폭 전체, 두 단. 모두 선택이고 운영 전환 조건이 아니다(2026-12-30 사용자 지정, S-STRINF). 점포 공지는 여기서 받지 않고 상세에서 등록한다 -->
             <section class="panel">
-              <div class="panel__head"><h2 class="t-h2">픽업오더 앱 매장정보</h2></div>
+              <div class="panel__head"><h2 class="t-h2">픽업오더 매장정보</h2></div>
               <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
-                <div data-pickup-banner style="display: flex; align-items: center; gap: 16px; padding: 12px 16px 0; border: 1px solid var(--hairline); border-radius: 8px; background: var(--canvas-soft, #f8f9fb)"><img src="../assets/pickup/preview-thumb.webp" alt="" width="72" height="60" style="align-self: flex-end; flex: none"><p class="help" style="margin: 0; flex: 1; padding-bottom: 12px; line-height: 1.6"><b style="font-weight: 500; color: var(--ink)">픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다.</b><br />구독 전에도 정보를 미리 등록할 수 있습니다.</p><button class="btn btn--secondary btn--sm" type="button" style="margin-bottom: 12px" onclick="this.parentElement.nextElementSibling.showModal()">미리보기</button></div>
-                <dialog style="width: 760px; max-width: calc(100vw - 32px); padding: 24px; border: 1px solid var(--hairline); border-radius: 8px"><h2 class="t-h2" style="margin: 0 0 8px">픽업오더 앱 미리보기</h2><p class="help" style="margin: 0 0 16px">손님에게 보이는 앱 화면의 예시입니다.</p><div style="display: flex; gap: 24px"><figure style="margin: 0; flex: 1; text-align: center"><figcaption style="font-weight: 600; margin-bottom: 10px">점포 메인</figcaption><div style="height: 540px; overflow-y: auto; border: 6px solid #282f37; border-radius: 28px"><img src="../assets/pickup/preview-main.webp" alt="픽업오더 앱 점포 메인 화면 예시" style="display: block; width: 100%"></div></figure><figure style="margin: 0; flex: 1; text-align: center"><figcaption style="font-weight: 600; margin-bottom: 10px">매장정보</figcaption><div style="height: 540px; overflow-y: auto; border: 6px solid #282f37; border-radius: 28px"><img src="../assets/pickup/preview-info.webp" alt="픽업오더 앱 매장정보 화면 예시" style="display: block; width: 100%"></div></figure></div><form method="dialog" style="display: flex; justify-content: flex-end; margin-top: 24px"><button class="btn btn--secondary btn--sm">닫기</button></form></dialog>
+                <div data-pickup-banner style="display: flex; align-items: center; gap: 16px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--canvas-soft, #f8f9fb); padding: 0 16px"><img src="../assets/pickup/preview-thumb.webp" alt="" width="72" height="60" style="align-self: flex-end; flex: none; margin-top: 12px"><p style="margin: 0; padding: 12px 0; font-size: 14px; font-weight: 500; line-height: 1.6; word-break: keep-all">픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다.</p><button class="btn btn--secondary btn--sm" type="button" onclick="this.closest('[data-pickup-banner]').nextElementSibling.showModal()">미리보기</button></div>
+                <dialog style="width: 580px; max-width: calc(100vw - 32px); padding: 24px; border: 1px solid var(--hairline); border-radius: 8px"><h2 class="t-h2" style="margin: 0 0 8px">픽업오더 앱 미리보기</h2><p class="help" style="margin: 0 0 6px">손님에게 보이는 앱 화면의 예시입니다.</p><p style="margin: 0 0 16px; font-size: 14px; font-weight: 500"><span style="border: 1px solid #4a7ae0; border-radius: 4px; background: #eef4ff; color: #4a7ae0; padding: 1px 5px">파란색 영역</span>은 점포 수정 · 점포 공지에서 입력하는 정보입니다.</p><div style="display: flex; gap: 24px"><figure style="margin: 0; flex: 1; display: flex; flex-direction: column; align-items: center"><figcaption style="font-weight: 600; margin-bottom: 10px">점포 메인</figcaption><div style="width: 240px; height: 405px; overflow-y: auto; border: 5px solid #282f37; border-radius: 21px"><img src="../assets/pickup/preview-main.webp" alt="픽업오더 앱 점포 메인 화면 예시" style="display: block; width: 100%"></div></figure><figure style="margin: 0; flex: 1; display: flex; flex-direction: column; align-items: center"><figcaption style="font-weight: 600; margin-bottom: 10px">매장정보</figcaption><div style="width: 240px; height: 405px; overflow-y: auto; border: 5px solid #282f37; border-radius: 21px"><img src="../assets/pickup/preview-info.webp" alt="픽업오더 매장정보 화면 예시" style="display: block; width: 100%"></div></figure></div><form method="dialog" style="display: flex; justify-content: flex-end; margin-top: 24px"><button class="btn btn--secondary btn--sm">닫기</button></form></dialog>
                 <div class="grid grid--2" style="gap: 32px; align-items: start">
                   <div style="display: flex; flex-direction: column; gap: 24px; min-width: 0">
                     <div data-store-intro data-filled></div>
@@ -267,6 +267,14 @@
                 </div>
               </div>
             </section>
+
+            <!-- 화면이 길어 맨 아래에도 같은 [취소] [저장]을 표시한다(2026-12-30 사용자 지정) -->
+            <div class="inline" style="justify-content: flex-end; gap: 6px">
+              <a class="btn btn--secondary btn--sm" href="detail.html">취소</a>
+              <a class="btn btn--primary btn--sm" href="detail.html" data-show="run reauth unop stale">저장</a>
+              <button class="btn btn--primary btn--sm" type="button" data-show="opmiss" hidden>저장</button>
+              <button class="btn btn--primary btn--sm" type="button" disabled data-show="closed bpoff" hidden>저장</button>
+            </div>
 
             <div class="inline" style="gap: 6px">
               <span class="subtle" style="font-size: 12.5px">목업 팝업:</span>

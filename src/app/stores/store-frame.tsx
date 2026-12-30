@@ -51,10 +51,10 @@ export const storeDenied =
     return { denied };
   };
 
-/** 상세 · 등록 · 수정의 본문 — 흰 카드 하나, 넘치면 이 안에서 스크롤한다 */
+/** 상세 · 등록 · 수정의 본문 — 흰 카드 하나, 넘치면 이 안에서 스크롤한다. 스크롤 막대 자리를 늘 비워, 탭 · 접는 상자로 길이가 바뀌어도 옆으로 밀리지 않는다(2026-12-30 사용자 지정) */
 export function StoreCardBody({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-[24px]">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-[24px] [scrollbar-gutter:stable]">
       <div className="flex flex-col gap-[24px] rounded-[4px] border border-erp-panel-line bg-white p-[24px]">{children}</div>
     </div>
   );

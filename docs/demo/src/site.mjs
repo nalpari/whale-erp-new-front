@@ -64,7 +64,7 @@ export const STORES = [
   ["ST000002", "모리커피 성수점", "직영점포", "운영", "101-81-22302", "02-462-7719", 8, "2025-04-11", "서울 성동구", "store-mori.svg"],
   ["ST000001", "모리커피 서초점", "직영점포", "운영", "114-81-90215", "02-3474-1290", 9, "2025-03-17", "서울 서초구", "store-bread.svg"],
 ];
-export const USER = "정하윤 (BP 마스터)";
+export const USER = "정하윤";
 
 // 헤더의 점포 범위 드롭다운 — 목업(F-TLJOCK)처럼 전체·직영·가맹 묶음 + 직영·가맹 점포 목록 + 이름 검색으로 그린다.
 // ERP 헤더에는 웨일ERP 바로가기의 BP 선택을 두지 않는다 — 실제로는 플랫폼 마스터·플랫폼 관리자에게만 열리고, 이 데모의 ERP 화면은 BP 마스터(정하윤) 기준이다.
@@ -617,8 +617,8 @@ const PLATFORM_MENUS = [
     ],
   ],
 ];
-export const PLATFORM_USER = "김지영 (플랫폼 관리자)";
-export const PLATFORM_MASTER = "김서연 (플랫폼 마스터)"; // system/admins 목록의 platkim
+export const PLATFORM_USER = "김지영";
+export const PLATFORM_MASTER = "김서연"; // system/admins 목록의 platkim
 
 // 플랫폼 콘솔에서 "웨일ERP" 바로가기를 누르면 여는 "BP 선택" 확인창(F-TLJOCK, 앱 bp-select-dialog.tsx) — 어떤 BP 의 웨일ERP 를 새 탭으로 열지 고른다.
 // 상호 · BP코드로 찾고([검색] 또는 Enter, 1쪽으로) 10건씩 넘긴다. 줄을 눌러도 고르고, 쪽을 넘기거나 검색하면 고른 것을 비운다. 고르기 전에는 [이동]이 막혀 있다.

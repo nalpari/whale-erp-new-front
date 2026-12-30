@@ -10,7 +10,8 @@ export function RoundBox({ title, action, folded = false, children }: { title: R
     <section className="flex min-w-0 flex-col rounded-[8px] border border-[#c9d1de] bg-white px-[20px] py-[16px]">
       {/* 제목 줄 아래 선은 상자 테두리와 같은 진한 색(#c9d1de), 그 아래 줄 사이는 옅은 선(erp-divider) — 둘이 같은 색이면 제목과 항목이 갈리지 않았다
           (2026-11-19 사용자 지정). 그래서 내용의 첫 줄은 위 선을 두지 않는다 */}
-      <div className={`flex min-h-[34px] items-center gap-[8px] ${folded ? "" : "border-b border-[#c9d1de] pb-[12px]"}`}>
+      {/* 접힌 줄은 아래 여백 · 선만큼 낮춘다(34 - 13 = 21) — 펼칠 때 제목이 위로 움직이지 않는다(2026-12-30 사용자 지정) */}
+      <div className={`flex items-center gap-[8px] ${folded ? "min-h-[21px]" : "min-h-[34px] border-b border-[#c9d1de] pb-[12px]"}`}>
         <h3 className="flex min-w-0 flex-1 items-center gap-[8px] text-[15px] font-semibold text-erp-ink">{title}</h3>
         {action}
       </div>

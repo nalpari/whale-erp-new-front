@@ -143,7 +143,7 @@ export function FormGroup({
   divided = false,
 }: {
   title: ReactNode;
-  /** 제목과 상자 사이의 안내 배너 — 점포 등록 · 수정의 픽업오더 앱 매장정보 */
+  /** 제목과 상자 사이의 안내 배너 — 점포 등록 · 수정의 픽업오더 매장정보 */
   banner?: ReactNode;
   children: ReactNode;
   roomy?: boolean;

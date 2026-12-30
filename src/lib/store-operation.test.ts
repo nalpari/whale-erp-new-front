@@ -266,7 +266,7 @@ test("휴무 요일은 영업시간을 비워 보낸다", () => {
   assert.deepEqual(input.businessHours[3], { dayOfWeek: "THU", isRegularHoliday: false, openTime: "09:00", closeTime: "18:00" });
   assert.equal(input.introduction, "소개\n두 줄");
   assert.deepEqual(input.amenities, ["WIFI", "PARKING"]);
-  assert.equal(holidayText(f.holidays), "금, 일");
+  assert.equal(holidayText(f.holidays), "금요일, 일요일");
   assert.equal(holidayText([]), "연중무휴");
 });
 

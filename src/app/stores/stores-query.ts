@@ -216,6 +216,12 @@ export function storesHref(query: StoresQuery): string {
 
 /** 상세 · 등록으로 갈 때 지금 목록 주소를 함께 넘긴다 — [목록] · [취소]가 같은 조건 · 쪽으로 돌아온다(S-BAYAJS) */
 export const withBack = (path: string, listHref: string) => (listHref === "/stores" ? path : `${path}?back=${encodeURIComponent(listHref)}`);
+/** 상세의 어느 탭인지 — 주소 `?tab=pickup`(없거나 다른 값이면 점포 정보). 수정 화면도 이 값을 받아 저장 · 취소하면 그 탭으로 돌아간다(2026-12-30 사용자 지정) */
+export type StoreTab = "store" | "pickup";
+export const STORE_TAB_PARAM = "tab";
+export const storeTabOf = (raw: string | string[] | null | undefined): StoreTab => (raw === "pickup" ? "pickup" : "store");
+export const withTab = (path: string, tab: StoreTab) => (tab === "store" ? path : `${path}${path.includes("?") ? "&" : "?"}${STORE_TAB_PARAM}=${tab}`);
+
 export const detailHrefOf = (listHref: string) => (id: number) => withBack(`/stores/${id}`, listHref);
 
 /**
