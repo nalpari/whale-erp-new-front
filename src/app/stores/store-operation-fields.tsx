@@ -1,6 +1,6 @@
 "use client";
 
-// 점포 등록 · 수정의 「픽업오더 앱 매장정보」 묶음 — 왼쪽 점포 소개 · 서브 이미지 · SNS 링크 · 편의시설, 오른쪽 정기 휴무 · 영업시간 · 브레이크 타임.
+// 점포 등록 · 수정의 「픽업오더 앱 매장정보」 묶음 — 왼쪽 점포 소개 · 서브 이미지 · 편의시설 및 서비스 · SNS 링크(앱과 같은 순서), 오른쪽 정기 휴무 · 영업시간 · 브레이크 타임.
 // 모두 선택 입력이고 운영 전환 조건이 아니다(okf stores.md 「픽업오더 앱 매장정보」). 데모 docs/demo/src/store-parts.mjs 의 pickupGroup.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog, DayToggle, FormGroup, HelpTip, RowButton, SearchField, Textarea, TextField, TimeRangeField } from "@/components/common";
@@ -142,8 +142,8 @@ export function StorePickupInfoGroup({
       <div className={ITEMS}>
         <StoreIntroductionField value={value.introduction} onChange={(introduction) => onChange({ ...value, introduction }, "introduction")} errors={errors} messageId={messageId} disabled={disabled} />
         {subImages}
-        <StoreSnsUrlField value={value.snsUrl} onChange={(snsUrl) => onChange({ ...value, snsUrl }, "snsUrl")} errors={errors} messageId={messageId} disabled={disabled} />
         <AmenityPicker value={value.amenities} labels={amenityLabels} disabled={disabled} onChange={(amenities) => onChange({ ...value, amenities })} />
+        <StoreSnsUrlField value={value.snsUrl} onChange={(snsUrl) => onChange({ ...value, snsUrl }, "snsUrl")} errors={errors} messageId={messageId} disabled={disabled} />
       </div>
       <div className={`${ITEMS} border-l border-erp-divider pl-[24px]`}>
       <div role="group" aria-label="정기 휴무" className={ITEM}>
@@ -250,7 +250,7 @@ function AmenityPicker({ value, labels, disabled, onChange }: { value: StoreAmen
   };
 
   return (
-    <div role="group" aria-label="편의시설" className={ITEM}>
+    <div role="group" aria-label="편의시설 및 서비스" className={ITEM}>
       <Title
         action={
           <RowButton onClick={handleOpen} disabled={disabled || !labels.length}>
@@ -258,7 +258,7 @@ function AmenityPicker({ value, labels, disabled, onChange }: { value: StoreAmen
           </RowButton>
         }
       >
-        편의시설
+        편의시설 및 서비스
       </Title>
       {value.length ? (
         <div className="flex flex-wrap gap-[6px]">

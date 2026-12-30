@@ -339,7 +339,7 @@ export const amenityPicker = (A, selected = []) => {
     `d.addEventListener("input",(e)=>{if(e.target.type==="checkbox")return;const q=e.target.value.trim();let n=0;d.querySelectorAll("[data-amenity-option]").forEach((o)=>{const hit=!q||o.dataset.amenityOption.includes(q);o.hidden=!hit;if(hit)n++;});d.querySelector("[data-amenity-empty]").hidden=n>0;});` +
     `d.querySelector("[data-amenity-apply]").addEventListener("click",()=>{box.innerHTML=[...d.querySelectorAll("[data-amenity-option] input:checked")].map((i)=>T[i.value]).join("");sync();});sync();})();</script>`;
   return (
-    `<div role="group" aria-label="편의시설" class="flex flex-col gap-[10px]">${itemHead("편의시설", { action: ui.rowButton("편의시설 추가", { "data-dialog": id }) })}` +
+    `<div role="group" aria-label="편의시설 및 서비스" class="flex flex-col gap-[10px]">${itemHead("편의시설 및 서비스", { action: ui.rowButton("편의시설 추가", { "data-dialog": id }) })}` +
     `<div data-amenity-chips class="flex flex-wrap gap-[6px]">${chips}</div>` +
     `<p data-amenity-none class="text-[14px] text-erp-muted"${selected.length ? " hidden" : ""}>선택한 편의시설이 없습니다.</p></div>` +
     dialog +
@@ -395,7 +395,7 @@ export const operationRows = (v = SAMPLE_OPERATION) => {
     ["정기 휴무", v.closed.length ? v.closed.join(", ") : "연중무휴"],
     ["영업시간", `<span class="flex flex-col gap-[4px] py-[4px]">${hourLine}</span>`, true],
     ["브레이크 타임", breakLine],
-    ["편의시설", chips, true],
+    ["편의시설 및 서비스", chips, true],
     // 서브 이미지 줄은 pickupDetail 이 따로 넣는다(2026-12-30 사용자 지정)
   ];
 };
@@ -409,7 +409,7 @@ const pickupIcon = `<svg viewBox="0 0 14 14" width="14" height="14" class="mt-[3
 export const pickupBadge = (state) =>
   state === "on" ? ui.badge("on", "구독중 · 2027-12-23까지") : state === "ended" ? ui.badge("closed", "구독 종료") : ui.badge("closed", "미구독");
 const pickupTitle = (state) => `${PICKUP_TITLE}<span class="ml-[10px] inline-flex align-middle">${pickupBadge(state)}</span>`;
-const pickupNote = `<div class="flex gap-[8px] text-[14px] leading-[1.5] break-keep">${pickupIcon}<div class="min-w-0"><p class="font-medium text-erp-ink">픽업오더 앱에서 손님에게 보여줄 '점포 소개, 공지, 영업시간' 등의 정보를 관리합니다.</p><p class="text-erp-label">구독 전에도 정보를 미리 등록할 수 있습니다.</p></div></div>`;
+const pickupNote = `<div class="flex gap-[8px] text-[14px] leading-[1.5] break-keep">${pickupIcon}<div class="min-w-0"><p class="font-medium text-erp-ink">픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다.</p><p class="text-erp-label">구독 전에도 정보를 미리 등록할 수 있습니다.</p></div></div>`;
 // 구독 버튼은 상세 제목 줄에만 둔다(입력 중에 화면을 떠나지 않게)
 // 구독중은 [구독 관리] — 기간 중간 해지가 없는 정책이라(목업 addons) 「해지」라고 하지 않는다
 const PICKUP_ACTION = { on: "구독 관리", off: "구독하기", ended: "다시 구독하기" };
@@ -421,7 +421,7 @@ export const pickupGroup = (A, state, v = EMPTY_OPERATION) => {
   return ui.formGroup(
     pickupTitle(state),
     pickupNote,
-    `<div class="grid grid-cols-2 gap-[24px]">${col("", introField(v.intro), subImagesField(v.subImages), snsField(v.sns), amenityPicker(A, v.amenities))}${col("border-l border-erp-divider pl-[24px]", closed, hours, breaks)}</div>`,
+    `<div class="grid grid-cols-2 gap-[24px]">${col("", introField(v.intro), subImagesField(v.subImages), amenityPicker(A, v.amenities), snsField(v.sns))}${col("border-l border-erp-divider pl-[24px]", closed, hours, breaks)}</div>`,
   );
 };
 // 상세 — 구독 상태와 상관없이 입력한 값을 모두 보인다
@@ -439,5 +439,5 @@ export const pickupDetail = (state, v, notice, href) => {
   const noticeRow = ["점포 공지", `<span class="flex w-full flex-col"><span class="flex min-h-[36px] items-center gap-[12px]"><span class="min-w-0 flex-1">${notice.status}<span data-notice-empty class="text-erp-label"${text ? " hidden" : ""}>-</span></span>${notice.button ? `<span class="shrink-0">${notice.button}</span>` : ""}</span><span data-notice-text class="mt-[4px] block border-t border-erp-divider pt-[10px] pb-[6px] break-keep whitespace-pre-line [&[hidden]]:hidden"${text ? "" : " hidden"}>${text}</span></span>`, true];
   const guide = `<div class="border-x border-b border-erp-thead-line bg-white px-[12px] py-[12px]">${pickupNote}</div>`;
   // 점포 기본정보와 같은 폭의 한 단 표 — 가로줄이 끝까지 한 선으로 이어진다
-  return `<section>${head(pickupSubscribe(state, href))}${guide}${ui.detailTable(null, [noticeRow, introRow(v.intro), ["점포 추가 이미지", subs, true], snsRow(v.sns), rows[3], closedRow, hoursRow, breakRow])}</section>`;
+  return `<section>${head(pickupSubscribe(state, href))}${guide}${ui.detailTable(null, [noticeRow, introRow(v.intro), ["점포 추가 이미지", subs, true], rows[3], snsRow(v.sns), closedRow, hoursRow, breakRow]).replaceAll("w-[110px]", "w-[140px]")}</section>`;
 };

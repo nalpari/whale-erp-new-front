@@ -139,7 +139,7 @@
       '<span class="err" data-hours-msg hidden></span></div>' +
       '<div class="field">' + head("브레이크 타임", { help: ["입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.","자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)","자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.", "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다."] }) +
       '<div style="border: 1px solid var(--hairline); border-radius: 2px">' + breakRow("weekday", "평일", "월~금") + breakRow("weekend", "주말", "토 · 일") + "</div></div>" +
-      '<div class="field" data-amenity-field>' + head("편의시설", { action: '<button class="btn btn--secondary btn--sm" type="button" data-open="' + id + '" data-amenity-open>편의시설 추가</button>' }) +
+      '<div class="field" data-amenity-field>' + head("편의시설 및 서비스", { action: '<button class="btn btn--secondary btn--sm" type="button" data-open="' + id + '" data-amenity-open>편의시설 추가</button>' }) +
       '<div class="inline" style="gap: 6px; flex-wrap: wrap" data-amenity-chips></div>' +
       '<span class="help" data-amenity-none>선택한 편의시설이 없습니다.</span></div>' +
       // 편의시설 추가 팝업 — 검색칸 + 전체 목록(두 줄), 지금 고른 것을 체크한 채 연다. [추가]로 칩을 다시 그린다(2026-11-30 사용자 지정)

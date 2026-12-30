@@ -58,7 +58,7 @@ export function PickupInfoNote() {
     <div className="flex gap-[8px] text-[14px] leading-[1.5] break-keep">
       <GuideIcon offset />
       <div className="min-w-0">
-        <p className="font-medium text-erp-ink">{"픽업오더 앱에서 손님에게 보여줄 '점포 소개, 공지, 영업시간' 등의 정보를 관리합니다."}</p>
+        <p className="font-medium text-erp-ink">{"픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다."}</p>
         <p className="text-erp-label">구독 전에도 정보를 미리 등록할 수 있습니다.</p>
       </div>
     </div>
@@ -66,7 +66,7 @@ export function PickupInfoNote() {
 }
 
 /**
- * 상세 「픽업오더 앱 매장정보」 표 — 공지 · 소개 · 서브 이미지 · SNS 링크 · 편의시설 · 정기 휴무 · 영업시간(일곱 요일) · 브레이크 타임(평일 · 주말 한 줄).
+ * 상세 「픽업오더 앱 매장정보」 표 — 공지 · 소개 · 서브 이미지 · 편의시설 및 서비스 · SNS 링크 · 정기 휴무 · 영업시간(일곱 요일) · 브레이크 타임(평일 · 주말 한 줄).
  * 점포 기본정보와 같은 폭의 한 단 표다. 정기 휴무 · 영업시간 · 브레이크를 하나도 입력하지 않았으면 「연중무휴」 · 일곱 줄 대신 「-」 하나씩이다(데모와 같다)
  */
 export function StorePickupInfoTable({ operation, amenityLabels, notice, subImages }: { operation: OperationForm; amenityLabels: EnumValue[]; notice: ReactNode; subImages: ReactNode }) {
@@ -80,6 +80,7 @@ export function StorePickupInfoTable({ operation, amenityLabels, notice, subImag
       </div>
       <DetailTable
         attached
+        labelWidth="w-[140px]"
         rows={[
         { label: "점포 공지", multiline: true, value: notice },
         // 줄바꿈 그대로
@@ -89,22 +90,8 @@ export function StorePickupInfoTable({ operation, amenityLabels, notice, subImag
           value: operation.introduction ? <span className="min-w-0 py-[4px] break-words whitespace-pre-wrap">{operation.introduction}</span> : muted("-"),
         },
         { label: "점포 추가 이미지", multiline: true, value: subImages ?? muted("-") },
-        // 새 창으로 연다. http(s) 가 아닌 값은 링크로 만들지 않는다
         {
-          label: "SNS 링크",
-          multiline: true,
-          value: !operation.snsUrl ? (
-            muted("-")
-          ) : isSnsUrl(operation.snsUrl) ? (
-            <a href={operation.snsUrl} target="_blank" rel="noopener noreferrer" className="break-all text-erp-link hover:underline">
-              {operation.snsUrl}
-            </a>
-          ) : (
-            operation.snsUrl
-          ),
-        },
-        {
-          label: "편의시설",
+          label: "편의시설 및 서비스",
           multiline: true,
           value: operation.amenities.length ? (
             <span className="flex flex-wrap gap-x-[12px] gap-y-[4px] py-[4px]">
@@ -117,6 +104,20 @@ export function StorePickupInfoTable({ operation, amenityLabels, notice, subImag
             </span>
           ) : (
             muted("-")
+          ),
+        },
+        // 새 창으로 연다. http(s) 가 아닌 값은 링크로 만들지 않는다
+        {
+          label: "SNS 링크",
+          multiline: true,
+          value: !operation.snsUrl ? (
+            muted("-")
+          ) : isSnsUrl(operation.snsUrl) ? (
+            <a href={operation.snsUrl} target="_blank" rel="noopener noreferrer" className="break-all text-erp-link hover:underline">
+              {operation.snsUrl}
+            </a>
+          ) : (
+            operation.snsUrl
           ),
         },
         { label: "정기 휴무", value: hasTime ? holidayText(operation.holidays) : muted("-") },
