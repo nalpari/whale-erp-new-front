@@ -207,7 +207,7 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code ==
 
   // 층구분 줄마다 지상 1층 · 매장평수(평) · 전용면적(㎡) · 좌석 수를 구분선(|)으로(okf/stores.md S-ALHLHW, 2026-10-16 점검). 없으면 한 줄 안내(앱과 같다)
   const floors = ui.detailTable(
-    "점포 공간정보",
+    "점포 층별정보",
     d.floors.length ? d.floors.map((fl) => ["층구분", ui.detailValues(fl)]) : [["층구분", muted("등록한 층별 정보가 없습니다.")]],
   );
 
@@ -292,7 +292,7 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code ==
 
   // 정산 기능은 추후 개발 — 자리와 안내만 둔다(2026-12-30 사용자 지정)
   const settlement = ui.detailTable("픽업오더 정산정보", [["정산정보", muted("정산정보 등록 기능은 준비 중입니다.")]]);
-  // 왼쪽 기본정보 · 픽업오더 앱 매장정보, 오른쪽 사업자정보 · 공간정보 · 변경이력(· 정산정보) — 단마다 24px 간격으로 쌓는다
+  // 왼쪽 기본정보 · 픽업오더 앱 매장정보, 오른쪽 사업자정보 · 층별정보 · 변경이력(· 정산정보) — 단마다 24px 간격으로 쌓는다
   const column = (...c) => `<div class="flex min-w-0 flex-col gap-[24px]">${c.join("")}</div>`;
   const body = ui.detailBody(
     // BP 탈퇴 · 미사용 안내는 점포명 머리 카드 위 맨 위, 폐점 안내(한 줄)는 머리 카드 아래(앱 stores/[storeId]/page.tsx 와 같다)

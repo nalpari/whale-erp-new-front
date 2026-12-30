@@ -89,7 +89,9 @@ export const ClockIcon = () => (
  * 시 · 분 두 열. 판이 열려 있는 동안만 그린다 — 닫으면 옮겨 간 칸 · 먼저 고른 분이 함께 비워진다.
  * onPick 의 done: 시 · 분을 모두 정했는지 — TimeField 는 이때 판을 닫는다
  */
-export function TimeColumns({ value, minuteStep, label, onPick }: {
+export function TimeColumns({ value, minuteStep, label, onPick, hourFirst = false }: {
+  /** 시가 비어 있으면 분을 막는다 — [확인]으로 닫는 범위 칸에서 분만 고른 채 닫혀 고른 값이 사라지지 않게 */
+  hourFirst?: boolean;
   value: string | null;
   minuteStep: number;
   /** 한 판에 두 묶음이 있을 때 목록 이름 앞에 붙인다(「시작 시」 · 「시작 분」) */
@@ -138,8 +140,9 @@ export function TimeColumns({ value, minuteStep, label, onPick }: {
             data-value={v}
             tabIndex={v === stop ? 0 : -1}
             aria-selected={v === selected}
+            disabled={hourFirst && kind === "minute" && hour === null}
             onClick={() => onSelect(v)}
-            className={`${CELL} ${v === selected ? "bg-erp-brand text-white" : "text-erp-ink hover:bg-erp-thead-bg"}`}
+            className={`${CELL} ${v === selected ? "bg-erp-brand text-white" : "text-erp-ink enabled:hover:bg-erp-thead-bg disabled:cursor-not-allowed disabled:opacity-40"}`}
           >
             {v}
           </button>

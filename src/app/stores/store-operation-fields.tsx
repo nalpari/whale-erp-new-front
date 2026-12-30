@@ -108,7 +108,7 @@ function HoursRow({ day, value, closed, invalid, describedBy, disabled, onChange
 }
 
 /**
- * 「픽업오더 앱 매장정보」 묶음 — 공간정보 아래 카드 폭을 다 쓰는 두 단(2026-12-30 사용자 지정). 정기 휴무로 고른 요일은 영업시간 칸을 막고 줄은 그대로 둔다(2026-12-30 사용자 지정).
+ * 「픽업오더 앱 매장정보」 묶음 — 층별정보 아래 카드 폭을 다 쓰는 두 단(2026-12-30 사용자 지정). 정기 휴무로 고른 요일은 영업시간 칸을 막고 줄은 그대로 둔다(2026-12-30 사용자 지정).
  * [모든 요일에 적용]은 휴무가 아닌 맨 위 요일의 영업시간을 나머지 요일에 채운다. 편의시설은 고른 것만 칩으로 두고 [편의시설 추가] 팝업에서 고른다
  */
 export function StorePickupInfoGroup({
@@ -119,14 +119,18 @@ export function StorePickupInfoGroup({
   messageId,
   disabled,
   subImages,
-}: FieldProps & { value: OperationForm; onChange: (next: OperationForm, field?: OperationField) => void; amenityLabels: EnumValue[]; subImages: ReactNode }) {
+}: FieldProps & { value: OperationForm; onChange: (next: OperationForm, ...fields: OperationField[]) => void; amenityLabels: EnumValue[]; subImages: ReactNode }) {
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
   const currentBp = useCurrentBp();
   const canOpenHolidays = useCanOpen("/bp-holidays");
   const describe = (key: OperationField) => (errors[key] ? messageId(key) : undefined);
 
-  const toggleHoliday = (day: (typeof DAYS)[number]) =>
-    onChange({ ...value, holidays: value.holidays.includes(day) ? value.holidays.filter((d) => d !== day) : [...value.holidays, day] });
+  // 휴무를 바꾸면 막히거나 열리는 칸이 달라진다 — 영업시간 · 브레이크 오류와 [모든 요일에 적용] 안내를 함께 내린다(DESIGN.md 「오류 문구 내리기」)
+  const setHolidays = (holidays: Weekday[]) => {
+    setCopyMessage(null);
+    onChange({ ...value, holidays }, "hours", "breakWeekday", "breakWeekend");
+  };
+  const toggleHoliday = (day: Weekday) => setHolidays(value.holidays.includes(day) ? value.holidays.filter((d) => d !== day) : [...value.holidays, day]);
   // [모든 요일에 적용]의 기준 — 월요일이 휴무면 화요일처럼 다음 영업 요일. 모두 휴무면 버튼이 없다
   const copyFrom = firstOpenDay(value.holidays);
   const handleCopy = () => {
@@ -163,7 +167,7 @@ export function StorePickupInfoGroup({
         </Title>
         {/* 고른 요일이 없는 상태가 연중무휴다 — 안내 글로만 알리던 것을 카드로 보인다. 누르면 고른 요일을 모두 푼다(2026-12-30 사용자 지정) */}
         <div className="flex flex-wrap gap-[6px]">
-          <DayToggle wide label="연중무휴" selected={value.holidays.length === 0} onToggle={() => onChange({ ...value, holidays: [] })} disabled={disabled} />
+          <DayToggle wide label="연중무휴" selected={value.holidays.length === 0} onToggle={() => setHolidays([])} disabled={disabled} />
           {DAYS.map((day) => (
             <DayToggle key={day} label={DAY_LABEL[day]} selected={value.holidays.includes(day)} onToggle={() => toggleHoliday(day)} disabled={disabled} />
           ))}
@@ -207,7 +211,8 @@ export function StorePickupInfoGroup({
           help={[
             "입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.",
             "자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)",
-            "자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.", "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다.",
+            "자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.",
+            "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다.",
           ]}
         >
           브레이크 타임
@@ -226,7 +231,7 @@ export function StorePickupInfoGroup({
                   onChange={(range) => onChange({ ...value, breaks: { ...value.breaks, [group]: range } }, key)}
                   minuteStep={MINUTE_STEP}
                   aria-label={`${BREAK_GROUP_LABEL[group].name} 브레이크`}
-                  aria-invalid={Boolean(errors[key]) || undefined}
+                  aria-invalid={(Boolean(errors[key]) && !closed) || undefined}
                   aria-describedby={describe(key)}
                   disabled={disabled || closed}
                 />

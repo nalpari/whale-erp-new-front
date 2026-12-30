@@ -130,7 +130,7 @@ export function TimeRangeField({
                     {name}
                     <span className="tabular-nums text-erp-label">{time.current ?? "--:--"}</span>
                   </p>
-                  <TimeColumns value={time.current} minuteStep={minuteStep} label={name} onPick={time.pick} />
+                  <TimeColumns hourFirst value={time.current} minuteStep={minuteStep} label={name} onPick={time.pick} />
                 </div>
               ))}
             </div>

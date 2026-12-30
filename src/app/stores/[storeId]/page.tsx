@@ -57,7 +57,7 @@ const addressLines = (zip: string | null, address: string | null, detail: string
 /** 파일 크기 — 1MB 이상은 MB 소수 1자리, 그 밖은 KB */
 
 // 점포 상세(S-AGGZZG · 상태 변경 S-MNRZOM). 데모 docs/demo/stores/detail.html 의 틀 — 제목 줄 + 두 단(왼쪽 기본정보 · 픽업오더 앱 매장정보,
-// 오른쪽 사업자정보 · 공간정보 · 변경이력 · 정산정보 자리). 변경이력은 최근 3건을 바로 보이고 전체는 팝업으로 본다. 상태 변경 · 삭제는 이 화면의 팝업이다.
+// 오른쪽 사업자정보 · 층별정보 · 변경이력 · 정산정보 자리). 변경이력은 최근 3건을 바로 보이고 전체는 팝업으로 본다. 상태 변경 · 삭제는 이 화면의 팝업이다.
 // 지운 점포 · 범위 밖은 404. 기본정보 왼쪽 사진 칸은 대표 이미지이고(없으면 점포 아이콘) 서브 이미지는 픽업오더 앱 매장정보에 있다, 등록 직후 대표 · 서브
 // 이미지가 실패했으면 `?imageFailed=상태` · `?subImageFailed=상태` 로 와서 띠를 보인다.
 export default async function StoreDetailPage({ params, searchParams }: PageProps<"/stores/[storeId]">) {
@@ -234,7 +234,7 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
           {store.storeStatusCode === "CLOSED" && <NoticeBand tone="info" title="폐점 점포는 조회만 할 수 있습니다. 영업을 다시 시작하려면 신규 점포로 등록해 주세요." />}
           {/* 미운영 점포에 "운영으로 바꾸려면 ~ 필요합니다" 띠를 여기 두지 않는다(2026-10-16 디자인 점검으로 뺐다) — 같은
               안내는 상태 변경 팝업(StoreDetailActions)이 이미 운영 조건 체크리스트로 보여준다(2026-10-19 점검 — 실사용자 확인). */}
-          {/* 두 단 — 왼쪽 점포 기본정보 · 픽업오더 앱 매장정보, 오른쪽 사업자정보 · 점포 공간정보 · 변경이력(2026-12-30 사용자 지정).
+          {/* 두 단 — 왼쪽 점포 기본정보 · 픽업오더 앱 매장정보, 오른쪽 사업자정보 · 점포 층별정보 · 변경이력(2026-12-30 사용자 지정).
               창이 1260 미만이면(틀은 1260 으로 가로 스크롤) 왼쪽 단 → 오른쪽 단 순서로 위아래로 쌓는다. 1260 창에서는 위치정보의 경도만 아랫줄로 내려간다.
               유형 태그는 위 점포명 줄, 상태는 배지 대신 표 맨 위 점포상태 줄이다 */}
           <div className="grid grid-cols-1 items-start gap-[24px] min-[1260px]:grid-cols-2">
@@ -288,7 +288,7 @@ export default async function StoreDetailPage({ params, searchParams }: PageProp
                   면적의 단위 차이가 아니라 서로 다른 두 항목이라(okf/stores.md S-ALHLHW) 값마다 단위를 그대로 적어
                   둔다(2026-10-16 점검). */}
               <DetailTable
-                title="점포 공간정보"
+                title="점포 층별정보"
                 rows={
                   store.floors.length
                     ? store.floors.map((f) => ({

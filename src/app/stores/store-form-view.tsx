@@ -79,7 +79,7 @@ import { kstToday } from "@/lib/staff-members";
 /** 동시 수정 409 문구(api). 이때만 최신 정보를 다시 불러온다 */
 const STALE = "먼저 수정했습니다";
 /** 저장이 막혔을 때 띠 아래 줄 — 칸은 건드리지 않았다 */
-const KEPT = "입력한 값은 그대로 두었습니다.";
+const KEPT = "입력한 값은 그대로 유지됩니다.";
 
 /** 진위확인 세 칸과 상자의 버튼 위 한 줄 — 인증을 다시 시작할 때 함께 비운다 */
 const VERIFY_KEYS: StoreFormField[] = ["bizNumber", "ceoName", "openDate", "bizVerify"];
@@ -111,7 +111,7 @@ type Props =
 
 /**
  * 점포 등록(S-ALHLHW) · 수정(S-JEPOMK) 공용 폼. 데모 docs/demo/stores/new · edit 의 배치 — 등록 화면에서만 점포유형
- * 큰 카드, 두 단(왼쪽 기본정보, 오른쪽 사업자정보), 점포 공간정보, 픽업오더 앱 매장정보. [취소] [저장]은 제목 줄 오른쪽(근로계약서 작성 화면과 같은
+ * 큰 카드, 두 단(왼쪽 기본정보, 오른쪽 사업자정보), 점포 층별정보, 픽업오더 앱 매장정보. [취소] [저장]은 제목 줄 오른쪽(근로계약서 작성 화면과 같은
  * 자리, 2026-10-19 점검). 저장하면 상세로 간다.
  * 필수는 점포유형 · 점포명뿐이다. 점포유형은 등록 뒤 바꿀 수 없어 수정 화면에는 그 카드를 두지 않고 위 제목 줄에
  * 점포유형 · 점포코드로만 알린다. 점포상태는 지금 상태에서 갈 수 있는 곳만 고른다.
@@ -469,7 +469,7 @@ export function StoreFormView(props: Props) {
   /** 이미지 실패 띠의 아랫줄 — 대표 이미지가 실패했으면 고른 이미지를 남겼다고, 서브 이미지를 시도했다 실패했으면 다시 불러왔다고 */
   const imageFailureDetail = (outcome: Awaited<ReturnType<typeof applyImages>>) =>
     outcome.failed === outcome.main
-      ? `선택한 대표 이미지는 그대로 두었습니다.${hasSubImageChange ? " 점포 추가 이미지는 아직 보내지 않았습니다." : ""} 다시 저장해 주세요.`
+      ? `선택한 대표 이미지는 그대로 유지됩니다.${hasSubImageChange ? " 점포 추가 이미지는 아직 보내지 않았습니다." : ""} 다시 저장해 주세요.`
       : `${outcome.main?.ok ? "대표 이미지는 저장했습니다. " : ""}점포 추가 이미지는 저장된 만큼 다시 불러왔습니다. 확인한 뒤 다시 저장해 주세요.`;
 
   /**
@@ -1055,7 +1055,7 @@ export function StoreFormView(props: Props) {
         </FormGroup>
       </div>
 
-      <FormGroup title="점포 공간정보">
+      <FormGroup title="점포 층별정보">
         {/* 표와 그 표의 오류 문구는 한 묶음 — 카드 줄 간격(18px)으로 떨어져 보였다(2026-11-04 사용자 지적) */}
         <Stack>
           <FloorTable
@@ -1071,7 +1071,10 @@ export function StoreFormView(props: Props) {
       {/* 픽업오더 앱이 읽는 값 — 모두 선택이라 운영 전환 조건이 아니다(okf stores.md 「픽업오더 앱 매장정보」, 배치는 2026-12-30 사용자 지정) */}
       <StorePickupInfoGroup
         value={form.operation}
-        onChange={(operation, field) => set("operation", operation, field)}
+        onChange={(operation, ...fields) => {
+          set("operation", operation);
+          fields.forEach(clearError);
+        }}
         amenityLabels={amenityLabels}
         errors={operationErrors}
         messageId={messageId}
@@ -1099,10 +1102,10 @@ export function StoreFormView(props: Props) {
             {closeBlock?.notSaved?.subImages && " 점포 추가 이미지는 먼저 저장했습니다."}
             {closeBlock?.notSaved &&
               (closeBlock.notSaved.image === "saved"
-                ? " 대표 이미지는 먼저 저장했고, 다른 수정 내용은 저장되지 않았습니다 — 입력한 값은 그대로 두었습니다."
+                ? " 대표 이미지는 먼저 저장했고, 다른 수정 내용은 저장되지 않았습니다 — 입력한 값은 그대로 유지됩니다."
                 : closeBlock.notSaved.image === "removed"
-                  ? " 대표 이미지는 먼저 지웠고, 다른 수정 내용은 저장되지 않았습니다 — 입력한 값은 그대로 두었습니다."
-                  : " 다른 수정 내용도 저장되지 않았습니다 — 입력한 값은 그대로 두었습니다.")}
+                  ? " 대표 이미지는 먼저 삭제했고, 다른 수정 내용은 저장되지 않았습니다 — 입력한 값은 그대로 유지됩니다."
+                  : " 다른 수정 내용도 저장되지 않았습니다 — 입력한 값은 그대로 유지됩니다.")}
             {closeBlock?.notSaved?.canRetry && " 지금은 퇴근이 등록되어 다시 폐점할 수 있습니다."}
           </p>
         </div>

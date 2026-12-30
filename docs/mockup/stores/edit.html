@@ -9,7 +9,7 @@
   </head>
   <body data-root="../" data-page="stores" data-sub="stores/index.html">
     <!-- 점포 수정 · /stores/:storeId/edit(숫자, 2026-10-14) · S-JEPOMK · 상태 S-MNRZOM · 인증 S-VRNTHD · 1팀
-         등록과 같은 배치다(2026-10-29): 「점포 수정 · 점포코드 · 점포유형」 카드 머리 오른쪽 [취소] [저장], 왼쪽 점포 기본정보 · 오른쪽 사업자정보, 아래 점포 공간정보.
+         등록과 같은 배치다(2026-10-29): 「점포 수정 · 점포코드 · 점포유형」 카드 머리 오른쪽 [취소] [저장], 왼쪽 점포 기본정보 · 오른쪽 사업자정보, 아래 점포 층별정보.
          점포코드 · 점포유형은 바꾸지 않는다 — 유형 카드 없이 머리에만 적는다(10-19). 점포상태는 선택칸이고 현재 상태에서 갈 수 있는 곳만 보인다(미운영 → 운영 · 폐점, 운영 → 폐점).
          운영은 사업자정보 인증 · 좌표가 있어야 저장된다 — 모자라면 저장 때 점포상태 칸 아래 「운영으로 바꾸려면 … 필요합니다.」(라벨은 GET /enums/StoreOperationRequirement).
          폐점을 고르는 순간 조건(퇴근하지 않은 출근 0건 — 근로계약은 막지 않는다, 2026-11-04)을 확인하고, 못 채우면 「폐점할 수 없습니다」 팝업 뒤 이전 상태로 돌린다. 조건을 채운 폐점은 저장 때 확인 창 「폐점으로 저장하시겠습니까?」를 거친다.
@@ -220,9 +220,9 @@
               </div>
             </section>
 
-            <!-- 점포 공간정보 — 등록과 같은 표. 줄 추가 · 삭제 · 수정 -->
+            <!-- 점포 층별정보 — 등록과 같은 표. 줄 추가 · 삭제 · 수정 -->
             <section class="panel">
-              <div class="panel__head"><h2 class="t-h2">점포 공간정보</h2></div>
+              <div class="panel__head"><h2 class="t-h2">점포 층별정보</h2></div>
               <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
                 <div><button class="btn btn--secondary btn--sm" type="button">층 추가</button></div>
                 <div class="tblwrap">
@@ -251,11 +251,11 @@
               </div>
             </section>
 
-            <!-- 픽업오더 앱 매장정보 — 공간정보 아래 카드 폭 전체, 두 단. 모두 선택이고 운영 전환 조건이 아니다(2026-12-30 사용자 지정, S-STRINF). 점포 공지는 여기서 받지 않고 상세에서 등록한다 -->
+            <!-- 픽업오더 앱 매장정보 — 층별정보 아래 카드 폭 전체, 두 단. 모두 선택이고 운영 전환 조건이 아니다(2026-12-30 사용자 지정, S-STRINF). 점포 공지는 여기서 받지 않고 상세에서 등록한다 -->
             <section class="panel">
               <div class="panel__head"><h2 class="t-h2">픽업오더 앱 매장정보</h2></div>
               <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
-                <p class="help" style="margin: 0; line-height: 1.5"><b style="font-weight: 500; color: var(--ink)">픽업오더 앱에서 고객이 점포를 선택하면 표시되는 정보입니다.</b><br />구독 전에도 정보를 미리 등록할 수 있으며, 구독 후 앱에 표시됩니다.</p>
+                <p class="help" style="margin: 0; line-height: 1.5"><b style="font-weight: 500; color: var(--ink)">픽업오더 앱에서 소개, 공지, 영업시간 등 손님에게 보여줄 정보를 관리합니다.</b><br />구독 전에도 정보를 미리 등록할 수 있으며, 구독 후 앱에 표시됩니다.</p>
                 <div class="grid grid--2" style="gap: 32px; align-items: start">
                   <div style="display: flex; flex-direction: column; gap: 24px; min-width: 0">
                     <div data-store-intro data-filled></div>

@@ -108,7 +108,7 @@ export const render = ({ A, R }, { bpStatus, pickup = "on" } = {}) => {
   );
 
   const floors = ui.formGroup(
-    "점포 공간정보",
+    "점포 층별정보",
     f.floorTable([
       ["지상", "1", "18", "59.5", "32"],
       ["지상", "2", "12", "39.7", "20"],
@@ -148,7 +148,7 @@ export const render = ({ A, R }, { bpStatus, pickup = "on" } = {}) => {
         ui.button("취소", { variant: "off", href: link(R, "stores/detail.html") }) + (off ? ui.button("저장", { disabled: true }) : ui.button("저장", { href: link(R, "stores/detail.html") })),
       ) +
       // 두 묶음은 각자 내용만큼의 높이로 둔다. 높이를 맞추려 늘리면 짧은 쪽 상자에 빈 자리가 남는다.
-      // 픽업오더 앱 매장정보(spec-store S-STRINF)는 점포 공간정보 아래(2026-12-30 사용자 지정)
+      // 픽업오더 앱 매장정보(spec-store S-STRINF)는 점포 층별정보 아래(2026-12-30 사용자 지정)
       `<div class="grid grid-cols-2 items-start gap-[24px]">${basic}${biz}</div>` +
       floors +
       pickupGroup(A, pickup, pickup === "off" ? EMPTY_OPERATION : SAMPLE_OPERATION) +

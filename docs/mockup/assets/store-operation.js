@@ -1,5 +1,5 @@
 /* 픽업오더 앱 매장정보 — 점포 등록 · 수정 목업이 같이 쓴다(2026-11-27 · 11-30 · 12-30 사용자 지정, spec-store S-STRINF).
-   빌드 데모 docs/demo/src/store-parts.mjs 와 같은 동작이다. 자리 표시에 그린다(공간정보 아래 「픽업오더 앱 매장정보」 묶음 안):
+   빌드 데모 docs/demo/src/store-parts.mjs 와 같은 동작이다. 자리 표시에 그린다(층별정보 아래 「픽업오더 앱 매장정보」 묶음 안):
      <div data-store-intro [data-filled]>          점포 소개(500자)
      <div data-store-subimages data-count="3">     점포 추가 이미지(최대 9장)
      <div data-store-sns [data-filled]>            SNS 링크(2026-12-30, 전엔 SNS URL)

@@ -9,7 +9,7 @@
   </head>
   <body data-root="../" data-page="stores" data-sub="stores/index.html">
     <!-- 점포 등록 · /stores/new · S-ALHLHW · 사업자 인증 S-VRNTHD · 1팀
-         실제 화면 배치를 따른다(2026-10-29): 「점포 등록」 카드 머리 오른쪽 [취소] [저장](10-19 — 입력한 것이 있으면 [취소]가 확인창 「작성을 취소하시겠습니까?」 · 「취소하면 입력한 내용은 저장되지 않습니다.」를 띄운다, 2026-11-16 WHALEERP-696), 왼쪽 점포 기본정보 · 오른쪽 사업자정보, 아래 점포 공간정보(층별 표).
+         실제 화면 배치를 따른다(2026-10-29): 「점포 등록」 카드 머리 오른쪽 [취소] [저장](10-19 — 입력한 것이 있으면 [취소]가 확인창 「작성을 취소하시겠습니까?」 · 「취소하면 입력한 내용은 저장되지 않습니다.」를 띄운다, 2026-11-16 WHALEERP-696), 왼쪽 점포 기본정보 · 오른쪽 사업자정보, 아래 점포 층별정보(층별 표).
          필수는 점포유형과 점포명 둘뿐이고 새 점포는 미운영으로만 생긴다 — 점포상태 「미운영」을 읽기 전용으로 보인다(2026-10-29). 점포코드 칸은 없다 — 저장 뒤 ST+6자리로 매긴다.
          등록 BP 는 이 탭의 BP 다(BP 계정은 소속 BP, 플랫폼 계정은 웨일ERP 바로가기로 고른 BP). 폼에 BP 줄은 두지 않는다 — 헤더의 BP 선택칸이 보인다(2026-10-29).
          가맹 마스터 · 가맹 관리자는 목록의 [등록]이 보이지 않고, 주소로 직접 들어와도 저장 때 api 가 403 으로 막는다(2026-10-29). 등록 권한이 없으면 폼 대신 「점포를 등록할 권한이 없습니다.」.
@@ -224,9 +224,9 @@
               </div>
             </section>
 
-            <!-- 점포 공간정보 — 층별(점포 1 : 층 N). [층 추가]는 표 위 왼쪽(10-19). 층구분(지상 · 지하 + 층수 1 이상 정수) · 매장평수(소수 1자리) · 전용면적(소수 2자리) · 좌석 수(0 이상 정수), 모두 선택 -->
+            <!-- 점포 층별정보 — 층별(점포 1 : 층 N). [층 추가]는 표 위 왼쪽(10-19). 층구분(지상 · 지하 + 층수 1 이상 정수) · 매장평수(소수 1자리) · 전용면적(소수 2자리) · 좌석 수(0 이상 정수), 모두 선택 -->
             <section class="panel">
-              <div class="panel__head"><h2 class="t-h2">점포 공간정보</h2></div>
+              <div class="panel__head"><h2 class="t-h2">점포 층별정보</h2></div>
               <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
                 <div><button class="btn btn--secondary btn--sm" type="button" data-floor-add>층 추가</button></div>
                 <div class="tblwrap">
@@ -271,11 +271,11 @@
               </div>
             </section>
 
-            <!-- 픽업오더 앱 매장정보 — 공간정보 아래 카드 폭 전체, 두 단. 모두 선택이고 운영 전환 조건이 아니다(2026-12-30 사용자 지정, S-STRINF). 점포 공지는 여기서 받지 않고 상세에서 등록한다 -->
+            <!-- 픽업오더 앱 매장정보 — 층별정보 아래 카드 폭 전체, 두 단. 모두 선택이고 운영 전환 조건이 아니다(2026-12-30 사용자 지정, S-STRINF). 점포 공지는 여기서 받지 않고 상세에서 등록한다 -->
             <section class="panel">
               <div class="panel__head"><h2 class="t-h2">픽업오더 앱 매장정보</h2></div>
               <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
-                <p class="help" style="margin: 0; line-height: 1.5"><b style="font-weight: 500; color: var(--ink)">픽업오더 앱에서 고객이 점포를 선택하면 표시되는 정보입니다.</b><br />구독 전에도 정보를 미리 등록할 수 있으며, 구독 후 앱에 표시됩니다.</p>
+                <p class="help" style="margin: 0; line-height: 1.5"><b style="font-weight: 500; color: var(--ink)">픽업오더 앱에서 소개, 공지, 영업시간 등 손님에게 보여줄 정보를 관리합니다.</b><br />구독 전에도 정보를 미리 등록할 수 있으며, 구독 후 앱에 표시됩니다.</p>
                 <div class="grid grid--2" style="gap: 32px; align-items: start">
                   <div style="display: flex; flex-direction: column; gap: 24px; min-width: 0">
                     <div data-store-intro></div>
