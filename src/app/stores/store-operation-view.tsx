@@ -89,7 +89,7 @@ export function StorePickupInfoTable({ operation, amenityLabels, notice, subImag
           multiline: true,
           value: operation.introduction ? <span className="min-w-0 py-[4px] break-words whitespace-pre-wrap">{operation.introduction}</span> : muted("-"),
         },
-        { label: "점포 추가 이미지", multiline: true, value: subImages ?? muted("-") },
+        { label: "추가 이미지", multiline: true, value: subImages ?? muted("-") },
         {
           label: "편의시설 및 서비스",
           multiline: true,

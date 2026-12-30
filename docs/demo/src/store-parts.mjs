@@ -303,7 +303,7 @@ export const operationFields = (A, v = { closed: [], hours: {}, breaks: { weekda
     `<div class="rounded-[2px] border border-erp-thead-line">${breakRow("weekday", "평일", "월~금")}${breakRow("weekend", "주말", "토 · 일")}</div>` +
     `</div>`;
   const hours =
-    `<div role="group" aria-label="영업시간" class="flex flex-col gap-[10px]">${itemHead("영업시간", { help: ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)"] })}` +
+    `<div role="group" aria-label="영업시간" class="flex flex-col gap-[10px]">${itemHead("영업시간", { help: ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)","영업시간을 등록해야 앱에 정기 휴무와 브레이크 타임도 표시됩니다."] })}` +
     `<div class="rounded-[2px] border border-erp-thead-line">${rows}</div>` +
     `<p data-copy-msg hidden class="text-[13px] text-erp-off"></p>` +
     `<p data-hours-msg hidden class="text-[13px] text-erp-off"></p>` +
@@ -357,13 +357,13 @@ export const snsField = (sns = "") =>
 
 // 서브 이미지 칸 — 점포 소개 아래(최대 9장 · 끌어서 순서). 견본은 점포 아이콘 상자로 장수만 보인다.
 const thumb = (i, editable = true) =>
-  `<span class="relative grid size-[72px] shrink-0 place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${editable ? "cursor-grab" : ""}" aria-label="점포 추가 이미지 ${i}"><svg viewBox="0 0 24 24" width="22" height="22" class="fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON.store}</svg>` +
+  `<span class="relative grid size-[72px] shrink-0 place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${editable ? "cursor-grab" : ""}" aria-label="추가 이미지 ${i}"><svg viewBox="0 0 24 24" width="22" height="22" class="fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON.store}</svg>` +
   `<span class="absolute left-[4px] top-[4px] rounded-[2px] bg-white/90 px-[4px] text-[11px] font-semibold text-erp-ink">${i}</span>` +
-  (editable ? `<button type="button" aria-label="점포 추가 이미지 ${i} 삭제" class="absolute right-[4px] top-[4px] grid size-[18px] place-items-center rounded-full bg-white/90 text-[12px] leading-none text-erp-ink">×</button>` : "") +
+  (editable ? `<button type="button" aria-label="추가 이미지 ${i} 삭제" class="absolute right-[4px] top-[4px] grid size-[18px] place-items-center rounded-full bg-white/90 text-[12px] leading-none text-erp-ink">×</button>` : "") +
   `</span>`;
 export const subImagesField = (count = 0) =>
-  `<div role="group" aria-label="점포 추가 이미지" class="flex flex-col gap-[10px]">${itemHead("점포 추가 이미지", { count: `${count} / 9`, help: ["점포 이미지는 최대 9장까지 등록할 수 있습니다. (JPG·PNG, 장당 최대 5MB)","앱에서 대표 이미지 다음에 표시되며, 드래그하여 표시 순서를 변경할 수 있습니다."], action: count < 9 ? ui.rowButton("이미지 올리기") : "" })}` +
-  (count ? `<div class="flex flex-wrap items-center gap-[6px]">${Array.from({ length: count }, (_, i) => thumb(i + 1)).join("")}</div>` : '<p class="text-[14px] text-erp-muted">등록한 점포 추가 이미지가 없습니다.</p>') +
+  `<div role="group" aria-label="추가 이미지" class="flex flex-col gap-[10px]">${itemHead("추가 이미지", { count: `${count} / 9`, help: ["추가 이미지는 최대 9장까지 등록할 수 있습니다. (JPG·PNG, 장당 최대 5MB)","앱에서 대표 이미지 다음에 표시되며, 드래그하여 표시 순서를 변경할 수 있습니다."], action: count < 9 ? ui.rowButton("이미지 올리기") : "" })}` +
+  (count ? `<div class="flex flex-wrap items-center gap-[6px]">${Array.from({ length: count }, (_, i) => thumb(i + 1)).join("")}</div>` : '<p class="text-[14px] text-erp-muted">등록한 추가 이미지가 없습니다.</p>') +
   `</div>`;
 
 // 상세의 점포 소개 줄 — 「픽업오더 앱 매장정보」 점포 공지 아래(2026-12-30 사용자 지정)
@@ -439,5 +439,5 @@ export const pickupDetail = (state, v, notice, href) => {
   const noticeRow = ["점포 공지", `<span class="flex w-full flex-col"><span class="flex min-h-[36px] items-center gap-[12px]"><span class="min-w-0 flex-1">${notice.status}<span data-notice-empty class="text-erp-label"${text ? " hidden" : ""}>-</span></span>${notice.button ? `<span class="shrink-0">${notice.button}</span>` : ""}</span><span data-notice-text class="mt-[4px] block border-t border-erp-divider pt-[10px] pb-[6px] break-keep whitespace-pre-line [&[hidden]]:hidden"${text ? "" : " hidden"}>${text}</span></span>`, true];
   const guide = `<div class="border-x border-b border-erp-thead-line bg-white px-[12px] py-[12px]">${pickupNote}</div>`;
   // 점포 기본정보와 같은 폭의 한 단 표 — 가로줄이 끝까지 한 선으로 이어진다
-  return `<section>${head(pickupSubscribe(state, href))}${guide}${ui.detailTable(null, [noticeRow, introRow(v.intro), ["점포 추가 이미지", subs, true], rows[3], snsRow(v.sns), closedRow, hoursRow, breakRow]).replaceAll("w-[110px]", "w-[140px]")}</section>`;
+  return `<section>${head(pickupSubscribe(state, href))}${guide}${ui.detailTable(null, [noticeRow, introRow(v.intro), ["추가 이미지", subs, true], rows[3], snsRow(v.sns), closedRow, hoursRow, breakRow]).replaceAll("w-[110px]", "w-[140px]")}</section>`;
 };

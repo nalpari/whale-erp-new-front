@@ -11,7 +11,7 @@ import { drawnUrlOf, StoreImagePicture } from "../store-image-picture";
  * 바깥(배경)을 눌러도 닫힌다. 원본은 잘리지 않게 화면 안에 들어가는 만큼 줄여 보인다.
  * 이미지를 끝내 그리지 못하면(만료 · 지워진 파일) 원본 보기 버튼을 거두고 점포 아이콘(fallback)만 둔다 — 깨진 원본 팝업을 열지 않는다(코드 리뷰).
  */
-export function StorePhotoViewer({ url, name, label, boxClass, fallback, small = false }: { url: string; name: string; label?: string; boxClass: string; fallback: ReactNode; /** 점포 추가 이미지(72px) — 돋보기 표시가 사진을 가려 두지 않는다 */ small?: boolean }) {
+export function StorePhotoViewer({ url, name, label, boxClass, fallback, small = false }: { url: string; name: string; label?: string; boxClass: string; fallback: ReactNode; /** 추가 이미지(72px) — 돋보기 표시가 사진을 가려 두지 않는다 */ small?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [open, setOpen] = useState(false);

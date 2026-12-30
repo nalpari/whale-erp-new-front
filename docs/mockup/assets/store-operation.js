@@ -1,7 +1,7 @@
 /* 픽업오더 앱 매장정보 — 점포 등록 · 수정 목업이 같이 쓴다(2026-11-27 · 11-30 · 12-30 사용자 지정, spec-store S-STRINF).
    빌드 데모 docs/demo/src/store-parts.mjs 와 같은 동작이다. 자리 표시에 그린다(층별정보 아래 「픽업오더 앱 매장정보」 묶음 안):
      <div data-store-intro [data-filled]>          점포 소개(500자)
-     <div data-store-subimages data-count="3">     점포 추가 이미지(최대 9장)
+     <div data-store-subimages data-count="3">     추가 이미지(최대 9장)
      <div data-store-sns [data-filled]>            SNS 링크(2026-12-30, 전엔 SNS URL)
      <div data-store-amenities [data-filled]>      편의시설
      <div data-store-operation [data-filled]>      정기 휴무 · 영업시간 · 브레이크 타임
@@ -92,11 +92,11 @@
   document.querySelectorAll("[data-store-subimages]").forEach(function (box) {
     var n = Number(box.dataset.count || 0), thumbs = "";
     for (var i = 1; i <= n; i++)
-      thumbs += '<div class="imgup__box" style="position: relative; width: 72px; height: 72px; border-radius: 8px; cursor: grab" aria-label="점포 추가 이미지 ' + i + '"><span data-icon="store" data-icon-size="22"></span><span style="position: absolute; left: 4px; top: 4px; padding: 0 4px; border-radius: 2px; background: rgba(255,255,255,.9); font-size: 11px; font-weight: 600">' + i + '</span><button type="button" aria-label="점포 추가 이미지 ' + i + ' 삭제" style="position: absolute; right: 4px; top: 4px; width: 18px; height: 18px; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); font-size: 12px; line-height: 1; cursor: pointer">×</button></div>';
+      thumbs += '<div class="imgup__box" style="position: relative; width: 72px; height: 72px; border-radius: 8px; cursor: grab" aria-label="추가 이미지 ' + i + '"><span data-icon="store" data-icon-size="22"></span><span style="position: absolute; left: 4px; top: 4px; padding: 0 4px; border-radius: 2px; background: rgba(255,255,255,.9); font-size: 11px; font-weight: 600">' + i + '</span><button type="button" aria-label="추가 이미지 ' + i + ' 삭제" style="position: absolute; right: 4px; top: 4px; width: 18px; height: 18px; border: 0; border-radius: 50%; background: rgba(255,255,255,.9); font-size: 12px; line-height: 1; cursor: pointer">×</button></div>';
     box.className = "field";
     box.innerHTML =
-      head("점포 추가 이미지", { count: n + " / 9", help: ["점포 이미지는 최대 9장까지 등록할 수 있습니다. (JPG·PNG, 장당 최대 5MB)","앱에서 대표 이미지 다음에 표시되며, 드래그하여 표시 순서를 변경할 수 있습니다."], action: n < 9 ? '<button class="btn btn--secondary btn--sm" type="button"><span data-icon="upload" data-icon-size="14"></span>이미지 올리기</button>' : "" }) +
-      (n ? '<div class="inline" style="gap: 6px; flex-wrap: wrap; align-items: center">' + thumbs + "</div>" : '<span class="subtle">등록한 점포 추가 이미지가 없습니다.</span>');
+      head("추가 이미지", { count: n + " / 9", help: ["추가 이미지는 최대 9장까지 등록할 수 있습니다. (JPG·PNG, 장당 최대 5MB)","앱에서 대표 이미지 다음에 표시되며, 드래그하여 표시 순서를 변경할 수 있습니다."], action: n < 9 ? '<button class="btn btn--secondary btn--sm" type="button"><span data-icon="upload" data-icon-size="14"></span>이미지 올리기</button>' : "" }) +
+      (n ? '<div class="inline" style="gap: 6px; flex-wrap: wrap; align-items: center">' + thumbs + "</div>" : '<span class="subtle">등록한 추가 이미지가 없습니다.</span>');
   });
 
   // 정기 휴무 · 영업시간 · 브레이크 타임
@@ -133,7 +133,7 @@
     box.style.cssText = "display: flex; flex-direction: column";
     box.innerHTML =
       '<div class="field">' + head("정기 휴무", { help: ["정기 휴무로 선택한 요일은 영업시간을 입력할 수 없습니다."] }) + '<div class="inline" style="gap: 6px; flex-wrap: wrap" role="group" aria-label="정기 휴무 요일">' + closed + "</div></div>" +
-      '<div class="field" data-hours>' + head("영업시간", { help: ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)"] }) +
+      '<div class="field" data-hours>' + head("영업시간", { help: ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)","영업시간을 등록해야 앱에 정기 휴무와 브레이크 타임도 표시됩니다."] }) +
       '<div style="border: 1px solid var(--hairline); border-radius: 2px">' + rows + "</div>" +
       '<span class="err" data-copy-msg hidden></span>' +
       '<span class="err" data-hours-msg hidden></span></div>' +

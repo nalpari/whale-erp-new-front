@@ -163,6 +163,7 @@ export function StorePickupInfoGroup({
             "영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)",
             "24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.",
             "다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)",
+            "영업시간을 등록해야 앱에 정기 휴무와 브레이크 타임도 표시됩니다.",
           ]}
         >
           영업시간
@@ -415,7 +416,7 @@ export function StoreSubImagesField({
     });
     const ok = picked.filter((f) => !storeImageFileError(f, imageTypes));
     const added: SubImageSlot[] = ok.slice(0, room).map((file) => ({ key: `new-${++slotSeq}`, kind: "new", file, previewUrl: URL.createObjectURL(file) }));
-    const lines = [...rejected, ...(ok.length > room ? [`점포 추가 이미지는 ${SUB_IMAGE_MAX}장까지 올릴 수 있습니다. ${ok.length - room}장은 넣지 않았습니다.`] : [])];
+    const lines = [...rejected, ...(ok.length > room ? [`추가 이미지는 ${SUB_IMAGE_MAX}장까지 올릴 수 있습니다. ${ok.length - room}장은 넣지 않았습니다.`] : [])];
     setError(lines.length ? lines.join("\n") : null);
     if (added.length) onChange([...slots, ...added]);
     if (input.current) input.current.value = "";
@@ -437,13 +438,13 @@ export function StoreSubImagesField({
   };
 
   return (
-    <div role="group" aria-label="점포 추가 이미지" className={ITEM}>
+    <div role="group" aria-label="추가 이미지" className={ITEM}>
       <Title
         count={`${slots.length} / ${SUB_IMAGE_MAX}`}
         help={
           imageTypes.length
             ? [
-                `점포 이미지는 최대 ${SUB_IMAGE_MAX}장까지 등록할 수 있습니다. (${storeImageTypesText(imageTypes).replaceAll(" · ", "·")}, 장당 최대 5MB)`,
+                `추가 이미지는 최대 ${SUB_IMAGE_MAX}장까지 등록할 수 있습니다. (${storeImageTypesText(imageTypes).replaceAll(" · ", "·")}, 장당 최대 5MB)`,
                 "앱에서 대표 이미지 다음에 표시되며, 드래그하여 표시 순서를 변경할 수 있습니다.",
               ]
             : undefined
@@ -456,9 +457,9 @@ export function StoreSubImagesField({
           )
         }
       >
-        점포 추가 이미지
+        추가 이미지
       </Title>
-      {!slots.length && <p className="text-[14px] text-erp-muted">등록한 점포 추가 이미지가 없습니다.</p>}
+      {!slots.length && <p className="text-[14px] text-erp-muted">등록한 추가 이미지가 없습니다.</p>}
       <div className="flex flex-wrap items-center gap-[6px] empty:hidden">
         {slots.map((slot, index) => {
           const url = slot.kind === "new" ? slot.previewUrl : slot.url;
@@ -489,7 +490,7 @@ export function StoreSubImagesField({
                 if (e.key === "ArrowRight") move(index, 1);
               }}
               tabIndex={locked ? -1 : 0}
-              aria-label={`점포 추가 이미지 ${index + 1} — ${name}. 좌우 방향키로 순서를 바꿉니다.`}
+              aria-label={`추가 이미지 ${index + 1} — ${name}. 좌우 방향키로 순서를 바꿉니다.`}
               title={name}
               className={`relative grid size-[72px] shrink-0 place-items-center overflow-hidden rounded-[8px] bg-erp-thead-bg text-erp-label outline-none focus-visible:ring-2 focus-visible:ring-erp-brand ${locked ? "" : "cursor-grab"} ${dragKey === slot.key ? "opacity-40" : ""}`}
             >
@@ -503,7 +504,7 @@ export function StoreSubImagesField({
               {!locked && (
                 <button
                   type="button"
-                  aria-label={`점포 추가 이미지 ${index + 1} 빼기`}
+                  aria-label={`추가 이미지 ${index + 1} 빼기`}
                   onClick={() => onChange(slots.filter((s) => s.key !== slot.key))}
                   className="absolute top-[4px] right-[4px] grid size-[18px] place-items-center rounded-full bg-white/90 text-[12px] leading-none text-erp-ink"
                 >
@@ -520,7 +521,7 @@ export function StoreSubImagesField({
         </p>
       )}
       {!imageTypes.length && <Note>올릴 수 있는 형식을 불러오지 못해 지금은 이미지를 변경할 수 없습니다.</Note>}
-      <input ref={input} type="file" hidden multiple accept={storeImageAccept(imageTypes)} onChange={(e) => handlePick(e.target.files)} aria-label="점포 추가 이미지 파일" />
+      <input ref={input} type="file" hidden multiple accept={storeImageAccept(imageTypes)} onChange={(e) => handlePick(e.target.files)} aria-label="추가 이미지 파일" />
     </div>
   );
 }

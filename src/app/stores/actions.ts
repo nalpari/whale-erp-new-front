@@ -140,31 +140,31 @@ export async function deleteStoreImageAction(id: number): Promise<ActionResult> 
 export async function addStoreSubImageAction(id: number, data: FormData): Promise<ActionResult<{ fileId: number }>> {
   if (!validId(id)) return NOT_FOUND;
   const file = data instanceof FormData ? data.get("file") : null;
-  if (!(file instanceof File) || file.size === 0) return { ok: false, status: 400, message: "점포 추가 이미지 파일을 선택해 주세요." };
+  if (!(file instanceof File) || file.size === 0) return { ok: false, status: 400, message: "추가 이미지 파일을 선택해 주세요." };
   try {
     const saved = await addStoreSubImage(id, file);
     refresh();
     // 순서 저장에 이 id 가 필요하다 — 응답 모양이 다르면(빈 본문 등) 올라갔는지 모르는 것으로 돌려준다
     if (!Number.isInteger(saved?.fileId)) {
-      console.error("점포 추가 이미지 저장 응답에 fileId 가 없습니다", id);
-      return { ok: false, message: "점포 추가 이미지 저장 결과를 확인하지 못했습니다." };
+      console.error("추가 이미지 저장 응답에 fileId 가 없습니다", id);
+      return { ok: false, message: "추가 이미지 저장 결과를 확인하지 못했습니다." };
     }
     return { ok: true, fileId: saved.fileId };
   } catch (error) {
-    return failureOf(error, "점포 추가 이미지 저장");
+    return failureOf(error, "추가 이미지 저장");
   }
 }
 
 /** 서브 이미지 순서 바꾸기 — 지금 서브 이미지 전체를 새 순서로. 그 사이 바뀌었으면 409 */
 export async function reorderStoreSubImagesAction(id: number, fileIds: number[]): Promise<ActionResult> {
   if (!validId(id)) return NOT_FOUND;
-  if (!Array.isArray(fileIds) || fileIds.length > 9 || !fileIds.every(validId)) return { ok: false, status: 400, message: "점포 추가 이미지 순서를 확인해 주세요." };
+  if (!Array.isArray(fileIds) || fileIds.length > 9 || !fileIds.every(validId)) return { ok: false, status: 400, message: "추가 이미지 순서를 확인해 주세요." };
   try {
     await reorderStoreSubImages(id, fileIds);
     refresh();
     return { ok: true };
   } catch (error) {
-    return failureOf(error, "점포 추가 이미지 순서 저장");
+    return failureOf(error, "추가 이미지 순서 저장");
   }
 }
 
@@ -176,7 +176,7 @@ export async function deleteStoreSubImageAction(id: number, fileId: number): Pro
     refresh();
     return { ok: true };
   } catch (error) {
-    return failureOf(error, "점포 추가 이미지 삭제");
+    return failureOf(error, "추가 이미지 삭제");
   }
 }
 
