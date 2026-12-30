@@ -45,7 +45,7 @@ function Lines({ lines, numbered = false }: { lines: ClosingLine[]; numbered?: b
  * 막혔으면 줄 오른쪽 끝에 그 점포의 출퇴근 현황을 새 탭으로 여는 [출퇴근 기록 보기]를 둔다(2026-12-30 사용자 지정 — 글자 밑줄만으로는 누를 곳으로 안 보였다).
  * 메뉴 조회 권한이 없거나 모두 이 역할에게 가려진 출근이면(openCheckInsFor) 열어도 볼 수 없어 두지 않는다. 가려진 출근이 있으면 누구에게 요청할지 상자 아래에 알린다 —
  * 그 출근은 출퇴근 현황에 나오지 않아 건수와 목록이 다르다.
- * onReturn — 막힌 동안 다른 탭에서 돌아오면 부른다. 새 탭에서 보정한 결과를 창을 다시 열지 않고 건수에 반영한다.
+ * onReturn — 막힌 동안 다른 탭 · 창에서 돌아오면 부른다(나란히 놓은 창은 visibilitychange 가 없어 focus 로 본다). 새 탭에서 보정한 결과를 창을 다시 열지 않고 건수에 반영한다.
  * counts 가 없으면(이미 폐점 · 확인 실패 · 출근 말고 다른 이유로 막힘) 그리지 않는다.
  */
 export function ClosingCondition({
@@ -62,14 +62,12 @@ export function ClosingCondition({
   const { roleTypeCode } = useAccount();
   const block = counts ? closingBlockOf(counts) : null;
   const blocked = block !== null;
-  const handleReturn = useEffectEvent(() => {
-    if (document.visibilityState === "visible") onReturn?.();
-  });
+  const handleReturn = useEffectEvent(() => onReturn?.());
   useEffect(() => {
     if (!blocked) return;
     const listener = () => handleReturn();
-    document.addEventListener("visibilitychange", listener);
-    return () => document.removeEventListener("visibilitychange", listener);
+    window.addEventListener("focus", listener);
+    return () => window.removeEventListener("focus", listener);
   }, [blocked]);
   if (!counts) return null;
   const { visible, hidden } = openCheckInsFor(counts, roleTypeCode);

@@ -396,7 +396,7 @@ export function withdrawBody(R, { panel = false, blocked = false } = {}) {
     condRow("–", "text-erp-muted font-normal", "미정산 금액 없음", "1차 범위 밖 — 1차에서는 확인하지 않습니다.") +
     // 막는 조건은 폐점과 같은 퇴근 기록이 없는 출근 하나다(가려진 직원 것 포함 건수, 앱 openCheckInConditionText)
     (blocked
-      ? condRow("✕", "text-[#e93737]", "퇴근 기록 없는 출근 있음", "점포 3개 · 7건 — 아래에서 점포를 골라 확인합니다.")
+      ? condRow("✕", "text-[#e93737]", "퇴근 기록 없는 출근 있음", "점포 3개 · 7건 — 아래에서 점포를 선택해 확인합니다.")
       : condRow("✓", "text-erp-link", "퇴근 기록 없는 출근 없음", "퇴근 기록이 없는 출근이 없습니다."));
 
   // 막힌 점포만 담은 선택 상자 + 고른 점포의 폐점 조건(앱 ClosingCondition). 함께 처리될 것은 위 경고 상자의 합계만 둔다(2026-11-09).
