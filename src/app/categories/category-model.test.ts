@@ -188,3 +188,35 @@ test("복사할 카테고리 - 트리를 다시 받으면 삭제된 분류의 �
   assert.deepEqual(keepCopyChecks(next, [10, 11, 20]), []);
   assert.deepEqual(keepCopyChecks(next, [10, 11, 12, 20]), [10, 12]);
 });
+
+test("복사할 카테고리 - 2단계가 모두 삭제된 1단계는 체크가 유지되고, 2단계가 새로 생긴 1단계는 체크가 해제된다", () => {
+  // 10 의 2단계가 모두 삭제돼 10 이 단독 분류가 됐다 - 하위를 하나라도 체크했으면 10 이 체크돼 있었다
+  const leaf = tree({ categories: [{ ...child(10, []), children: [] }, { ...child(20, [4]), children: [] }] });
+  assert.deepEqual(keepCopyChecks(leaf, [10, 12, 20]), [10, 20]);
+  assert.deepEqual(keepCopyChecks(leaf, [20]), [20]);
+  // 단독이던 20 아래에 21 이 생겼다 - 새 분류는 체크하지 않으니 20 도 해제된다
+  const grown = tree({ categories: [tree().categories[0], { ...child(20, []), children: [child(21, [])] }] });
+  assert.deepEqual(keepCopyChecks(grown, [10, 11, 12, 20]), [10, 11, 12]);
+});
+
+test("복사할 카테고리 - 어떤 순서로 켜고 꺼도 보내는 id 는 트리 차례이고, 2단계가 있는 1단계는 하위가 체크됐을 때만 들어간다", () => {
+  const t = tree();
+  const ids = allCategoryIds(t);
+  const walk = (checked: number[], depth: number) => {
+    assert.deepEqual(checked, ids.filter((id) => checked.includes(id)));
+    for (const top of t.categories) {
+      if (top.children.length) assert.equal(checked.includes(top.categoryId), top.children.some((c) => checked.includes(c.categoryId)));
+    }
+    for (const id of ids) {
+      const s = copyCheckOf(t, checked, id);
+      assert.ok(!(s.checked && s.indeterminate));
+    }
+    assert.deepEqual(keepCopyChecks(t, checked), checked);
+    if (!depth) return;
+    for (const id of ids) walk(toggleCopyCategory(t, checked, id, !checked.includes(id)), depth - 1);
+  };
+  walk(ids, 4);
+  walk([], 4);
+  // 트리에 없는 id 는 무시한다
+  assert.deepEqual(toggleCopyCategory(t, [20], 99, true), [20]);
+});

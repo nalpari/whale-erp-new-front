@@ -71,15 +71,19 @@ export function CategoryListDialog({
   const target = productLists.find((p) => p.productListId === productListId);
   const copied = source && pickedCategoryTree(source, checked);
   const dropped = copied && target ? droppedCount(copied, target.productIds) : 0;
-  // 원본에 분류가 없으면 고를 것이 없어 categoryIds 를 보내지 않는다(빈 리스트로 복사된다)
+  // 원본에 분류가 없으면 고를 것이 없어 categoryIds 를 보내지 않는다 - api 는 그때 원본 전체를 복사하므로, 복사 직전에 원본을 다시 확인한다(handleSave)
   const hasCategories = !!source?.categories.length;
   const noneChecked = hasCategories && checked.length === 0;
   const focus = (field: "name" | "product-list") => document.getElementById(`${id}-${field}`)?.focus();
 
-  /** 원본 트리를 다시 받는다 - 남아 있는 분류의 체크만 유지하고, 새로 생긴 분류는 체크하지 않은 채 수를 알린다. 실패하면 api 문구를 그대로 둔다 */
-  const reloadSource = async (old: CategoryTree) => {
+  /**
+   * 원본 트리를 다시 받는다 - keepCopyChecks 로 체크를 맞추고(새로 생긴 분류는 체크하지 않는다) 새 분류 수를 안내한다.
+   * onlyIfGrown 이면 분류가 새로 생겼을 때만 트리를 바꾸고 안내한다(빈 원본 복사 직전 확인). 받은 트리를 돌려주고, 실패하면 이유를 실패 띠에 표시하고 null 이다
+   */
+  const reloadSource = async (old: CategoryTree, onlyIfGrown = false): Promise<CategoryTree | null> => {
     try {
       const next = await bff<CategoryTree>(standard ? "/categories/lists/standard" : `/categories/lists/${old.categoryListId}`);
+      if (onlyIfGrown && !next.categories.length) return next;
       const before = new Set(allCategoryIds(old));
       const added = allCategoryIds(next).filter((categoryId) => !before.has(categoryId)).length;
       setSource(next);
@@ -88,9 +92,14 @@ export function CategoryListDialog({
       setReloaded(
         `원본 분류가 변경되어 복사할 카테고리를 다시 불러왔습니다.${added ? ` 새로 추가된 분류 ${added.toLocaleString("ko-KR")}개는 체크하지 않았습니다.` : ""} 체크를 확인한 뒤 다시 복사해 주세요.`,
       );
+      return next;
     } catch (e) {
-      if (isSessionExpired(e)) return;
+      if (isSessionExpired(e)) return null;
       if (!(e instanceof BffError)) console.error("복사할 카테고리 다시 받기 실패", e);
+      // 원본 리스트가 삭제됐거나(404) 연결이 끊긴 경우 - 이 창에서 다시 선택해도 풀리지 않으니 이유와 함께 닫았다 여는 길을 알린다
+      const why = e instanceof BffError ? e.message : "복사할 카테고리를 다시 불러오지 못했습니다.";
+      setFailed(`${why} 창을 닫았다 다시 열어 주세요.`);
+      return null;
     }
   };
 
@@ -108,13 +117,18 @@ export function CategoryListDialog({
     if (noneChecked) return;
     if (productListId === null) return focus("product-list");
     setBusy(true);
+    // 원본에 분류가 없던 채 열었으면 그 사이 생긴 분류가 체크 없이 모두 복사되지 않게 다시 확인한다 - 생겼으면 트리를 보이고 멈춘다
+    if (source && !hasCategories) {
+      const fresh = await reloadSource(source, true);
+      if (!fresh || fresh.categories.length) return setBusy(false);
+    }
     const input = { name: next, productListId };
     const result = await (source ? copy(standard ? "standard" : source.categoryListId, { ...input, categoryIds: hasCategories ? checked : undefined }) : create(input)).catch(
       unknownResult(word),
     );
     if (!result.ok) {
       markStale(result);
-      // 그 사이 원본 분류가 삭제됐다(api CATEGORY_NOT_IN_SOURCE) - 다시 받는 동안 [복사]를 막아 옛 체크로 또 보내지 않는다
+      // 그 사이 원본 분류가 삭제됐다(api CATEGORY_NOT_IN_SOURCE - code 없이 문구만 오므로 문구로 가른다) - 다시 받는 동안 [복사]를 막아 옛 체크로 또 보내지 않는다
       if (source && result.status === 400 && result.message === COPY_GONE) {
         setFailed(COPY_GONE);
         await reloadSource(source);

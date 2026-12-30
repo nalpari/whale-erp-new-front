@@ -150,7 +150,7 @@ export const droppedCount = (tree: CategoryTree, productIds: number[]) => {
 // 복사 창의 「복사할 카테고리」 체크 트리. checked 는 체크한 분류 id 이고, 2단계가 있는 1단계는 2단계가 하나라도 체크돼 있을 때만 들어 있다 -
 // api 는 2단계를 받으면 상위 1단계를 함께 복사하지만 1단계를 받아도 하위를 넣지 않으므로, 화면이 하위 id 까지 직접 보낸다.
 export const COPY_NONE = "복사할 분류를 선택해 주세요.";
-/** api 400 - 그 사이 원본 분류가 삭제됐다. 트리를 다시 받는다 */
+/** api 400(CATEGORY_NOT_IN_SOURCE) 문구 - 그 사이 원본 분류가 삭제됐다. 이 문구를 받으면 복사 창이 원본 트리를 다시 받는다 */
 export const COPY_GONE = "복사할 리스트에 없는 분류가 있습니다. 화면을 새로 고친 뒤 다시 선택해 주세요.";
 
 /** 처음에는 모두 체크한 채 연다 */
@@ -188,7 +188,10 @@ export function pickedCategoryTree(tree: CategoryTree, checked: number[]): Categ
   return { ...tree, categories: tree.categories.filter((c) => has.has(c.categoryId)).map((c) => ({ ...c, children: c.children.filter((x) => has.has(x.categoryId)) })) };
 }
 
-/** 트리를 다시 받은 뒤 - 남아 있는 분류의 체크만 유지하고, 2단계가 있는 1단계는 2단계 체크에 맞춘다 */
+/**
+ * 트리를 다시 받은 뒤 - 남아 있는 분류의 체크를 유지하되, 2단계가 있는 1단계는 2단계 체크에 맞춘다.
+ * 새로 생긴 분류는 체크하지 않으므로, 2단계가 없던 1단계에 2단계가 새로 생기면 그 1단계 체크도 해제된다(화면은 새 분류 수를 안내한다)
+ */
 export function keepCopyChecks(tree: CategoryTree, checked: number[]): number[] {
   const has = new Set(checked);
   const next = new Set<number>();
