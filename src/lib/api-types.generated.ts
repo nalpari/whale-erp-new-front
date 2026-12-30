@@ -5571,7 +5571,7 @@ export interface paths {
         put?: never;
         /**
          * 표준 카테고리 복사 — 분류 구조 · 사용 여부 · 순서 · 배정을 새 카테고리 리스트(사용 상태)로. `categoryIds` 를 보내면
-         *     체크한 분류만 옮긴다. 새 상품 리스트에 담지 않은 상품의 배정은 빠진다. `:id/copies` 보다 먼저 선언해야 한다.
+         *     체크한 분류만 복사한다. 새 상품 리스트에 포함하지 않은 상품의 배정은 제외된다.
          */
         post: operations["CategoryListsController_copyStandard"];
         delete?: never;
@@ -5590,8 +5590,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 복사 — 분류 구조 · 사용 여부 · 순서 · 배정을 새 리스트로. `categoryIds` 를 보내면 체크한 분류만 옮긴다. 새 상품
-         *     리스트에 담지 않은 상품의 배정은 빠진다.
+         * 복사 — 분류 구조 · 사용 여부 · 순서 · 배정을 새 리스트(원본 리스트의 사용 여부 그대로)로. `categoryIds` 를 보내면
+         *     체크한 분류만 복사한다. 새 상품 리스트에 포함하지 않은 상품의 배정은 제외된다.
          */
         post: operations["CategoryListsController_copy"];
         delete?: never;
@@ -16181,8 +16181,8 @@ export interface components {
             /** @description 붙일 상품 리스트 — 카테고리 리스트가 아직 없는 것만. 등록한 뒤 바꿀 수 없다 */
             productListId: number;
             /**
-             * @description 복사할 분류 — 복사 창 트리에서 체크한 분류. 비우면(보내지 않으면) 전부 복사한다. 2단계를 넣으면 상위 1단계도 함께
-             *     복사하고, 1단계만 넣으면 하위 2단계는 따라가지 않는다. 원본에 없는 분류가 섞이거나 빈 배열이면 400
+             * @description 복사할 분류 — 복사 창 트리에서 체크한 분류. 보내지 않으면 전부 복사한다. 2단계를 넣으면 상위 1단계도 함께
+             *     복사하고, 1단계만 넣으면 하위 2단계는 복사하지 않는다. 빈 배열 · null · 원본에 없는 분류는 400
              */
             categoryIds?: number[];
         };
@@ -16848,7 +16848,7 @@ export interface components {
         };
         OrderRequestDto: {
             storeId: number;
-            /** @description 선택한 예상 픽업시간(분) — 0(지금) · 5 · 10 · 15 · 20 · 30 이 아니면 PICKUP_MINUTES_UNAVAILABLE */
+            /** @description 선택한 예상 픽업시간(분) — 0(지금) · 5 · 10 · 15 · 20 · 30 중 점포의 지금 도착 최소 시간 이상이 아니면 PICKUP_MINUTES_UNAVAILABLE */
             pickupMinutes: number;
             /** @description 요청사항 — 앞뒤 공백을 뗀 뒤 1~80자(코드 포인트). 떼고 비면 없는 것(null). 길이는 공백을 뗀 뒤에 센다 */
             requestNote?: string | null;
@@ -16865,6 +16865,8 @@ export interface components {
         OrderCheckDto: {
             isOrderable: boolean;
             issues: ("CART_FULL" | "STORE_NOT_ACCEPTING" | "PICKUP_MINUTES_UNAVAILABLE" | "ZERO_AMOUNT" | "BELOW_MINIMUM_AMOUNT" | "ABOVE_MAXIMUM_AMOUNT")[];
+            /** @description 점포의 지금 도착 최소 시간(분) — 앱은 여섯 칸 중 이 값 이상만 보인다 */
+            minPickupMinutes: number;
             /** @description 지금 가격으로 셈한 결제 금액(원). 셈할 수 없는 줄이 있으면 null */
             paymentAmount: number | null;
             /** @description 보낸 순서 그대로. 앱에 보이지 않는 점포면 비어 있다 */
@@ -36351,7 +36353,7 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryListsResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 복사할 리스트에 없는 분류 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36405,7 +36407,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreateCategoryListResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 복사할 리스트에 없는 분류 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36462,7 +36464,7 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryListChoicesResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 복사할 리스트에 없는 분류 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36512,7 +36514,7 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryTreeResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 복사할 리스트에 없는 분류 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36564,7 +36566,7 @@ export interface operations {
                     "application/json": components["schemas"]["CategoryTreeResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 복사할 리스트에 없는 분류 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36620,7 +36622,7 @@ export interface operations {
                     "application/json": components["schemas"]["SaveCategoryResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 복사할 리스트에 없는 분류 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36682,7 +36684,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 입력 형식 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 복사할 리스트에 없는 분류 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36745,7 +36747,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreateCategoryListResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 복사할 리스트에 없는 분류 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36808,7 +36810,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreateCategoryListResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 복사할 리스트에 없는 분류 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36869,7 +36871,7 @@ export interface operations {
                     "application/json": components["schemas"]["CreateCategoryResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 상위 분류로 고를 수 없는 분류 · 배정할 수 없는 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 상위 분류로 선택할 수 없는 분류 · 배정할 수 없는 상품 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36930,7 +36932,7 @@ export interface operations {
                     "application/json": components["schemas"]["SaveCategoryResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 상위 분류로 고를 수 없는 분류 · 배정할 수 없는 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 상위 분류로 선택할 수 없는 분류 · 배정할 수 없는 상품 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36993,7 +36995,7 @@ export interface operations {
                     "application/json": components["schemas"]["SaveCategoryResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 상위 분류로 고를 수 없는 분류 · 배정할 수 없는 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 상위 분류로 선택할 수 없는 분류 · 배정할 수 없는 상품 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -37053,7 +37055,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 입력 형식 · 상위 분류로 고를 수 없는 분류 · 배정할 수 없는 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 상위 분류로 선택할 수 없는 분류 · 배정할 수 없는 상품 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -37116,7 +37118,7 @@ export interface operations {
                     "application/json": components["schemas"]["SaveCategoryResponseDto"];
                 };
             };
-            /** @description 입력 형식 · 상위 분류로 고를 수 없는 분류 · 배정할 수 없는 상품 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            /** @description 입력 형식 · 상위 분류로 선택할 수 없는 분류 · 배정할 수 없는 상품 · 플랫폼 계정이 BP 를 선택하지 않음(X-Bp-Code-Id 누락) */
             400: {
                 headers: {
                     [name: string]: unknown;
