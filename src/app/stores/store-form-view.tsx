@@ -12,6 +12,7 @@ import {
   Checkbox,
   ConfirmDialog,
   DataTable,
+  RowButton,
   Field,
   FormGroup,
   FormRow,
@@ -1232,7 +1233,7 @@ function FloorTable({
     </div>
   );
   // 데모(docs/demo/src/biz-form.mjs 의 floorTable)와 같은 표 모양으로 되돌렸다 — 고정 그리드로 좁혔던
-  // 버전은 데모와 어긋나 데모 쪽을 기준으로 삼기로 했다(2026-10-19). [층 추가]는 표 위 왼쪽에 둔다.
+  // 버전은 데모와 어긋나 데모 쪽을 기준으로 삼기로 했다(2026-10-19). [층 추가]는 표 위 오른쪽 끝에 둔다(2026-12-30).
   // 다섯 칸 너비를 모두 같게 맞춘다 — 층구분 칸만 너비 지정이 없어 남는 폭을 혼자 다 먹고 있었다(2026-10-19).
   const COLUMN_WIDTH = "w-[190px]";
   const columns: Column<FloorRow>[] = [
@@ -1291,11 +1292,10 @@ function FloorTable({
     },
   ];
   return (
-    <div className="flex flex-col gap-[18px]">
-      <div>
-        <Button variant="soft" onClick={() => onChange([...rows, newFloorRow()])}>
-          층 추가
-        </Button>
+    <div className="flex flex-col gap-[10px]">
+      {/* 아래 [이미지 올리기] · [편의시설 추가]와 같은 모양 · 자리(2026-12-30 사용자 지정 — 전엔 왼쪽 34px soft) */}
+      <div className="flex justify-end">
+        <RowButton onClick={() => onChange([...rows, newFloorRow()])}>층 추가</RowButton>
       </div>
       <DataTable
         columns={columns}

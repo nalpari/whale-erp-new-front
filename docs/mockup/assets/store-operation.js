@@ -4,7 +4,7 @@
      <div data-store-subimages data-count="3">     추가 이미지(최대 9장)
      <div data-store-sns [data-filled]>            SNS 링크(2026-12-30, 전엔 SNS URL)
      <div data-store-amenities [data-filled]>      편의시설
-     <div data-store-operation [data-filled]>      정기 휴무 · 영업시간 · 브레이크 타임
+     <div data-store-operation [data-filled]>      정기휴무 · 영업시간 · 브레이크 타임
    app.js 보다 먼저 불러야 data-icon 이 그려진다. */
 (function () {
   var DAYS = ["월", "화", "수", "목", "금", "토", "일"];
@@ -53,7 +53,7 @@
   // 00:00 이 아닌 같은 시각은 오타일 수 있어 막고, 전날 익일 마감이 오늘 시작보다 늦으면 막는다(일 → 월도, 오늘이 24시간이면 보지 않는다)
   var checkHours = function (box) {
     var rows = box.querySelectorAll("[data-hours-row]"), v = Array.prototype.map.call(rows, rowValue), m = box.querySelector("[data-hours-msg]"), msg = "";
-    Array.prototype.forEach.call(rows, function (r, i) { r.querySelector("[data-hours-hint]").textContent = r.hasAttribute("data-closed") ? "정기 휴무" : hint(v[i]); });
+    Array.prototype.forEach.call(rows, function (r, i) { r.querySelector("[data-hours-hint]").textContent = r.hasAttribute("data-closed") ? "정기휴무" : hint(v[i]); });
     for (var i = 0; i < v.length && !msg; i++) {
       var h = v[i];
       if (h.s && h.e && h.s === h.e && !allDay(h)) msg = h.d + "요일 — 시작과 끝이 같습니다. 24시간 영업이면 00:00 ~ 00:00 으로 입력해 주세요.";
@@ -99,7 +99,7 @@
       (n ? '<div class="inline" style="gap: 6px; flex-wrap: wrap; align-items: center">' + thumbs + "</div>" : '<span class="subtle">등록한 추가 이미지가 없습니다.</span>');
   });
 
-  // 정기 휴무 · 영업시간 · 브레이크 타임
+  // 정기휴무 · 영업시간 · 브레이크 타임
   var seq = 0;
   document.querySelectorAll("[data-store-operation]").forEach(function (box) {
     var v = box.hasAttribute("data-filled") ? SAMPLE : EMPTY, id = "pop-amenity-" + ++seq;
@@ -107,7 +107,7 @@
     var closed = ["연중무휴"].concat(DAYS).map(function (d, i) {
       return '<button type="button" data-holiday aria-pressed="' + (i ? v.closed.indexOf(d) >= 0 : !v.closed.length) + '">' + d + "</button>";
     }).join("");
-    // 일곱 요일을 모두 두고, 정기 휴무로 고른 요일은 칸을 비워 막는다(storeHolidaySync, 2026-12-30 사용자 지정)
+    // 일곱 요일을 모두 두고, 정기휴무로 고른 요일은 칸을 비워 막는다(storeHolidaySync, 2026-12-30 사용자 지정)
     var range = function (h, label) {
       var input = function (val, name) { return '<input data-time value="' + val + '" inputmode="numeric" autocomplete="off" placeholder="HH:MM" aria-label="' + label + " " + name + '" style="width: 52px; border: 0; outline: 0; background: none; text-align: center; font: inherit; font-size: 14px" />'; };
       return '<span data-time-range role="group" aria-label="' + label + '" style="display: inline-flex; align-items: center; flex: none; width: 178px; height: 34px; padding-left: 6px; border: 1px solid var(--hairline); border-radius: 2px; background: #fff">' + input(h[0], "시작") + '<span class="subtle" style="padding: 0 4px">~</span>' + input(h[1], "종료") +
@@ -119,26 +119,26 @@
       return '<div data-hours-row="' + d + '" style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--hairline); white-space: nowrap">' +
         '<b style="width: 24px; font-weight: 500; flex: none">' + d + "</b>" +
         range(h, d + " 영업") +
-        '<span class="subtle" data-hours-hint style="font-size: 13px">' + hint({ s: h[0], e: h[1] }) + '</span><span data-copy-hours hidden style="margin-left: auto"><button class="btn btn--secondary btn--sm" type="button">모든 요일에 적용</button></span></div>';
-    }).join("");
+        '<span class="subtle" data-hours-hint style="font-size: 13px">' + hint({ s: h[0], e: h[1] }) + "</span></div>";
+    });
     // 브레이크 타임 — 요일마다가 아니라 평일(월~금) · 주말(토 · 일) 두 줄(2026-12-01 사용자 결정 — 실제 매장은 대부분 평일 · 주말로 갈린다).
     // 따로 테이블을 두지 않고 저장할 때 그 묶음의 각 요일 영업시간 행에 같은 값을 넣는다
     var b = v.breaks;
-    var breakRow = function (key, label, days) {
-      return '<div data-break-row="' + key + '" style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--hairline)">' +
-        '<b style="width: 96px; font-weight: 500; flex: none">' + label + ' <span class="subtle" style="font-size: 13px; font-weight: 400">' + days + "</span></b>" +
-        range(b[key], label + " 브레이크") + '<span class="subtle" data-break-hint style="font-size: 13px"></span></div>';
+    // 영업시간과 한 표 — 브레이크 칸이 월~금 · 토일 줄 옆에 이어진다(2026-12-30 사용자 지정)
+    var CELL = "width: 40%; min-width: 202px; flex: none; ";
+    var group = function (lines, key, label) {
+      return '<div style="display: flex"><div style="flex: 1; min-width: 0">' + lines.join("") + '</div><div data-break-row="' + key + '" style="' + CELL + 'display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 6px 12px; border-left: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline)">' +
+        '<b style="font-weight: 500">' + label + ' <span class="subtle" data-break-hint style="font-size: 13px; font-weight: 400"></span></b>' + range(b[key], label + " 브레이크") + "</div></div>";
     };
     box.className = "stack--lg";
     box.style.cssText = "display: flex; flex-direction: column";
     box.innerHTML =
-      '<div class="field">' + head("정기 휴무", { help: ["정기 휴무로 선택한 요일은 영업시간을 입력할 수 없습니다."] }) + '<div class="inline" style="gap: 6px; flex-wrap: wrap" role="group" aria-label="정기 휴무 요일">' + closed + "</div></div>" +
-      '<div class="field" data-hours>' + head("영업시간", { help: ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)","영업시간을 등록해야 앱에 정기 휴무와 브레이크 타임도 표시됩니다."] }) +
-      '<div style="border: 1px solid var(--hairline); border-radius: 2px">' + rows + "</div>" +
+      '<div class="field">' + head("정기휴무", { help: ["정기휴무로 선택한 요일은 영업시간을 입력할 수 없습니다."] }) + '<div class="inline" style="gap: 6px; flex-wrap: wrap" role="group" aria-label="정기휴무 요일">' + closed + "</div></div>" +
+      '<div class="field" data-hours>' + head("영업시간 · 브레이크 타임", { action: '<span data-copy-hours hidden><button class="btn btn--secondary btn--sm" type="button"></button></span>' }) +
+      '<div style="border: 1px solid var(--hairline); border-bottom: 0; border-radius: 2px"><div style="display: flex; align-items: center; height: 42px; border-bottom: 1px solid var(--hairline)"><div style="flex: 1; padding-left: 42px">' + head("영업시간", { help: ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)","영업시간을 등록해야 앱에 정기휴무와 브레이크 타임도 표시됩니다."] }) + '</div><div style="' + CELL + 'padding-left: 13px">' + head("브레이크 타임", { help: ["입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.","자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)","자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.", "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다."] }) + "</div></div>" +
+      group(rows.slice(0, 5), "weekday", "평일") + group(rows.slice(5), "weekend", "주말") + "</div>" +
       '<span class="err" data-copy-msg hidden></span>' +
       '<span class="err" data-hours-msg hidden></span></div>' +
-      '<div class="field">' + head("브레이크 타임", { help: ["입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.","자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)","자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.", "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다."] }) +
-      '<div style="border: 1px solid var(--hairline); border-radius: 2px">' + breakRow("weekday", "평일", "월~금") + breakRow("weekend", "주말", "토 · 일") + "</div></div>" +
       '<div class="field" data-amenity-field>' + head("편의시설 및 서비스", { action: '<button class="btn btn--secondary btn--sm" type="button" data-open="' + id + '" data-amenity-open>편의시설 추가</button>' }) +
       '<div class="inline" style="gap: 6px; flex-wrap: wrap" data-amenity-chips></div>' +
       '<span class="help" data-amenity-none>선택한 편의시설이 없습니다.</span></div>' +
@@ -183,7 +183,7 @@
       // [모든 요일에 적용] — 맨 위 요일의 시작 · 끝을 아래 모든 요일에 복사한다(24시간 · 익일 마감도 시각이라 함께 간다). 맨 위 요일 영업 시작 · 끝이 비면 안내만
       if (e.target.closest("[data-copy-hours]")) {
         var r = box.querySelectorAll("[data-hours-row]:not([data-closed])"), m = box.querySelector("[data-copy-msg]");
-        if (!r.length) { m.textContent = "모든 요일이 정기 휴무로 선택되어 있습니다."; m.hidden = false; return; }
+        if (!r.length) { m.textContent = "모든 요일이 정기휴무로 선택되어 있습니다."; m.hidden = false; return; }
         var f = rowValue(r[0]);
         if (!f.s || !f.e) { m.textContent = f.d + "요일 영업 시작 · 종료 시간을 먼저 입력해 주세요."; m.hidden = false; return; }
         m.hidden = true;
@@ -266,7 +266,7 @@
   });
 })();
 
-/* 정기 휴무 카드 — front DayToggle 과 같은 모양 · 동작 */
+/* 정기휴무 카드 — front DayToggle 과 같은 모양 · 동작 */
 (function () {
   var css = document.createElement("style");
   css.textContent = '[data-holiday]{position:relative;min-width:34px;height:34px;padding:0 12px;border:1px solid var(--hairline);border-radius:4px;background:#fff;font:inherit;font-size:14px;color:inherit;cursor:pointer}[data-holiday]:not(:first-child){padding:0}[data-holiday]:hover,[data-holiday][aria-pressed=true]{border-color:#6b7988}[data-holiday][aria-pressed=true]{background:#f8f9fb;font-weight:500}' +
@@ -285,7 +285,7 @@
   });
 })();
 
-/* 정기 휴무 요일의 영업시간 칸을 비워 막고 줄 끝에 「정기 휴무」를 보인다 — 넣어 둔 시각은 휴무를 풀면 되살린다. 평일 · 주말이 모두 휴무면 그 브레이크도 막는다(2026-12-30 사용자 지정) */
+/* 정기휴무 요일의 영업시간 칸을 비워 막고 줄 끝에 「정기휴무」를 보인다 — 넣어 둔 시각은 휴무를 풀면 되살린다. 평일 · 주말이 모두 휴무면 그 브레이크도 막는다(2026-12-30 사용자 지정) */
 (function () {
   var lock = function (row, attr, closed) {
     if (row.hasAttribute("data-closed") === closed) return;
@@ -295,18 +295,18 @@
       i.disabled = closed;
     });
     row.querySelector("[data-time-open]").disabled = closed;
-    row.querySelector(attr).textContent = closed ? "정기 휴무" : "";
+    row.querySelector(attr).textContent = closed ? "정기휴무" : "";
     row.dispatchEvent(new Event("change", { bubbles: true }));
   };
   window.storeHolidaySync = function () {
-    var group = document.querySelector('[aria-label="정기 휴무 요일"]');
+    var group = document.querySelector('[aria-label="정기휴무 요일"]');
     if (!group) return;
     var off = Array.prototype.filter.call(group.children, function (b) { return b.getAttribute("aria-pressed") === "true"; }).map(function (b) { return b.textContent; });
     var closed = function (d) { return off.indexOf(d) >= 0; };
     document.querySelectorAll("[data-hours-row]").forEach(function (r) { lock(r, "[data-hours-hint]", closed(r.dataset.hoursRow)); });
     // [모든 요일에 적용]은 휴무가 아닌 맨 위 요일 줄에만 둔다
     var first = document.querySelector("[data-hours-row]:not([data-closed])");
-    document.querySelectorAll("[data-hours-row] [data-copy-hours]").forEach(function (b) { b.hidden = b.parentElement !== first; });
+    document.querySelectorAll("[data-copy-hours]").forEach(function (b) { b.hidden = !first; if (first) b.firstChild.textContent = first.dataset.hoursRow + "요일 시간을 모든 요일에 적용"; });
     document.querySelectorAll("[data-break-row]").forEach(function (r) { lock(r, "[data-break-hint]", (r.dataset.breakRow === "weekday" ? ["월", "화", "수", "목", "금"] : ["토", "일"]).every(closed)); });
   };
   window.storeHolidaySync();

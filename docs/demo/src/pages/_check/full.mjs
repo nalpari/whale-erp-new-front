@@ -69,7 +69,7 @@ export default ({ A }) => {
     ui.formGroup(
       "운영 정보",
       ui.formRow(ui.field("영업 시작 시간", ui.textField()), ui.field("영업 종료 시간", ui.textField())),
-      ui.formRow(ui.field("정기 휴무일", ui.select(["없음", "월요일", "화요일"]), "w-[120px]"), ui.field("좌석수", ui.textField({ inputmode: "numeric" }))),
+      ui.formRow(ui.field("정기휴무일", ui.select(["없음", "월요일", "화요일"]), "w-[120px]"), ui.field("좌석수", ui.textField({ inputmode: "numeric" }))),
       ui.field("점포 소개", ui.textarea({ placeholder: "점포 소개" })),
     ) +
     ui.panelButtons();

@@ -179,9 +179,9 @@ const FLOOR_COLUMNS = [
 // 줄이 없을 때(등록 화면 처음 · 줄을 다 지움)의 안내 — 앱 FloorTable 의 empty 와 같다
 const FLOOR_EMPTY = "등록된 층별 정보가 없습니다. ‘층 추가’를 눌러 면적과 좌석 수를 입력해 주세요.";
 export const floorTable = (rows) =>
-  `<div data-floors class="flex flex-col gap-[18px]">` +
-  // [층 추가]는 맨 왼쪽(2026-10-16 점검 — justify-end 였다).
-  `<div>${ui.button("층 추가", { variant: "soft", "data-floor-add": true })}</div>` +
+  `<div data-floors class="flex flex-col gap-[10px]">` +
+  // [층 추가]는 아래 [이미지 올리기] · [편의시설 추가]와 같은 모양 · 자리(2026-12-30 사용자 지정)
+  `<div class="flex justify-end">${ui.rowButton("층 추가", { "data-floor-add": true })}</div>` +
   ui.dataTable(FLOOR_COLUMNS, rows.map(floorRow), FLOOR_EMPTY) +
   `<template data-floor-row>${ui.tableRow(FLOOR_COLUMNS, floorRow())}</template>` +
   `<template data-floor-empty>${ui.tableEmptyRow(FLOOR_COLUMNS, FLOOR_EMPTY)}</template>` +

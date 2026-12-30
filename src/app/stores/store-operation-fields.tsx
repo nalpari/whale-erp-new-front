@@ -1,12 +1,13 @@
 "use client";
 
-// 점포 등록 · 수정의 「픽업오더 앱 매장정보」 묶음 — 왼쪽 점포 소개 · 서브 이미지 · 편의시설 및 서비스 · SNS 링크(앱과 같은 순서), 오른쪽 정기 휴무 · 영업시간 · 브레이크 타임.
+// 점포 등록 · 수정의 「픽업오더 앱 매장정보」 묶음 — 왼쪽 점포 소개 · 서브 이미지 · 편의시설 및 서비스 · SNS 링크(앱과 같은 순서), 오른쪽 정기휴무 · 영업시간 · 브레이크 타임.
 // 모두 선택 입력이고 운영 전환 조건이 아니다(okf stores.md 「픽업오더 앱 매장정보」). 데모 docs/demo/src/store-parts.mjs 의 pickupGroup.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog, DayToggle, FormGroup, HelpTip, RowButton, SearchField, Textarea, TextField, TimeRangeField } from "@/components/common";
 import type { EnumValue } from "@/lib/enums";
 import { storeImageAccept, storeImageFileError, storeImageTypesText } from "@/lib/store-image";
 import {
+  BREAK_GROUPS,
   BREAK_GROUP_LABEL,
   DAYS,
   DAY_LABEL,
@@ -63,50 +64,44 @@ const ITEMS = "flex min-w-0 flex-col gap-[32px]";
 
 /** 영업시간 · 브레이크는 10분 단위다(정책 · api 와 같다) — 시간 판도 00 · 10 · … · 50 분만 보인다 */
 const MINUTE_STEP = 10;
-/** 정기 휴무로 막힌 칸에 보이는 빈 값 */
+/** 정기휴무로 막힌 칸에 보이는 빈 값 */
 const NO_TIME: TimeRange = { start: "", end: "" };
+/** 브레이크 타임 칸 폭 — 넓은 창에서 영업시간과 멀어지지 않게 비율로 늘린다 */
+const BREAK_CELL = "w-[40%] min-w-[202px] shrink-0";
 
-/** 표 한 줄 — 46px, 아래 표 선(마지막 줄은 없음) */
+/** 표 한 줄 — 46px, 아래 표 선(마지막 줄 선이 표의 밑선이다) */
 const Row = ({ children }: { children: ReactNode }) => (
-  <div className="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px] last:border-b-0">{children}</div>
+  <div className="flex min-h-[46px] items-center gap-[12px] border-b border-erp-thead-line px-[12px] py-[6px]">{children}</div>
 );
 
 /**
  * 영업시간 한 요일 줄 — 「월 [07:30 ~ 21:00]」. 24시간 · 익일 마감은 따로 고르지 않고 시각으로 가른다(2026-12-10 사용자 결정, 데모 operationGroup 과 같다):
  * 검사를 통과한 줄만 줄 끝에 「24시간 영업」(00:00 ~ 00:00) · 「익일 마감」(끝 < 시작)을 회색으로 붙여 어떻게 읽히는지 보인다(`hoursHint`)
  */
-function HoursRow({ day, value, closed, invalid, describedBy, disabled, onChange, onCopy }: {
+function HoursRow({ day, value, closed, invalid, describedBy, disabled, onChange }: {
   day: Weekday;
   value: TimeRange;
-  /** 정기 휴무 요일 — 칸을 비워 막고 줄 끝에 「정기 휴무」를 보인다. 넣어 둔 시각은 폼에 있어 휴무를 풀면 되살아난다(2026-12-30 사용자 지정) */
+  /** 정기휴무 요일 — 칸을 비워 막고 줄 끝에 「정기휴무」를 보인다. 넣어 둔 시각은 폼에 있어 휴무를 풀면 되살아난다(2026-12-30 사용자 지정) */
   closed: boolean;
   invalid: boolean;
   describedBy?: string;
   disabled?: boolean;
   onChange: (next: TimeRange) => void;
-  /** 이 줄이 [모든 요일에 적용]의 기준일 때만 — 휴무가 아닌 맨 위 요일 줄 끝에 버튼을 둔다. 제목 옆에 있을 땐 어느 요일이 기준인지 안 보였다(2026-12-30 사용자 지정) */
-  onCopy?: () => void;
 }) {
-  const hint = closed ? "정기 휴무" : hoursHint(value);
+  const hint = closed ? "정기휴무" : hoursHint(value);
   return (
     <Row>
       <span className="w-[24px] shrink-0 text-[14px] font-medium text-erp-ink">{DAY_LABEL[day]}</span>
       <TimeRangeField value={closed ? NO_TIME : value} onChange={onChange} minuteStep={MINUTE_STEP} aria-label={`${DAY_LABEL[day]} 영업`} aria-invalid={(invalid && !closed) || undefined} aria-describedby={describedBy} disabled={disabled || closed} />
       {hint && <span className="shrink-0 text-[13px] text-erp-label">{hint}</span>}
-      {onCopy && (
-        <span className="ml-auto flex shrink-0">
-          <RowButton onClick={onCopy} disabled={disabled}>
-            모든 요일에 적용
-          </RowButton>
-        </span>
-      )}
     </Row>
   );
 }
 
 /**
- * 「픽업오더 앱 매장정보」 묶음 — 층별정보 아래 카드 폭을 다 쓰는 두 단(2026-12-30 사용자 지정). 정기 휴무로 고른 요일은 영업시간 칸을 막고 줄은 그대로 둔다(2026-12-30 사용자 지정).
- * [모든 요일에 적용]은 휴무가 아닌 맨 위 요일의 영업시간을 나머지 요일에 채운다. 편의시설은 고른 것만 칩으로 두고 [편의시설 추가] 팝업에서 고른다
+ * 「픽업오더 앱 매장정보」 묶음 — 층별정보 아래 카드 폭을 다 쓰는 두 단(2026-12-30 사용자 지정). 정기휴무로 고른 요일은 영업시간 칸을 막고 줄은 그대로 둔다(2026-12-30 사용자 지정).
+ * 영업시간과 브레이크 타임은 한 표다 — 브레이크 칸이 월~금 · 토일 줄 옆에 이어져 어느 요일에 적용되는지 보인다(2026-12-30 사용자 지정, 저장은 전처럼 평일 · 주말 두 값).
+ * [월요일 시간을 모든 요일에 적용]은 휴무가 아닌 맨 위 요일의 영업시간을 나머지 요일에 채운다 — 기준 요일을 버튼 이름에 보인다. 편의시설은 고른 것만 칩으로 두고 [편의시설 추가] 팝업에서 고른다
  */
 export function StorePickupInfoGroup({
   value,
@@ -138,16 +133,17 @@ export function StorePickupInfoGroup({
   return (
     <FormGroup title={PICKUP_INFO_TITLE} roomy>
       <PickupInfoNote />
-      <div className="grid grid-cols-2 gap-[24px]">
-      <div className={ITEMS}>
+      {/* 두 단의 칸 끝 · 시작이 위 두 카드(점포 기본정보 | 사업자정보)의 입력칸과 같은 선에 서고, 세로선은 두 카드 사이 가운데다(2026-12-30 사용자 지정) */}
+      <div className="grid grid-cols-2">
+      <div className={`${ITEMS} pr-[29px]`}>
         <StoreIntroductionField value={value.introduction} onChange={(introduction) => onChange({ ...value, introduction }, "introduction")} errors={errors} messageId={messageId} disabled={disabled} />
         {subImages}
         <AmenityPicker value={value.amenities} labels={amenityLabels} disabled={disabled} onChange={(amenities) => onChange({ ...value, amenities })} />
         <StoreSnsUrlField value={value.snsUrl} onChange={(snsUrl) => onChange({ ...value, snsUrl }, "snsUrl")} errors={errors} messageId={messageId} disabled={disabled} />
       </div>
-      <div className={`${ITEMS} border-l border-erp-divider pl-[24px]`}>
-      <div role="group" aria-label="정기 휴무" className={ITEM}>
-        <Title help={["정기 휴무로 선택한 요일은 영업시간을 입력할 수 없습니다."]}>정기 휴무</Title>
+      <div className={`${ITEMS} border-l border-erp-divider pl-[28px]`}>
+      <div role="group" aria-label="정기휴무" className={ITEM}>
+        <Title help={["정기휴무로 선택한 요일은 영업시간을 입력할 수 없습니다."]}>정기휴무</Title>
         {/* 고른 요일이 없는 상태가 연중무휴다 — 안내 글로만 알리던 것을 카드로 보인다. 누르면 고른 요일을 모두 푼다(2026-12-30 사용자 지정) */}
         <div className="flex flex-wrap gap-[6px]">
           <DayToggle wide label="연중무휴" selected={value.holidays.length === 0} onToggle={() => setHolidays([])} disabled={disabled} />
@@ -157,73 +153,88 @@ export function StorePickupInfoGroup({
         </div>
       </div>
 
-      <div role="group" aria-label="영업시간" className={ITEM}>
+      <div role="group" aria-label="영업시간 · 브레이크 타임" className={ITEM}>
         <Title
-          help={[
-            "영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)",
-            "24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.",
-            "다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)",
-            "영업시간을 등록해야 앱에 정기 휴무와 브레이크 타임도 표시됩니다.",
-          ]}
+          action={
+            copyFrom && (
+              <RowButton onClick={handleCopy} disabled={disabled}>
+                {`${DAY_LABEL[copyFrom]}요일 시간을 모든 요일에 적용`}
+              </RowButton>
+            )
+          }
         >
-          영업시간
+          영업시간 · 브레이크 타임
         </Title>
-        <div className="rounded-[2px] border border-erp-thead-line">
-          {DAYS.map((day) => (
-            <HoursRow
-              key={day}
-              day={day}
-              value={value.hours[day]}
-              closed={value.holidays.includes(day)}
-              onCopy={day === copyFrom ? handleCopy : undefined}
-              invalid={Boolean(errors.hours)}
-              describedBy={describe("hours")}
-              disabled={disabled}
-              onChange={(hours) => {
-                setCopyMessage(null);
-                onChange({ ...value, hours: { ...value.hours, [day]: hours } }, "hours");
-              }}
-            />
-          ))}
-        </div>
-        {copyMessage && <p className="text-[13px] leading-[1.5] text-erp-off">{copyMessage}</p>}
-        <FieldMessage id={messageId("hours")} message={errors.hours} />
-      </div>
-
-      <div role="group" aria-label="브레이크 타임" className={ITEM}>
-        <Title
-          help={[
-            "입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.",
-            "자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)",
-            "자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.",
-            "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다.",
-          ]}
-        >
-          브레이크 타임
-        </Title>
-        <div className="rounded-[2px] border border-erp-thead-line">
+        <div className="rounded-[2px] border border-b-0 border-erp-thead-line">
+          <div className="flex h-[42px] items-center border-b border-erp-thead-line bg-erp-thead-bg">
+            <div className="min-w-0 flex-1 pl-[48px]">
+              <Title
+                help={[
+                  "영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)",
+                  "24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.",
+                  "다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)",
+                  "영업시간을 등록해야 앱에 정기휴무와 브레이크 타임도 표시됩니다.",
+                ]}
+              >
+                영업시간
+              </Title>
+            </div>
+            <div className={`${BREAK_CELL} pl-[13px]`}>
+              <Title
+                help={[
+                  "입력하지 않으면 브레이크 타임이 없는 것으로 표시됩니다.",
+                  "자정을 넘기는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 23:30 ~ 00:30)",
+                  "자정을 넘기는 브레이크 타임은 해당 요일의 영업시간이 모두 익일 마감 또는 24시간 영업인 경우에만 설정할 수 있습니다.",
+                  "24시간 영업인 경우 다음 날도 00:00부터 영업을 시작해야 합니다.",
+                ]}
+              >
+                브레이크 타임
+              </Title>
+            </div>
+          </div>
           {(["weekday", "weekend"] as const).map((group) => {
             const key = breakFieldOf(group);
             const closed = isGroupClosed(group, value.holidays);
             return (
-              <Row key={group}>
-                <span className="w-[96px] shrink-0 text-[14px] font-medium text-erp-ink">
-                  {BREAK_GROUP_LABEL[group].name} <span className="text-[13px] font-normal text-erp-label">{BREAK_GROUP_LABEL[group].days}</span>
-                </span>
-                <TimeRangeField
-                  value={closed ? NO_TIME : value.breaks[group]}
-                  onChange={(range) => onChange({ ...value, breaks: { ...value.breaks, [group]: range } }, key)}
-                  minuteStep={MINUTE_STEP}
-                  aria-label={`${BREAK_GROUP_LABEL[group].name} 브레이크`}
-                  aria-invalid={(Boolean(errors[key]) && !closed) || undefined}
-                  aria-describedby={describe(key)}
-                  disabled={disabled || closed}
-                />
-                {closed && <span className="shrink-0 text-[13px] text-erp-label">정기 휴무</span>}
-              </Row>
+              <div key={group} className="flex">
+                <div className="min-w-0 flex-1">
+                  {BREAK_GROUPS[group].map((day) => (
+                    <HoursRow
+                      key={day}
+                      day={day}
+                      value={value.hours[day]}
+                      closed={value.holidays.includes(day)}
+                      invalid={Boolean(errors.hours)}
+                      describedBy={describe("hours")}
+                      disabled={disabled}
+                      onChange={(hours) => {
+                        setCopyMessage(null);
+                        onChange({ ...value, hours: { ...value.hours, [day]: hours } }, "hours");
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className={`${BREAK_CELL} flex flex-col justify-center gap-[6px] border-b border-l border-erp-thead-line px-[12px] py-[6px]`}>
+                  <span className="flex items-center gap-[8px] text-[14px] font-medium text-erp-ink">
+                    {BREAK_GROUP_LABEL[group].name}
+                    {closed && <span className="text-[13px] font-normal text-erp-label">정기휴무</span>}
+                  </span>
+                  <TimeRangeField
+                    value={closed ? NO_TIME : value.breaks[group]}
+                    onChange={(range) => onChange({ ...value, breaks: { ...value.breaks, [group]: range } }, key)}
+                    minuteStep={MINUTE_STEP}
+                    aria-label={`${BREAK_GROUP_LABEL[group].name} 브레이크`}
+                    aria-invalid={(Boolean(errors[key]) && !closed) || undefined}
+                    aria-describedby={describe(key)}
+                    disabled={disabled || closed}
+                  />
+                </div>
+              </div>
             );
           })}
         </div>
+        {copyMessage && <p className="text-[13px] leading-[1.5] text-erp-off">{copyMessage}</p>}
+        <FieldMessage id={messageId("hours")} message={errors.hours} />
         <FieldMessage id={messageId("breakWeekday")} message={errors.breakWeekday} />
         <FieldMessage id={messageId("breakWeekend")} message={errors.breakWeekend} />
       </div>

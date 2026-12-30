@@ -2131,7 +2131,7 @@
   });
 })();
 
-/* 정기 휴무 요일의 영업시간 칸을 비워 막고 줄 끝에 「정기 휴무」를 보인다 — 넣어 둔 시각은 휴무를 풀면 되살린다. 평일 · 주말이 모두 휴무면 그 브레이크도 막는다(2026-12-30 사용자 지정) */
+/* 정기휴무 요일의 영업시간 칸을 비워 막고 줄 끝에 「정기휴무」를 보인다 — 넣어 둔 시각은 휴무를 풀면 되살린다. 평일 · 주말이 모두 휴무면 그 브레이크도 막는다(2026-12-30 사용자 지정) */
 (function () {
   var lock = function (row, attr, closed) {
     if (row.hasAttribute("data-closed") === closed) return;
@@ -2141,18 +2141,18 @@
       i.disabled = closed;
     });
     row.querySelector("[data-time-open]").disabled = closed;
-    row.querySelector(attr).textContent = closed ? "정기 휴무" : "";
+    row.querySelector(attr).textContent = closed ? "정기휴무" : "";
     row.dispatchEvent(new Event("change", { bubbles: true }));
   };
   window.storeHolidaySync = function () {
-    var group = document.querySelector('[aria-label="정기 휴무 요일"]');
+    var group = document.querySelector('[aria-label="정기휴무 요일"]');
     if (!group) return;
     var off = Array.prototype.filter.call(group.children, function (b) { return b.getAttribute("aria-pressed") === "true"; }).map(function (b) { return b.textContent; });
     var closed = function (d) { return off.indexOf(d) >= 0; };
     document.querySelectorAll("[data-hours-row]").forEach(function (r) { lock(r, "[data-hours-hint]", closed(r.dataset.hoursRow)); });
-    // [모든 요일에 적용]은 휴무가 아닌 맨 위 요일 줄에만 둔다
+    // 복사 버튼은 기준 요일(휴무가 아닌 맨 위 요일)을 이름에 보인다. 모두 휴무면 숨긴다
     var first = document.querySelector("[data-hours-row]:not([data-closed])");
-    document.querySelectorAll("[data-hours-row] [data-copy-hours]").forEach(function (b) { b.hidden = b.parentElement !== first; });
+    document.querySelectorAll("[data-copy-hours]").forEach(function (b) { b.hidden = !first; if (first) b.querySelector("[data-copy-day]").textContent = first.dataset.hoursRow; });
     document.querySelectorAll("[data-break-row]").forEach(function (r) { lock(r, "[data-break-hint]", (r.dataset.breakRow === "weekday" ? ["월", "화", "수", "목", "금"] : ["토", "일"]).every(closed)); });
   };
   window.storeHolidaySync();

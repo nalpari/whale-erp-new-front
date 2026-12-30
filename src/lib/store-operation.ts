@@ -1,4 +1,4 @@
-// 픽업오더 앱 매장정보(픽업오더 앱이 읽는 값) — 정기 휴무 · 영업시간 · 브레이크 타임 · SNS 링크 · 점포 소개 · 편의시설의 칸 값 · 검사 · 요청 만들기.
+// 픽업오더 앱 매장정보(픽업오더 앱이 읽는 값) — 정기휴무 · 영업시간 · 브레이크 타임 · SNS 링크 · 점포 소개 · 편의시설의 칸 값 · 검사 · 요청 만들기.
 // 정책은 okf stores.md 「픽업오더 앱 매장정보」(2026-11-27 류제영 검토 · 2026-12-01 브레이크 평일 · 주말, spec-store S-STRINF · 1팀 확인 필요).
 // api 계약(2026-12-02): POST · PUT /stores 의 introduction · businessHours · breakTimes · amenities. 서브 이미지는 따로 경로다(stores.ts).
 // 영업시간의 24시간 · 익일 마감(api isOpen24Hours · closesNextDay, 2026-12-10 api #358)은 화면에 따로 칸을 두지 않고 시각으로 가른다 —
@@ -14,9 +14,9 @@ export const DAY_LABEL: Record<Weekday, string> = { MON: "월", TUE: "화", WED:
 /** 브레이크 타임 묶음 — 평일(월~금) · 주말(토 · 일)(2026-12-01 사용자 결정) */
 export const BREAK_GROUPS = { weekday: ["MON", "TUE", "WED", "THU", "FRI"], weekend: ["SAT", "SUN"] } as const satisfies Record<string, readonly Weekday[]>;
 export type BreakGroup = keyof typeof BREAK_GROUPS;
-export const BREAK_GROUP_LABEL: Record<BreakGroup, { name: string; days: string }> = {
-  weekday: { name: "평일", days: "월~금" },
-  weekend: { name: "주말", days: "토 · 일" },
+export const BREAK_GROUP_LABEL: Record<BreakGroup, { name: string }> = {
+  weekday: { name: "평일" },
+  weekend: { name: "주말" },
 };
 
 /** 점포 소개 상한 — 500자, 줄바꿈 보존(api 와 같다) */
@@ -30,7 +30,7 @@ export const SUB_IMAGE_MAX = 9;
 
 export type TimeRange = { start: string; end: string };
 export type OperationForm = {
-  /** 정기 휴무 요일 — 그 요일은 영업시간 칸을 막고 시각 없이 저장한다(2026-12-30 사용자 지정, 전엔 표시일 뿐이라 막지 않았다). 비면 「연중무휴」 */
+  /** 정기휴무 요일 — 그 요일은 영업시간 칸을 막고 시각 없이 저장한다(2026-12-30 사용자 지정, 전엔 표시일 뿐이라 막지 않았다). 비면 「연중무휴」 */
   holidays: Weekday[];
   /** 요일마다 영업 시작 · 끝(HH:MM, "" 는 없음). 휴무로 고른 요일의 값은 칸에만 있다 — 휴무를 풀면 되살아나고, 검사 · 저장은 `withoutHolidayHours` 로 비운다. 00:00 ~ 00:00 은 24시간, 끝 < 시작은 익일 마감 */
   hours: Record<Weekday, TimeRange>;
@@ -41,7 +41,7 @@ export type OperationForm = {
   amenities: StoreAmenity[];
 };
 
-/** 정기 휴무 · 영업시간 · 브레이크 타임 중 하나라도 입력했는가 — 모두 비었으면 상세는 「연중무휴」 대신 「-」로 보인다 */
+/** 정기휴무 · 영업시간 · 브레이크 타임 중 하나라도 입력했는가 — 모두 비었으면 상세는 「연중무휴」 대신 「-」로 보인다 */
 export const hasOperationTime = ({ holidays, hours, breaks }: Pick<OperationForm, "holidays" | "hours" | "breaks">): boolean =>
   holidays.length > 0 || [...Object.values(hours), ...Object.values(breaks)].some((r) => r.start || r.end);
 
@@ -85,9 +85,9 @@ export function operationFormOf(d: OperationDetail): OperationForm {
   };
 }
 
-/** 그 묶음(평일 · 주말) 요일이 모두 정기 휴무인가 — 브레이크 칸도 막는다 */
+/** 그 묶음(평일 · 주말) 요일이 모두 정기휴무인가 — 브레이크 칸도 막는다 */
 export const isGroupClosed = (group: BreakGroup, holidays: readonly Weekday[]) => BREAK_GROUPS[group].every((day) => holidays.includes(day));
-/** 정기 휴무 요일의 영업시간(모두 휴무인 묶음은 브레이크도)을 비운 값 — 검사 · 저장이 쓴다. 막힌 칸의 값이 말없이 저장되거나 오류로 걸리지 않게 */
+/** 정기휴무 요일의 영업시간(모두 휴무인 묶음은 브레이크도)을 비운 값 — 검사 · 저장이 쓴다. 막힌 칸의 값이 말없이 저장되거나 오류로 걸리지 않게 */
 export const withoutHolidayHours = (f: OperationForm): OperationForm => ({
   ...f,
   hours: Object.fromEntries(DAYS.map((d) => [d, f.holidays.includes(d) ? emptyRange() : f.hours[d]])) as Record<Weekday, TimeRange>,
@@ -235,8 +235,8 @@ export function validateOperation(form: OperationForm): OperationErrors {
 
 /**
  * 요청에 더할 칸. 영업시간은 빈 목록이거나 일곱 요일을 함께 보낸다(api 「영업시간은 월~일 일곱 요일을 함께 보냅니다.」).
- * 정기 휴무 · 영업시간 · 브레이크가 모두 비면 빈 목록이다 — 일곱 빈 줄을 보내면 api 가 고치지 않은 「영업시간」을 변경이력에 남긴다(코드 리뷰).
- * 브레이크는 평일 · 주말 두 값으로 보내고 api 가 그 묶음 요일 행에 같은 값을 넣는다. 정기 휴무 요일은 시각 없이 보낸다(`withoutHolidayHours`).
+ * 정기휴무 · 영업시간 · 브레이크가 모두 비면 빈 목록이다 — 일곱 빈 줄을 보내면 api 가 고치지 않은 「영업시간」을 변경이력에 남긴다(코드 리뷰).
+ * 브레이크는 평일 · 주말 두 값으로 보내고 api 가 그 묶음 요일 행에 같은 값을 넣는다. 정기휴무 요일은 시각 없이 보낸다(`withoutHolidayHours`).
  * 24시간(00:00 ~ 00:00) · 익일 마감(끝 < 시작)은 시각에서 가려 isOpen24Hours · closesNextDay 로 싣는다 — 켜진 것만(생략하면 false, api 계약). 24시간이면 시각은 null 이다.
  * 편의시설은 겹치지 않게만 보낸다 — 순서는 api 가 enum 순서로 맞춘다
  */
@@ -269,7 +269,7 @@ export function toOperationInput(form: OperationForm): StoreOperationInput {
   };
 }
 
-/** 상세 「정기 휴무」 — 고른 요일을 월 → 일 순서로, 없으면 「연중무휴」 */
+/** 상세 「정기휴무」 — 고른 요일을 월 → 일 순서로, 없으면 「연중무휴」 */
 export const holidayText = (holidays: readonly Weekday[]) =>
   holidays.length ? DAYS.filter((d) => holidays.includes(d)).map((d) => DAY_LABEL[d]).join(", ") : "연중무휴";
 /** 브레이크 「15:00 ~ 16:00」 · 자정을 넘으면 「23:30 ~ 익일 00:30」, 비었으면 null */

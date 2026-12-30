@@ -71,7 +71,7 @@ export type StoreForm = {
   bizCategory: string;
   bizItem: string;
   floors: FloorRow[];
-  /** 픽업오더 앱 매장정보 — 점포 소개 · 정기 휴무 · 영업시간 · 브레이크 · 편의시설 */
+  /** 픽업오더 앱 매장정보 — 점포 소개 · 정기휴무 · 영업시간 · 브레이크 · 편의시설 */
   operation: OperationForm;
 };
 

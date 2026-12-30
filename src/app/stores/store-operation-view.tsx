@@ -66,8 +66,8 @@ export function PickupInfoNote() {
 }
 
 /**
- * 상세 「픽업오더 앱 매장정보」 표 — 공지 · 소개 · 서브 이미지 · 편의시설 및 서비스 · SNS 링크 · 정기 휴무 · 영업시간(일곱 요일) · 브레이크 타임(평일 · 주말 한 줄).
- * 점포 기본정보와 같은 폭의 한 단 표다. 정기 휴무 · 영업시간 · 브레이크를 하나도 입력하지 않았으면 「연중무휴」 · 일곱 줄 대신 「-」 하나씩이다(데모와 같다)
+ * 상세 「픽업오더 앱 매장정보」 표 — 공지 · 소개 · 서브 이미지 · 편의시설 및 서비스 · SNS 링크 · 정기휴무 · 영업시간(일곱 요일) · 브레이크 타임(평일 · 주말 한 줄).
+ * 점포 기본정보와 같은 폭의 한 단 표다. 정기휴무 · 영업시간 · 브레이크를 하나도 입력하지 않았으면 「연중무휴」 · 일곱 줄 대신 「-」 하나씩이다(데모와 같다)
  */
 export function StorePickupInfoTable({ operation, amenityLabels, notice, subImages }: { operation: OperationForm; amenityLabels: EnumValue[]; notice: ReactNode; subImages: ReactNode }) {
   const hasTime = hasOperationTime(operation);
@@ -120,7 +120,7 @@ export function StorePickupInfoTable({ operation, amenityLabels, notice, subImag
             operation.snsUrl
           ),
         },
-        { label: "정기 휴무", value: hasTime ? holidayText(operation.holidays) : muted("-") },
+        { label: "정기휴무", value: hasTime ? holidayText(operation.holidays) : muted("-") },
         {
           label: "영업시간",
           multiline: true,
@@ -129,7 +129,7 @@ export function StorePickupInfoTable({ operation, amenityLabels, notice, subImag
               {DAYS.map((day) => (
                 <span key={day} className="flex items-center gap-[12px]">
                   <b className="w-[20px] font-medium">{DAY_LABEL[day]}</b>
-                  {operation.holidays.includes(day) ? muted("정기 휴무") : (hoursText(operation.hours[day]) ?? muted("-"))}
+                  {operation.holidays.includes(day) ? muted("정기휴무") : (hoursText(operation.hours[day]) ?? muted("-"))}
                 </span>
               ))}
             </span>

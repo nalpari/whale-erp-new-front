@@ -1423,6 +1423,9 @@
   .w-\[38px\] {
     width: 38px;
   }
+  .w-\[40\%\] {
+    width: 40%;
+  }
   .w-\[40px\] {
     width: 40px;
   }
@@ -1773,6 +1776,9 @@
   }
   .min-w-\[190px\] {
     min-width: 190px;
+  }
+  .min-w-\[202px\] {
+    min-width: 202px;
   }
   .min-w-\[1240px\] {
     min-width: 1240px;
@@ -3461,6 +3467,9 @@
   }
   .pr-\[20px\] {
     padding-right: 20px;
+  }
+  .pr-\[29px\] {
+    padding-right: 29px;
   }
   .pr-\[30px\] {
     padding-right: 30px;
