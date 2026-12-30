@@ -162,7 +162,7 @@ export const floorRow = ([pos, floor, py, m2, seats] = ["지상", "", "", "", ""
     unit(py, "매장평수", "평"),
     unit(m2, "전용면적", "㎡"),
     unit(seats, "좌석수", "석", "w-[80px]"),
-    ui.button("삭제", { variant: "off", "aria-label": "이 층 삭제", "data-floor-del": true }),
+    `<button type="button" aria-label="이 층 삭제" data-floor-del class="inline-grid size-[26px] place-items-center rounded-[2px] text-[18px] leading-none text-erp-label transition-colors duration-150 hover:bg-erp-subtle hover:text-erp-ink">×</button>`,
   ];
 };
 // 층별 정보 표 + [층 추가]. 추가·삭제는 erp.js 의 initFloors 가 아래 두 template 을 복제해 처리한다.

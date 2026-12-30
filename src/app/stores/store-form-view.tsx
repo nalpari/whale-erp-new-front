@@ -1278,9 +1278,15 @@ function FloorTable({
       header: "삭제",
       width: COLUMN_WIDTH,
       cell: (row) => (
-        <Button variant="off" onClick={() => onChange(rows.filter((r) => r.key !== row.key))}>
-          삭제
-        </Button>
+        // 편의시설 칩의 × 와 같은 모양(2026-12-30 사용자 지정 — 전엔 34px 「삭제」 버튼)
+        <button
+          type="button"
+          aria-label={`${indexOf(row) + 1}번째 층 삭제`}
+          onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
+          className="inline-grid size-[26px] place-items-center rounded-[2px] text-[18px] leading-none text-erp-label transition-colors duration-150 hover:bg-erp-subtle hover:text-erp-ink"
+        >
+          ×
+        </button>
       ),
     },
   ];
