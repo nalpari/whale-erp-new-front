@@ -2,11 +2,8 @@
 
 // 점포 등록 · 수정의 「픽업오더 앱 매장정보」 묶음 — 왼쪽 점포 소개 · 서브 이미지 · SNS 링크 · 편의시설, 오른쪽 정기 휴무 · 영업시간 · 브레이크 타임.
 // 모두 선택 입력이고 운영 전환 조건이 아니다(okf stores.md 「픽업오더 앱 매장정보」). 데모 docs/demo/src/store-parts.mjs 의 pickupGroup.
-import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog, DayToggle, FormGroup, HelpTip, RowButton, SearchField, Textarea, TextField, TimeRangeField } from "@/components/common";
-import { useCanOpen, useCurrentBp } from "@/components/site/session-gate";
-import { bpPath } from "@/lib/bp-path";
 import type { EnumValue } from "@/lib/enums";
 import { storeImageAccept, storeImageFileError, storeImageTypesText } from "@/lib/store-image";
 import {
@@ -121,8 +118,6 @@ export function StorePickupInfoGroup({
   subImages,
 }: FieldProps & { value: OperationForm; onChange: (next: OperationForm, ...fields: OperationField[]) => void; amenityLabels: EnumValue[]; subImages: ReactNode }) {
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
-  const currentBp = useCurrentBp();
-  const canOpenHolidays = useCanOpen("/bp-holidays");
   const describe = (key: OperationField) => (errors[key] ? messageId(key) : undefined);
 
   // 휴무를 바꾸면 막히거나 열리는 칸이 달라진다 — 영업시간 · 브레이크 오류와 [모든 요일에 적용] 안내를 함께 내린다(DESIGN.md 「오류 문구 내리기」)
@@ -152,19 +147,7 @@ export function StorePickupInfoGroup({
       </div>
       <div className={`${ITEMS} border-l border-erp-divider pl-[24px]`}>
       <div role="group" aria-label="정기 휴무" className={ITEM}>
-        {/* 날짜를 정한 휴무는 휴일관리에서 등록한다 — 쓰던 내용이 사라지지 않게 새 탭으로 연다(상품 등록의 관리 화면 링크와 같은 모양, 2026-12-30 사용자 지정) */}
-        <Title
-          help={["정기 휴무로 선택한 요일은 영업시간을 입력할 수 없습니다.", ...(canOpenHolidays ? ["그 외 휴무일은 휴일관리에서 등록해 주세요."] : [])]}
-          action={
-            canOpenHolidays && (
-              <Link href={bpPath(currentBp.bpCodeId, "/bp-holidays")} target="_blank" rel="noopener" className="text-[13px] text-erp-link hover:underline">
-                휴일관리 ›
-              </Link>
-            )
-          }
-        >
-          정기 휴무
-        </Title>
+        <Title help={["정기 휴무로 선택한 요일은 영업시간을 입력할 수 없습니다."]}>정기 휴무</Title>
         {/* 고른 요일이 없는 상태가 연중무휴다 — 안내 글로만 알리던 것을 카드로 보인다. 누르면 고른 요일을 모두 푼다(2026-12-30 사용자 지정) */}
         <div className="flex flex-wrap gap-[6px]">
           <DayToggle wide label="연중무휴" selected={value.holidays.length === 0} onToggle={() => setHolidays([])} disabled={disabled} />

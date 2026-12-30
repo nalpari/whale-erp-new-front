@@ -132,7 +132,7 @@
     box.className = "stack--lg";
     box.style.cssText = "display: flex; flex-direction: column";
     box.innerHTML =
-      '<div class="field">' + head("정기 휴무", { help: ["정기 휴무로 선택한 요일은 영업시간을 입력할 수 없습니다.", "그 외 휴무일은 휴일관리에서 등록해 주세요."], action: '<a href="../config/holidays.html" target="_blank" rel="noopener" style="font-size: 13px; color: #366fe3">휴일관리 ›</a>' }) + '<div class="inline" style="gap: 6px; flex-wrap: wrap" role="group" aria-label="정기 휴무 요일">' + closed + "</div></div>" +
+      '<div class="field">' + head("정기 휴무", { help: ["정기 휴무로 선택한 요일은 영업시간을 입력할 수 없습니다."] }) + '<div class="inline" style="gap: 6px; flex-wrap: wrap" role="group" aria-label="정기 휴무 요일">' + closed + "</div></div>" +
       '<div class="field" data-hours>' + head("영업시간", { help: ["영업 시작 및 종료 시간은 10분 단위로 설정할 수 있습니다. (선택사항)","24시간 영업하는 경우 00:00 ~ 00:00으로 설정해 주세요.","다음 날 마감하는 경우 종료 시간을 시작 시간보다 이르게 설정해 주세요. (예: 18:00 ~ 02:00)"] }) +
       '<div style="border: 1px solid var(--hairline); border-radius: 2px">' + rows + "</div>" +
       '<span class="err" data-copy-msg hidden></span>' +
