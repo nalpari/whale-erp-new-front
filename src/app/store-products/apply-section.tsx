@@ -160,7 +160,7 @@ export function ApplySection({
     const view = productsViewOf(row, key === "base" ? [apply.base] : apply.periods);
     return (
       <Blocked floating reason={view.reason}>
-        <RowButton variant="primary" disabled={view.reason !== undefined} aria-label={`${key === "base" ? "기본 " : ""}${describe(row).productListName} 상품 보기`} onClick={() => view.reason === undefined && setViewing({ scheduleId: view.scheduleId })}>
+        <RowButton variant="point" disabled={view.reason !== undefined} aria-label={`${key === "base" ? "기본 " : ""}${describe(row).productListName} 상품 보기`} onClick={() => view.reason === undefined && setViewing({ scheduleId: view.scheduleId })}>
           상품 보기
         </RowButton>
       </Blocked>

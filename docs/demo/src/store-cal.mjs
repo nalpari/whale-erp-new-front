@@ -981,7 +981,7 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .spd-base__head p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--e-label); white-space: nowrap; }
 /* 위 기본 칸과 달력의 기본 줄이 같은 설정임을 왼쪽 선(기본 줄 이름 칸) · 바탕(기본 막대)으로 보인다. 한쪽에 올리면 둘 다 강조한다 */
 .spd-base { border-left: 3px solid var(--e-brand); background: var(--e-subtle); }
-.spd-work:has(.spd-base:hover, .spd-base:focus-within, [data-c-base]:hover, .ga__seg__view:hover) :is(.spd-base, [data-c-base]) { border-color: var(--e-brand); box-shadow: 0 0 0 1px var(--e-brand); }
+.spd-work:has(.spd-base:hover, .spd-base:focus-within, [data-c-base]:hover, .ga__seg__view:hover) :is(.spd-base, [data-c-base]) { border-color: var(--e-brand); }
 .spd-base.is-hl { animation: spd-hl 1.2s var(--e-ease); }
 @keyframes spd-hl { 0%, 40% { border-color: var(--e-brand); box-shadow: inset 0 0 0 1px var(--e-brand); } 100% { border-color: var(--e-strong); box-shadow: inset 0 0 0 0 transparent; } }
 
@@ -1158,8 +1158,8 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .ga__info__end { margin-left: auto; }
 .spd-btn-sm { height: 26px; padding: 0 10px; border: 1px solid var(--e-brand); border-radius: 2px; background: #fff; font: inherit; font-size: 13px; font-weight: 500; color: var(--e-ink); cursor: pointer; }
 .spd-btn-sm:hover { background: var(--e-subtle); }
-.spd-btn-sm--fill { background: var(--e-brand); color: #fff; }
-.spd-btn-sm--fill:hover { background: #fff; color: var(--e-ink); }
+.spd-btn-sm--fill { border-color: var(--color-erp-point); background: var(--color-erp-point); color: #fff; }
+.spd-btn-sm--fill:hover { background: #fff; color: var(--color-erp-point); }
 /* [상품 보기] - 막대 아래쪽(프로모션 날 띠 위) 버튼과 팝업 요약 띠 */
 .gb__view { position: absolute; z-index: 1; height: 184px; padding-top: 140px; pointer-events: none; }
 .gb__view > * { pointer-events: auto; }
