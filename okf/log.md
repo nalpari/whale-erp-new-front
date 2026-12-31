@@ -2,6 +2,8 @@
 
 ## 2026-12-31
 
+* **Update**: [직원 정보 관리 화면 (구현)](/screens/staff-members.md) — 출처 `api-types.generated.ts` 를 api openapi 로 다시 만들었다(상품 리스트 복사 `POST /products/lists/{id}/copies` · `CopyProductListDto`). 직원 화면이 쓰는 타입은 변경되지 않아 본문은 그대로다.
+* **Update**: [기초정보관리](/master.md) · [Whale ERP Frontend](/whale-erp-front.md) — 상품 리스트 상세에 [복사](등록 권한, 리스트명 · 적용 점포도 함께 복사 체크 상자, 폐점 점포 · 카테고리 · 가격 리스트 · 판매 일정은 복사되지 않음, 새 리스트는 비활성)를 더했다. 앱 · 목업 · 데모를 함께 맞추고 api openapi 로 `api-types.generated.ts` 를 다시 만들었다.
 * **Update**: [직원 정보 관리 화면 (구현)](/screens/staff-members.md) — 출처 `api-types.generated.ts` 를 api openapi 로 다시 만들었다(점포 상품 관리 삭제된 리스트 응답 `isProductListDeleted` · `isCategoryListDeleted` · 상품 조회 `priceDate`). 직원 화면이 쓰는 타입은 변경되지 않아 본문은 그대로다.
 
 ## 2026-12-30
