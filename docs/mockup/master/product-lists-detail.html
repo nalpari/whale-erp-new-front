@@ -221,7 +221,7 @@
           </div>
           <div class="field">
             <label>적용 점포</label>
-            <label class="inline" style="gap: 8px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" data-copy-stores><svg width="11" height="11" aria-hidden="true"><use href="#i-check" /></svg></span><span data-copy-stores-label></span></label>
+            <label class="inline" style="gap: 8px"><span class="check" role="checkbox" aria-checked="false" tabindex="0" aria-labelledby="ppc-stores-label" data-copy-stores><svg width="11" height="11" aria-hidden="true"><use href="#i-check" /></svg></span><span id="ppc-stores-label" data-copy-stores-label></span></label>
             <p class="pl-guide" data-copy-store-note hidden></p>
           </div>
           <div style="display: flex; flex-direction: column; gap: 8px">
@@ -315,11 +315,12 @@
         var cpOpen = LS.picked ? LS.picked.split(" ").length - (LS.closed ? 1 : 0) : 0;
         function openCopy() {
           $("[data-copy-src]").textContent = LS.items.length ? "「" + LS.name + "」에 포함한 상품 " + LS.items.length + "개를 같은 순서로 복사해 새 상품 리스트를 만듭니다." : "「" + LS.name + "」에 포함한 상품이 없어 빈 상품 리스트를 만듭니다.";
-          cpName.value = LS.name.slice(0, 46).trimEnd() + " 복사본";   /* 「원본 복사본」을 50자에 맞춰 원본 쪽을 자른다(앱과 같다) */
+          var cpHead = LS.name.slice(0, 46); if (/[\uD800-\uDBFF]$/.test(cpHead)) cpHead = cpHead.slice(0, -1);
+          cpName.value = cpHead.trimEnd() + " 복사본";   /* 「원본 복사본」을 50자에 맞춰 원본 쪽을 자른다(앱과 같다) */
           cpName.select();
           $("[data-copy-len]").textContent = cpName.value.length + " / 50";
           cpChk.setAttribute("aria-checked", "false");
-          cpChk.toggleAttribute("aria-disabled", !cpOpen);
+          if (cpOpen) cpChk.removeAttribute("aria-disabled"); else cpChk.setAttribute("aria-disabled", "true");
           cpChk.style.opacity = cpOpen ? "" : "0.4";
           $("[data-copy-stores-label]").textContent = "적용 점포도 함께 복사" + (cpOpen ? " (" + cpOpen + "곳)" : "");
           var note = !cpOpen ? (LS.closed ? "적용 점포가 모두 폐점 점포라 복사할 점포가 없습니다." : "복사할 적용 점포가 없습니다.") : LS.closed ? "폐점한 점포 1곳은 복사되지 않습니다." : "";

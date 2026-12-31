@@ -20,7 +20,7 @@ import * as c from "../../config-parts.mjs";
 import { erpHeader } from "../../site.mjs";
 import { req } from "../../biz-form.mjs";
 import { noticeBand } from "../../store-parts.mjs";
-import { PRICE_LISTS, PRODUCTS, activeBadge, hint, href, inUseDialog, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
+import { PRICE_LISTS, PRODUCTS, activeBadge, err, hint, href, inUseDialog, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
 import * as m from "../../master-product-parts.mjs";
 
 // 일괄 추가 · 쪽 이동을 보려고 이 화면에서만 단위 상품을 더 둔다(공용 PRODUCTS 10개 + 아래 84개). 줄 모양은 PRODUCTS 와 같다
@@ -206,16 +206,17 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
   //    카테고리 리스트 · 가격 리스트 · 판매 일정은 복사되지 않고 새 리스트는 늘 비활성이다(api POST /products/lists/:id/copies, 2026-12-31) ──
   const openStores = d.picked.length;
   // 기본 이름은 「원본 복사본」을 50자에 맞춰 원본 쪽을 자른다(앱 productListCopyName)
-  const copyName = `${d.name.slice(0, 46).trimEnd()} 복사본`;
+  const copyHead = d.name.slice(0, 46);
+  const copyName = `${(/[\uD800-\uDBFF]$/.test(copyHead) ? copyHead.slice(0, -1) : copyHead).trimEnd()} 복사본`;
   const storeNote = !openStores ? guide(d.closed ? "적용 점포가 모두 폐점 점포라 복사할 점포가 없습니다." : "복사할 적용 점포가 없습니다.") : d.closed ? guide("폐점한 점포 1곳은 복사되지 않습니다.") : "";
   const copyDialog = x.dialog(
     "pl-copy",
     "상품 리스트 복사",
     `<div class="flex flex-col gap-[18px]"><p class="break-keep">${d.items.length ? `「${d.name}」에 포함한 상품 ${d.items.length}개를 같은 순서로 복사해 새 상품 리스트를 만듭니다.` : `「${d.name}」에 포함한 상품이 없어 빈 상품 리스트를 만듭니다.`}</p>` +
-      `<div class="flex flex-col gap-[8px]"><div class="flex items-center text-[14px] font-medium text-erp-label"><label for="pl-copy-name">${req("리스트명")}</label><span class="ml-auto text-[13px] font-normal text-erp-muted">${copyName.length} / 50</span></div>${ui.textField({ id: "pl-copy-name", maxlength: 50, value: copyName, placeholder: "예: 겨울 메뉴", autocomplete: "off" })}</div>` +
+      `<div class="flex flex-col gap-[8px]"><div class="flex items-center text-[14px] font-medium text-erp-label"><label for="pl-copy-name">${req("리스트명")}</label><span class="ml-auto text-[13px] font-normal text-erp-muted" data-pl-copy-len>${copyName.length} / 50</span></div>${ui.textField({ id: "pl-copy-name", maxlength: 50, value: copyName, placeholder: "예: 겨울 메뉴", autocomplete: "off" })}<div data-pl-copy-err hidden></div></div>` +
       `<div class="flex flex-col gap-[8px]"><p class="text-[14px] font-medium text-erp-label">적용 점포</p>${ui.checkbox(A, `적용 점포도 함께 복사${openStores ? ` (${openStores}곳)` : ""}`, false, openStores ? {} : { disabled: true })}${storeNote}</div>` +
       `<div class="flex flex-col gap-[8px]">${guide("카테고리 리스트 · 가격 리스트와 점포 상품 관리의 판매 일정은 복사되지 않습니다.")}${guide("복사한 리스트는 비활성 상태로 등록됩니다.")}</div></div>`,
-    ui.button("취소", { variant: "off", "data-close": true }) + ui.button("복사", { "data-close": true, "data-toast": `「${copyName}」 상품 리스트를 복사했습니다.` }),
+    ui.button("취소", { variant: "off", "data-close": true }) + ui.button("복사", { "data-pl-copy-yes": true }),
     "w-[460px]",
   );
 
@@ -236,6 +237,17 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
       );
   // 적용 점포 빼기 막기 - 판매 중인 점포가 있을 때만 팝업을 둔다
   const removeBlock = d.selling.length ? inUseDialog("pl-inuse-remove", "product", "remove", d.selling.map(([n]) => n)) : "";
+  // [복사] - 입력한 이름(앞뒤 공백 제거)으로 알리고 닫는다. 비우면 칸 아래 오류를 표시하고 막는다(앱과 같다)
+  const copyScript = `<script>(() => {
+    const dlg = document.getElementById("pl-copy"), inp = document.getElementById("pl-copy-name");
+    const errBox = dlg.querySelector("[data-pl-copy-err]"), len = dlg.querySelector("[data-pl-copy-len]");
+    inp.addEventListener("input", () => { len.textContent = inp.value.length + " / 50"; errBox.hidden = true; });
+    dlg.querySelector("[data-pl-copy-yes]").addEventListener("click", () => {
+      const nm = inp.value.trim();
+      if (!nm) { errBox.hidden = false; errBox.innerHTML = ${JSON.stringify(err("리스트명을 입력해 주세요."))}; return inp.focus(); }
+      dlg.close(); window.erpToast("「" + nm + "」 상품 리스트를 복사했습니다.");
+    });
+  })();</script>`;
   // 견본 상태 - 처음부터 「쓰는 점포」 · 「적용 점포 빼기 불가」 팝업을 연다
   const openScript =
     open === "copy"
@@ -255,7 +267,7 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
       deleteDialog +
       removeBlock +
       status +
-      openScript,
+      openScript + copyScript,
   );
   const ALL = CATALOG.map(([code, name, , price]) => [code, name, price]);
   const TITLES = { base: "상품 리스트 상세", nocat: "상품 리스트 상세 · 카테고리 리스트 없음", none: "상품 리스트 상세 · 미배정만", many: "상품 리스트 상세 · 상품 많음" };
