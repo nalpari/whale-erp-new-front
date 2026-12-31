@@ -3,7 +3,7 @@ import type { ProductChoices, ProductDetail, ProductOptionSet, ProductTaxType, P
 
 export const NAME_MAX = 50;
 
-/** 상품 리스트 복사본 기본 이름 - 「원본 복사본」을 50자에 맞춰 원본 쪽을 자른다. 이름 중복은 api 가 막지 않는다(등록과 같다) */
+/** 상품 리스트 복사본 기본 이름 - 「원본 복사본」을 50자에 맞춰 원본 쪽을 자른다. 이름 중복은 api 가 막지 않아(등록과 같다) 같은 이름의 복사본이 여럿 생길 수 있다 */
 export const productListCopyName = (name: string) => {
   const suffix = " 복사본";
   return name.slice(0, NAME_MAX - suffix.length).trimEnd() + suffix;

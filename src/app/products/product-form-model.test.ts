@@ -486,3 +486,9 @@ test("상품 리스트 복사본 기본 이름 - 50자 원본은 원본 쪽을 �
 test("상품 리스트 복사본 기본 이름 - 자른 자리의 끝 공백은 지운다", () => {
   assert.equal(productListCopyName("가".repeat(45) + " 나나나나"), "가".repeat(45) + " 복사본");
 });
+
+test("상품 리스트 복사본 기본 이름 - 46자는 자르지 않고 47자부터 잘라 늘 50자 이하다", () => {
+  assert.equal(productListCopyName("가".repeat(46)), "가".repeat(46) + " 복사본");
+  assert.equal(productListCopyName("가".repeat(47)), "가".repeat(46) + " 복사본");
+  for (let n = 1; n <= NAME_MAX; n++) assert.ok(productListCopyName("가".repeat(n)).length <= NAME_MAX);
+});

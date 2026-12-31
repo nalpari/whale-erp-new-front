@@ -46,7 +46,7 @@ export function ListCopyDialog({ list: loadedList, open, onClose }: { list: Pick
       return document.getElementById(`${id}-name`)?.focus();
     }
     setBusy(true);
-    // 체크를 해제했으면 생략하지 않고 false 를 보낸다(api 필수 값)
+    // 체크를 해제했거나 복사할 점포가 없으면 false 를 보낸다(생략하지 않는다 - api 필수 값)
     const result = await copy(list.productListId, next, includeStores && openStores > 0).catch(unknownResult("복사"));
     if (!result.ok) {
       setBusy(false);
