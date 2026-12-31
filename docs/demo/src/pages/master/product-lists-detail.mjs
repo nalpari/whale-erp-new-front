@@ -1,12 +1,13 @@
 // 상품 정보 관리 · 상품 리스트 상세. 목업 docs/mockup/master/product-lists-detail.html(UI 보완안)을 BP 마스터로 본 것(2차, 앱 화면 없음).
-// 틀은 DESIGN.md 「상세 화면 틀」 — 이름 줄(이름 · 상태 스위치 · 최종수정 + [삭제] [목록]) → 요약 띠 → 두 단.
+// 틀은 DESIGN.md 「상세 화면 틀」 — 이름 줄(이름 · 상태 스위치 · 최종수정 + [복사] [삭제] [목록]) → 요약 띠 → 두 단.
 // 적용 점포는 오른쪽 가격 리스트 아래다(2026-12-22 사용자 지정 - 전엔 담은 상품 아래).
 // 왼쪽은 담은 상품(찾기 칸에서 바로 추가 · [전체검색] 팝업에서 체크해 일괄 추가 · 줄마다 [빼기] · 미배정만 보기)과 적용 점포, 오른쪽은 카테고리 리스트 · 가격 리스트 확인 상자.
 // 담은 상품은 보는 영역을 10줄 높이로 고정하고 쪽 이동(10개씩)과 담은 상품 안 찾기를 둔다 - 상품이 수천 개여도 화면이 늘어나지 않게(2026-12-22 사용자 지정).
 // render 의 sample: base(여름 메뉴 — 카테고리 리스트 있음) · nocat(가을 메뉴(준비) — 카테고리 리스트 · 가격 리스트 · 점포 없음, product-lists-detail-nocat.mjs)
 //   · none(여름 메뉴를 미배정만 보기로 연 것 — 카테고리 화면 「모두 보기」가 여기로 온다, product-lists-detail-none.mjs)
 //   · many(통합 메뉴 — 담은 상품 64개로 쪽 이동을 보는 견본, product-lists-detail-many.mjs).
-// open: inuse-del(여름 메뉴의 [삭제]를 눌러 「쓰는 점포」 팝업이 열린 상태, product-lists-detail-inuse.mjs)
+// open: copy(여름 메뉴의 [복사]를 눌러 복사 창이 열린 상태, product-lists-detail-copy.mjs)
+//   · inuse-del(여름 메뉴의 [삭제]를 눌러 「쓰는 점포」 팝업이 열린 상태, product-lists-detail-inuse.mjs)
 //   · inuse-remove(여름 메뉴에서 을지로점을 빼고 적용 점포 [저장]을 눌러 「적용 점포 빼기 불가」 팝업이 열린 상태, product-lists-detail-remove.mjs).
 // 2026-12-24: 적용 점포에서 이 리스트로 판매 중인 점포(selling - 기본 상품 리스트이거나 적용 기간이 끝나지 않은 점포)를 빼고 [저장]하면 api 409 처럼 저장하지 않고
 //   「적용 점포 빼기 불가」 팝업을 띄우며 막힌 점포를 다시 체크한다(앱 product-list-detail-view.tsx StoreBox 와 같다).
@@ -17,8 +18,9 @@ import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import * as c from "../../config-parts.mjs";
 import { erpHeader } from "../../site.mjs";
+import { req } from "../../biz-form.mjs";
 import { noticeBand } from "../../store-parts.mjs";
-import { PRICE_LISTS, PRODUCTS, activeBadge, hint, href, inUseDialog, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
+import { PRICE_LISTS, PRODUCTS, activeBadge, err, hint, href, inUseDialog, nameWithCode, nil, priceHref, productHref, promoBadge, roundBox, summaryStrip, tag, unassignedBadge, won } from "../../master-parts.mjs";
 import * as m from "../../master-product-parts.mjs";
 
 // 일괄 추가 · 쪽 이동을 보려고 이 화면에서만 단위 상품을 더 둔다(공용 PRODUCTS 10개 + 아래 84개). 줄 모양은 PRODUCTS 와 같다
@@ -32,6 +34,8 @@ const EXTRA = [
 ].map(([name, type, price, cat], i) => [`PD${String(101 + i).padStart(6, "0")}`, name, type, price, i % 9 !== 8, cat, 0, "2026-12-01", type === "SET" ? "set" : "act"]);
 const CATALOG = [...PRODUCTS, ...EXTRA];
 const PAGE = 10;
+// 느낌표 안내(GuideNote) - 회청 동그라미 + 먹색 13px 500(앱 GuideNote)
+const guide = (t) => `<p class="flex items-center gap-[6px] text-[13px] font-medium text-erp-ink"><svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true" class="shrink-0"><circle cx="10" cy="10" r="10" fill="var(--color-erp-brand)"/><rect x="9.1" y="4.8" width="1.8" height="6.6" rx="0.9" fill="#fff"/><circle cx="10" cy="14.4" r="1.1" fill="#fff"/></svg><span>${t}</span></p>`;
 
 // 담은 상품: [상품 코드, 이 리스트의 카테고리 리스트에서 배정된 카테고리(비면 미배정)]
 // 가격 리스트: [가격 리스트 id, 선택한 점포]
@@ -80,7 +84,9 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
   const del = x.dialogTrigger("삭제", inUse ? "pl-inuse-del" : deleteId, "soft");
   // 끄기도 쓰는 점포가 있으면 팝업 - STATUS_SCRIPT 가 data-off-block 의 창을 연다
   const sw = m.statusControl("상품 리스트 상태", d.on).replace("data-status-sw", inUse ? 'data-status-sw data-off-block="pl-inuse-off"' : "data-status-sw");
-  const head = m.detailHead(d.name, [sw, `<span>최종수정 <span class="text-erp-ink">${d.updated}</span></span>`], del + ui.button("목록", { href: href(R, "product-lists.html") }));
+  // [복사] - 등록 권한이 있을 때만(새 리스트를 만드는 일이라 수정 권한과 다르다, 2026-12-31 api 요청). 앱 list-copy-dialog.tsx
+  const copyBtn = x.dialogTrigger("복사", "pl-copy", "soft");
+  const head = m.detailHead(d.name, [sw, `<span>최종수정 <span class="text-erp-ink">${d.updated}</span></span>`], copyBtn + del + ui.button("목록", { href: href(R, "product-lists.html") }));
   const offBand = `<div data-off-band${d.on ? " hidden" : ""}>${noticeBand("info", "비활성 상품 리스트의 상품은 부가서비스에 보이지 않습니다.")}</div>`;
 
   // ── 요약 띠 — 담은 상품 · 미배정 수는 넣기 · 빼기에 따라 바뀐다(ITEMS_SCRIPT) ──
@@ -196,6 +202,24 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
     m.rowLink("가격 리스트 등록", href(R, "prices-new.html")),
   );
 
+  // ── 복사 창 - 리스트명(기본 「원래 이름 복사본」, 50자) · 적용 점포도 함께 복사(처음엔 해제). 폐점 점포는 복사되지 않고, 폐점하지 않은 적용 점포가 없으면 체크 상자를 막는다.
+  //    카테고리 리스트 · 가격 리스트 · 판매 일정은 복사되지 않고 새 리스트는 늘 비활성이다(api POST /products/lists/:id/copies, 2026-12-31) ──
+  const openStores = d.picked.length;
+  // 기본 이름은 「원본 복사본」을 50자에 맞춰 원본 쪽을 자른다(앱 productListCopyName)
+  const copyHead = d.name.slice(0, 46);
+  const copyName = `${(/[\uD800-\uDBFF]$/.test(copyHead) ? copyHead.slice(0, -1) : copyHead).trimEnd()} 복사본`;
+  const storeNote = !openStores ? guide(d.closed ? "적용 점포가 모두 폐점 점포라 복사할 점포가 없습니다." : "복사할 적용 점포가 없습니다.") : d.closed ? guide("폐점한 점포 1곳은 복사되지 않습니다.") : "";
+  const copyDialog = x.dialog(
+    "pl-copy",
+    "상품 리스트 복사",
+    `<div class="flex flex-col gap-[18px]"><p class="break-keep">${d.items.length ? `「${d.name}」에 포함한 상품 ${d.items.length}개를 같은 순서로 복사해 새 상품 리스트를 만듭니다.` : `「${d.name}」에 포함한 상품이 없어 빈 상품 리스트를 만듭니다.`}</p>` +
+      `<div class="flex flex-col gap-[8px]"><div class="flex items-center text-[14px] font-medium text-erp-label"><label for="pl-copy-name">${req("리스트명")}</label><span class="ml-auto text-[13px] font-normal text-erp-muted" data-pl-copy-len>${copyName.length} / 50</span></div>${ui.textField({ id: "pl-copy-name", maxlength: 50, value: copyName, placeholder: "예: 겨울 메뉴", autocomplete: "off" })}<div data-pl-copy-err hidden></div></div>` +
+      `<div class="flex flex-col gap-[8px]"><p class="text-[14px] font-medium text-erp-label">적용 점포</p>${ui.checkbox(A, `적용 점포도 함께 복사${openStores ? ` (${openStores}곳)` : ""}`, false, openStores ? {} : { disabled: true })}${storeNote}</div>` +
+      `<div class="flex flex-col gap-[8px]">${guide("카테고리 리스트 · 가격 리스트와 점포 상품 관리의 판매 일정은 복사되지 않습니다.")}${guide("복사한 리스트는 비활성 상태로 등록됩니다.")}</div></div>`,
+    ui.button("취소", { variant: "off", "data-close": true }) + ui.button("복사", { "data-pl-copy-yes": true }),
+    "w-[460px]",
+  );
+
   // ── 확인창 ──
   const removeDialog = x.dialog(
     "rm-item",
@@ -213,9 +237,22 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
       );
   // 적용 점포 빼기 막기 - 판매 중인 점포가 있을 때만 팝업을 둔다
   const removeBlock = d.selling.length ? inUseDialog("pl-inuse-remove", "product", "remove", d.selling.map(([n]) => n)) : "";
+  // [복사] - 입력한 이름(앞뒤 공백 제거)으로 알리고 닫는다. 비우면 칸 아래 오류를 표시하고 막는다(앱과 같다)
+  const copyScript = `<script>(() => {
+    const dlg = document.getElementById("pl-copy"), inp = document.getElementById("pl-copy-name");
+    const errBox = dlg.querySelector("[data-pl-copy-err]"), len = dlg.querySelector("[data-pl-copy-len]");
+    inp.addEventListener("input", () => { len.textContent = inp.value.length + " / 50"; errBox.hidden = true; });
+    dlg.querySelector("[data-pl-copy-yes]").addEventListener("click", () => {
+      const nm = inp.value.trim();
+      if (!nm) { errBox.hidden = false; errBox.innerHTML = ${JSON.stringify(err("리스트명을 입력해 주세요."))}; return inp.focus(); }
+      dlg.close(); window.erpToast("「" + nm + "」 상품 리스트를 복사했습니다.");
+    });
+  })();</script>`;
   // 견본 상태 - 처음부터 「쓰는 점포」 · 「적용 점포 빼기 불가」 팝업을 연다
   const openScript =
-    open === "inuse-del" && inUse
+    open === "copy"
+      ? `<script>document.getElementById("pl-copy").showModal();</script>`
+      : open === "inuse-del" && inUse
       ? `<script>document.getElementById("pl-inuse-del").showModal();</script>`
       : open === "inuse-remove" && removeBlock
         ? `<script>document.getElementById("pl-inuse-remove").showModal();</script>`
@@ -225,16 +262,17 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
   const body = ui.detailBody(
     `<div class="flex flex-col gap-[12px]">${head}${offBand}${strip}</div><div class="grid grid-cols-[7fr_5fr] items-start gap-[24px]"><div class="flex min-w-0 flex-col gap-[24px]">${items}</div><div class="flex min-w-0 flex-col gap-[24px]">${category}${prices}${stores}</div></div>` +
       removeDialog +
+      copyDialog +
       bulkDialog +
       deleteDialog +
       removeBlock +
       status +
-      openScript,
+      openScript + copyScript,
   );
   const ALL = CATALOG.map(([code, name, , price]) => [code, name, price]);
   const TITLES = { base: "상품 리스트 상세", nocat: "상품 리스트 상세 · 카테고리 리스트 없음", none: "상품 리스트 상세 · 미배정만", many: "상품 리스트 상세 · 상품 많음" };
   return {
-    title: TITLES[sample] + (open === "inuse-del" ? " · 삭제 불가(쓰는 점포)" : open === "inuse-remove" ? " · 적용 점포 빼기 불가" : ""),
+    title: TITLES[sample] + (open === "copy" ? " · 복사" : open === "inuse-del" ? " · 삭제 불가(쓰는 점포)" : open === "inuse-remove" ? " · 적용 점포 빼기 불가" : ""),
     html: ui.erpFrame({
       header: erpHeader(A, R),
       title: "상품 정보 관리",

@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import type { ActionFailure, ActionResult } from "@/lib/api";
 import { baseInfoFailure, failAndRefresh } from "@/lib/base-info-failure";
 import { isValidId } from "@/lib/base-info-list";
-import { addProductsToList, changeProductListActive, createProductList, deleteProductList, renameProductList, setProductInList, updateProductListStores } from "@/lib/product-lists";
+import { addProductsToList, changeProductListActive, copyProductList, createProductList, deleteProductList, renameProductList, setProductInList, updateProductListStores } from "@/lib/product-lists";
 import { BULK_MAX } from "./product-list-limits";
 
-// 상품 리스트 등록 · 이름 · 상태 · 담은 상품 · 적용 점포 · 삭제. 메뉴 권한과 값 검사는 api 가 한다 - server action 은 공개 엔드포인트라 id 범위만 다시 본다.
+// 상품 리스트 등록 · 복사 · 이름 · 상태 · 담은 상품 · 적용 점포 · 삭제. 메뉴 권한과 값 검사는 api 가 한다 - server action 은 공개 엔드포인트라 id 범위만 다시 본다.
 
 const FEATURE = { feature: "상품 리스트" };
 const NOT_FOUND: ActionFailure = { ok: false, status: 404, message: "상품 리스트를 찾을 수 없습니다.", messages: ["상품 리스트를 찾을 수 없습니다."] };
@@ -45,6 +45,18 @@ export async function createProductListAction(name: string): Promise<ActionResul
     return { ok: true, productListId };
   } catch (error) {
     return baseInfoFailure(error, "등록", FEATURE);
+  }
+}
+
+/** 복사 - 새 리스트를 만들고 목록을 새로 받는다. 원본은 변경되지 않는다 */
+export async function copyProductListAction(id: number, name: string, includeStores: boolean): Promise<ActionResult<{ productListId: number }>> {
+  if (!isValidId(id)) return NOT_FOUND;
+  try {
+    const productListId = await copyProductList(id, { name, includeStores });
+    refresh();
+    return { ok: true, productListId };
+  } catch (error) {
+    return baseInfoFailure(error, "복사", { ...FEATURE, productListId: id });
   }
 }
 

@@ -5308,7 +5308,7 @@ export interface paths {
         /** 이름 수정. */
         put: operations["ProductListsController_update"];
         post?: never;
-        /** 삭제. 붙은 카테고리 리스트와 가격 리스트도 함께 지운다(모두 지움 표시 — 담은 상품 · 가격 · 분류는 점포 상품 관리의 지난 일자에 보인다). 상품은 유지된다. */
+        /** 삭제. 붙은 카테고리 리스트와 가격 리스트도 함께 삭제한다(모두 지움 표시 — 포함한 상품 · 가격 · 분류는 점포 상품 관리의 지난 일자에 보인다). 상품은 유지된다. */
         delete: operations["ProductListsController_remove"];
         options?: never;
         head?: never;
@@ -5327,6 +5327,26 @@ export interface paths {
         put?: never;
         /** 상품 일괄 담기 — 이미 담긴 상품은 건너뛴다. 없거나 다른 BP 의 상품이 섞이면 하나도 담지 않는다(404). */
         post: operations["ProductListsController_addProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/lists/{id}/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 복사 — 포함한 상품을 같은 순서로 새 상품 리스트(비활성)에 넣는다. `includeStores` 가 true 면 적용 점포도 함께 복사하고, 폐점 ·
+         *     삭제한 점포는 제외한다. 카테고리 리스트 · 가격 리스트 · 점포의 판매 일정은 복사하지 않는다. 원본은 변경되지 않는다.
+         */
+        post: operations["ProductListsController_copy"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15674,7 +15694,7 @@ export interface components {
             stores: components["schemas"]["ProductStoreDto"][];
             /** @description 쓰는 점포 — 점포 상품 관리에서 이 리스트를 선택한 끝나지 않은 기본 · 기간 줄(오늘 바뀌기 전 값 포함)이 있는, 폐점 · 삭제하지 않은 점포. 이름순. 적용 점포로 넣기만 했거나 끝난 줄뿐인 점포는 들지 않는다. 있으면 활성에서 비활성으로 바꾸기 · 삭제가 409 `LIST_IN_USE_BY_STORES` 다 */
             inUseStores: components["schemas"]["InUseStoreDto"][];
-            /** @description 지울 수 있는가 — 쓰는 점포가 있으면 false. 폐점 점포만 남았으면 true */
+            /** @description 지울 수 있는가 — 쓰는 점포(inUseStores)가 없으면 true. 적용 점포로 넣기만 했거나 끝난 줄 · 폐점 점포뿐이면 true */
             isDeletable: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -15696,6 +15716,12 @@ export interface components {
             productListId: number;
             /** Format: date-time */
             updatedAt: string;
+        };
+        CopyProductListDto: {
+            /** @description 새 리스트명 1~50자 */
+            name: string;
+            /** @description 적용 점포도 복사할지 — 복사 창의 체크박스. true 여도 폐점 · 삭제한 점포는 제외한다 */
+            includeStores: boolean;
         };
         UpdateProductListDto: {
             /** @description 리스트명 1~50자 */
@@ -17574,7 +17600,7 @@ export interface components {
             isProductListDeleted: boolean;
             /** @description 카테고리 리스트가 없으면 '' */
             categoryListName: string;
-            /** @description 삭제된 카테고리 리스트 — 지운 상품 리스트 · 카테고리 리스트의 지난 일자. 분류 · 사용 설정은 지운 때 그대로다 */
+            /** @description 삭제된 카테고리 리스트 — 이 점포가 그 상품 리스트를 더는 팔지 않을 때(일정이 모두 끝남 · 폐점), 연결됐던 마지막 리스트를 상품 리스트의 삭제 여부와 상관없이 보여 준다(조회만). 분류 · 사용 설정은 삭제한 때 그대로다 */
             isCategoryListDeleted: boolean;
             /** @description 상품 리스트 단위 「카테고리 사용」 — 표준 상품 리스트는 null, 매핑 행이 없으면 true */
             isCategoryUsed: boolean | null;
@@ -35456,6 +35482,62 @@ export interface operations {
             };
             /** @description 보낸 updatedAt 뒤에 다른 관리자가 고침 */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 저장이 몰려 시간을 넘김 — 잠시 뒤 다시 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ProductListsController_copy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 대상 BP(bpCodeId). WHALE_ERP 메뉴 경로에서만 읽는다 — 없으면 소속 BP. 플랫폼 계정은 없는 BP · 플랫폼 BP 면 404, BP · 가맹 계정은 소속 BP 가 아니면 403 */
+                "X-Bp-Code-Id"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyProductListDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateProductListResponseDto"];
+                };
+            };
+            /** @description 입력 형식 · 고를 수 없는 점포 · 플랫폼 계정이 BP 를 고르지 않음(X-Bp-Code-Id 누락) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 직원 앱 토큰 · 사용 중인 관리자 계정이 아님 · 메뉴 권한 없음 · BP 계정이 다른 BP 의 X-Bp-Code-Id 를 보냄 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 없거나 지운 상품 리스트 · 표준 상품 리스트 · 없는 상품 · 다른 BP 의 것 · 플랫폼 계정이 보낸 X-Bp-Code-Id 의 BP 가 없음 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
