@@ -24,6 +24,12 @@ export function CategoriesTab({
 }) {
   const router = useRouter();
   const toast = useToast();
+  // 삭제된 상품 리스트 · 카테고리 리스트는 지난 일자의 분류를 조회만 한다(저장 400, 2026-12-30 api)
+  const readOnly = categories.isProductListDeleted
+    ? "삭제된 상품 리스트라 조회만 할 수 있습니다."
+    : categories.isCategoryListDeleted
+      ? "삭제된 카테고리 리스트라 조회만 할 수 있습니다."
+      : undefined;
   const save = useAction(saveStoreCategoriesAction, { overlay: false });
   const [saving, setSaving] = useState(false);
   // 다시 받는 동안에도 막는다 — 같은 값을 한 번 더 보내지 않게
@@ -49,7 +55,7 @@ export function CategoriesTab({
   if (items.length === 0)
     return (
       <div className="flex flex-col gap-[12px]">
-        <ListPick lists={lists} value={productListId} onPick={onPickList} />
+        <ListPick lists={lists} value={productListId} onPick={onPickList} readOnly={readOnly} />
         <div className="flex min-h-[220px] items-center justify-center rounded-[2px] border border-erp-thead-line text-[14px] text-erp-muted">이 점포에 적용된 카테고리가 없습니다.</div>
       </div>
     );
@@ -57,10 +63,10 @@ export function CategoriesTab({
   const usedOf = new Map(items.map((c) => [c.categoryId, c.isUsed]));
   return (
     <div className="flex flex-col gap-[12px]">
-      <ListPick lists={lists} value={productListId} onPick={onPickList} />
+      <ListPick lists={lists} value={productListId} onPick={onPickList} readOnly={readOnly} />
       <div className="flex min-h-[34px] items-center gap-[10px] text-[14px]">
         <span className="font-medium text-erp-label">카테고리 리스트</span>
-        <b className="font-semibold text-erp-ink">{categories.categoryListName}</b>
+        <b className="font-semibold text-erp-ink">{categories.isCategoryListDeleted ? `${categories.categoryListName}(삭제)` : categories.categoryListName}</b>
         {/* 표준 카테고리는 끌 수 없어 스위치를 두지 않는다(isCategoryUsed null) */}
         {categories.isCategoryUsed !== null && (
           <span className="ml-auto">

@@ -5,7 +5,7 @@ import { firstOf, type RawSearch } from "@/lib/base-info-list";
 import { kstToday } from "@/lib/staff-members";
 import { scopeOfParam, withScope } from "@/lib/store-scope";
 import { getStoreApply, getStoreCategories, getStoreProductRows, getStoreProductStores } from "@/lib/store-products";
-import { appliedLists } from "./apply-labels";
+import { appliedLists, viewDateOf } from "./apply-labels";
 import { openingStore, parseStoreProductsQuery, storeProductsHref } from "./store-products-query";
 import { NoStoreProductsStores, TITLE } from "./store-products-frame";
 import { StoreProductsView } from "./store-products-view";
@@ -46,9 +46,9 @@ export default async function StoreProductsPage({ searchParams }: { searchParams
   const picked = lists.find((l) => l.productListId === query.list) ?? lists[0];
   const list = picked.productListId;
   const [rows, categories, services, reasons] = await Promise.all([
-    // 삭제된 리스트는 api 가 상품 · 분류를 주지 않는다(400) — 부르지 않고 화면이 안내한다
-    query.tab === "products" && !picked.deleted ? getStoreProductRows(store, list) : null,
-    query.tab === "categories" && !picked.deleted ? getStoreCategories(store, list) : null,
+    // 삭제된 리스트도 끝난 줄의 상품 · 분류를 조회만 한다 — 가격 기준일은 그 줄의 기간 안 날짜(2026-12-30 api)
+    query.tab === "products" ? getStoreProductRows(store, list, picked.deleted ? viewDateOf(apply, list) : null) : null,
+    query.tab === "categories" ? getStoreCategories(store, list) : null,
     getEnum("SalesService"),
     getEnum("StoreProductHiddenReason"),
   ]);

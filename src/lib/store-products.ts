@@ -41,9 +41,11 @@ export async function saveStoreApply(storeId: number, input: SaveStoreApplyInput
   return send(`/store-products/${storeId}`, "PUT", input);
 }
 
-/** GET /store-products/:storeId/products?productListId= — 그 점포에 적용된 상품 리스트의 상품 줄(노출 · 품절 · 채널 · 옵션). 가격 칸도 오지만 화면은 쓰지 않는다 */
-export async function getStoreProductRows(storeId: number, productListId: number): Promise<StoreProductRows> {
-  return request(`/store-products/${storeId}/products?${new URLSearchParams({ productListId: String(productListId) })}`, { headers: await authHeaders() });
+/** GET /store-products/:storeId/products?productListId=&priceDate= — 그 점포에 적용된 상품 리스트의 상품 줄(노출 · 품절 · 채널 · 옵션). 가격 칸도 오지만 화면은 쓰지 않는다.
+ *  삭제된 리스트(끝난 줄에만 있다)도 조회만 된다(isProductListDeleted, 저장 400). priceDate 는 가격 기준일 — 빼면 api 가 정한다 */
+export async function getStoreProductRows(storeId: number, productListId: number, priceDate: string | null = null): Promise<StoreProductRows> {
+  const q = new URLSearchParams({ productListId: String(productListId), ...(priceDate !== null && { priceDate }) });
+  return request(`/store-products/${storeId}/products?${q}`, { headers: await authHeaders() });
 }
 
 /** GET /store-products/:storeId/schedule-products?productListScheduleId= — 일정 줄 하나의 상품과 적용 가격 · 프로모션 가격(채널별 포함). 빼면 오늘의 기본 줄 */
@@ -56,7 +58,7 @@ export async function saveStoreProductSettings(storeId: number, input: SaveStore
   await send(`/store-products/${storeId}/settings`, "PUT", input);
 }
 
-/** GET /store-products/:storeId/categories?productListId= — 그 상품 리스트의 카테고리 리스트 분류와 이 점포의 사용 여부 */
+/** GET /store-products/:storeId/categories?productListId= — 그 상품 리스트의 카테고리 리스트 분류와 이 점포의 사용 여부. 삭제된 상품 · 카테고리 리스트는 조회만 된다(isProductListDeleted · isCategoryListDeleted) */
 export async function getStoreCategories(storeId: number, productListId: number): Promise<StoreCategories> {
   return request(`/store-products/${storeId}/categories?${new URLSearchParams({ productListId: String(productListId) })}`, { headers: await authHeaders() });
 }

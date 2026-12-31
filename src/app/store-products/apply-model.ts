@@ -145,15 +145,14 @@ export const unknownResult =
     return { ok: false, status: undefined, message: `${what} 결과를 확인하지 못했습니다. 화면을 새로 받았으니 처리됐는지 확인한 뒤 다시 시도해 주세요.` };
   };
 
-/** [상품 보기] — 저장된 줄이면 그 일정 줄 ID(기본 줄이 없는 옛 데이터는 null), 볼 수 없으면 이유. api 는 저장된 줄만 셈한다 */
+/** [상품 보기] — 저장된 줄이면 그 일정 줄 ID(기본 줄이 없는 옛 데이터는 null), 볼 수 없으면 이유. api 는 저장된 줄만 셈한다. 삭제된 리스트의 줄도 연다(2026-12-30 api) */
 export function productsViewOf(
   row: DraftRow,
-  savedRows: (SavedRow & { productListScheduleId: number | null; isProductListDeleted: boolean })[],
+  savedRows: (SavedRow & { productListScheduleId: number | null })[],
 ): { scheduleId: number | null; reason?: undefined } | { reason: string } {
   const key = rowKey(row);
   const saved = savedRows.find((s) => rowKey(s) === key);
   if (!saved) return { reason: "저장하지 않은 일정입니다. 저장한 뒤 확인해 주세요." };
-  if (saved.isProductListDeleted) return { reason: "삭제된 상품 리스트라 상품을 조회할 수 없습니다." };
   return { scheduleId: saved.productListScheduleId };
 }
 

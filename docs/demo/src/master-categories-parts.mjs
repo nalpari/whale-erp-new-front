@@ -3,8 +3,8 @@
 // 화면은 두 단이다 — 왼쪽 분류 트리(380px), 오른쪽 분류 설정 · 배정 상품. 목록 틀(listBody)이 아니라 카드 하나 안에 두 단을 둔다.
 // 트리 · 설정 · 배정은 값이 바뀔 때마다 다시 그려야 해서 처음 값(JSON)을 화면 끝 스크립트가 그린다. 생김새는 ui.mjs 부품의 마크업을 틀(__자리__)로 받아 쓴다.
 // 2026-12-09 기초정보 회의 반영: 배정 상품 표 「순서」 열 · [등록순으로] · 순서 안내, 표준 카테고리 미배정은 분류가 삭제되었거나 미사용인 상품도 센다.
-// 2026-12-10 회의 반영: 리스트 정보 제목 줄 [리스트 복사] — 분류 구조 · 상품 배정을 그대로 가진 새 카테고리 리스트를 만든다(상품 리스트를 바꾸면 그 리스트에 없는 상품의 배정은 빠진다).
-// 2026-12-22 사용자 지정: 쓰는 점포(연결된 상품 리스트를 적용한 폐점 아닌 점포 전체 - 사용 여부와 상관없이)가 있는 카테고리 리스트는 사용 → 미사용 [저장] · [리스트 삭제]를
+// 2026-12-10 회의 반영: 리스트 정보 제목 줄 [복사](2026-12-30 「리스트 복사」에서 이름 변경) — 분류 구조 · 상품 배정을 그대로 가진 새 카테고리 리스트를 만든다(상품 리스트를 바꾸면 그 리스트에 없는 상품의 배정은 빠진다).
+// 2026-12-22 사용자 지정: 쓰는 점포(연결된 상품 리스트를 점포 상품 관리의 끝나지 않은 기본 · 기간 줄에서 선택한 폐점 아닌 점포 - 2026-12-30 api 로 좁혔다)가 있는 카테고리 리스트는 사용 → 미사용 [저장] · [삭제]를
 //   확인창 대신 「쓰는 점포」 팝업(master-parts inUseDialog)으로 막는다. 이미 미사용인 리스트 저장 · 사용 그대로 이름만 바꾸기 · 사용으로 바꾸기는 막지 않는다.
 //   여름 · 기본 카테고리는 쓰는 점포가 있고, 시즌 한정 카테고리는 없다(리스트 삭제 확인창 견본).
 // render 의 state: 고른 분류(sel) · 처음 열린 확인창(open: del-node · subblock · del-list(시즌 한정 카테고리) · inuse-del(여름 카테고리 「쓰는 점포」 팝업) · new-list · copy-list) · 비우기(empty: 분류 없음 · 리스트 없음).
@@ -15,7 +15,7 @@ import { erpHeader } from "./site.mjs";
 import { CATEGORIES, PRODUCTS, PRODUCT_LISTS, categoriesOf, err, href, inUseDialog, linkTabs, nameWithCode, productHref, tag } from "./master-parts.mjs";
 
 // 카테고리 리스트 — 상품 리스트와 1:1(PL-25). 이름 · 코드 · 분류는 목업과 같다. 상품 범위(pool)는 그 상품 리스트의 상품
-// inUse: 쓰는 점포 - 연결된 상품 리스트를 적용한 폐점 아닌 점포(상품 리스트 상세의 쓰는 점포와 같다, 2026-12-22 사용자 지정)
+// inUse: 쓰는 점포 - 연결된 상품 리스트를 점포 상품 관리에서 선택한 폐점 아닌 점포(상품 리스트 상세의 쓰는 점포와 같다, 2026-12-22 사용자 지정)
 const LISTS = {
   summer: {
     code: "CT000002", prefix: "CL", seq: 30, sel: "s0",
@@ -227,8 +227,8 @@ export function render({ A, R }, { tab = "std", sel, open = "", empty = false } 
   const listInfo = isList
     ? `<section data-listinfo class="flex flex-col">${headBar(
         "리스트 정보",
-        // [리스트 복사] — 누르면 새 리스트 이름 · 상품 리스트를 정하는 확인창(2026-12-10 회의)
-        x.dialogTrigger("리스트 복사", "cat-list-copy", "soft") + ui.button("리스트 삭제", { variant: "soft", "data-list-del": true }) + ui.button("저장", { "data-list-save": true, "data-toast": "" }),
+        // [복사] — 누르면 새 리스트 이름 · 상품 리스트를 정하는 확인창(2026-12-10 회의)
+        x.dialogTrigger("복사", "cat-list-copy", "soft") + ui.button("삭제", { variant: "soft", "data-list-del": true }) + ui.button("저장", { "data-list-save": true, "data-toast": "" }),
       )}${dl([
         [req("리스트명"), `<div class="flex w-full flex-col gap-[4px]"><div class="w-[320px]">${ui.textField({ "data-list-name": true, maxlength: 30, "aria-label": "리스트명" })}</div><div data-list-err></div></div>`],
         ["상태", `${x.toggle("", true).replace('type="checkbox"', 'type="checkbox" data-list-use aria-label="카테고리 리스트 상태"')}<span data-list-usetext></span>`],
@@ -389,7 +389,7 @@ const SCRIPT = `<script>
     if (none) return;
     if (s.sel && !s.nodes[s.sel]) s.sel = s.order[0] || null;
     drawTree(); drawSide(); drawMiss();
-    // 분류가 없으면 복사할 것이 없어 [리스트 복사] · [표준 카테고리 복사]를 감춘다 - 빈 리스트는 [카테고리 리스트 등록]으로 만든다(앱과 같다)
+    // 분류가 없으면 복사할 것이 없어 [복사] · [표준 카테고리 복사]를 감춘다 - 빈 리스트는 [카테고리 리스트 등록]으로 만든다(앱과 같다)
     $$('button[data-dialog="cat-list-copy"]').forEach((b) => (b.hidden = !s.order.length));
   }
   function drawLists() {

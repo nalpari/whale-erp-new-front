@@ -74,6 +74,9 @@
       .spz-ch[aria-pressed="false"] { border-style: dashed; border-color: #d9dee6; color: #a3aab4; text-decoration: line-through; background: #f8f9fb; }
       .spz-ch[aria-pressed="false"]::before { content: "–"; color: #c2c8d0; }
       .spz-ch:hover { border-color: #6b7988; }
+      /* 삭제된 리스트(조회만) - 판매 채널 칩 · 일괄 변경 버튼을 흐리게 막는다. 선택 해제는 그대로 */
+      .spz-ch:disabled { opacity: 0.4; cursor: not-allowed; }
+      .spz-bulk.is-ro .btn, .spz-bulk.is-ro select { opacity: 0.4; pointer-events: none; }
       .spz-optbtn { border: 1px solid var(--hairline-strong); background: #fff; border-radius: 4px; height: 26px; padding: 0 8px; font: inherit; font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; color: #555; }
       .spz-optbtn[aria-expanded="true"] { border-color: #6b7988; background: #f0f1f3; }
       .spz-optbtn span { display: inline-block; transition: transform 0.15s; }
@@ -452,6 +455,8 @@
          ⑥ 카테고리 분류는 참고 화면 그대로 — 상품 리스트를 선택칸으로 고르고, 분류 · 배정 상품 수 · 이 점포에서 사용(스위치로 바로 저장) 표로 본다.
          ⑦ 상품 탭도 같은 선택칸으로 점포에 걸린 기본 · 기간 상품 리스트를 선택해 그 리스트의 상품을 본다 — 기간 상품 리스트의 상품도
             기간 전에 품절 · 판매 상태를 미리 정해 둔다(2026-12-09 사용자 지정). 품절 · 판매 상태는 상품 리스트마다 따로라, 같은 상품이 다른 리스트에도 있어도 그 리스트에만 적용된다(옵션 품절도 같다, 2026-12-24 1팀 결정).
+         ⑦-1 상품 · 카테고리 분류 탭 선택칸에는 끝난 기간에 건 삭제된 상품 리스트도 이름 뒤 「(삭제)」로 들어가고, 선택하면 그때의 상품 · 분류를 조회만 한다 -
+            선택칸 아래 「삭제된 상품 리스트라 조회만 할 수 있습니다.」, 노출 칸 「삭제됨」, 품절 · 판매 채널 · 분류 사용 막힘(목업 상태 「삭제된 리스트」, 2026-12-30 api).
          ⑧ 상품 표에는 가격을 표시하지 않는다(2026-12-29 사용자 결정 - 가격 기준일 · 적용 가격 · 프로모션 가격 제외). 가격은 상품 리스트 일정의 [상품 보기] 팝업에서 본다 -
             기본 칸 · 6일 이상 기간 막대 아래쪽 · 막대를 누르면 여는 편집 칸에 버튼이 있고, 저장된 일정만 연다. 프로모션 여러 개 걸기는 하지 않는다(추후 논의 · 개발 검토).
          상품 표는 높이 600px 안에서만 세로로 민다(열 이름 줄 고정). 목업 상태 「기간 상품 리스트 많음」(달력 막대 7개) · 「상품 많음(30개)」으로 많을 때를 본다.
@@ -479,6 +484,7 @@
                 <button type="button" data-many="1" aria-pressed="false">기간 상품 리스트 많음(을지로점)</button>
                 <button type="button" data-many="2" aria-pressed="false">상품 많음(을지로점)</button>
                 <button type="button" data-many="std" aria-pressed="false">표준 상품 리스트(서초점)</button>
+                <button type="button" data-many="del" aria-pressed="false">삭제된 리스트(을지로점)</button>
               </div>
             </div>
 
@@ -1546,6 +1552,10 @@
           ["신년 메뉴", "2026-12-31", "2027-01-03", "기념일가"], ["설 메뉴", "2027-02-14", "2027-02-18", "기념일가"], ["봄 메뉴", "2027-03-01", "2027-03-31", "봄가"], ["벚꽃 메뉴", "2027-04-01", "2027-04-10", "봄가"]
         ];
         MANY.forEach(function (m) { if (!PRICE[m[0]]) PRICE[m[0]] = { normal: [m[3]], promo: [] }; });
+        /* 목업 상태 「삭제된 리스트」 - 11-01 ~ 11-07 끝난 기간에 건 「가을 메뉴」가 그 뒤 삭제됐다. 선택칸 · 달력 · [상품 보기]는 이름 뒤 「(삭제)」이고(앱과 같다),
+           상품 · 카테고리 분류 탭에서 선택하면 그때의 상품 · 분류를 조회만 한다(2026-12-30 api) */
+        var GONE = "가을 메뉴(삭제)";
+        PRICE[GONE] = { normal: [], promo: [] };
         function simpleCat(list) { return { key: list, catName: list.replace(" 메뉴", "") + " 카테고리", use: true, tree: tree([["커피", 0, [["아메리카노", 1], ["카페라떼", 1]]], ["시즌", 2]]) }; }
         function euljiro(many) {
           var s = { key: "euljiro", name: "모리커피 을지로점", code: "ST000005", type: "가맹",
@@ -1568,6 +1578,9 @@
               s.lp["여름 메뉴"].push({ name: x[0], code: "PD" + String(101 + i).padStart(6, "0"), cat: bakery ? "베이커리" : "음료 › " + (i < 8 ? "에이드 · 스무디" : "라떼 · 티"), price: x[1], src: i % 4 === 0 ? "표준" : "일반",
                 soldout: i % 7 === 3, sale: sale(i % 6 === 2 ? ["KIOSK"] : i % 9 === 5 ? ["테이블오더", "QR오더"] : []), block: [], opts: i % 3 === 0 ? [opt("추가", "샷 추가")] : [] });
             });
+          } else if (many === "del") {
+            s.apply.periods = [{ list: GONE, from: "2026-11-01", to: "2026-11-07", normal: "", promo: "" }].concat(s.apply.periods);
+            s.gone = [GONE];
           } else if (many) {
             s.apply.periods = MANY.map(function (m) { return { list: m[0], from: m[1], to: m[2], normal: m[3], promo: "" }; });
             s.mapped = ["여름 메뉴"].concat(MANY.map(function (m) { return m[0]; }));
@@ -1757,9 +1770,9 @@
         }
 
         /* ── 상품 탭 ── */
-        function chips(p, label) {
+        function chips(p, label, off) {
           return '<div class="spz-chs">' + CH.map(function (c) {
-            return '<button type="button" class="spz-ch" aria-pressed="' + p.sale[c] + '" aria-label="' + esc(label + " " + c + " 판매") + '" data-ch="' + esc(c) + '">' + c + "</button>";
+            return '<button type="button" class="spz-ch" aria-pressed="' + p.sale[c] + '"' + (off ? " disabled" : "") + ' aria-label="' + esc(label + " " + c + " 판매") + '" data-ch="' + esc(c) + '">' + c + "</button>";
           }).join("") + "</div>";
         }
         function renderProducts() {
@@ -1772,7 +1785,10 @@
               (S.role === "bp" && !st.apply.base ? '<button class="btn btn--primary btn--sm" type="button" data-go-base style="margin-top:8px">기본 상품 리스트 선택</button>' : S.role === "bp" ? "" : '<span style="font-size:13px">상품 · 카테고리는 본사가 정합니다. 적용이 필요하면 본사에 문의해 주세요.</span>') + "</div>";
             return;
           }
-          var rows = ps.map(function (p, i) { return { p: p, i: i, v: vis(p) }; }).filter(function (r) {
+          /* 삭제된 리스트는 조회만 - 노출은 지금 기준이라 늘 안 보임이어서 「삭제됨」만 보이고, 노출 · 안 보임 거르기 · 품절 · 판매 채널 · 일괄 변경을 막는다(앱과 같다, 2026-12-30 api) */
+          var gone = (st.gone || []).indexOf(cl.key) >= 0;
+          if (gone && (S.filter === "show" || S.filter === "hide")) S.filter = "all";
+          var rows = ps.map(function (p, i) { return { p: p, i: i, v: gone ? { k: "ok", badge: '<span class="tag">삭제됨</span>' } : vis(p) }; }).filter(function (r) {
             if (S.q && !r.p.name.includes(S.q) && !r.p.code.toLowerCase().includes(S.q.toLowerCase())) return false;
             if (S.filter === "hide") return r.v.k !== "ok";
             if (S.filter === "show") return r.v.k === "ok";
@@ -1782,17 +1798,18 @@
           var picked = Object.keys(S.picked).filter(function (k) { return S.picked[k]; }).length;
           var allOn = rows.length && rows.every(function (r) { return S.picked[r.i]; });
           var someOn = rows.some(function (r) { return S.picked[r.i]; });
-          var seg = [["all", "전체", c.all], ["show", "노출", c.show], ["hide", "안 보임", c.hide], ["sold", "품절", c.sold]];
+          var seg = [["all", "전체", c.all], ["show", "노출", c.show], ["hide", "안 보임", c.hide], ["sold", "품절", c.sold]].filter(function (x) { return !gone || x[0] === "all" || x[0] === "sold"; });
           var html = '';
           /* 상품 리스트 선택칸 — 카테고리 분류 탭과 같은 자리 · 모양. 기간 상품 리스트의 상품도 기간 전에 품절 · 판매 상태를 미리 정한다(2026-12-09 사용자 지정) */
           html += '<div class="inline" style="gap:10px;flex-wrap:wrap;padding:0"><label class="subtle" style="font-size:13px" for="spz-plist">상품 리스트</label><select class="select" id="spz-plist" style="width:240px" data-plist-select>' +
             ls.map(function (l) { return '<option value="' + esc(l.key) + '"' + (l.key === cl.key ? " selected" : "") + ">" + esc(listText(l.key)) + "</option>"; }).join("") + "</select></div>";
+          if (gone) html += '<div class="band band--info" style="margin:0"><span class="band__ic">i</span><div class="band__body"><div class="band__title">삭제된 상품 리스트라 조회만 할 수 있습니다.</div></div></div>';
           html +=
             '<div class="spz-tools"><div class="inputwrap"><span>⌕</span><input class="input" placeholder="상품명 · 상품 코드" autocomplete="off" aria-label="상품 찾기" data-pq value="' + esc(S.q) + '" /></div>' +
             '<div class="ez-seg" role="group" aria-label="노출 상태">' + seg.map(function (x) { return '<button type="button" data-filter-go="' + x[0] + '" aria-pressed="' + (S.filter === x[0]) + '">' + x[1] + ' <span class="' + (x[0] === "hide" && x[2] ? "warn" : "") + '">' + x[2] + "</span></button>"; }).join("") + "</div>" +
             '<span class="ez-count">총 ' + rows.length + " 건</span></div>";
           if (picked) {
-            html += '<div class="spz-bulk"><b>' + picked + '개 선택</b><span class="spz-bulk__sep"></span>' +
+            html += '<div class="spz-bulk' + (gone ? " is-ro" : "") + '"><b>' + picked + '개 선택</b><span class="spz-bulk__sep"></span>' +
               '<button class="btn btn--secondary btn--sm" type="button" data-bulk="sold">품절</button><button class="btn btn--secondary btn--sm" type="button" data-bulk="unsold">품절 해제</button><span class="spz-bulk__sep"></span>' +
               '<select class="select" aria-label="판매 채널" data-bulk-ch><option value="*">모든 채널</option>' + CH.map(function (x) { return "<option>" + x + "</option>"; }).join("") + "</select>" +
               '<button class="btn btn--secondary btn--sm" type="button" data-bulk="on">판매 켜기</button><button class="btn btn--secondary btn--sm" type="button" data-bulk="off">판매 끄기</button>' +
@@ -1808,19 +1825,20 @@
           rows.forEach(function (r) {
             var p = r.p, v = r.v, open = S.open[r.i];
             var why = "";
-            if (p.block.length) why = p.block.map(function (b) { return esc(b.why) + ' <a class="tlink" href="' + b.href + '">' + esc(b.label) + "</a>"; }).join("<br>");
+            if (gone) why = "";
+            else if (p.block.length) why = p.block.map(function (b) { return esc(b.why) + ' <a class="tlink" href="' + b.href + '">' + esc(b.label) + "</a>"; }).join("<br>");
             else if (v.why) why = esc(v.why);
             html += '<tbody><tr class="' + (S.picked[r.i] ? "is-picked " : "") + (v.k !== "ok" ? "is-hide" : "") + '" data-row="' + r.i + '">' +
               '<td><span class="check" role="checkbox" tabindex="0" aria-label="' + esc(p.name) + ' 선택" aria-checked="' + !!S.picked[r.i] + '" data-pick-row="' + r.i + '">✓</span></td>' +
               '<td><div class="spz-pname"><div><b><a class="tlink" href="products-detail.html?state=act">' + esc(p.name) + "</a></b>" + (p.soldout ? ' <span class="badge badge--risk" style="margin-left:4px">품절</span>' : "") +
               '<div class="spz-pname__sub"><span class="mono">' + p.code + "</span>" + (p.cat ? " · " + esc(p.cat) : "") + "</div></div></div></td>" +
               "<td>" + v.badge + (why ? '<div class="spz-why">' + why + "</div>" : "") + "</td>" +
-              '<td class="c"><button class="toggle" type="button" aria-pressed="' + p.soldout + '" aria-label="' + esc(p.name) + ' 품절" data-sold="' + r.i + '"></button></td>' +
-              "<td>" + chips(p, p.name) + "</td>" +
+              '<td class="c"><button class="toggle" type="button" aria-pressed="' + p.soldout + '" aria-label="' + esc(p.name) + ' 품절" data-sold="' + r.i + '"' + (gone ? " disabled" : "") + '></button></td>' +
+              "<td>" + chips(p, p.name, gone) + "</td>" +
               '<td class="c">' + (p.opts.length ? '<button type="button" class="spz-optbtn" aria-expanded="' + !!open + '" data-optrow="' + r.i + '"><span>›</span>옵션 ' + p.opts.length + "</button>" : '<span class="nil">-</span>') + "</td></tr>";
             if (open) p.opts.forEach(function (o, j) {
               html += '<tr class="is-opt" data-row="' + r.i + '" data-opt="' + j + '"><td></td><td><span class="subtle">' + esc(o.grp) + " ›</span> " + esc(o.name) + (o.note ? ' <span class="badge badge--quiet">' + esc(o.note) + "</span>" : "") + (o.soldout ? ' <span class="badge badge--risk">품절</span>' : "") + "</td><td>" + dqCell(o) + "</td>" +
-                '<td class="c"><button class="toggle" type="button" aria-pressed="' + o.soldout + '" aria-label="' + esc(o.name) + ' 품절" data-sold="' + r.i + '" data-sold-opt="' + j + '"></button></td><td>' + chips(o, o.name) + "</td><td></td></tr>";
+                '<td class="c"><button class="toggle" type="button" aria-pressed="' + o.soldout + '" aria-label="' + esc(o.name) + ' 품절" data-sold="' + r.i + '" data-sold-opt="' + j + '"' + (gone ? " disabled" : "") + '></button></td><td>' + chips(o, o.name, gone) + "</td><td></td></tr>";
             });
             html += "</tbody>";
           });
@@ -1850,24 +1868,27 @@
           }
           if (!cats.some(function (c) { return c.key === S.catKey; })) S.catKey = cats[0].key;
           var cur = cats.find(function (c) { return c.key === S.catKey; });
+          /* 삭제된 상품 리스트의 분류는 그때의 값을 조회만 한다 - 스위치를 모두 막는다(앱과 같다, 2026-12-30 api) */
+          var dis = (st.gone || []).indexOf(cur.key) >= 0 ? " disabled" : "";
           var html = '<div class="inline" style="justify-content:flex-end;padding:0 20px"><span class="badge badge--warn" title="카테고리 전체를 점포 단위로 끄는 방법은 쟁점 3 — 추천안 B(상품 리스트마다 「카테고리 사용」)로 그렸다.">쟁점 3</span></div>' +
             '<div class="panel__body" style="display:flex;flex-direction:column;gap:14px">';
           /* 상품 탭과 같은 선택칸 - 표준 상품 리스트를 걸었으면 표준 카테고리가 나온다(2026-12-11 사용자 결정) */
           html += '<div class="inline" style="gap:10px;flex-wrap:wrap"><label class="subtle" style="font-size:13px" for="spz-catlist">상품 리스트</label><select class="select" id="spz-catlist" style="width:240px" data-catlist-select>' + cats.map(function (c) { return '<option value="' + esc(c.key) + '"' + (c.key === S.catKey ? " selected" : "") + ">" + esc(listText(c.key)) + "</option>"; }).join("") + "</select></div>";
+          if (dis) html += '<div class="band band--info" style="margin:0"><span class="band__ic">i</span><div class="band__body"><div class="band__title">삭제된 상품 리스트라 조회만 할 수 있습니다.</div></div></div>';
           html += '<div class="inline" style="gap:10px;flex-wrap:wrap"><span style="font-size:13.5px">카테고리 리스트 <b>' + esc(cur.catName) + "</b></span>" +
-            (cur.key !== STD ? '<span class="inline" style="gap:6px;margin-left:auto"><button class="toggle" type="button" aria-pressed="' + cur.use + '" aria-label="이 상품 리스트의 카테고리 사용" data-catuse></button><span style="font-size:13.5px">카테고리 사용</span></span>' : "") + "</div>";
+            (cur.key !== STD ? '<span class="inline" style="gap:6px;margin-left:auto"><button class="toggle" type="button" aria-pressed="' + cur.use + '" aria-label="이 상품 리스트의 카테고리 사용" data-catuse' + dis + '></button><span style="font-size:13.5px">카테고리 사용</span></span>' : "") + "</div>";
           if (!cur.use) html += '<div class="band band--info" style="margin:0"><span class="band__ic">i</span><div class="band__body"><div class="band__title">카테고리 사용이 해제 상태입니다. 이 상품 리스트의 상품은 분류 없이 보입니다.</div></div></div>';
           /* 참고 화면(store-products.html)과 같은 표 — 분류 · 배정 상품 · 이 점포에서 사용(스위치로 바로 저장). 하위 분류가 있는 1단계는 상품을 직접 배정하지 않아 「-」 */
           html += '<div class="tblwrap' + (cur.use ? "" : " spz-ctree is-off") + '"><table class="tbl" style="min-width:560px"><thead><tr><th scope="col">분류</th><th scope="col" class="n" style="width:140px">배정 상품</th><th scope="col" class="c" style="width:140px">이 점포에서 사용</th></tr></thead><tbody>';
           cur.tree.forEach(function (t, i) {
             html += '<tr><td style="padding-left:16px"><span class="k" style="font-weight:600;color:var(--ink)">' + esc(t.name) + "</span></td>" +
               '<td class="n">' + (t.kids.length ? '<span class="nil">-</span>' : '<span class="mono">' + t.n + "</span>개") + "</td>" +
-              '<td class="c"><button class="toggle" type="button" aria-pressed="' + t.use + '" aria-label="' + esc(t.name) + ' 이 점포에서 사용" data-cat="' + i + '"></button></td></tr>';
+              '<td class="c"><button class="toggle" type="button" aria-pressed="' + t.use + '" aria-label="' + esc(t.name) + ' 이 점포에서 사용" data-cat="' + i + '"' + dis + '></button></td></tr>';
             /* 상위 분류가 미사용이면 하위 분류 줄에 회색 바탕만 깐다 — 하위 스위치 값 · 동작은 그대로다(2026-11-30 사용자 지정) */
             t.kids.forEach(function (k, j) {
               html += '<tr class="' + (t.use ? "" : "spz-off-by-parent") + '"><td style="padding-left:36px"><span class="subtle">└ </span>' + esc(k.name) + (k.hq ? ' <span class="tag">본사 미사용</span>' : "") + "</td>" +
                 '<td class="n"><span class="mono">' + k.n + "</span>개</td>" +
-                '<td class="c"><button class="toggle" type="button" aria-pressed="' + k.use + '" aria-label="' + esc(k.name) + ' 이 점포에서 사용" data-cat="' + i + '" data-cat-kid="' + j + '"' + (k.hq ? ' disabled title="본사에서 미사용으로 설정한 분류입니다."' : "") + "></button></td></tr>";
+                '<td class="c"><button class="toggle" type="button" aria-pressed="' + k.use + '" aria-label="' + esc(k.name) + ' 이 점포에서 사용" data-cat="' + i + '" data-cat-kid="' + j + '"' + (k.hq ? ' disabled title="본사에서 미사용으로 설정한 분류입니다."' : dis) + "></button></td></tr>";
             });
           });
           html += "</tbody></table></div>";
