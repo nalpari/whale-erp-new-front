@@ -2,6 +2,12 @@
 import type { ProductChoices, ProductDetail, ProductOptionSet, ProductTaxType, ProductType, SaveProductInput } from "../../lib/products.ts";
 
 export const NAME_MAX = 50;
+
+/** 상품 리스트 복사본 기본 이름 - 「원본 복사본」을 50자에 맞춰 원본 쪽을 자른다. 이름 중복은 api 가 막지 않는다(등록과 같다) */
+export const productListCopyName = (name: string) => {
+  const suffix = " 복사본";
+  return name.slice(0, NAME_MAX - suffix.length).trimEnd() + suffix;
+};
 /** 상품소개 글자 수 - 선택 입력이다(2026-12-16 사용자 지정) */
 export const DESCRIPTION_MAX = 50;
 export const TRANSLATED_NAME_MAX = 100;

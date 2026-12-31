@@ -3,6 +3,8 @@ import { test } from "node:test";
 import type { ProductDetail } from "../../lib/products.ts";
 import { changeCount, previewOf, startCountOf, totalOf } from "./order-preview-model.ts";
 import {
+  NAME_MAX,
+  productListCopyName,
   addFavorite,
   canAddFavorite,
   COMMON,
@@ -469,4 +471,18 @@ test("중복 문구는 다른 줄을 고치거나 빼서 풀려도 내린다", (
   assert.ok(solvedOptions(before, [b, blank]).includes(`option:${b.key}`));
   // 이름이 빈 다른 줄의 문구는 남긴다
   assert.ok(!solvedOptions(before, [b, blank]).includes(`option:${blank.key}`));
+});
+
+test("상품 리스트 복사본 기본 이름 - 짧으면 뒤에 「 복사본」을 붙인다", () => {
+  assert.equal(productListCopyName("여름 메뉴"), "여름 메뉴 복사본");
+});
+
+test("상품 리스트 복사본 기본 이름 - 50자 원본은 원본 쪽을 잘라 50자에 맞춘다", () => {
+  const copied = productListCopyName("가".repeat(NAME_MAX));
+  assert.equal(copied.length, NAME_MAX);
+  assert.equal(copied, "가".repeat(NAME_MAX - 4) + " 복사본");
+});
+
+test("상품 리스트 복사본 기본 이름 - 자른 자리의 끝 공백은 지운다", () => {
+  assert.equal(productListCopyName("가".repeat(45) + " 나나나나"), "가".repeat(45) + " 복사본");
 });

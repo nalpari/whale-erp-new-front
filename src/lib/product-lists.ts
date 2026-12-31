@@ -26,6 +26,11 @@ export async function createProductList(name: string): Promise<number> {
   return (await send<Schemas["CreateProductListResponseDto"]>("/products/lists", "POST", { name })).productListId;
 }
 
+/** POST /products/lists/:id/copies - 포함한 상품을 같은 순서로 새 리스트(늘 비활성)에 복사한다. includeStores 면 적용 점포도(폐점 · 삭제한 점포는 api 가 제외). 카테고리 · 가격 리스트 · 판매 일정은 복사하지 않는다 */
+export async function copyProductList(id: number, input: Schemas["CopyProductListDto"]): Promise<number> {
+  return (await send<Schemas["CreateProductListResponseDto"]>(`/products/lists/${id}/copies`, "POST", input)).productListId;
+}
+
 export async function renameProductList(id: number, input: Schemas["UpdateProductListDto"]): Promise<void> {
   await send(`/products/lists/${id}`, "PUT", input);
 }

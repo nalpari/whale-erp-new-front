@@ -20,6 +20,7 @@ import { CLOSED } from "../../product-form-model";
 import { ActiveBadge, ActiveControl, CategoryText, Chips, ClosedStores, DeleteControl, DetailHead, GrayBox, NameWithCode, Nil, ProductFrame, PromotionText, StoreChip, useBpPath, won } from "../../product-parts";
 import { ProductFinder } from "../../search-combo";
 import { addProductsToListAction, changeProductListActiveAction, deleteProductListAction, setProductInListAction, updateProductListStoresAction } from "../actions";
+import { ListCopyDialog } from "../list-copy-dialog";
 import { ListNameDialog } from "../list-name-dialog";
 import { LoadFailed, ProductBulkDialog, type BulkAddOutcome } from "./product-bulk-dialog";
 
@@ -79,6 +80,7 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
   const priceMenu = useMenuPermission(MENU_CODE.prices);
   const canCreatePrice = canOpenPrices && priceMenu.create;
   const rename = useDialog<true>();
+  const copying = useDialog<true>();
   const removing = useDialog<ProductInProductList>();
   const bulk = useDialog<true>();
   // 결과를 모르는 실패(5xx · 끊김)는 서버 액션이 다시 받지 않는다(팝업 입력을 지키려고) - 팝업을 닫을 때 다시 받는다(다른 기초정보 팝업과 같다)
@@ -188,6 +190,12 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
             `최종수정 ${formatDate(list.updatedAt)}${list.updatedByName ? ` · ${list.updatedByName}` : ""}`,
           ]}
         >
+          {/* [복사]는 상품 정보 관리의 등록 권한이 있을 때만 - 새 리스트를 만드는 일이라 수정 권한과 다르다 */}
+          {can.create && (
+            <Button variant="soft" disabled={busy} onClick={() => copying.show(true)}>
+              복사
+            </Button>
+          )}
           {can.delete && (
             <DeleteControl
               title="이 상품 리스트를 삭제하시겠습니까?"
@@ -329,6 +337,7 @@ export function ProductListDetailView({ list, enums, backHref }: { list: Product
       </div>
 
       {rename.target && <ListNameDialog key={rename.key} list={list} open={rename.open} onClose={rename.hide} />}
+      {copying.target && <ListCopyDialog key={copying.key} list={list} open={copying.open} onClose={copying.hide} />}
       {bulk.target && (
         <ProductBulkDialog
           key={bulk.key}
