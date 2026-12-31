@@ -310,7 +310,7 @@
           $("[data-off-band]").hidden = on;
         }
         sw.setAttribute("aria-pressed", String(LS.on)); drawStatus();
-        /* [복사] - 기본 이름 「원래 이름 복사본」, 적용 점포는 처음엔 해제. 영업 점포가 없으면 체크 상자를 막는다(폐점 점포는 복사되지 않는다) */
+        /* [복사] - 기본 이름 「원래 이름 복사본」, 적용 점포는 처음엔 해제. 폐점하지 않은 적용 점포가 없으면 체크 상자를 막는다(폐점 점포는 복사되지 않는다) */
         var cp = document.getElementById("pop-pl-copy"), cpName = $("#ppc-name"), cpChk = $("[data-copy-stores]");
         var cpOpen = LS.picked ? LS.picked.split(" ").length - (LS.closed ? 1 : 0) : 0;
         function openCopy() {
