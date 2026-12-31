@@ -6,8 +6,9 @@ import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import * as f from "../../biz-form.mjs";
 import { tag, warnBand } from "../../config-parts.mjs";
+import { closingCondition, historyLines, foldableRoundBox, roundButton } from "../../staff-parts.mjs";
 import { STORES, erpHeader, link } from "../../site.mjs";
-import { CLOSED_STORE, SAMPLE_OPERATION, blocked, introRow, locationApplyHelp, noticeBand, noticeControl, operationTable, snsRow, statusBadge } from "../../store-parts.mjs";
+import { CLOSED_STORE, EMPTY_OPERATION, SAMPLE_OPERATION, blocked, locationApplyHelp, noticeBand, noticeControl, pickupDetail, pickupGuide, pickupTabBadge, splitTable, statusBadge } from "../../store-parts.mjs";
 
 // DetailValues 로 값을 여럿 늘어놓는 줄들의 첫 칸 너비 — 사업자등록번호 · 대표자정보처럼 짝을 이루는 줄들이
 // 값이 비어 있을 때도 구분선(|)이 들쑥날쑥하지 않게 맞춘다(2026-10-19 점검 — 실사용자 확인).
@@ -16,9 +17,6 @@ const FIRST_COL = "inline-block min-w-[140px]";
 const LAT_COL = "inline-block w-[100px] whitespace-nowrap";
 // 대표 이미지 칸 — 사진 194px + 둘레 여백 18px 씩 = 230px, 사진 옆 다섯 줄(46 × 5)과 높이가 같다(앱과 같다, 2026-11-03).
 const PHOTO_BOX = "size-[194px]";
-// 변경이력 줄의 등록 칸 너비 — 이 줄은 사진 아래 카드 왼쪽 끝에서 시작한다. 사진 칸(230) + 위도 칸(100) = 330 으로 최종수정 앞
-// 구분선이 위치정보 줄의 경도 앞 구분선과 같은 세로줄에 선다(앱 stores/[storeId]/page.tsx 와 같다, 2026-11-03 — 줄맞춤).
-const REGISTERED_COL = "w-[330px]";
 const muted = (t) => `<span class="text-erp-muted">${t}</span>`;
 const dash = (v) => v || muted("-");
 
@@ -52,7 +50,7 @@ const DETAIL = {
       ["2025-08-05 15:30", "정하윤", "점포 연락처", "", "02-322-1100"],
       ["2025-08-01 14:22", "박서윤", "사업자정보 인증", "미인증", "인증"],
       ["2025-07-28 10:12", null, "위도 · 경도", "", "37.562000 · 126.925500"],
-      ["2025-07-28 10:10", "정하윤", "점포", "", "등록 · 모리커피 · 가맹점포"],
+      ["2025-07-28 10:10", "정하윤", "등록", "", "모리커피 연남점"],
     ],
     historyTotal: 14,
     // 폐점을 막는 퇴근하지 않은 출근(앱 transition-check closing) · 폐점하면 함께 처리될 것
@@ -69,8 +67,8 @@ const DETAIL = {
     updated: "",
     biz: null,
     floors: [],
-    history: [],
-    historyTotal: 0,
+    history: [["2026-09-10 10:05", "정하윤", "등록", "", "모리커피 청담점"]],
+    historyTotal: 1,
     openCheckIns: 0,
     closing: { retiringStaff: 0, draftContracts: 1 },
     missing: ["BUSINESS_VERIFICATION"],
@@ -113,7 +111,7 @@ const whoList = (rows) =>
 const conditionBox = (title, items, attrs = "", after = "") =>
   `<div${attrs} class="rounded-[2px] border border-erp-panel-line bg-erp-thead-bg p-[16px]"><p class="font-semibold">${title}</p><ul class="mt-[6px] list-disc pl-[18px]">${items}</ul>${after}</div>`;
 
-export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
+export const render = ({ A, R }, { bpStatus, code = "ST000006", pickup = code === "ST000006" ? "on" : "none", filled = pickup !== "off" } = {}) => {
   const [, name, type, state, biz, phone, staff, , , photo] = [CLOSED_STORE, ...STORES].find((s) => s[0] === code);
   const d = DETAIL[code];
   const statusId = x.dialogId();
@@ -124,8 +122,8 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
   // 소속 BP 가 탈퇴 · 미사용이면 상태 변경 · 삭제 · 수정을 막고 이유는 위 띠와 같은 문장(앱 store-detail-actions.tsx 와 같다, 2026-10-28).
   // 폐점 점포는 [목록]만 둔다. 막힌 버튼은 공통 Blocked 처럼 감싸는 칸에 이유(title)를 단다
   const bpBlocked = bpStatus ? f.bpBlockedText(bpStatus) : "";
-  const op = code === "ST000006" ? SAMPLE_OPERATION : { closed: [], hours: {}, intro: "", amenities: [], subImages: 0 };
-  const notice = noticeControl(A, op.notice, state !== "폐점" && !bpBlocked);
+  const op = code === "ST000006" && filled ? SAMPLE_OPERATION : EMPTY_OPERATION;
+  const notice = noticeControl(A, op.notice, state !== "폐점" && !bpBlocked, pickup === "on");
   const editHref = link(R, "stores/edit.html");
   const actions =
     state === "폐점"
@@ -135,7 +133,7 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
         : x.dialogTrigger("상태 변경", statusId, "soft") +
           (state === "미운영" ? x.dialogTrigger("삭제", deleteId, "soft") : blocked("삭제", "미운영 점포만 삭제할 수 있습니다. 점포 운영을 종료하려면 '상태 변경'에서 '폐점'으로 변경해 주세요.")) +
           ui.button("수정", { variant: "soft", href: editHref });
-  // 점포명 · 점포코드 · 유형 · 폐점일 · 실행 버튼을 한 줄에 묶는다. 테두리 없이 점포명 20px — 대표 이미지는 점포 기본정보 카드로
+  // 점포명 · 점포코드 · 유형 · 폐점일을 묶는다. 테두리 없이 점포명 20px — 대표 이미지는 점포 기본정보 카드로
   // 옮겼다(앱과 같다, 2026-11-03). 점포명과 점포코드 줄 사이는 6px, 점포코드 줄 안 간격은 10px.
   const head = `<div class="flex items-center gap-[18px] py-[6px]">
     <div class="flex min-w-0 flex-1 flex-col gap-[6px]">
@@ -144,14 +142,12 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
       <div class="flex items-center gap-[10px] text-[14px] font-medium text-erp-label">
         <span>점포코드 ${code}</span>
         <span class="h-[11px] w-px bg-[#d9d9d9]"></span>
-        ${tag(type)}${d.closedDate ? `<span>폐점일 ${d.closedDate}</span>` : ""}${notice.status}
+        ${tag(type)}${d.closedDate ? `<span>폐점일 ${d.closedDate}</span>` : ""}
       </div>
     </div>
-    <div class="flex shrink-0 gap-[6px]">
-      ${notice.button}${actions}
-      ${ui.button("목록", { href: link(R, "stores/index.html") })}
-    </div>
   </div>`;
+  // 실행 버튼은 탭 줄 오른쪽 끝 — 어느 탭에서나 같은 자리(2026-12-30 사용자 지정)
+  const headButtons = `<div class="flex shrink-0 gap-[6px] pb-[8px]">${actions}${ui.button("목록", { href: link(R, "stores/index.html") })}</div>`;
 
   // 점포 기본정보: 점포코드는 위 점포명 줄에 있어 다시 적지 않는다. 표 맨 위는 점포상태(2026-10-19 점검).
   const basicRows = [
@@ -162,48 +158,35 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
     // 위도 · 경도 · 출퇴근 위치적용 각각 라벨과 같은 회색 글자를 앞에 둔다(2026-10-16 점검).
     [
       "위치정보",
-      ui.detailValues([
+      // 값 칸에 다 안 들어갈 때만(1260 창) 경도가 아랫줄로 내려간다 — 구분선은 항목 앞에 붙이고 줄 왼쪽 끝으로 밀어 잘라 낸다(앱과 같다)
+      `<span class="block w-full min-w-0 overflow-hidden"><span class="-ml-[11px] flex flex-wrap items-center gap-x-[10px]">${[
         `<span class="${LAT_COL}"><span class="mr-[10px] text-erp-label">위도</span>${d.lat}</span>`,
         `<span class="whitespace-nowrap"><span class="mr-[10px] text-erp-label">경도</span>${d.lng}</span>`,
-      ]),
+      ]
+        .map((v) => `<span class="flex items-center gap-[10px]"><span class="h-[11px] w-px shrink-0 bg-[#d9d9d9]"></span>${v}</span>`)
+        .join("")}</span></span>`,
+      true,
     ],
     // 출퇴근 위치적용은 위치정보 줄에서 빼 따로 한 줄(앱 · DESIGN.md 점포 상세 배치 2026-11-18 — 좁은 창에서 잘렸다)
     [`<span class="inline-flex items-center gap-[4px]">위치적용${locationApplyHelp}</span>`, d.location],
     ["재직직원", `${staff}명`],
-    // 등록 · 최종수정 두 칸 + [변경이력]. 고친 적 없으면 최종수정은 「-」(앱 wasUpdated). 처리자 이름이 길면 말줄임해 버튼은 자리를 지킨다(2026-10-19 점검).
-    [
-      "변경이력",
-      `<span class="flex w-full items-center gap-[12px]"><span class="flex min-w-0 flex-1 items-center gap-[10px] overflow-hidden"><span class="${REGISTERED_COL} min-w-0 shrink-0 truncate"><span class="mr-[10px] text-erp-label">등록</span>${d.created}</span><span class="h-[11px] w-px shrink-0 bg-[#d9d9d9]"></span><span class="min-w-0 flex-1 truncate"><span class="mr-[10px] text-erp-label">최종수정</span>${dash(d.updated)}</span></span>${x.dialogTrigger("변경이력", histId, "outline")}</span>`,
-    ],
   ];
-  // 대표 이미지 — 점포 기본정보 카드 안 왼쪽 위(194px · 8px 모서리), 사진 옆은 재직직원까지 다섯 줄, 변경이력은 사진 아래에서 카드 폭을 다 쓴다.
+  // 대표 이미지 — 점포 기본정보 카드 안 왼쪽 위(194px · 8px 모서리), 사진 옆은 점포상태 ~ 재직직원 여섯 줄이다. 서브 이미지는 픽업오더 매장정보에 있다(2026-12-30 사용자 지정).
   // 사진은 칸에 맞게 가운데를 잘라 채우고, 오른쪽 아래 돋보기를 누르면 원본을 크게 본다. 없으면 회색 바탕 · 점포 아이콘(앱과 같다, 2026-11-03)
   const zoomId = x.dialogId();
   const photoCell = photo
     ? `<button type="button" data-dialog="${zoomId}" aria-label="${name} 대표 이미지 크게 보기" class="group/photo relative block shrink-0 cursor-zoom-in overflow-hidden rounded-[8px] ${PHOTO_BOX}"><img src="${A}img/${photo}" alt="${name} 대표 이미지" class="size-full rounded-[8px] object-cover"><span class="pointer-events-none absolute right-[8px] bottom-[8px] grid size-[28px] place-items-center rounded-full bg-erp-nav/50 text-white transition-colors duration-150 ease-out group-hover/photo:bg-erp-nav/80"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.75" stroke="currentColor" stroke-width="1.5"/><path d="M12.75 12.75 17 17M8.5 6v5M6 8.5h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span></button>`
     : `<span role="img" aria-label="대표 이미지 없음" class="grid shrink-0 place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${PHOTO_BOX}"><svg viewBox="0 0 24 24" width="48" height="48" class="shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x.ICON.store}</svg></span>`;
-  // 서브 이미지는 대표 이미지 칸에서 슬라이드로 넘겨 본다 — 대표 → 서브 순서, 좌우 화살표 · 「1 / N」(2026-11-30 사용자 지정).
-  // 견본 서브 이미지는 점포 아이콘 상자다. 한 장뿐이면 화살표 · 번호를 두지 않는다.
-  const slideCount = (photo ? 1 : 0) + op.subImages;
-  const subSlide = (i) =>
-    `<span role="img" aria-label="서브 이미지 ${i}" class="grid place-items-center rounded-[8px] bg-erp-thead-bg text-erp-label ${PHOTO_BOX}"><svg viewBox="0 0 24 24" width="48" height="48" class="shrink-0 fill-none stroke-current" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${x.ICON.store}</svg></span>`;
-  // 넘기기 화살표 · 「현재 / 전체」는 사진 위가 아니라 사진 바로 아래 한 줄에 둔다 — 사진 위에 얹으니 눈에 띄지 않았다(2026-12-01 사용자 지정).
-  // 화살표는 26px 흰 바탕 · 회청 테두리 버튼(회색 머리 줄 안 버튼과 같은 크기), 번호는 13px 500 먹색 · 전체 장수는 회색
-  const arrow = (dir) =>
-    `<button type="button" data-slide="${dir}" aria-label="${dir < 0 ? "이전" : "다음"} 사진" class="grid size-[26px] place-items-center rounded-[2px] border border-erp-brand bg-white text-erp-ink transition-colors duration-150 ease-out hover:bg-erp-subtle"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="${dir < 0 ? "M8.5 3 4.5 7l4 4" : "M5.5 3l4 4-4 4"}" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
-  const photoSlider =
-    slideCount > 1
-      ? `<div data-slider class="flex w-[194px] flex-col gap-[10px]">` +
-        [photo ? photoCell : "", ...Array.from({ length: op.subImages }, (_, i) => subSlide(i + 1))]
-          .filter(Boolean)
-          .map((s, i) => `<div data-slide-item${i ? " hidden" : ""}>${s}</div>`)
-          .join("") +
-        `<div class="flex items-center justify-center gap-[12px]">${arrow(-1)}<span class="min-w-[44px] text-center text-[13px] font-medium text-erp-ink" aria-live="polite"><span data-slide-count>1</span><span class="text-erp-label"> / ${slideCount}</span></span>${arrow(1)}</div>` +
-        `<script>(()=>{const s=document.currentScript.parentElement,it=[...s.querySelectorAll("[data-slide-item]")],c=s.querySelector("[data-slide-count]");let n=0;s.addEventListener("click",(e)=>{const b=e.target.closest("[data-slide]");if(!b)return;it[n].hidden=true;n=(n+Number(b.dataset.slide)+it.length)%it.length;it[n].hidden=false;c.textContent=n+1;});})();</script>` +
-        `</div>`
-      : photoCell;
-  // SNS URL · 점포 소개는 변경이력 줄 바로 위, 카드 폭 한 줄씩(2026-11-30 · 2026-12-16 사용자 지정)
-  const basic = `<div class="w-full">${ui.detailTable("점포 기본정보", [])}<div class="flex"><div class="shrink-0 border-b border-l border-erp-thead-line bg-white p-[18px]">${photoSlider}</div><div class="min-w-0 flex-1 [&_dt]:border-l-0">${ui.detailTable(null, basicRows.filter(([l]) => l !== "변경이력"))}</div></div>${ui.detailTable(null, [snsRow(op.sns), introRow(op.intro), ...basicRows.filter(([l]) => l === "변경이력")])}</div>`;
+  const basic = `<div class="w-full">${ui.detailTable("점포 기본정보", [])}<div class="flex"><div class="shrink-0 border-b border-l border-erp-thead-line bg-white p-[18px]">${photoCell}</div><div class="min-w-0 flex-1 [&_dt]:border-l-0">${ui.detailTable(null, basicRows)}</div></div></div>`;
+  // 변경이력 — 근로계약 상세 「상태 변경이력」과 같은 둥근 상자 · 한 줄 모양. 처음엔 접혀 있고, 펼치면 최근 3건 · [전체 N건 보기](팝업)를 보인다(2026-12-30 사용자 지정)
+  const historyBox = foldableRoundBox(
+    "변경이력",
+    historyLines(
+      d.history.slice(0, 3).map(([at, by, item, from, to]) => [`${item} · ${from && from !== "-" ? `${from} → ` : ""}${to}`, by ?? "시스템", at]),
+    ) +
+      // 전체 보기는 제목 줄이 아니라 목록 맨 아래 줄 오른쪽 끝(2026-12-30 사용자 지정)
+      (d.historyTotal > 0 ? `<div class="mt-[12px] flex justify-end border-t border-erp-divider pt-[12px]">${roundButton(`전체 ${d.historyTotal}건 보기`, histId)}</div>` : ""),
+  );
   const zoomDialog = photo
     ? x
         .dialog(zoomId, `${name} 대표 이미지`, `<img src="${A}img/${photo}" alt="${name} 대표 이미지" class="block max-h-[calc(100dvh-200px)] max-w-[min(960px,calc(100vw-80px))] rounded-[2px] object-contain">`, ui.button("닫기", { variant: "off", "data-close": true }))
@@ -223,7 +206,7 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
 
   // 층구분 줄마다 지상 1층 · 매장평수(평) · 전용면적(㎡) · 좌석 수를 구분선(|)으로(okf/stores.md S-ALHLHW, 2026-10-16 점검). 없으면 한 줄 안내(앱과 같다)
   const floors = ui.detailTable(
-    "점포 공간정보",
+    "점포 층별정보",
     d.floors.length ? d.floors.map((fl) => ["층구분", ui.detailValues(fl)]) : [["층구분", muted("등록한 층별 정보가 없습니다.")]],
   );
 
@@ -240,8 +223,7 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
   // 폐점은 확인 창(「폐점으로 변경하시겠습니까?」)을 한 번 더 거치고, 그 창에 폐점하면 함께 처리될 것을 빨간 상자로 보인다(앱 store-closing-parts.tsx).
   // 부가서비스 구독 · 정산 대기 금액은 1차 범위 밖이라 뺐다(2026-10-19 점검).
   // 막혀도 건수만 — 직원 이름 · 출근 시각(api 가 건수만 준다, 2026-11-04) · 할 일 안내(2026-11-05 사용자 지정)는 보이지 않는다
-  const closeItem =
-    `<li${d.openCheckIns ? ' class="text-erp-off"' : ""}>퇴근 기록이 없는 출근 <b class="font-semibold">${d.openCheckIns}건</b></li>`;
+  const closeBox = closingCondition(d.openCheckIns || 0, "../staff/attendance.html");
   // 폐점하면 함께 처리될 것 — 0건인 줄은 빼고, 줄마다 무슨 뜻인지 회색으로 덧붙인다(앱 closingCheckLines)
   const c = d.closing ?? {};
   const closingLines = [
@@ -268,9 +250,9 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
     ? `<div class="flex flex-col gap-[12px]"><p class="flex items-center gap-[6px]">현재 상태 ${statusBadge(state)}</p>` +
       `<div role="radiogroup" aria-label="바꿀 상태" class="flex gap-[18px]">${ui.radio("운영", "storeStatus", true, { "data-target": "op" })}${ui.radio("폐점", "storeStatus", false, { "data-target": "close" })}</div>` +
       conditionBox("운영 조건", opItems, ' data-show="op"') +
-      conditionBox("폐점 조건", closeItem, ' data-show="close" hidden') +
+      `<div data-show="close" hidden>${closeBox}</div>` +
       `</div>`
-    : `<div class="flex flex-col gap-[12px]"><p class="flex items-center gap-[6px]">현재 상태 ${statusBadge(state)}</p>${conditionBox("폐점 조건", closeItem)}</div>`;
+    : `<div class="flex flex-col gap-[12px]"><p class="flex items-center gap-[6px]">현재 상태 ${statusBadge(state)}</p>${closeBox}</div>`;
   const statusDialog =
     state === "폐점" || bpBlocked
       ? ""
@@ -306,20 +288,42 @@ export const render = ({ A, R }, { bpStatus, code = "ST000006" } = {}) => {
   // 변경이력 팝업 — 1팀 변경이력 팝업 공통(폭 1000, 2026-11-04 사용자 지정)
   const historyDialog = x.historyDialog(A, histId, history, { total: d.historyTotal });
 
+  // 정산정보 — 등록 · 수정 기능이 아직 없다. 점포 사업자정보가 등록되어 있으면 겹치는 네 값을 그대로 보인다(2026-12-30 사용자 지정)
+  const settlementRows = (rows) => rows.map(([label, value]) => [label, dash(value)]);
+  const settlement = splitTable(
+    "픽업오더 정산정보",
+    '<span class="ml-auto text-[14px] text-erp-label">등록 · 수정 기능은 준비 중입니다.</span>',
+    settlementRows([["사업자등록번호", d.biz && biz], ["사업자등록 상호", b.trade], ["대표자명", b.ceo], ["대표자 휴대전화번호", b.ceoPhone]]),
+    settlementRows([["이메일"], ["은행 / 계좌번호"], ["사업자등록증 사본"], ["대표자 통장 사본"]]),
+    { fold: true },
+  );
+  // 왼쪽 기본정보 · 픽업오더 매장정보, 오른쪽 사업자정보 · 변경이력. 정산정보는 매장정보 탭 맨 아래 — 단마다 24px 간격으로 쌓는다
+  const column = (...c) => `<div class="flex min-w-0 flex-col gap-[24px]">${c.join("")}</div>`;
+  const pair = (left, right) => `<div class="grid grid-cols-2 items-start gap-[24px]">${left}${right}</div>`;
+  // 두 탭 — 등록 · 수정은 한 페이지다(2026-12-30 사용자 지정). 탭 아이콘은 두지 않는다
+  const tabs = x
+    .tabs([
+      { id: "store", label: "점포 정보", html: pair(column(basic, floors), column(bizInfo, historyBox)) },
+      { id: "pickup", label: `픽업오더 매장정보${pickupTabBadge(pickup)}`, html: `<div class="mb-[24px]">${pickupGuide(A, pickup, !bpBlocked)}</div>${column(pickupDetail(A, op, notice), settlement)}` },
+    ])
+    .replaceAll("flex min-h-0 flex-1 flex-col gap-[12px]", "pt-[12px]")
+    .replace(/<div role="tablist" class="flex shrink-0 border-b border-erp-bar-line">([\s\S]*?)<\/div>/, (_, list) => `<div class="flex shrink-0 items-end border-b border-erp-bar-line"><div role="tablist" class="flex flex-1">${list}</div>${headButtons}</div>`);
   const body = ui.detailBody(
     // BP 탈퇴 · 미사용 안내는 점포명 머리 카드 위 맨 위, 폐점 안내(한 줄)는 머리 카드 아래(앱 stores/[storeId]/page.tsx 와 같다)
     // 등록 직후 대표 이미지만 실패했을 때의 띠(「점포는 저장했습니다.」)는 데모에 두지 않는다
     `<div class="flex flex-col gap-[12px]">${bpBlocked ? f.noticeBand(bpBlocked) : ""}${head}${
       state === "폐점" ? noticeBand("info", "폐점 점포는 조회만 할 수 있습니다. 영업을 다시 시작하려면 신규 점포로 등록해 주세요.") : ""
-    // 점포 운영정보(2026-11-27 spec-store S-STRINF · 1팀 확인 필요)는 사업자정보 아래(2026-11-30 사용자 지정) — 운영 견본만 값이 있고 나머지는 비어 「연중무휴」 · 「-」다
-    // 점포 공간정보는 점포 기본정보 아래 왼쪽 단(2026-11-30 사용자 지정)
-    }<div class="grid grid-cols-2 items-start gap-[24px]"><div class="flex flex-col gap-[24px]">${basic}${floors}</div><div class="flex flex-col gap-[24px]">${bizInfo}${operationTable(op)}</div></div></div>` +
+    // 두 단 배치는 2026-12-30 사용자 지정(앱 stores/[storeId]/page.tsx 와 같다)
+    }${tabs}</div>` +
       notice.dialogs +
       statusDialog +
       deleteDialog +
       historyDialog +
-      zoomDialog,
-  );
+      zoomDialog +
+      // 픽업오더 매장정보 탭에서 [수정]을 누르면 수정 화면도 그 묶음에서 열고, 저장 · 취소하면 이 탭으로 돌아온다(2026-12-30 사용자 지정)
+      `<script>addEventListener("click",(e)=>{const a=e.target.closest('a[href*="stores/edit"]');if(a)a.hash=document.getElementById("tab-pickup").getAttribute("aria-selected")==="true"?"pickup":"";},true)</script>`,
+    // 변경이력을 펼쳐 스크롤 막대가 생겨도 화면이 옆으로 밀리지 않게 자리를 비워 둔다
+  ).replace("overflow-y-auto p-[24px]", "overflow-y-auto p-[24px] [scrollbar-gutter:stable]");
 
   const title = bpStatus ? `점포 상세 · BP ${bpStatus}` : code === "ST000006" ? "점포 상세" : `점포 상세 · ${state}`;
   return { title, html: ui.erpFrame({ header: erpHeader(A, R, { bpStatus }), title: "점포 정보 관리", body }) };

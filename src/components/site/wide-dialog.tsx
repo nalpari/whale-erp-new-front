@@ -17,7 +17,7 @@ export function HistoryScroll({ children, height = "fill" }: { children: ReactNo
   return <div className={`${height === "fill" ? "min-h-0 flex-1" : "max-h-[280px]"} ${STICKY_TABLE}`}>{children}</div>;
 }
 
-const DIALOG_WIDTH = { wide: "w-[1000px]", form: "w-[760px]", narrow: "w-[480px]" };
+const DIALOG_WIDTH = { wide: "w-[1000px]", form: "w-[760px]", preview: "w-[580px]", narrow: "w-[480px]" };
 
 /**
  * 표가 들어가는 팝업(네이티브 <dialog>, 최상위 레이어) — ConfirmDialog 와 같은 껍데기. Esc 는 onClose 로 돌린다(닫는 것은 부르는 쪽 상태).

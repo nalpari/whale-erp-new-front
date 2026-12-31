@@ -8,6 +8,7 @@ import * as x from "./extra.mjs";
 import { platformMyPanel } from "./platform-admin/edit.mjs";
 import * as f from "./biz-form.mjs";
 import { hqCoordinateFields } from "./store-parts.mjs";
+import { closingCondition } from "./staff-parts.mjs";
 
 const pages = join(dirname(fileURLToPath(import.meta.url)), "pages");
 // 아직 만들지 않은 화면은 # 로 둔다. 링크가 죽은 페이지로 가지 않게.
@@ -64,7 +65,7 @@ export const STORES = [
   ["ST000002", "모리커피 성수점", "직영점포", "운영", "101-81-22302", "02-462-7719", 8, "2025-04-11", "서울 성동구", "store-mori.svg"],
   ["ST000001", "모리커피 서초점", "직영점포", "운영", "114-81-90215", "02-3474-1290", 9, "2025-03-17", "서울 서초구", "store-bread.svg"],
 ];
-export const USER = "정하윤 (BP 마스터)";
+export const USER = "정하윤";
 
 // 헤더의 점포 범위 드롭다운 — 목업(F-TLJOCK)처럼 전체·직영·가맹 묶음 + 직영·가맹 점포 목록 + 이름 검색으로 그린다.
 // ERP 헤더에는 웨일ERP 바로가기의 BP 선택을 두지 않는다 — 실제로는 플랫폼 마스터·플랫폼 관리자에게만 열리고, 이 데모의 ERP 화면은 BP 마스터(정하윤) 기준이다.
@@ -395,7 +396,7 @@ export function withdrawBody(R, { panel = false, blocked = false } = {}) {
     condRow("–", "text-erp-muted font-normal", "미정산 금액 없음", "1차 범위 밖 — 1차에서는 확인하지 않습니다.") +
     // 막는 조건은 폐점과 같은 퇴근 기록이 없는 출근 하나다(가려진 직원 것 포함 건수, 앱 openCheckInConditionText)
     (blocked
-      ? condRow("✕", "text-[#e93737]", "퇴근 기록 없는 출근 있음", "점포 3개 · 7건 — 아래에서 점포를 골라 확인합니다.")
+      ? condRow("✕", "text-[#e93737]", "퇴근 기록 없는 출근 있음", "점포 3개 · 7건 — 아래에서 점포를 선택해 확인합니다.")
       : condRow("✓", "text-erp-link", "퇴근 기록 없는 출근 없음", "퇴근 기록이 없는 출근이 없습니다."));
 
   // 막힌 점포만 담은 선택 상자 + 고른 점포의 폐점 조건(앱 ClosingCondition). 함께 처리될 것은 위 경고 상자의 합계만 둔다(2026-11-09).
@@ -405,7 +406,7 @@ export function withdrawBody(R, { panel = false, blocked = false } = {}) {
         "폐점할 수 없는 점포 (3)",
         `<div class="w-[360px]">${ui.select(["역삼점 (ST000301)", "선릉점 (ST000302)", "판교점 (ST000307)"])}</div>`,
       ) +
-      `<div class="rounded-[2px] border border-erp-panel-line bg-erp-thead-bg p-[16px] text-[14px]"><p class="font-semibold">폐점 조건</p><ul class="mt-[6px] list-disc pl-[18px]"><li class="text-erp-off">퇴근 기록이 없는 출근 <b class="font-semibold">2건</b></li></ul></div>` +
+      closingCondition(2, `${R}staff/attendance.html`) +
       `<p class="flex items-start gap-[6px] text-[13px] leading-[1.6] font-medium text-erp-ink"><span class="mt-[3px] flex"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0 text-erp-brand"><circle cx="8" cy="8" r="8" fill="currentColor"/><rect x="7.3" y="3.6" width="1.4" height="5.6" rx="0.7" fill="#fff"/><circle cx="8" cy="11.6" r="0.95" fill="#fff"/></svg></span><span>가맹점포 출근이 포함되어 있습니다. 해당 점포의 가맹마스터에게 요청해 주세요.</span></p>`
     : "";
 
@@ -617,8 +618,8 @@ const PLATFORM_MENUS = [
     ],
   ],
 ];
-export const PLATFORM_USER = "김지영 (플랫폼 관리자)";
-export const PLATFORM_MASTER = "김서연 (플랫폼 마스터)"; // system/admins 목록의 platkim
+export const PLATFORM_USER = "김지영";
+export const PLATFORM_MASTER = "김서연"; // system/admins 목록의 platkim
 
 // 플랫폼 콘솔에서 "웨일ERP" 바로가기를 누르면 여는 "BP 선택" 확인창(F-TLJOCK, 앱 bp-select-dialog.tsx) — 어떤 BP 의 웨일ERP 를 새 탭으로 열지 고른다.
 // 상호 · BP코드로 찾고([검색] 또는 Enter, 1쪽으로) 10건씩 넘긴다. 줄을 눌러도 고르고, 쪽을 넘기거나 검색하면 고른 것을 비운다. 고르기 전에는 [이동]이 막혀 있다.

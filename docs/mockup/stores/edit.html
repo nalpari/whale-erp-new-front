@@ -9,7 +9,7 @@
   </head>
   <body data-root="../" data-page="stores" data-sub="stores/index.html">
     <!-- 점포 수정 · /stores/:storeId/edit(숫자, 2026-10-14) · S-JEPOMK · 상태 S-MNRZOM · 인증 S-VRNTHD · 1팀
-         등록과 같은 배치다(2026-10-29): 「점포 수정 · 점포코드 · 점포유형」 카드 머리 오른쪽 [취소] [저장], 왼쪽 점포 기본정보 · 오른쪽 사업자정보, 아래 점포 공간정보.
+         등록과 같은 배치다(2026-10-29): 「점포 수정 · 점포코드 · 점포유형」 카드 머리 오른쪽 [취소] [저장], 왼쪽 점포 기본정보 · 오른쪽 사업자정보, 아래 점포 층별정보.
          점포코드 · 점포유형은 바꾸지 않는다 — 유형 카드 없이 머리에만 적는다(10-19). 점포상태는 선택칸이고 현재 상태에서 갈 수 있는 곳만 보인다(미운영 → 운영 · 폐점, 운영 → 폐점).
          운영은 사업자정보 인증 · 좌표가 있어야 저장된다 — 모자라면 저장 때 점포상태 칸 아래 「운영으로 바꾸려면 … 필요합니다.」(라벨은 GET /enums/StoreOperationRequirement).
          폐점을 고르는 순간 조건(퇴근하지 않은 출근 0건 — 근로계약은 막지 않는다, 2026-11-04)을 확인하고, 못 채우면 「폐점할 수 없습니다」 팝업 뒤 이전 상태로 돌린다. 조건을 채운 폐점은 저장 때 확인 창 「폐점으로 저장하시겠습니까?」를 거친다.
@@ -135,10 +135,6 @@
                     </div>
                     <span class="err" data-show="opmiss" hidden><span data-icon="alert" data-icon-size="13"></span>운영 점포는 위도 · 경도가 있어야 합니다.</span>
                     <p class="help" style="margin: 0">점포주소가 입력되면 <b>위도 · 경도</b> 좌표값이 자동으로 표시됩니다.<br /><b>출퇴근 위치적용을 사용</b>으로 설정하면 이 좌표를 기준으로 직원의 출퇴근 위치를 확인할 수 있습니다.<br />위도 · 경도가 없으면 <b>출퇴근 위치적용</b>을 사용으로 고를 수 없습니다.</p>
-                    <!-- SNS URL — 점포 소개 위(2026-12-16 사용자 지정). 점포 공지는 여기서 받지 않고 상세에서 등록한다 -->
-                    <div data-store-sns data-filled></div>
-                    <!-- 점포 소개 — 대표 이미지 위(2026-11-30 사용자 지정, S-STRINF). assets/store-operation.js 가 그린다 -->
-                    <div data-store-intro data-filled></div>
                     <!-- 대표 이미지 — 바꾸기 · 삭제. 점포를 저장한 뒤 PUT · DELETE /stores/:id/image 로 보내고, 이미지만 실패하면 이 화면 띠로 알린다 -->
                     <div class="field">
                       <label>대표 이미지</label>
@@ -150,12 +146,10 @@
                             <button class="btn btn--secondary btn--sm" type="button"><span data-icon="upload" data-icon-size="14"></span><span data-show="run reauth opmiss stale closed bpoff">이미지 바꾸기</span><span data-show="unop" hidden>이미지 올리기</span></button>
                             <button class="btn btn--ghost btn--sm" type="button" data-show="run reauth opmiss stale closed bpoff">이미지 삭제</button>
                           </div>
-                          <span class="help">점포 사진 1장을 등록할 수 있습니다. (JPG · PNG, 5MB까지)<br />이미지를 선택한 뒤 화면 상단 ‘저장’ 버튼을 눌러야 적용됩니다.</span>
+                          <span class="help">점포 사진 1장을 등록할 수 있습니다. (JPG · PNG, 5MB까지)<br />이미지를 선택한 뒤 ‘저장’ 버튼을 눌러야 적용됩니다.</span>
                         </div>
                       </div>
                     </div>
-                    <!-- 서브 이미지 — 대표 이미지 아래, 최대 9장(2026-11-27, S-STRINF) -->
-                    <div data-store-subimages data-count="3"></div>
                   </div>
 
                   <!-- 사업자정보 — 공통 인증 상자(S-VRNTHD) -->
@@ -221,18 +215,15 @@
                       </div>
                       <input class="input" value="1층" readonly aria-label="사업자주소 상세주소" />
                     </div>
-                    <!-- 점포 운영정보 — 사업자정보 아래(2026-11-30 사용자 지정, S-STRINF · 1팀 확인 필요) -->
-                    <div data-store-operation data-filled></div>
                   </div>
                 </div>
               </div>
             </section>
 
-            <!-- 점포 공간정보 — 등록과 같은 표. 줄 추가 · 삭제 · 수정 -->
+            <!-- 점포 층별정보 — 등록과 같은 표. 줄 추가 · 삭제 · 수정 -->
             <section class="panel">
-              <div class="panel__head"><h2 class="t-h2">점포 공간정보</h2></div>
+              <div class="panel__head" style="justify-content: flex-start; gap: 10px"><h2 class="t-h2">점포 층별정보</h2><button class="btn btn--secondary btn--sm" type="button">층 추가</button></div>
               <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
-                <div><button class="btn btn--secondary btn--sm" type="button">층 추가</button></div>
                 <div class="tblwrap">
                   <table class="tbl">
                     <thead>
@@ -244,20 +235,46 @@
                         <td><input class="input input--sm mono" value="18" aria-label="매장평수" style="max-width: 120px" /></td>
                         <td><input class="input input--sm mono" value="59.5" aria-label="전용면적" style="max-width: 120px" /></td>
                         <td><input class="input input--sm mono" value="32" aria-label="좌석 수" style="max-width: 120px" /></td>
-                        <td style="text-align: center"><button class="iconbtn" type="button" aria-label="이 층 삭제" data-icon="trash" data-icon-size="15"></button></td>
+                        <td style="text-align: center"><button class="iconbtn" type="button" aria-label="이 층 삭제" data-icon="x" data-icon-size="15"></button></td>
                       </tr>
                       <tr>
                         <td><div class="inline" style="flex-wrap: nowrap; gap: var(--s-2)"><select class="select select--sm" aria-label="지상·지하" style="width: 80px; flex: none"><option selected>지상</option><option>지하</option></select><input class="input input--sm mono" value="2" aria-label="층수" style="max-width: 64px" /><span class="subtle">층</span></div></td>
                         <td><input class="input input--sm mono" value="12" aria-label="매장평수" style="max-width: 120px" /></td>
                         <td><input class="input input--sm mono" value="39.7" aria-label="전용면적" style="max-width: 120px" /></td>
                         <td><input class="input input--sm mono" value="20" aria-label="좌석 수" style="max-width: 120px" /></td>
-                        <td style="text-align: center"><button class="iconbtn" type="button" aria-label="이 층 삭제" data-icon="trash" data-icon-size="15"></button></td>
+                        <td style="text-align: center"><button class="iconbtn" type="button" aria-label="이 층 삭제" data-icon="x" data-icon-size="15"></button></td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
               </div>
             </section>
+
+            <!-- 픽업오더 매장정보 — 층별정보 아래 카드 폭 전체, 두 단. 모두 선택이고 운영 전환 조건이 아니다(2026-12-30 사용자 지정, S-STRINF). 점포 공지는 여기서 받지 않고 상세에서 등록한다 -->
+            <section class="panel">
+              <div class="panel__head"><h2 class="t-h2">픽업오더 매장정보</h2></div>
+              <div class="panel__body stack--lg" style="display: flex; flex-direction: column">
+                <div data-pickup-banner style="display: flex; align-items: center; gap: 12px; border: 1px solid var(--hairline); border-radius: 8px; background: var(--canvas-soft, #f8f9fb); padding: 8px 16px"><img src="../assets/pickup/preview-thumb.webp" alt="" width="60" height="50" style="flex: none"><div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0"><p style="margin: 0; font-size: 14px; font-weight: 500; line-height: 1.6; word-break: keep-all">픽업오더 앱에서 손님에게 보여줄 '점포 소개, 편의시설, 영업시간' 등의 정보를 관리합니다.</p><button class="btn btn--secondary btn--sm" type="button" onclick="this.closest('[data-pickup-banner]').nextElementSibling.showModal()">미리보기</button></div></div>
+                <dialog style="width: 580px; max-width: calc(100vw - 32px); padding: 24px; border: 1px solid var(--hairline); border-radius: 8px"><h2 class="t-h2" style="margin: 0 0 8px">픽업오더 앱 미리보기</h2><p class="help" style="margin: 0 0 6px">손님에게 보이는 앱 화면의 예시입니다.</p><p style="margin: 0 0 16px; font-size: 14px; font-weight: 500"><span style="border: 1px solid #4a7ae0; border-radius: 4px; background: #eef4ff; color: #4a7ae0; padding: 1px 5px">파란색 영역</span>은 점포 수정 · 점포 공지에서 입력하는 정보입니다.</p><div style="display: flex; gap: 24px"><figure style="margin: 0; flex: 1; display: flex; flex-direction: column; align-items: center"><figcaption style="font-weight: 600; margin-bottom: 10px">점포 메인</figcaption><div style="width: 240px; height: 405px; overflow-y: auto; border: 5px solid #282f37; border-radius: 21px"><img src="../assets/pickup/preview-main.webp" alt="픽업오더 앱 점포 메인 화면 예시" style="display: block; width: 100%"></div></figure><figure style="margin: 0; flex: 1; display: flex; flex-direction: column; align-items: center"><figcaption style="font-weight: 600; margin-bottom: 10px">매장정보</figcaption><div style="width: 240px; height: 405px; overflow-y: auto; border: 5px solid #282f37; border-radius: 21px"><img src="../assets/pickup/preview-info.webp" alt="픽업오더 매장정보 화면 예시" style="display: block; width: 100%"></div></figure></div><form method="dialog" style="display: flex; justify-content: flex-end; margin-top: 24px"><button class="btn btn--secondary btn--sm">닫기</button></form></dialog>
+                <div class="grid grid--2" style="gap: 32px; align-items: start">
+                  <div style="display: flex; flex-direction: column; gap: 24px; min-width: 0">
+                    <div data-store-intro data-filled></div>
+                    <div data-store-subimages data-count="3"></div>
+                    <div data-store-amenities></div>
+                    <div data-store-sns data-filled></div>
+                  </div>
+                  <div style="min-width: 0"><div data-store-operation data-filled></div></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 화면이 길어 맨 아래에도 같은 [취소] [저장]을 표시한다(2026-12-30 사용자 지정) -->
+            <div class="inline" style="justify-content: flex-end; gap: 6px">
+              <a class="btn btn--secondary btn--sm" href="detail.html">취소</a>
+              <a class="btn btn--primary btn--sm" href="detail.html" data-show="run reauth unop stale">저장</a>
+              <button class="btn btn--primary btn--sm" type="button" data-show="opmiss" hidden>저장</button>
+              <button class="btn btn--primary btn--sm" type="button" disabled data-show="closed bpoff" hidden>저장</button>
+            </div>
 
             <div class="inline" style="gap: 6px">
               <span class="subtle" style="font-size: 12.5px">목업 팝업:</span>
@@ -277,7 +294,7 @@
           <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
         </div>
         <div class="modal__body">
-          <p style="margin: 0; font-size: 13.5px; color: var(--risk-text)">퇴근 기록이 없는 출근 <b>1건</b></p>
+          <p style="margin: 0; font-size: 13.5px; color: var(--risk-text)">퇴근 기록이 없는 출근 <b>1건</b> <a class="btn btn--secondary btn--sm" style="margin-left: 8px" href="../staff/index.html#sched" target="_blank" rel="noopener">출퇴근 기록 보기 <svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12"><path d="M5 2.5H2.5v7h7V7M7 1.5h3.5V5M10.5 1.5 5.5 6.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
           <p class="subtle" style="margin: 0; font-size: 13px">점포상태를 이전 값으로 되돌렸습니다.</p>
         </div>
         <div class="modal__foot"><button class="btn btn--primary" type="button" data-close>확인</button></div>

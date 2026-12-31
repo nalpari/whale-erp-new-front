@@ -5,10 +5,11 @@
 import * as ui from "../../ui.mjs";
 import * as x from "../../extra.mjs";
 import * as f from "../../biz-form.mjs";
+import { closingCondition } from "../../staff-parts.mjs";
 import { STORES, erpHeader, link } from "../../site.mjs";
-import { IMAGE_NOTE, LOCATION_NOTE, SAMPLE_OPERATION, address, introField, note, operationGroup, snsField, storeImage, subImagesField, locationApplyField } from "../../store-parts.mjs";
+import { EMPTY_OPERATION, IMAGE_NOTE, LOCATION_NOTE, SAMPLE_OPERATION, address, note, pickupGroup, storeImage, locationApplyField } from "../../store-parts.mjs";
 
-export const render = ({ A, R }, { bpStatus } = {}) => {
+export const render = ({ A, R }, { bpStatus, pickup = "on" } = {}) => {
   const [code, name, type, , , , , , , photo] = STORES.find((s) => s[0] === "ST000006");
   const blockedId = x.dialogId();
   const closeSaveId = x.dialogId();
@@ -27,14 +28,14 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
     imageRow(
       "eimg-keep",
       storeImage(184, `${A}img/${photo}`, name),
-      ui.button("이미지 바꾸기", { variant: "soft", disabled: off }) + ui.button("이미지 삭제", { variant: "off", disabled: off, ...f.swapAttr("eimg-keep", "eimg-remove") }),
+      ui.rowButton("이미지 바꾸기", { disabled: off }) + ui.rowButton("이미지 삭제", { disabled: off, ...f.swapAttr("eimg-keep", "eimg-remove") }),
       IMAGE_NOTE,
     ) +
       imageRow(
         "eimg-remove",
         storeImage(184),
-        ui.button("이미지 올리기", { variant: "soft" }) + ui.button("되돌리기", { variant: "off", ...f.swapAttr("eimg-remove", "eimg-keep") }),
-        "저장하면 대표 이미지를 지웁니다.",
+        ui.rowButton("이미지 올리기") + ui.rowButton("되돌리기", { ...f.swapAttr("eimg-remove", "eimg-keep") }),
+        "저장하면 대표 이미지가 삭제됩니다.",
         true,
       ),
   );
@@ -64,14 +65,11 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
         ui.field("위도", ui.textField({ value: "37.562104", inputmode: "decimal", placeholder: "예: 37.556312" }), "w-[160px]"),
         ui.field("경도", ui.textField({ value: "126.925631", inputmode: "decimal", placeholder: "예: 126.901845" }), "w-[160px]"),
         locationApplyField(ui.select(["사용", "미사용"], { "aria-label": "출퇴근 위치적용", value: "사용" })),
-        `<div class="self-end">${ui.button("주소로 다시 계산", { variant: "soft", disabled: off })}</div>`,
+        `<div class="flex h-[34px] items-center self-end">${ui.rowButton("주소로 다시 계산", { disabled: off })}</div>`,
       ) +
       LOCATION_NOTE +
       `</div>`,
-    snsField(SAMPLE_OPERATION.sns),
-    introField(SAMPLE_OPERATION.intro),
     image,
-    subImagesField(SAMPLE_OPERATION.subImages),
   );
 
   // 순서는 사업자등록번호 인증 상자 → 상호명 · 대표자 연락처 → 업태 · 종목 → 사업자주소(2026-10-16 점검). 둘 다 반씩이다.
@@ -87,7 +85,7 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
       row: true,
       values: saved,
       locked: ["num", "ceo", "open"],
-      buttons: ui.button("재인증", { variant: "soft", disabled: off, ...f.swapAttr("ebiz-locked", "ebiz-open") }),
+      buttons: ui.rowButton("재인증", { disabled: off, ...f.swapAttr("ebiz-locked", "ebiz-open") }),
     }),
     f.bizVerifyBox(A, {
       id: "ebiz-open",
@@ -95,7 +93,7 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
       values: saved,
       locked: ["num", "open"],
       hidden: true,
-      buttons: ui.button("인증하기", { variant: "soft" }) + ui.button("재인증 취소", { variant: "soft", ...f.swapAttr("ebiz-open", "ebiz-locked") }),
+      buttons: ui.rowButton("인증하기") + ui.rowButton("재인증 취소", { ...f.swapAttr("ebiz-open", "ebiz-locked") }),
       guide: savedGuide,
     }),
     ui.formRow(
@@ -111,7 +109,7 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
   );
 
   const floors = ui.formGroup(
-    "점포 공간정보",
+    f.floorTitle,
     f.floorTable([
       ["지상", "1", "18", "59.5", "32"],
       ["지상", "2", "12", "39.7", "20"],
@@ -122,8 +120,7 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
   const closeBlocked = x.dialog(
     blockedId,
     "폐점할 수 없습니다.",
-    `<div class="flex flex-col gap-[12px]"><div class="rounded-[2px] border border-erp-panel-line bg-erp-thead-bg p-[16px]"><p class="font-semibold">폐점 조건</p>` +
-      `<ul class="mt-[6px] list-disc pl-[18px]"><li class="text-erp-off">퇴근 기록이 없는 출근 <b class="font-semibold">1건</b></li></ul></div>` +
+    `<div class="flex flex-col gap-[12px]">${closingCondition(1, "../staff/attendance.html")}` +
       `<p class="text-erp-label">점포상태를 이전 값으로 되돌렸습니다.</p></div>`,
     ui.button("확인", { "data-close": true }),
     "w-[480px]",
@@ -143,20 +140,28 @@ export const render = ({ A, R }, { bpStatus } = {}) => {
 
   // 취소 · 저장은 제목 줄 오른쪽에 둔다 — 근로계약서 작성 화면과 같은 자리(2026-10-19 점검 — 실사용자 확인).
   // 소속 BP 가 탈퇴 · 미사용이면 제목 줄 위 맨 위에 빨간 띠, 저장은 막는다(앱 store-form-view.tsx 와 같다, 2026-10-28)
+  // 화면이 길어 맨 아래에도 같은 버튼을 둔다 — 근로계약서 작성과 같다(2026-12-30 사용자 지정)
+  const buttons = ui.button("취소", { variant: "off", href: link(R, "stores/detail.html") }) + (off ? ui.button("저장", { disabled: true }) : ui.button("저장", { href: link(R, "stores/detail.html") }));
   const body = ui.detailBody(
     (blocked ? f.noticeBand(blocked) : "") +
       ui.sectionHead(
         // 제목 꼬리는 「점포코드 · 점포유형」 한 줄(앱과 같다 — 라벨 · 구분선 없음)
         `점포 수정<span class="ml-[10px] text-[14px] font-medium text-erp-label">${code} · ${type}</span>`,
-        ui.button("취소", { variant: "off", href: link(R, "stores/detail.html") }) + (off ? ui.button("저장", { disabled: true }) : ui.button("저장", { href: link(R, "stores/detail.html") })),
+        buttons,
       ) +
       // 두 묶음은 각자 내용만큼의 높이로 둔다. 높이를 맞추려 늘리면 짧은 쪽 상자에 빈 자리가 남는다.
-      // 점포 운영정보(픽업오더 앱이 읽는 값, 2026-11-27 spec-store S-STRINF · 1팀 확인 필요)는 사업자정보 아래(2026-11-30 사용자 지정)
-      `<div class="grid grid-cols-2 items-start gap-[24px]">${basic}<div class="flex flex-col gap-[24px]">${biz}${operationGroup(A, SAMPLE_OPERATION)}</div></div>` +
+      // 픽업오더 매장정보(spec-store S-STRINF)는 점포 층별정보 아래(2026-12-30 사용자 지정)
+      `<div class="grid grid-cols-2 items-start gap-[24px]">${basic}${biz}</div>` +
       floors +
+      `<div id="pickup" class="scroll-mt-[24px]">` +
+      pickupGroup(A, pickup, pickup === "off" ? EMPTY_OPERATION : SAMPLE_OPERATION) +
+      "</div>" +
       closeBlocked +
       closeSave +
-      f.SWAP_SCRIPT,
+      `<div class="flex items-center justify-end gap-[6px]">${buttons}</div>` +
+      f.SWAP_SCRIPT +
+      // 픽업오더 매장정보 탭에서 왔으면 저장 · 취소도 그 탭으로 돌아간다
+      `<script>addEventListener("click",(e)=>{const a=e.target.closest('a[href*="stores/detail"]');if(a&&location.hash==="#pickup")a.hash="pickup";},true)</script>`,
   );
 
   return { title: bpStatus ? `점포 수정 · BP ${bpStatus}` : "점포 수정", html: ui.erpFrame({ header: erpHeader(A, R, { bpStatus }), title: "점포 정보 관리", body }) };

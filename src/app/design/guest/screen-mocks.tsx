@@ -66,7 +66,7 @@ export function StoreCardMock() {
 
 // 점포 상세 — 관리자 웹 점포 상세조회(stores/[storeId])를 줄여 옮겼다(2026-11-10 사용자 지정).
 // 실제 화면처럼 맨 위는 점포명, 그 아래 「점포코드 ST000001 | [직영]」 회색 줄이고 상태 배지는 점포명 옆이 아니라 점포 기본정보 표 맨 위 점포상태 줄에만 있다.
-// 점포 기본정보는 왼쪽 대표 이미지 칸 + 점포상태 · 점포 연락처 · 점포주소 · 재직직원(위치정보 줄은 그림 칸 여백을 위해 뺐다), 그 아래 사업자정보 · 점포 공간정보 표.
+// 점포 기본정보는 왼쪽 대표 이미지 칸 + 점포상태 · 점포 연락처 · 점포주소 · 재직직원(위치정보 줄은 그림 칸 여백을 위해 뺐다), 그 아래 사업자정보 · 점포 층별정보 표.
 function DetailLine({ k, children, wrap = false }: { k: string; children: ReactNode; wrap?: boolean }) {
   return (
     <div className="grid grid-cols-[64px_1fr] items-center border-b border-[#e9edf5] text-[12px] leading-[1.4]">
@@ -121,7 +121,7 @@ export function StoreDetailMock() {
         </div>
       </div>
       <div className="flex flex-col">
-        <DetailHead>점포 공간정보</DetailHead>
+        <DetailHead>점포 층별정보</DetailHead>
         <div className="border-x border-[#e9edf5]">
           <DetailLine k="층구분">
             지상 1층{SEP}25평{SEP}82.6㎡{SEP}32석

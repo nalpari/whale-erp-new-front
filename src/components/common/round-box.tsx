@@ -10,7 +10,8 @@ export function RoundBox({ title, action, folded = false, children }: { title: R
     <section className="flex min-w-0 flex-col rounded-[8px] border border-[#c9d1de] bg-white px-[20px] py-[16px]">
       {/* 제목 줄 아래 선은 상자 테두리와 같은 진한 색(#c9d1de), 그 아래 줄 사이는 옅은 선(erp-divider) — 둘이 같은 색이면 제목과 항목이 갈리지 않았다
           (2026-11-19 사용자 지정). 그래서 내용의 첫 줄은 위 선을 두지 않는다 */}
-      <div className={`flex min-h-[34px] items-center gap-[8px] ${folded ? "" : "border-b border-[#c9d1de] pb-[12px]"}`}>
+      {/* 접힌 줄은 아래 여백 · 선만큼 낮춘다(34 - 13 = 21) — 펼칠 때 제목이 위로 움직이지 않는다(2026-12-30 사용자 지정) */}
+      <div className={`flex items-center gap-[8px] ${folded ? "min-h-[21px]" : "min-h-[34px] border-b border-[#c9d1de] pb-[12px]"}`}>
         <h3 className="flex min-w-0 flex-1 items-center gap-[8px] text-[15px] font-semibold text-erp-ink">{title}</h3>
         {action}
       </div>
@@ -41,16 +42,19 @@ export function RoundEmpty({ children }: { children: ReactNode }) {
 /**
  * RoundBox 안의 이동 링크 — 회청 점선 알약(26px · 13px 500, DASHED_PILL) + 작은 꺾쇠. 마우스를 올리면 옅은 바탕, 누르는 동안 색 반전. 파란 글자 링크는
  * 버튼처럼 보이지 않고 눈에만 튀었다(2026-11-19 사용자 지정). 파일 내려받기 링크(계약서 파일 이름)는 그대로 파랑이다.
+ * newTab — 새 탭으로 연다. 꺾쇠 대신 네모 밖으로 나가는 화살표를 보여 누르기 전에 알 수 있게 한다(폐점 조건의 「출퇴근 기록 보기」, 2026-12-30 사용자 지정)
  */
-export function RoundLink({ href, children }: { href: string; children: ReactNode }) {
+export function RoundLink({ href, newTab = false, children }: { href: string; newTab?: boolean; children: ReactNode }) {
   return (
     <Link
       href={href}
       className={DASHED_PILL}
+      {...(newTab ? { target: "_blank", rel: "noopener" } : {})}
     >
       {children}
-      <svg aria-hidden viewBox="0 0 12 12" className="size-[12px]">
-        <path d="M4.5 3 7.5 6 4.5 9" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      {newTab && <span className="sr-only">(새 탭에서 열림)</span>}
+      <svg aria-hidden viewBox="0 0 12 12" className={newTab ? "ml-[2px] size-[12px]" : "size-[12px]"}>
+        <path d={newTab ? "M5 2.5H2.5v7h7V7M7 1.5h3.5V5M10.5 1.5 5.5 6.5" : "M4.5 3 7.5 6 4.5 9"} fill="none" stroke="currentColor" strokeWidth={newTab ? 1.2 : 1.4} strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </Link>
   );

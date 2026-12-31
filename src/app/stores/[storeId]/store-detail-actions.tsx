@@ -1,10 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Blocked, Button, ConfirmDialog, Radio, useAction, useToast } from "@/components/common";
 import { labelOf, type EnumValue } from "@/lib/enums";
-import { formOfStore, toUpdateStoreInput } from "@/lib/store-form";
+import { toStoreStatusInput } from "@/lib/store-form";
 import type { StoreDetail, StoreStatus, StoreTransitions } from "@/lib/store-types";
 import { CodeLabel, useCodeLabel } from "@/components/site/code-label";
 import { useCurrentBp, usePagePermission, useRefreshStores, useScope } from "@/components/site/session-gate";
@@ -16,7 +16,7 @@ import { deleteStoreAction, getStoreTransitionsAction, updateStoreAction, type A
 import { StoreStatusBadge } from "../store-parts";
 import { ClosingCheckList, ClosingCondition, ClosingResultDialog, hasClosingResult } from "../store-closing-parts";
 import { WarnBand } from "@/components/site/side-parts";
-import { withBack } from "../stores-query";
+import { STORE_TAB_PARAM, storeTabOf, withBack, withTab } from "../stores-query";
 import { kstToday } from "@/lib/staff-members";
 
 /** 확인창 안에서 어떤 점포인지 — platform-admins/admin-parts.tsx 의 WhoList 와 같은 모양(화면마다 로컬로 둔다). */
@@ -42,7 +42,7 @@ const UNKNOWN =
   };
 
 /**
- * 상세 제목 줄의 버튼 — [상태 변경] [삭제] [수정] [목록](데모 stores/detail).
+ * 상세 탭 줄 오른쪽 끝의 버튼 — [상태 변경] [삭제] [수정] [목록](데모 stores/detail).
  * 상태 변경 팝업은 열 때 운영 · 폐점 조건을 지금 기준으로 다시 받고, 갈 수 있는 상태만 보인다(미운영→운영 · 폐점, 운영→폐점).
  * 폐점은 되돌릴 수 없어 조건 팝업 다음에 확인 창을 한 번 더 거친다([이전]은 조건 팝업으로 돌아간다).
  * 폐점 조건은 퇴근하지 않은 출근 0건이다(근로계약은 막지 않는다). 확인 창에 폐점하면 함께 처리될 것(퇴직 · 대기 계약 종료)을 보이고,
@@ -62,6 +62,8 @@ export function StoreDetailActions({
   requirementLabels: EnumValue[];
 }) {
   const router = useRouter();
+  // 픽업오더 매장정보 탭에서 [수정]을 누르면 수정 화면도 그 묶음에서 열리고, 저장 · 취소하면 그 탭으로 돌아온다(2026-12-30 사용자 지정)
+  const tab = storeTabOf(useSearchParams().get(STORE_TAB_PARAM));
   const toast = useToast();
   const deleteStore = useAction(deleteStoreAction, { overlay: false });
   const getStoreTransitions = useAction(getStoreTransitionsAction, { overlay: false });
@@ -135,13 +137,25 @@ export function StoreDetailActions({
     reloadTransitions();
   };
 
+  /**
+   * 새 탭에서 보정하고 돌아왔을 때 — 조건을 다시 받는다. 처리 중이면 그 결과를 따르고, 옛 막힘 문구(409)는 내린다.
+   * 상태 변경 창은 닫혀도 마운트돼 있어, 열려 있을 때만 받는다 — 실패 문구를 삭제 창과 같이 쓴다.
+   * 나란히 놓은 창에서 [취소]를 바로 눌러 돌아올 수 있어 busy 를 켜지 않는다(버튼이 잠겨 첫 클릭이 사라진다). 실패하면 막힌 채로 두고 창 안에 알린다
+   */
+  const handleReturn = async () => {
+    if (busy || dialog !== "status") return;
+    const result = await getStoreTransitions(store.storeId).catch(UNKNOWN("상태 확인"));
+    if (result.ok) setTransitions(result);
+    setFailure(result.ok ? null : result.message);
+  };
+
   const allowed =
     target === "OPERATING" ? !transitions.missingForOperation.length : target === "CLOSED" ? transitions.canClose : false;
 
   const handleStatusChange = () =>
     startBusy(async () => {
       if (!target) return;
-      const input = toUpdateStoreInput({ ...formOfStore(store), storeStatus: target }, store.updatedAt);
+      const input = toStoreStatusInput(store, target);
       const result = await updateStore(store.storeId, input).catch(UNKNOWN("상태 변경"));
       // 확인과 저장 사이에 퇴근하지 않은 출근이 생겼다 — 아무것도 저장되지 않았다. api 문구를 보이고 조건 팝업으로 돌아가 막힘을 다시 받는다.
       // 다시 받기가 실패해도 옛 「0건」 · 열린 버튼이 남지 않게, 받기 전에 막힘으로 두고 옛 확인 값을 지운다
@@ -223,7 +237,7 @@ export function StoreDetailActions({
                 </Button>
               </Blocked>
             ) : (
-              <Button variant="soft" href={at(withBack(`/stores/${store.storeId}/edit`, backHref))}>
+              <Button variant="soft" href={at(withTab(withBack(`/stores/${store.storeId}/edit`, backHref), tab))}>
                 수정
               </Button>
             ))}
@@ -299,7 +313,7 @@ export function StoreDetailActions({
             {target === "CLOSED" && (
               // 폐점 조건은 퇴근하지 않은 출근 0건 하나다 — 근로계약은 막지 않는다(api 2026-11-04). 부가서비스 구독 · 정산 대기 금액은
               // 1차 범위 밖이라 뺐다 — 그 기능을 만들 때 다시 더한다. 폐점일 안내 문구도 같이 뺐다(2026-10-19 점검 — 실사용자 확인).
-              <ClosingCondition counts={transitions.closing?.total} />
+              <ClosingCondition counts={transitions.closing?.total} storeId={store.storeId} onReturn={handleReturn} />
             )}
             {failure && <p role="alert" className="text-erp-off">{failure}</p>}
           </div>

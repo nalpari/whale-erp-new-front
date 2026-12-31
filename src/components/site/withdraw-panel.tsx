@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type MouseEvent, type RefObject } from "react";
 import { logoutAfterWithdrawal } from "@/app/actions";
 import { ClosingCheckList, ClosingCondition } from "@/app/stores/store-closing-parts";
-import { Blocked, Button, ConfirmDialog, DataTable, FailedBand, Field, FieldMessage, FormGroup, GuideNote, PasswordInput, Select, SlidePanel, Textarea, useAction } from "@/components/common";
+import { Blocked, Button, ConfirmDialog, DataTable, FailedBand, Field, FieldMessage, FormGroup, PasswordInput, Select, SlidePanel, Textarea, useAction } from "@/components/common";
 import {
   blockedStoresOf,
   moveTargetOf,
@@ -143,15 +143,23 @@ export function WithdrawPanel({ id, open, onClose, trigger }: { id: string; open
       console.error("탈퇴 조건 조회 요청 실패", error);
       result = { ok: false, message: "탈퇴 조건을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요." };
     }
-    if (mine !== saveNumber.current) return;
+    if (mine !== saveNumber.current) return null;
     if (result.ok) setEligibility(result.data);
     else if (!keepCurrent) setLoadError(result.message);
+    return result;
   };
   useEffect(() => {
     if (!open) return;
     saveNumber.current++;
     void loadEligibility(saveNumber.current);
   }, [open]);
+
+  // 새 탭에서 보정하고 돌아왔을 때 — 입력한 내용은 그대로 두고 조건만 다시 받는다. 받으면 옛 막힘 문구(409)를 내리고, 못 받으면 그 사실을 알린다
+  const handleReturn = async () => {
+    if (saving) return;
+    const result = await loadEligibility(saveNumber.current, true);
+    if (result) setFailure(result.ok ? null : result.message);
+  };
 
   // useCodes 는 그룹이 없으면 개발 중에만 경고한다 — 탈퇴를 막는 일이라 운영에서도 남긴다
   useEffect(() => {
@@ -362,10 +370,8 @@ export function WithdrawPanel({ id, open, onClose, trigger }: { id: string; open
                     </Select>
                   </Field>
                   <div className="text-[14px] leading-[1.6] text-erp-ink">
-                    <ClosingCondition counts={blockedStore} />
+                    <ClosingCondition counts={blockedStore} storeId={blockedStore.storeId} onReturn={handleReturn} />
                   </div>
-                  {/* 본사에게 가려진 출근은 BP 마스터가 출퇴근 현황에서도 찾을 수 없다 — 그 출근이 있는 점포에만 누가 볼 수 있는지 알린다(2026-11-09 사용자 지정) */}
-                  {blockedStore.openCheckIns.hiddenCount > 0 && <GuideNote>가맹점포 출근이 포함되어 있습니다. 해당 점포의 가맹마스터에게 요청해 주세요.</GuideNote>}
                 </div>
               )}
 

@@ -71,7 +71,7 @@ export type StoreForm = {
   bizCategory: string;
   bizItem: string;
   floors: FloorRow[];
-  /** 점포 운영정보(픽업오더 앱이 읽는 값) — 점포 소개 · 정기 휴무 · 영업시간 · 브레이크 · 편의시설 */
+  /** 픽업오더 매장정보 — 점포 소개 · 정기휴무 · 영업시간 · 브레이크 · 편의시설 */
   operation: OperationForm;
 };
 
@@ -379,7 +379,7 @@ function businessOf(f: StoreForm): StoreBusinessInput {
   };
 }
 
-function bodyOf(f: StoreForm) {
+function bodyOf(f: StoreForm, operationOptions?: Parameters<typeof toOperationInput>[1]) {
   return {
     name: f.name.trim(),
     phone: optional(joinPhone(f.phone)),
@@ -403,7 +403,7 @@ function bodyOf(f: StoreForm) {
         seatCount: optionalNumber(r.seatCount),
       })),
     business: businessOf(f),
-    ...toOperationInput(f.operation),
+    ...toOperationInput(f.operation, operationOptions),
     // 이번 화면에서 지금 칸 값으로 진위확인을 통과한 값만 보낸다 — 서버가 저장할 때 국세청에 다시 확인한다
     ...verificationBodyOf(f),
   };
@@ -429,6 +429,11 @@ export function toUpdateStoreInput(f: StoreForm, updatedAt: string): UpdateStore
   return { ...bodyOf(f), storeStatus: f.storeStatus, updatedAt };
 }
 
+/** 상세의 [상태 변경] — 상태만 바꾸고 나머지는 저장된 값 그대로 보낸다(휴무 요일에 저장된 시각도 비우지 않는다) */
+export function toStoreStatusInput(store: StoreDetail, storeStatus: StoreForm["storeStatus"]): UpdateStoreInput {
+  return { ...bodyOf(formOfStore(store), { keepHolidayHours: true }), storeStatus, updatedAt: store.updatedAt };
+}
+
 /**
  * api 가 거절한 이유를 붙일 칸. 한 칸의 것이 아니면 null(폼 위 띠로 보인다).
  * api 는 오류에 칸 이름을 싣지 않아 문구로 가른다 — 400 · 409 를 보고(국세청 재확인 실패는 400 · 503 도), 사업자번호 중복은 진위확인 칸에 붙인다.
@@ -442,7 +447,8 @@ export function storeServerErrorField(status: number | undefined, message: strin
   if (status !== 400 && status !== 409) return null;
   if (message.includes("주소는 지울 수 없")) return "address";
   if (message.includes("연락처는 지울 수 없")) return "phone";
-  if (message.includes("SNS URL")) return "snsUrl";
+  // api 문구가 「SNS 링크」로 바뀌기 전 · 뒤를 모두 받는다(화면 이름은 2026-12-30 에 바꿨다)
+  if (message.includes("SNS URL") || message.includes("SNS 링크")) return "snsUrl";
   if (message.includes("점포 소개")) return "introduction";
   if (message.includes("브레이크")) return message.includes("주말") ? "breakWeekend" : "breakWeekday";
   // 「영업 시작 · 끝 시각은 …」 · 「영업 끝 시각은 …」처럼 「영업시간」이란 말이 없는 문구도 영업시간 칸이다. 「시각은 10분 단위 …」는 어느 칸인지 몰라 영업시간에 붙인다
