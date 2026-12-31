@@ -492,3 +492,9 @@ test("상품 리스트 복사본 기본 이름 - 46자는 자르지 않고 47자
   assert.equal(productListCopyName("가".repeat(47)), "가".repeat(46) + " 복사본");
   for (let n = 1; n <= NAME_MAX; n++) assert.ok(productListCopyName("가".repeat(n)).length <= NAME_MAX);
 });
+
+test("상품 리스트 복사본 기본 이름 - 자른 자리에 걸린 이모지는 반쪽을 남기지 않는다", () => {
+  const out = productListCopyName("가".repeat(45) + "😀😀");
+  assert.equal(out, "가".repeat(45) + " 복사본");
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(out));
+});
