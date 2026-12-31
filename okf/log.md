@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-31
+
+* **Update**: [직원 정보 관리 화면 (구현)](/screens/staff-members.md) — 출처 `api-types.generated.ts` 를 api openapi 로 다시 만들었다(점포 상품 관리 삭제된 리스트 응답 `isProductListDeleted` · `isCategoryListDeleted` · 상품 조회 `priceDate`). 직원 화면이 쓰는 타입은 변경되지 않아 본문은 그대로다.
+
 ## 2026-12-30
 
 * **Update**: [기초정보관리](/master.md) · [whale-erp-front](/whale-erp-front.md) — api 쓰는 점포 판정이 「점포 상품 관리의 끝나지 않은 줄」로 좁아져 409 문구를 api 와 맞췄다(앱 · 목업 3 · 데모). 점포 상품 관리 상품 · 카테고리 분류 탭은 끝난 기간의 삭제된 리스트도 「(삭제)」로 선택칸에 넣고 조회만 하며, [상품 보기]도 삭제된 리스트의 줄을 연다. 삭제된 리스트는 노출 칸 「삭제됨」 · 노출 거르기는 [전체] · [품절]만 표시한다. 카테고리 리스트의 쓰는 점포 정의와 옛 버튼 이름([리스트 복사] · [리스트 삭제])을 okf · 목업 · 데모 설명에서 새 것으로 맞췄다. 점포 상품 관리 목업 상태 「삭제된 리스트(을지로점)」와 데모 `store-products-deleted.html` 견본을 추가했다.
