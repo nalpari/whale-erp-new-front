@@ -212,9 +212,9 @@ export const render = ({ A, R }, { sample = "base", open = "" } = {}) => {
   const copyDialog = x.dialog(
     "pl-copy",
     "상품 리스트 복사",
-    `<div class="flex flex-col gap-[18px]"><p class="break-keep">${d.items.length ? `「${d.name}」에 포함한 상품 ${d.items.length}개를 같은 순서로 복사해 새 상품 리스트를 만듭니다.` : `「${d.name}」에 포함한 상품이 없어 빈 상품 리스트를 만듭니다.`}</p>` +
+    `<div class="flex flex-col gap-[18px]"><p class="break-keep break-words">${d.items.length ? `「${d.name}」에 포함한 상품 ${d.items.length}개를 같은 순서로 복사해 새 상품 리스트를 만듭니다.` : `「${d.name}」에 포함한 상품이 없어 빈 상품 리스트를 만듭니다.`}</p>` +
       `<div class="flex flex-col gap-[8px]"><div class="flex items-center text-[14px] font-medium text-erp-label"><label for="pl-copy-name">${req("리스트명")}</label><span class="ml-auto text-[13px] font-normal text-erp-muted" data-pl-copy-len>${copyName.length} / 50</span></div>${ui.textField({ id: "pl-copy-name", maxlength: 50, value: copyName, placeholder: "예: 겨울 메뉴", autocomplete: "off" })}<div data-pl-copy-err hidden></div></div>` +
-      `<div class="flex flex-col gap-[8px]"><p class="text-[14px] font-medium text-erp-label">적용 점포</p>${ui.checkbox(A, `적용 점포도 함께 복사${openStores ? ` (${openStores}곳)` : ""}`, false, openStores ? {} : { disabled: true })}${storeNote}</div>` +
+      `<div class="flex flex-col gap-[8px]"><p class="text-[14px] font-medium text-erp-label">적용 점포</p>${openStores ? ui.checkbox(A, `적용 점포도 함께 복사 (${openStores}곳)`) : `<div class="w-fit cursor-not-allowed opacity-40 [&_label]:pointer-events-none">${ui.checkbox(A, "적용 점포도 함께 복사", false, { disabled: true })}</div>`}${storeNote}</div>` +
       `<div class="flex flex-col gap-[8px]">${guide("카테고리 리스트 · 가격 리스트와 점포 상품 관리의 판매 일정은 복사되지 않습니다.")}${guide("복사한 리스트는 비활성 상태로 등록됩니다.")}</div></div>`,
     ui.button("취소", { variant: "off", "data-close": true }) + ui.button("복사", { "data-pl-copy-yes": true }),
     "w-[460px]",

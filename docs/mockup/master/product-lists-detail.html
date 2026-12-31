@@ -214,7 +214,7 @@
           <button class="iconbtn" type="button" data-close aria-label="닫기" data-icon="x" data-icon-size="16"></button>
         </div>
         <div class="modal__body stack--lg" style="display: flex; flex-direction: column">
-          <p style="margin: 0; word-break: keep-all" data-copy-src></p>
+          <p style="margin: 0; word-break: keep-all; overflow-wrap: break-word" data-copy-src></p>
           <div class="field">
             <label for="ppc-name" style="display: flex">리스트명 <span class="req">*</span><span class="subtle" style="margin-left: auto; font-size: 13px; font-weight: 400" data-copy-len></span></label>
             <input class="input" id="ppc-name" placeholder="예: 겨울 메뉴" maxlength="50" autocomplete="off" />
@@ -321,7 +321,7 @@
           $("[data-copy-len]").textContent = cpName.value.length + " / 50";
           cpChk.setAttribute("aria-checked", "false");
           if (cpOpen) cpChk.removeAttribute("aria-disabled"); else cpChk.setAttribute("aria-disabled", "true");
-          cpChk.style.opacity = cpOpen ? "" : "0.4";
+          cpChk.closest("label").style.opacity = cpOpen ? "" : "0.4"; cpChk.closest("label").style.cursor = cpOpen ? "" : "not-allowed";   /* 복사할 점포가 없으면 체크 상자와 문구를 함께 흐리게(앱과 같다) */
           $("[data-copy-stores-label]").textContent = "적용 점포도 함께 복사" + (cpOpen ? " (" + cpOpen + "곳)" : "");
           var note = !cpOpen ? (LS.closed ? "적용 점포가 모두 폐점 점포라 복사할 점포가 없습니다." : "복사할 적용 점포가 없습니다.") : LS.closed ? "폐점한 점포 1곳은 복사되지 않습니다." : "";
           var n = $("[data-copy-store-note]"); n.textContent = note; n.hidden = !note;
