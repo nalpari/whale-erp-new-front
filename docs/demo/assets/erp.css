@@ -3969,6 +3969,9 @@
     --tw-tracking: var(--tracking-tight);
     letter-spacing: var(--tracking-tight);
   }
+  .break-words {
+    overflow-wrap: break-word;
+  }
   .break-all {
     word-break: break-all;
   }
@@ -5478,6 +5481,9 @@
   }
   .\[\&_input\:enabled\:not\(\:checked\)\]\:border-erp-brand input:enabled:not(:checked) {
     border-color: var(--color-erp-brand);
+  }
+  .\[\&_label\]\:pointer-events-none label {
+    pointer-events: none;
   }
   .\[\&_label\]\:text-erp-muted label {
     color: var(--color-erp-muted);

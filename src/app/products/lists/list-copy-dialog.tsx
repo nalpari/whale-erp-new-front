@@ -85,7 +85,7 @@ export function ListCopyDialog({ list: loadedList, open, onClose }: { list: Pick
         className="flex flex-col gap-[18px]"
       >
         {failed && <FailedBand message={failed} />}
-        <p className="leading-[1.6] break-keep">
+        <p className="leading-[1.6] break-keep break-words">
           {list.productCount
             ? `「${list.name}」에 포함한 상품 ${list.productCount.toLocaleString("ko-KR")}개를 같은 순서로 복사해 새 상품 리스트를 만듭니다.`
             : `「${list.name}」에 포함한 상품이 없어 빈 상품 리스트를 만듭니다.`}
@@ -110,12 +110,15 @@ export function ListCopyDialog({ list: loadedList, open, onClose }: { list: Pick
           <FieldMessage id={`${id}-name-error`} message={error} />
         </FieldBox>
         <FieldBox label="적용 점포">
-          <Checkbox
-            label={`적용 점포도 함께 복사${openStores ? ` (${openStores.toLocaleString("ko-KR")}곳)` : ""}`}
-            checked={includeStores && openStores > 0}
-            disabled={busy || openStores === 0}
-            onChange={(e) => setIncludeStores(e.target.checked)}
-          />
+          {/* 복사할 점포가 없으면 막고 흐리게(40%) 표시한다 - 공통 Checkbox 는 막혀도 모양이 그대로라 누를 수 있는 것처럼 보였다 */}
+          <div className={openStores === 0 ? "w-fit cursor-not-allowed opacity-40 [&_label]:pointer-events-none" : "w-fit"}>
+            <Checkbox
+              label={`적용 점포도 함께 복사${openStores ? ` (${openStores.toLocaleString("ko-KR")}곳)` : ""}`}
+              checked={includeStores && openStores > 0}
+              disabled={busy || openStores === 0}
+              onChange={(e) => setIncludeStores(e.target.checked)}
+            />
+          </div>
           {openStores === 0 ? (
             <GuideNote>{closed ? "적용 점포가 모두 폐점 점포라 복사할 점포가 없습니다." : "복사할 적용 점포가 없습니다."}</GuideNote>
           ) : (
