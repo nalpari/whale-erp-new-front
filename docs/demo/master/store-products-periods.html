@@ -199,7 +199,7 @@ body.is-drag, body.is-drag * { cursor: grabbing !important; }
 .spd-base { border-left: 3px solid var(--e-brand); background: var(--e-thead); }
 .spd-work:has(.spd-base:hover, .spd-base:focus-within, [data-c-base]:hover, .ga__seg__view:is(:hover, :focus-within)) :is(.spd-base, [data-c-base]) { border-color: var(--e-brand); }
 .spd-base.is-hl { animation: spd-hl 1.2s var(--e-ease); }
-@keyframes spd-hl { 0%, 40% { border-color: var(--e-brand); box-shadow: inset 0 0 0 1px var(--e-brand); } 100% { border-color: var(--e-strong); box-shadow: inset 0 0 0 0 transparent; } }
+@keyframes spd-hl { 0%, 40% { border-color: var(--e-brand); box-shadow: inset 0 0 0 1px var(--e-brand); } 100% { box-shadow: inset 0 0 0 0 transparent; } }
 
 /* ── 가로 달력 ── */
 .ga { border: 1px solid var(--e-panel); border-radius: 4px; background: #fff; display: flex; flex-direction: column; min-width: 0; }
