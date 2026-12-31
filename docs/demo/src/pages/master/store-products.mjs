@@ -11,6 +11,7 @@
 //   base(을지로점, 여름 메뉴 기본) · unit(서초점, 기본 상품 리스트 = 표준 상품 리스트) · empty(청담점, 새로 등록한 점포 - 기본 = 표준 상품 리스트로 시작, 여름 메뉴 매핑)
 //   periods(기간 상품 리스트 7개 — 달력 막대 7개) · many(상품 30개 — 표 안 스크롤) · franchise(가맹 마스터 — 상품 리스트 일정은 보기만)
 //   copied(다른 점포에 복사 뒤 일부 적용 안내 띠) · error(기간이 겹치거나 종료일이 앞선 채 고치는 중 — 저장하지 않은 변경)
+//   deleted(을지로점 + 끝난 기간에 건 「가을 메뉴」가 삭제된 리스트 - 상품 · 카테고리 분류 탭에서 「(삭제)」로 선택해 조회만 한다, 2026-12-30 api)
 // 목업 전용(목업 권한 · 목업 상태 줄, 보완안 · 1팀 작업 배지, 경로 표시, Q9 · 쟁점 3 꼬리표, 안내 · 도움말 문단)은 옮기지 않았다.
 // 상품 리스트 일정은 기간 달력이다(src/store-cal.mjs 의 spCal - 목업과 같은 코드, 2026-12-11 사용자 요청 「드래그 앤 드롭으로 조합하고, 날짜순으로 눈에 잘 보이게」).
 // 왼쪽 상품 리스트 선택에서 조합 카드(상품 리스트 · 일반 가격 · 프로모션)를 만들어 달력 기간 줄 날짜 위(7일짜리 기간) · 기본 줄(기본 바꾸기)에 끌어 놓고,
@@ -35,6 +36,8 @@ const CH = ["POS", "KIOSK", "테이블오더", "픽업오더", "QR오더"];
 const listOf = (key) => PRODUCT_LISTS.find((l) => l[0] === key);
 const SUMMER = listOf("summer")[1];
 const BASIC = listOf("basic")[1];
+// 삭제된 상품 리스트(deleted 견본) - 끝난 기간에만 걸려 있다. 이름 뒤 「(삭제)」는 앱의 선택칸 · 달력 · [상품 보기] 표시와 같다(2026-12-30 api)
+const GONE = "가을 메뉴(삭제)";
 
 // 상품 리스트마다 붙은 가격 리스트 — 고를 수 있는 것은 그 리스트에 붙은 것뿐이다(PL-34 · PL-36). 끝난 프로모션은 고를 수 없다
 // 프로모션 선택지는 이름 — 상태만, 고르면 칸 아래에 적용 기간(「2026.12.01 ~ 2026.12.31」)을 보인다. 종료된 프로모션은 넣지 않는다(2026-12-09 사용자 지정)
@@ -75,6 +78,7 @@ const MANY = [
   ["벚꽃 메뉴", "2027-04-01", "2027-04-10", "봄가"],
 ];
 MANY.forEach(([name, , , price]) => (PRICE[name] ??= { normal: [price], promo: [] }));
+PRICE[GONE] ??= { normal: [], promo: [] };
 
 // ── 브라우저와 함께 쓰는 셈(스크립트에 그대로 싣는다 — 바깥 값을 쓰지 않는다) ──
 // 상품 리스트 일정에 건 상품 리스트(기본 먼저, 다음 기간 · 겹치면 한 번) - 상품 · 카테고리 분류 탭 선택칸의 차례
@@ -272,6 +276,12 @@ const storeOf = (sample, R) => {
     st.cats = [SUMMER_CAT(), BASIC_CAT(), ...MANY.slice(1).map((m) => simpleCat(m[0]))];
     st.plists.push(...MANY.slice(1).map((m) => ({ key: m[0], products: simpleProducts() })));
   }
+  if (sample === "deleted") {
+    // 11-01 ~ 11-07 끝난 기간에 건 리스트가 그 뒤 삭제됐다 - 선택칸에는 「(삭제)」로 들어가고, 고르면 그때의 상품 · 분류를 조회만 한다
+    st.apply.periods = [{ list: GONE, from: "2026-11-01", to: "2026-11-07", normal: "", promo: "" }, ...st.apply.periods];
+    st.plists.push({ key: GONE, products: simpleProducts(), deleted: true });
+    st.cats.push({ ...simpleCat(GONE), catName: "가을 카테고리", deleted: true });
+  }
   // 표준 상품 리스트 줄 · 표준 카테고리도 미리 그려 둔다 - 상품 리스트 일정에서 표준 상품 리스트를 골라 [저장]하면 상품 · 카테고리 분류 탭 선택칸에 들어온다.
   st.plists.push({ key: STD, products: stdProducts(R) });
   st.cats.push(STD_CAT());
@@ -395,20 +405,21 @@ const productsPanel = (A, R, st, role, draft) => {
   }
   // 줄은 그려 둔 모든 상품 리스트(표준 상품 리스트 포함)의 것을 그려 두고, 선택칸에서 고른 리스트의 줄만 보인다(처음은 첫 리스트 - 기본 상품 리스트)
   const first = keys[0];
-  const allRows = lists.flatMap((l) => l.products.map((p) => ({ p, list: l.key, v: visOf(p.block.length > 0, p.offs, CH.length) })));
+  // 삭제된 리스트의 노출은 지금 기준이라 늘 안 보임이다 - 「삭제됨」만 보이고 품절 · 판매 채널은 막는다(앱과 같다, 2026-12-30 api)
+  const allRows = lists.flatMap((l) => l.products.map((p) => ({ p, list: l.key, gone: !!l.deleted, v: l.deleted ? { k: "ok", why: "" } : visOf(p.block.length > 0, p.offs, CH.length) })));
   const rows = allRows.filter((r) => r.list === first);
   const c = { all: rows.length, show: rows.filter((r) => r.v.k === "ok").length, sold: rows.filter((r) => r.p.sold).length };
   c.hide = c.all - c.show;
   const seg = [["all", "전체"], ["show", "노출"], ["hide", "안 보임"], ["sold", "품절"]]
     .map(
       ([k, t], i) =>
-        `<button type="button" data-pf="${k}" aria-pressed="${i === 0}" class="flex h-[32px] items-center gap-[6px] px-[12px] text-[14px] text-erp-label transition-colors duration-150 ease-out hover:text-erp-ink aria-pressed:bg-erp-subtle aria-pressed:font-semibold aria-pressed:text-erp-ink ${i ? "border-l border-erp-button-line" : ""}">${t}<span data-pc="${k}" class="${k === "hide" ? "text-erp-off" : ""}">${c[k]}</span></button>`,
+        `<button type="button" data-pf="${k}" aria-pressed="${i === 0}"${(k === "show" || k === "hide") && lists.find((l) => l.key === first)?.deleted ? " hidden" : ""} class="flex h-[32px] items-center gap-[6px] px-[12px] text-[14px] text-erp-label transition-colors duration-150 ease-out hover:text-erp-ink aria-pressed:bg-erp-subtle aria-pressed:font-semibold aria-pressed:text-erp-ink ${i ? "border-l border-erp-button-line" : ""}">${t}<span data-pc="${k}" class="${k === "hide" ? "text-erp-off" : ""}">${c[k]}</span></button>`,
     )
     .join("");
   // 상품 리스트 선택칸 — 카테고리 분류 탭과 같은 자리 · 모양. 기간 상품 리스트의 상품도 기간 전에 품절 · 판매 상태를 미리 정한다(2026-12-09 사용자 지정)
   // 기간 상품 리스트를 골라도 「…는 기간(…)에만 이 점포에 보입니다」 띠는 두지 않는다 — 선택칸 글자에 기간 · 상태가 이미 있다(2026-12-09 사용자 지정)
   const periodBand = () => "";
-  const pickList = `<div data-plist-wrap class="flex items-center gap-[18px]"><label class="flex items-center gap-[10px]"><span class="text-[14px] font-medium whitespace-nowrap text-erp-label">상품 리스트</span><span class="w-[240px]">${sel("data-plist", keys.map((k) => ({ v: k, t: listLabel(st, k) })), first)}</span></label></div>${lists.map((l) => periodBand(l.key)).join("")}`;
+  const pickList = `<div data-plist-wrap class="flex items-center gap-[18px]"><label class="flex items-center gap-[10px]"><span class="text-[14px] font-medium whitespace-nowrap text-erp-label">상품 리스트</span><span class="w-[240px]">${sel("data-plist", keys.map((k) => ({ v: k, t: listLabel(st, k) })), first)}</span></label></div>${lists.map((l) => periodBand(l.key)).join("")}<div data-plist-ro${lists.find((l) => l.key === first)?.deleted ? "" : " hidden"}>${noticeBand("info", "삭제된 상품 리스트라 조회만 할 수 있습니다.")}</div>`;
   const tools = `<div class="flex items-center gap-[10px]">
     <div class="w-[260px]">${ui.searchField(A, { placeholder: "상품명 · 상품 코드", label: "상품 찾기" }).replace('type="search"', 'type="text" data-pq autocomplete="off"')}</div>
     <div role="group" aria-label="노출 상태" class="flex shrink-0 overflow-hidden rounded-[2px] border border-erp-button-line">${seg}</div>
@@ -433,15 +444,16 @@ const productsPanel = (A, R, st, role, draft) => {
   ];
   const chev = `<svg viewBox="0 0 10 10" aria-hidden="true" class="ml-[4px] size-[10px] fill-none stroke-current transition-transform duration-150 ease-out" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5l3 3 3-3"/></svg>`;
   const body = allRows
-    .map(({ p, v, list }, i) => {
-      const why = p.block.length ? p.block.map(([w, t, u]) => `<p>${w} ${ui.link(t, u)}</p>`).join("") : v.why;
+    .map(({ p, v, list, gone }, i) => {
+      const why = gone ? "" : p.block.length ? p.block.map(([w, t, u]) => `<p>${w} ${ui.link(t, u)}</p>`).join("") : v.why;
+      const off = (h) => (gone ? h.replace("<button ", "<button disabled ").replaceAll('<button type="button" data-ch', '<button type="button" disabled data-ch').replaceAll("hover:border-erp-brand", "hover:border-erp-brand disabled:cursor-not-allowed disabled:opacity-40") : h);
       const main =
-        `<tr data-p="${i}" data-list="${list}" data-sync="${list}|${p.code}" data-k="${v.k}" data-block="${p.block.length ? 1 : 0}" data-name="${p.name}" data-code="${p.code}"${v.k === "ok" ? "" : " data-hide"}${list === first ? "" : " hidden"} class="border-b border-erp-thead-line [&[data-hide]>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]">` +
+        `<tr data-p="${i}" data-list="${list}" data-sync="${list}|${p.code}" data-k="${v.k}" data-block="${p.block.length ? 1 : 0}"${gone ? " data-gone" : ""} data-name="${p.name}" data-code="${p.code}"${v.k === "ok" ? "" : " data-hide"}${list === first ? "" : " hidden"} class="border-b border-erp-thead-line [&[data-hide]>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]">` +
         `<td class="h-[46px] text-center">${ui.checkbox(A, sr(`${p.name} 선택`), false, { "data-sp-pick": true }).replace('class="flex', 'class="inline-flex')}</td>` +
         `<td class="px-[10px] py-[8px] text-left"><div class="flex min-w-0 flex-col gap-[2px] leading-[1.3]"><span class="flex items-center gap-[6px]">${ui.link(p.name, productHref(R, p.sample))}<span data-soldtag${p.sold ? "" : " hidden"}>${SOLD}</span></span><span class="truncate text-[12px] text-erp-label">${p.code}${p.cat ? ` · ${p.cat}` : ""}</span></div></td>` +
-        `<td class="px-[10px] py-[8px] text-left"><div class="flex flex-col items-start gap-[4px]"><span data-visbadge>${VIS_HTML[v.k]}</span><div data-why class="text-[13px] leading-[1.5] text-erp-label"${why ? "" : " hidden"}>${why}</div></div></td>` +
-        `<td class="text-center">${sw(sr(`${p.name} 품절`), p.sold, "data-sold")}</td>` +
-        `<td class="px-[10px] py-[8px]">${chips(p)}</td>` +
+        `<td class="px-[10px] py-[8px] text-left"><div class="flex flex-col items-start gap-[4px]"><span data-visbadge>${gone ? tag("삭제됨") : VIS_HTML[v.k]}</span><div data-why class="text-[13px] leading-[1.5] text-erp-label"${why ? "" : " hidden"}>${why}</div></div></td>` +
+        `<td class="text-center">${sw(sr(`${p.name} 품절`), p.sold, "data-sold", gone)}</td>` +
+        `<td class="px-[10px] py-[8px]">${off(chips(p))}</td>` +
         `<td class="text-center">${p.opts.length ? ui.rowButton(`옵션 ${p.opts.length}${chev}`, { "data-optbtn": true, "aria-expanded": "false" }) : nil}</td></tr>`;
       // 옵션 줄 — 옵션마다 품절 · 판매 채널을 따로 둔다
       const opts = p.opts
@@ -449,7 +461,7 @@ const productsPanel = (A, R, st, role, draft) => {
           (o) =>
             `<tr data-opt-of="${i}" data-sync="${list}|${p.code}|${o.grp}|${o.name}" data-name="${p.name} ${o.name}" hidden class="border-b border-erp-thead-line bg-erp-thead-bg"><td></td>` +
             `<td class="h-[46px] px-[10px] text-left"><span class="flex items-center gap-[6px]"><span class="text-erp-label">└ ${o.grp} ›</span>${o.name}${o.note ? tag(o.note) : ""}<span data-soldtag${o.sold ? "" : " hidden"}>${SOLD}</span></span></td><td class="px-[10px] text-left">${dqCell(o)}</td>` +
-            `<td class="text-center">${sw(sr(`${o.name} 품절`), o.sold, "data-sold")}</td><td class="px-[10px] py-[8px]">${chips(o)}</td><td></td></tr>`,
+            `<td class="text-center">${sw(sr(`${o.name} 품절`), o.sold, "data-sold", gone)}</td><td class="px-[10px] py-[8px]">${off(chips(o))}</td><td></td></tr>`,
         )
         .join("");
       return main + opts;
@@ -471,21 +483,23 @@ const catsPanel = (st) => {
   const panel = (c) => {
     // 표준 카테고리는 끌 수 없어 「카테고리 사용」 스위치를 두지 않는다
     const std = c.key === STD;
+    // 삭제된 상품 리스트의 분류는 그때의 값을 조회만 한다 - 스위치를 모두 막는다(앱과 같다, 2026-12-30 api)
+    const ro = !!c.deleted;
     const rows = c.tree
       .map((t, ti) => {
-        const parent = `<tr class="h-[46px] border-b border-erp-thead-line"><td class="px-[16px] text-left font-semibold">${t.name}</td><td class="text-center">${t.kids.length ? nil : `${t.n}개`}</td><td class="text-center">${sw(sr(`${t.name} 이 점포에서 사용`), t.use, `data-catnode="${ti}"`)}</td></tr>`;
+        const parent = `<tr class="h-[46px] border-b border-erp-thead-line"><td class="px-[16px] text-left font-semibold">${t.name}</td><td class="text-center">${t.kids.length ? nil : `${t.n}개`}</td><td class="text-center">${sw(sr(`${t.name} 이 점포에서 사용`), t.use, `data-catnode="${ti}"`, ro)}</td></tr>`;
         // 상위 분류가 미사용이면 하위 줄에 회색 바탕만 깐다 — 하위 스위치 값 · 동작은 그대로다
         const kids = t.kids
           .map(
             (k) =>
-              `<tr data-kid-of="${ti}" class="h-[46px] border-b border-erp-thead-line${t.use ? "" : " bg-erp-thead-bg"}"><td class="px-[16px] text-left"><span class="flex items-center gap-[6px] pl-[20px]"><span class="text-erp-label">└</span>${k.name}${k.hq ? tag("본사 미사용") : ""}</span></td><td class="text-center">${k.n}개</td><td class="text-center">${sw(sr(`${k.name} 이 점포에서 사용`), k.use, "data-catkid", k.hq, k.hq ? "본사에서 미사용으로 설정한 분류입니다." : "")}</td></tr>`,
+              `<tr data-kid-of="${ti}" class="h-[46px] border-b border-erp-thead-line${t.use ? "" : " bg-erp-thead-bg"}"><td class="px-[16px] text-left"><span class="flex items-center gap-[6px] pl-[20px]"><span class="text-erp-label">└</span>${k.name}${k.hq ? tag("본사 미사용") : ""}</span></td><td class="text-center">${k.n}개</td><td class="text-center">${sw(sr(`${k.name} 이 점포에서 사용`), k.use, "data-catkid", k.hq || ro, k.hq ? "본사에서 미사용으로 설정한 분류입니다." : "")}</td></tr>`,
           )
           .join("");
         return parent + kids;
       })
       .join("");
-    return `<div data-catpanel="${c.key}"${c.key === keys[0] ? "" : " hidden"} class="flex flex-col gap-[12px]">
-      <div class="flex min-h-[34px] items-center gap-[10px] text-[14px]"><span class="font-medium text-erp-label">카테고리 리스트</span><b class="font-semibold text-erp-ink">${c.catName}</b>${std ? "" : `<span class="ml-auto">${sw("카테고리 사용", c.use, "data-catuse")}</span>`}</div>
+    return `<div data-catpanel="${c.key}"${c.key === keys[0] ? "" : " hidden"} class="flex flex-col gap-[12px]">${ro ? noticeBand("info", "삭제된 상품 리스트라 조회만 할 수 있습니다.") : ""}
+      <div class="flex min-h-[34px] items-center gap-[10px] text-[14px]"><span class="font-medium text-erp-label">카테고리 리스트</span><b class="font-semibold text-erp-ink">${c.catName}</b>${std ? "" : `<span class="ml-auto">${sw("카테고리 사용", c.use, "data-catuse", ro)}</span>`}</div>
       <div data-catoff${c.use ? " hidden" : ""}>${noticeBand("info", "카테고리 사용이 해제 상태입니다. 이 상품 리스트의 상품은 분류 없이 보입니다.")}</div>
       <div data-cattable class="transition-opacity duration-150${c.use ? "" : " opacity-40"}"><table class="${TABLE}">${thead(cols)}<tbody class="text-erp-ink">${rows}</tbody></table></div>
     </div>`;
@@ -605,6 +619,8 @@ export const render = ({ A, R }, { sample = "base" } = {}) => {
     std: STD,
     storeName: st.name,
     plistKeys: plistsOf(st).map((l) => l.key),
+    // 삭제된 상품 리스트 - 상품 탭에서 선택하면 조회만 한다
+    gone: plistsOf(st).filter((l) => l.deleted).map((l) => l.key),
     catKeys: st.cats.map((c) => c.key),
     resetHref: sample === "error" ? href(R, "store-products.html") : "",
     visHtml: VIS_HTML,
@@ -901,6 +917,19 @@ function client() {
     $("[data-pq]").addEventListener("input", apply);
     const showList = (key) => {
       cur = key;
+      // 삭제된 리스트는 조회만 - 안내를 보이고 노출 · 안 보임 거르기와 일괄 변경을 막는다(앱과 같다, 2026-12-30 api)
+      const gone = D.gone.includes(key);
+      $("[data-plist-ro]").hidden = !gone;
+      $$('[data-pf="show"], [data-pf="hide"]').forEach((b) => (b.hidden = gone));
+      if (gone && (filter === "show" || filter === "hide")) {
+        filter = "all";
+        $$("[data-pf]").forEach((o) => o.setAttribute("aria-pressed", String(o.dataset.pf === "all")));
+      }
+      $$("[data-bulk-act]:not([data-bulk-act=clear]), [data-bulk-ch]").forEach((b) => {
+        b.disabled = gone;
+        b.classList.toggle("opacity-40", gone);
+        b.classList.toggle("cursor-not-allowed", gone);
+      });
       prows.forEach((tr) => (pickOf(tr).checked = false));
       counts();
       apply();

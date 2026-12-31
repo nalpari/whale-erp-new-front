@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
-import { Badge, Checkbox, RowButton, SearchField, Select, Tag, Toggle, useAction, useToast } from "@/components/common";
+import { Badge, Checkbox, NoticeBand, RowButton, SearchField, Select, Tag, Toggle, useAction, useToast } from "@/components/common";
 import type { EnumValue } from "@/lib/enums";
 import { labelOf } from "@/lib/enums";
 import type { StoreProductOptionRow, StoreProductRow, StoreProductRows, StoreProductSettingInput } from "@/lib/store-products";
@@ -52,6 +52,7 @@ export function ProductsTab({
   const router = useRouter();
   const at = useBpPath();
   const toast = useToast();
+  const readOnly = rows.isProductListDeleted ? "삭제된 상품 리스트라 조회만 할 수 있습니다." : undefined;
   const save = useAction(saveStoreProductSettingsAction, { overlay: false });
   const [filter, setFilter] = useState<RowFilter>("all");
   const [keyword, setKeyword] = useState("");
@@ -96,7 +97,7 @@ export function ProductsTab({
   if (rows.items.length === 0)
     return (
       <div className="flex flex-col gap-[12px]">
-        <ListPick lists={lists} value={rows.productListId} onPick={onPickList} />
+        <ListPick lists={lists} value={rows.productListId} onPick={onPickList} readOnly={readOnly} />
         <div className="flex min-h-[220px] flex-col items-center justify-center gap-[6px] rounded-[2px] border border-erp-thead-line text-center text-[14px]">
           <p className="font-medium text-erp-ink">이 점포에 보이는 상품이 없습니다.</p>
           <p className="text-erp-label">{rows.isStandard ? "대상 점포가 전체이거나 이 점포를 선택한 단위 상품이 없습니다." : "상품 리스트에 등록된 상품이 없습니다."}</p>
@@ -104,7 +105,10 @@ export function ProductsTab({
       </div>
     );
 
+  // 삭제된 리스트의 노출은 지금 기준이라 늘 「안 보임(리스트 비활성)」이다 — 노출 대신 「삭제됨」만 보인다(2026-12-30 api)
+  const deleted = rows.isProductListDeleted;
   const visibility = (row: StoreProductRow) => {
+    if (deleted) return <Tag>삭제됨</Tag>;
     const off = offCodesOf(row.services);
     const badge = row.visibility === "VISIBLE" ? <Badge tone="on">노출</Badge> : row.visibility === "PARTIAL" ? <Tag>일부 안 보임</Tag> : <Badge tone="closed">안 보임</Badge>;
     const why = row.hiddenReasons.length
@@ -177,13 +181,14 @@ export function ProductsTab({
 
   return (
     <div className="flex flex-col gap-[12px]">
-      <ListPick lists={lists} value={rows.productListId} onPick={onPickList} />
+      <ListPick lists={lists} value={rows.productListId} onPick={onPickList} readOnly={readOnly} />
       <div className="flex items-center gap-[10px]">
         <div className="w-[260px]">
           <SearchField value={keyword} onValueChange={setKeyword} placeholder="상품명 · 상품 코드" aria-label="상품 찾기" onClear={() => setKeyword("")} />
         </div>
         <div role="group" aria-label="노출 상태" className="flex shrink-0 overflow-hidden rounded-[2px] border border-erp-button-line">
-          {FILTERS.map((f, i) => (
+          {/* 삭제된 리스트는 노출이 늘 안 보임이라 노출 · 안 보임 거르기를 표시하지 않는다(노출 칸의 「삭제됨」과 같은 까닭) */}
+          {(deleted ? FILTERS.filter((f) => f.key === "all" || f.key === "sold") : FILTERS).map((f, i) => (
             <button
               key={f.key}
               type="button"
@@ -266,7 +271,7 @@ export function ProductsTab({
               const isOpen = opened.includes(row.productId);
               return (
                 <Fragment key={row.productId}>
-                  <tr className={`border-b border-erp-thead-line ${row.visibility === "VISIBLE" ? "" : "[&>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]"}`}>
+                  <tr className={`border-b border-erp-thead-line ${row.visibility === "VISIBLE" || deleted ? "" : "[&>td:first-child]:shadow-[inset_3px_0_0_var(--color-erp-off)]"}`}>
                     <td className="h-[46px] text-center">
                       <span className="inline-flex">
                         <Checkbox
@@ -317,22 +322,25 @@ export function ProductsTab({
   );
 }
 
-/** 상품 리스트 선택칸 — 상품 · 카테고리 분류 탭 공통(데모 pickList) */
-export function ListPick({ lists, value, onPick }: { lists: { productListId: number; label: string }[]; value: number; onPick: (productListId: number) => void }) {
+/** 상품 리스트 선택칸 — 상품 · 카테고리 분류 탭 공통(데모 pickList). readOnly 면 아래에 조회만 된다는 안내(삭제된 리스트 - 끝난 기간에만 있다, 2026-12-30) */
+export function ListPick({ lists, value, onPick, readOnly }: { lists: { productListId: number; label: string }[]; value: number; onPick: (productListId: number) => void; readOnly?: string }) {
   return (
-    <div className="flex items-center gap-[10px]">
-      <label className="flex items-center gap-[10px]">
-        <span className="text-[14px] font-medium whitespace-nowrap text-erp-label">상품 리스트</span>
-        <span className="w-[240px]">
-          <Select value={value} onChange={(e) => onPick(Number(e.target.value))}>
-            {lists.map((l) => (
-              <option key={l.productListId} value={l.productListId}>
-                {l.label}
-              </option>
-            ))}
-          </Select>
-        </span>
-      </label>
+    <div className="flex flex-col gap-[12px]">
+      <div className="flex items-center gap-[10px]">
+        <label className="flex items-center gap-[10px]">
+          <span className="text-[14px] font-medium whitespace-nowrap text-erp-label">상품 리스트</span>
+          <span className="w-[240px]">
+            <Select value={value} onChange={(e) => onPick(Number(e.target.value))}>
+              {lists.map((l) => (
+                <option key={l.productListId} value={l.productListId}>
+                  {l.label}
+                </option>
+              ))}
+            </Select>
+          </span>
+        </label>
+      </div>
+      {readOnly && <NoticeBand tone="info" title={readOnly} />}
     </div>
   );
 }

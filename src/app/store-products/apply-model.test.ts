@@ -5,13 +5,13 @@ import { addDays, draftKey, draftOf, lockOf, PAST_MESSAGES, pastErrors, periodEr
 const p = (productListId: number | null, startDate: string | null, endDate: string | null): DraftRow => ({ productListId, startDate, endDate, generalPriceListId: null, promotionPriceListId: null });
 const NAMES = new Map([[1, "여름 메뉴"], [2, "기본 메뉴"]]);
 
-test("상품 보기 - 저장된 줄만 열고, 바꾼 줄 · 삭제된 리스트는 이유로 막는다", () => {
+test("상품 보기 - 저장된 줄만 열고 바꾼 줄은 이유로 막는다. 삭제된 리스트의 줄도 연다", () => {
   const saved = (productListScheduleId: number | null, productListId: number, isProductListDeleted = false) => ({ ...p(productListId, "2026-12-20", "2026-12-31"), productListId, productListScheduleId, isProductListDeleted });
   const rows = [saved(11, 1), saved(12, 2, true)];
   assert.deepEqual(productsViewOf(p(1, "2026-12-20", "2026-12-31"), rows), { scheduleId: 11 });
   assert.match(productsViewOf(p(1, "2026-12-20", "2026-12-30"), rows).reason!, /저장하지 않은/);
   assert.match(productsViewOf({ ...p(1, "2026-12-20", "2026-12-31"), promotionPriceListId: 5 }, rows).reason!, /저장하지 않은/);
-  assert.match(productsViewOf(p(2, "2026-12-20", "2026-12-31"), rows).reason!, /삭제된/);
+  assert.deepEqual(productsViewOf(p(2, "2026-12-20", "2026-12-31"), rows), { scheduleId: 12 });
   assert.deepEqual(productsViewOf(p(1, "2026-12-20", "2026-12-31"), [saved(null, 1)]), { scheduleId: null });
 });
 

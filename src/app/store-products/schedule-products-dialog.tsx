@@ -28,7 +28,8 @@ const columnsOf = (data: Loaded | null, isPromotionOn: boolean): Column<Schedule
     cell: (r) => (
       <span className="flex min-w-0 items-center gap-[6px]">
         <NameWithCode name={r.name} code={r.productCode} />
-        {r.visibility === "HIDDEN" && <Tag>안 보임</Tag>}
+        {/* 삭제된 리스트의 노출은 지금 기준이라 늘 안 보임이다 - 표시하지 않는다(2026-12-30 api) */}
+        {r.visibility === "HIDDEN" && !data?.isProductListDeleted && <Tag>안 보임</Tag>}
       </span>
     ),
   },
@@ -118,7 +119,7 @@ export function ScheduleProductsDialog({ storeId, scheduleId, today, onClose }: 
         {data && (
           <SummaryStrip
             cells={[
-              { label: "상품 리스트", value: data.productListName },
+              { label: "상품 리스트", value: named(data.productListName, data.isProductListDeleted) },
               { label: labelOf(data.listRoles, data.listRole), value: data.startDate || data.endDate ? `${data.startDate ?? ""} ~ ${data.endDate ?? ""}` : "기간 일정이 없는 날" },
               { label: "일반 가격", value: data.generalPriceListName === null ? STANDARD_PRICE : named(data.generalPriceListName, data.isGeneralPriceListDeleted) },
               { label: "프로모션", value: promotion ? `${named(promotion.name, promotion.isDeleted)} (${promotion.startDate} ~ ${promotion.endDate})` : "없음" },

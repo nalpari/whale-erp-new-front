@@ -11,7 +11,7 @@ import { useBpPath } from "../products/product-parts";
 import { ApplySection } from "./apply-section";
 import { CategoriesTab } from "./categories-tab";
 import { CopyBand } from "./copy-band";
-import { ListPick, ProductsTab } from "./products-tab";
+import { ProductsTab } from "./products-tab";
 import { StorePick } from "./store-pick";
 import { storeProductsHref, type StoreProductsQuery } from "./store-products-query";
 import { StoreProductsFrame } from "./store-products-frame";
@@ -89,7 +89,7 @@ export function StoreProductsView({
           <ProductsTab
             key={rows.productListId}
             storeId={storeId}
-            canWrite={canWrite}
+            canWrite={canWrite && !rows.isProductListDeleted}
             confirmLeave={confirmLeave}
             lists={lists}
             rows={rows}
@@ -98,13 +98,8 @@ export function StoreProductsView({
             onPickList={(list) => go({ ...query, list })}
           />
         )}
-        {query.tab !== "schedule" && lists.find((l) => l.productListId === query.list)?.deleted && (
-          <div className="flex flex-col gap-[12px]">
-            <ListPick lists={lists} value={query.list} onPick={(list) => go({ ...query, list })} />
-            <NoticeBand tone="info" title={`삭제된 상품 리스트라 ${query.tab === "products" ? "상품을" : "카테고리 분류를"} 조회할 수 없습니다.`} />
-          </div>
-        )}
-        {categories && <CategoriesTab storeId={storeId} canWrite={canWrite} lists={lists} categories={categories} onPickList={(list) => go({ ...query, list })} />}
+        {/* 카테고리 리스트만 삭제된 경우도 「카테고리 사용」까지 조회만 한다 — 그때의 분류를 보는 화면이라서다(api 는 상품 리스트 삭제만 막는다) */}
+        {categories && <CategoriesTab storeId={storeId} canWrite={canWrite && !categories.isProductListDeleted && !categories.isCategoryListDeleted} lists={lists} categories={categories} onPickList={(list) => go({ ...query, list })} />}
       </div>
     </StoreProductsFrame>
   );

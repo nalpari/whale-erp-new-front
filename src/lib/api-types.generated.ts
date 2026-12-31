@@ -5308,7 +5308,7 @@ export interface paths {
         /** 이름 수정. */
         put: operations["ProductListsController_update"];
         post?: never;
-        /** 삭제. 붙은 카테고리 리스트와 가격 리스트도 함께 지운다. 상품은 남는다. */
+        /** 삭제. 붙은 카테고리 리스트와 가격 리스트도 함께 지운다(모두 지움 표시 — 담은 상품 · 가격 · 분류는 점포 상품 관리의 지난 일자에 보인다). 상품은 유지된다. */
         delete: operations["ProductListsController_remove"];
         options?: never;
         head?: never;
@@ -5553,7 +5553,7 @@ export interface paths {
         /** 리스트명 · 상태 수정. 상품 리스트는 바꿀 수 없다. */
         put: operations["CategoryListsController_update"];
         post?: never;
-        /** 삭제 — 분류와 배정까지 실제로 지운다. 상품 리스트와 상품은 남는다. */
+        /** 삭제 — 지움 표시. 분류 · 배정은 유지돼 점포 상품 관리의 지난 일자에 보이고, 상품 리스트 연결이 풀려 새 카테고리 리스트를 만들 수 있다. 상품 리스트와 상품은 유지된다. */
         delete: operations["CategoryListsController_remove"];
         options?: never;
         head?: never;
@@ -15672,7 +15672,7 @@ export interface components {
             priceLists: components["schemas"]["PriceListOfProductListDto"][];
             /** @description 적용 점포 — 폐점한 점포는 조회만 */
             stores: components["schemas"]["ProductStoreDto"][];
-            /** @description 쓰는 점포 — 적용 점포 중 폐점 · 삭제하지 않은 것, 이름순. 있으면 활성에서 비활성으로 바꾸기 · 삭제가 409 `LIST_IN_USE_BY_STORES` 다 */
+            /** @description 쓰는 점포 — 점포 상품 관리에서 이 리스트를 선택한 끝나지 않은 기본 · 기간 줄(오늘 바뀌기 전 값 포함)이 있는, 폐점 · 삭제하지 않은 점포. 이름순. 적용 점포로 넣기만 했거나 끝난 줄뿐인 점포는 들지 않는다. 있으면 활성에서 비활성으로 바꾸기 · 삭제가 409 `LIST_IN_USE_BY_STORES` 다 */
             inUseStores: components["schemas"]["InUseStoreDto"][];
             /** @description 지울 수 있는가 — 쓰는 점포가 있으면 false. 폐점 점포만 남았으면 true */
             isDeletable: boolean;
@@ -16152,7 +16152,7 @@ export interface components {
             categories: components["schemas"]["CategoryNodeDto"][];
             /** @description 상품 등록순 — [등록순으로]는 이 순서로 productIds 를 보낸다 */
             products: components["schemas"]["CategoryPoolProductDto"][];
-            /** @description 쓰는 점포 — 연결된 상품 리스트를 적용한, 폐점 · 삭제하지 않은 점포. 이름순. 있으면 사용에서 미사용으로 바꾸는 저장 · 삭제가 409 `LIST_IN_USE_BY_STORES` 다. 표준 카테고리는 늘 빈 목록 */
+            /** @description 쓰는 점포 — 연결된 상품 리스트를 점포 상품 관리에서 선택한 끝나지 않은 기본 · 기간 줄이 있는, 폐점 · 삭제하지 않은 점포. 이름순. 있으면 사용에서 미사용으로 바꾸는 저장 · 삭제가 409 `LIST_IN_USE_BY_STORES` 다. 표준 카테고리는 늘 빈 목록 */
             inUseStores: components["schemas"]["InUseStoreDto"][];
             /**
              * Format: date-time
@@ -17470,6 +17470,8 @@ export interface components {
         StoreProductRowsResponseDto: {
             productListId: number;
             isStandard: boolean;
+            /** @description 삭제된 상품 리스트 — 끝난 줄(지난 기간 · 익일부터 복사로 끝난 기본)에만 있다. 지운 뒤에도 그 날의 상품 · 가격 · 분류를 조회만 한다(저장 400) */
+            isProductListDeleted: boolean;
             /** @description 실제로 쓴 가격 기준일 YYYY-MM-DD */
             priceDate: string;
             /** @description 그 날 이 상품 리스트가 걸려 있지 않으면 null — 가격은 표준가격, 프로모션 없음 */
@@ -17521,6 +17523,8 @@ export interface components {
             productListId: number;
             productListName: string;
             isStandard: boolean;
+            /** @description 삭제된 상품 리스트 — 끝난 줄(지난 기간 · 익일부터 복사로 끝난 기본)에만 있다. 지운 뒤에도 그 날의 상품 · 가격 · 분류를 조회만 한다(저장 400) */
+            isProductListDeleted: boolean;
             /** @description null 이면 표준가격 */
             generalPriceListName: string | null;
             isGeneralPriceListDeleted: boolean;
@@ -17566,8 +17570,12 @@ export interface components {
         StoreCategoriesResponseDto: {
             productListId: number;
             isStandard: boolean;
+            /** @description 삭제된 상품 리스트 — 끝난 줄(지난 기간 · 익일부터 복사로 끝난 기본)에만 있다. 지운 뒤에도 그 날의 상품 · 가격 · 분류를 조회만 한다(저장 400) */
+            isProductListDeleted: boolean;
             /** @description 카테고리 리스트가 없으면 '' */
             categoryListName: string;
+            /** @description 삭제된 카테고리 리스트 — 지운 상품 리스트 · 카테고리 리스트의 지난 일자. 분류 · 사용 설정은 지운 때 그대로다 */
+            isCategoryListDeleted: boolean;
             /** @description 상품 리스트 단위 「카테고리 사용」 — 표준 상품 리스트는 null, 매핑 행이 없으면 true */
             isCategoryUsed: boolean | null;
             /** @description 노출 순서 — 1단계 다음 그 아래 2단계 */
@@ -35320,7 +35328,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`). 폐점 점포만 남았으면 지운다 */
+            /** @description 점포 상품 관리에서 쓰는 점포가 있음 — 폐점 · 삭제하지 않은 점포의 끝나지 않은 기본 · 기간 줄이 이 리스트(`code: LIST_IN_USE_BY_STORES` 와 `stores`). 적용 점포로 넣기만 했거나 끝난 줄뿐이면 막지 않는다 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -35512,7 +35520,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 비활성으로 바꾸는데 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 보낸 updatedAt 뒤에 다른 관리자가 고침(code 없음) */
+            /** @description 비활성으로 바꾸는데 점포 상품 관리에서 쓰는 점포가 있음 — 폐점 · 삭제하지 않은 점포의 끝나지 않은 기본 · 기간 줄이 이 리스트(`code: LIST_IN_USE_BY_STORES` 와 `stores`). 적용 점포로 넣기만 했거나 끝난 줄뿐이면 막지 않는다 · 보낸 updatedAt 뒤에 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -36643,7 +36651,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 미사용으로 바꾸는데 연결된 상품 리스트를 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 이미 있는 리스트명 · 그 사이 다른 관리자가 고침(code 없음) */
+            /** @description 미사용으로 바꾸는데 연결된 상품 리스트를 점포 상품 관리에서 쓰는 점포가 있음 — 끝나지 않은 기본 · 기간 줄(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 이미 있는 리스트명 · 그 사이 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -36705,7 +36713,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description 연결된 상품 리스트를 쓰는 점포가 있음(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 보낸 updatedAt 뒤에 다른 관리자가 고침(code 없음) */
+            /** @description 연결된 상품 리스트를 점포 상품 관리에서 쓰는 점포가 있음 — 끝나지 않은 기본 · 기간 줄(`code: LIST_IN_USE_BY_STORES` 와 `stores`) · 보낸 updatedAt 뒤에 다른 관리자가 고침(code 없음) */
             409: {
                 headers: {
                     [name: string]: unknown;

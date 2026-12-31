@@ -190,10 +190,10 @@ function ListInfo({ tree, saving, save, taken, onCopy, onDeleted }: { tree: Cate
     <section aria-label="리스트 정보">
       <div className="flex h-[42px] items-center gap-[6px] rounded-t-[2px] border border-erp-thead-line bg-erp-thead-bg px-[10px]">
         <h3 className="min-w-0 flex-1 text-[15px] font-semibold text-erp-ink">리스트 정보</h3>
-        {/* 분류가 없으면 복사할 것이 없어 [리스트 복사]를 두지 않는다 - 빈 리스트는 [카테고리 리스트 등록]으로 만든다 */}
+        {/* 분류가 없으면 복사할 것이 없어 [복사]를 표시하지 않는다 - 빈 리스트는 [카테고리 리스트 등록]으로 만든다 */}
         {can.create && tree.categories.length > 0 && (
           <Button variant="soft" disabled={saving} onClick={onCopy}>
-            리스트 복사
+            복사
           </Button>
         )}
         {can.delete && (
@@ -206,7 +206,7 @@ function ListInfo({ tree, saving, save, taken, onCopy, onDeleted }: { tree: Cate
               else setAsking(true);
             }}
           >
-            리스트 삭제
+            삭제
           </Button>
         )}
         {can.update && (
